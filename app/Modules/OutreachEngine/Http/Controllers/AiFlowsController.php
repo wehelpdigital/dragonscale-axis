@@ -106,11 +106,14 @@ class AiFlowsController extends Controller
                 ->groupBy('flowId')->selectRaw('flowId, COUNT(*) as n')->pluck('n', 'flowId');
             $opened = OutreachEmailLog::query()->active()->forUser($userId)->whereNotNull('flowId')->sent()->whereNotNull('openedAt')
                 ->groupBy('flowId')->selectRaw('flowId, COUNT(*) as n')->pluck('n', 'flowId');
+            // the leads who replied (as the flow's own page counts them; the list behind it has each reply)
+            $replied = OutreachFlowEvent::query()->active()->forUser($userId)->where('type', OutreachFlowEvent::TYPE_REPLY)->where('flowId', '>', 0)
+                ->groupBy('flowId')->selectRaw('flowId, COUNT(DISTINCT runId) as n')->pluck('n', 'flowId');
 
             $boxes = new Mailboxes($settings);
             $engine = new FlowEngine($settings);
 
-            $list = $flows->map(function (OutreachFlow $flow) use ($runs, $sent, $opened, $boxes, $engine) {
+            $list = $flows->map(function (OutreachFlow $flow) use ($runs, $sent, $opened, $replied, $boxes, $engine) {
                 $mine = $runs->where('flowId', $flow->id);
                 $graph = FlowGraph::from($flow->graph);
                 $start = $graph->start();
@@ -140,6 +143,7 @@ class AiFlowsController extends Controller
                     'finished' => (int) $mine->whereIn('status', [OutreachFlowRun::STATUS_DONE, OutreachFlowRun::STATUS_STOPPED])->sum('n'),
                     'sent' => (int) ($sent[$flow->id] ?? 0),
                     'opened' => (int) ($opened[$flow->id] ?? 0),
+                    'replied' => (int) ($replied[$flow->id] ?? 0),
                     'updated' => $flow->updated_at ? $flow->updated_at->diffForHumans() : '',
                     'editUrl' => route('outreach.aiflows.edit', ['id' => $flow->id]),
                 ];

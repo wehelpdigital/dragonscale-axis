@@ -1,7 +1,9 @@
 {{--
     The emails behind a flow's "N emails sent" / "N opened" numbers, one email as it went out,
-    and "Send a test" (FlowEmailsController). Include it inside @section('script'), after jQuery +
-    toastr. Open with LfEmails.open({ flowId: 12, kind: 'sent' | 'opened' }); flowId 0 = every flow.
+    and "Send a test"; the replies behind "N replied" and what a lead wrote (FlowEmailsController).
+    Include it inside @section('script'), after jQuery + toastr. Open with
+    LfEmails.open({ flowId: 12, kind: 'sent' | 'opened' | 'replied', nodeId: 's3', branch: 'interested' });
+    flowId 0 = every flow; nodeId (optional) = one step; branch (with nodeId, replies) = one path of it.
 --}}
 <div class="modal fade" id="lfeModal" tabindex="-1" aria-labelledby="lfeTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl modal-fullscreen-md-down">
@@ -20,7 +22,12 @@
                         <div class="btn-group" role="group" aria-label="Show">
                             <button type="button" class="btn btn-sm btn-outline-primary" data-kind="sent" aria-pressed="true"><i class="bx bx-paper-plane me-1" aria-hidden="true"></i>Sent <span class="lfe-n" data-count="sent"></span></button>
                             <button type="button" class="btn btn-sm btn-outline-primary" data-kind="opened" aria-pressed="false"><i class="bx bx-envelope-open me-1" aria-hidden="true"></i>Opened <span class="lfe-n" data-count="opened"></span></button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-kind="replied" aria-pressed="false"><i class="bx bx-conversation me-1" aria-hidden="true"></i>Replied <span class="lfe-n" data-count="replied"></span></button>
                         </div>
+                        <span class="lfe-path" id="lfePath" hidden>
+                            <span class="text-secondary">Only</span> <b class="text-dark" id="lfePathLabel"></b>
+                            <button type="button" class="btn-close" id="lfePathClear" aria-label="Show every reply"></button>
+                        </span>
                         <select class="form-select form-select-sm" id="lfeStep" aria-label="Email step" hidden></select>
                         <div class="lfe-search">
                             <i class="bx bx-search" aria-hidden="true"></i>
@@ -36,6 +43,21 @@
                             <button type="button" class="btn btn-sm btn-light" id="lfeNext">Older<i class="bx bx-chevron-right" aria-hidden="true"></i></button>
                         </div>
                     </div>
+                </div>
+
+                {{-- one reply: what the lead wrote --}}
+                <div id="lfeReply" hidden>
+                    <button type="button" class="btn btn-sm btn-light mb-3" id="lfeReplyBack"><i class="bx bx-arrow-back me-1" aria-hidden="true"></i>Back to the list</button>
+                    <dl class="lfe-meta" id="lfeReplyMeta"></dl>
+                    <h6 class="text-dark mb-1">What they wrote</h6>
+                    <div class="lfe-said" id="lfeReplyText"></div>
+                    <div class="lfe-reply-tools">
+                        <button type="button" class="btn btn-sm btn-light" id="lfeReplyFull" aria-expanded="false" aria-controls="lfeReplyWhole" hidden><i class="bx bx-expand-vertical me-1" aria-hidden="true"></i><span>Show the whole email</span></button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="lfeReplyAnswered" hidden><i class="bx bx-envelope me-1" aria-hidden="true"></i>See the email they answered</button>
+                        <a class="btn btn-sm btn-primary" id="lfeReplyInbox" href="#" target="_blank" rel="noopener"><i class="bx bx-reply me-1" aria-hidden="true"></i>Answer in the Inbox</a>
+                    </div>
+                    <div class="lfe-said lfe-whole" id="lfeReplyWhole" hidden></div>
+                    <p class="small text-secondary mt-2 mb-0">Reading it here changes nothing: the Inbox still shows it as it was, read or not.</p>
                 </div>
 
                 {{-- one email --}}
@@ -97,6 +119,17 @@
 .lfe-meta dd { margin: 0; color: #191d24; overflow-wrap: anywhere; }
 .lfe-frame { width: 100%; height: 56vh; min-height: 320px; border: 1px solid #e3e6f0; border-radius: 8px; background: #fff; display: block; }
 .lfe-test { border: 1px solid #e9ebf3; border-radius: 10px; padding: 14px; background: #f8f9fc; }
+.lfe-path { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 6px 3px 10px; border: 1px solid #c5cdf5; border-radius: 16px; background: #eef1fc; font-size: 12.5px; }
+.lfe-path b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lfe-path .btn-close { width: .6em; height: .6em; padding: 4px; flex: 0 0 auto; }
+.lfe-row .lfe-quote { margin-top: 4px; padding: 6px 10px; border-left: 3px solid #c5cdf5; background: #f8f9fc; border-radius: 0 6px 6px 0; color: #191d24; font-size: 13px;
+    white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.lfe-row .lfe-outcome { margin-top: 4px; font-size: 12.5px; color: #555b6d; overflow-wrap: anywhere; }
+.lfe-row .lfe-outcome i { color: #556ee6; vertical-align: -2px; }
+.lfe-said { padding: 12px 14px; border: 1px solid #e3e6f0; border-left: 4px solid #556ee6; border-radius: 8px; background: #fff; color: #191d24;
+    white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; max-height: 46vh; overflow-y: auto; }
+.lfe-said.lfe-whole { margin-top: 10px; border-left-color: #c3cbe4; font-size: 13px; color: #343a40; }
+.lfe-reply-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .lfe-test-notes { margin: 10px 0 0; padding-left: 18px; }
 .lfe-test-notes li { margin-bottom: 3px; }
 @media (max-width: 991.98px) {
@@ -111,6 +144,11 @@
     #lfeStep { max-width: none; flex: 1 1 100%; }
 }
 [data-bs-theme="dark"] .lfe-row, [data-bs-theme="dark"] .lfe-test { background: #2a3042; border-color: #3a4260; }
+[data-bs-theme="dark"] .lfe-said { background: #2a3042; border-color: #3a4260; color: #eff2f7; }
+[data-bs-theme="dark"] .lfe-said:not(.lfe-whole) { border-left-color: #8fa0f0; }
+[data-bs-theme="dark"] .lfe-row .lfe-quote { background: #262c3c; color: #eff2f7; border-left-color: #6e79a6; }
+[data-bs-theme="dark"] .lfe-row .lfe-outcome { color: #b4bbd0; }
+[data-bs-theme="dark"] .lfe-path { background: #2f3651; border-color: #4a5376; }
 [data-bs-theme="dark"] .lfe-row .lfe-who strong, [data-bs-theme="dark"] .lfe-row .lfe-subject, [data-bs-theme="dark"] .lfe-meta dd, [data-bs-theme="dark"] .lfe-row .lfe-when b { color: #eff2f7; }
 [data-bs-theme="dark"] .lfe-row .lfe-sub, [data-bs-theme="dark"] .lfe-row .lfe-when, [data-bs-theme="dark"] .lfe-meta dt { color: #b4bbd0; }
 </style>
@@ -120,11 +158,13 @@ window.LfEmails = (function () {
     var URLS = {
         list: '{{ route('outreach.aiflows.emails') }}',
         one: '{{ route('outreach.aiflows.email') }}',
-        test: '{{ route('outreach.aiflows.emailTest') }}'
+        test: '{{ route('outreach.aiflows.emailTest') }}',
+        reply: '{{ route('outreach.aiflows.reply') }}'
     };
     var TOKEN = '{{ csrf_token() }}';
     var KEEP = 'lf-test-to';
-    var state = { flowId: 0, kind: 'sent', nodeId: '', q: '', page: 1, data: null, email: null, asked: 0 };
+    var state = { flowId: 0, kind: 'sent', nodeId: '', branch: '', q: '', page: 1, data: null, email: null, reply: null, back: 'list', asked: 0 };
+    var TITLES = { sent: 'Emails sent', opened: 'Who opened', replied: 'Replies' };
     var el = document.getElementById('lfeModal');
     var modal = null;
     var typing = null;
@@ -142,11 +182,12 @@ window.LfEmails = (function () {
     function show(view) {
         $('#lfeList').prop('hidden', view !== 'list');
         $('#lfeOne').prop('hidden', view !== 'one');
+        $('#lfeReply').prop('hidden', view !== 'reply');
     }
 
     function titles() {
         var d = state.data;
-        $('#lfeTitle').text(state.kind === 'opened' ? 'Who opened' : 'Emails sent');
+        $('#lfeTitle').text(TITLES[state.kind] || 'Emails sent');
         $('#lfeSub').text(d && d.flow ? d.flow.name : 'Every flow');
         $('#lfeModal [data-kind]').each(function () {
             var on = $(this).data('kind') === state.kind;
@@ -158,7 +199,7 @@ window.LfEmails = (function () {
         var ask = ++state.asked;
         $('#lfeRows').html('<div class="lfe-empty"><span class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></span> <span class="text-secondary">Loading the emails…</span></div>');
         $('#lfePager').prop('hidden', true);
-        $.get(URLS.list, { kind: state.kind, flowId: state.flowId, nodeId: state.nodeId, q: state.q, page: state.page }).done(function (res) {
+        $.get(URLS.list, { kind: state.kind, flowId: state.flowId, nodeId: state.nodeId, branch: state.kind === 'replied' ? state.branch : '', q: state.q, page: state.page }).done(function (res) {
             if (ask !== state.asked) { return; }
             state.data = res.data;
             state.page = res.data.page;
@@ -175,30 +216,48 @@ window.LfEmails = (function () {
         titles();
         $('#lfeModal [data-count="sent"]').text(fmt(d.counts.sent));
         $('#lfeModal [data-count="opened"]').text(fmt(d.counts.opened));
+        $('#lfeModal [data-count="replied"]').text(fmt(d.counts.replied));
 
+        // a reply's path (from a path label on the flow): instead of the step list
+        var path = state.kind === 'replied' && d.branch;
+        $('#lfePath').prop('hidden', !path);
+        $('#lfePathLabel').text(path ? d.branch.label : '');
+
+        var replies = state.kind === 'replied';
+        var steps = replies ? (d.replySteps || []) : (d.steps || []);
         var $step = $('#lfeStep');
-        if (d.steps && d.steps.length > 1) {
-            $step.html('<option value="">Every email step</option>' + d.steps.map(function (s) {
-                return '<option value="' + esc(s.id) + '">' + esc(s.label) + '</option>';
-            }).join('')).val(state.nodeId).prop('hidden', false);
+        if (!path && (steps.length > 1 || (state.nodeId && steps.length))) {
+            $step.attr('aria-label', replies ? 'Step the reply came in at' : 'Email step')
+                .html('<option value="">' + (replies ? 'Every step' : 'Every email step') + '</option>' + steps.map(function (s) {
+                    return '<option value="' + esc(s.id) + '">' + esc(s.label) + '</option>';
+                }).join('')).val(state.nodeId).prop('hidden', false);
         } else {
             $step.prop('hidden', true);
         }
 
-        $('#lfeHint').text(state.kind === 'opened'
-            ? 'An open is counted when the email app loads pictures. Some apps never do and Apple Mail does it by itself, so take it as a rough sign.'
-            : 'The newest first. Bounced ones are in the list too: they went out, then came back.');
+        $('#lfeHint').text(path
+            ? 'The leads that went this way, the newest first, with the reply that sent them there.'
+            : replies
+                ? 'Every reply, the newest first: ' + plural(d.counts.replied, 'reply', 'replies') + ' from ' + plural(d.leads || 0, 'lead') + '. What they wrote comes first; Read shows the whole email.'
+                : state.kind === 'opened'
+                    ? 'An open is counted when the email app loads pictures. Some apps never do and Apple Mail does it by itself, so take it as a rough sign.'
+                    : 'The newest first. Bounced ones are in the list too: they went out, then came back.');
 
         if (!d.rows.length) {
             var searching = state.q || state.nodeId;
-            $('#lfeRows').html('<div class="lfe-empty"><i class="bx ' + (state.kind === 'opened' ? 'bx-envelope-open' : 'bx-paper-plane') + ' text-secondary" style="font-size: 2.5rem;" aria-hidden="true"></i>' +
-                '<p class="text-dark mt-2 mb-1">' + (searching ? 'Nothing matches.' : (state.kind === 'opened' ? 'Nobody has opened an email yet.' : 'No emails sent yet.')) + '</p>' +
-                '<small class="text-secondary">' + (searching ? 'Try other words or every email step.' : (state.kind === 'opened' ? 'Opens show here when a lead\'s email app loads the pictures.' : 'Emails show here once the flow sends them.')) + '</small></div>');
+            var icon = replies ? 'bx-conversation' : (state.kind === 'opened' ? 'bx-envelope-open' : 'bx-paper-plane');
+            var none = path ? 'Nobody went this way yet.' : replies ? 'Nobody has replied yet.' : (state.kind === 'opened' ? 'Nobody has opened an email yet.' : 'No emails sent yet.');
+            var why = path ? 'Leads show here once a reply sends them down this path.'
+                : replies ? 'Replies show here when a lead answers an email of the flow.'
+                    : (state.kind === 'opened' ? 'Opens show here when a lead\'s email app loads the pictures.' : 'Emails show here once the flow sends them.');
+            $('#lfeRows').html('<div class="lfe-empty"><i class="bx ' + icon + ' text-secondary" style="font-size: 2.5rem;" aria-hidden="true"></i>' +
+                '<p class="text-dark mt-2 mb-1">' + (searching && !path ? 'Nothing matches.' : none) + '</p>' +
+                '<small class="text-secondary">' + (searching && !path ? 'Try other words or every step.' : why) + '</small></div>');
             $('#lfePager').prop('hidden', true);
             return;
         }
 
-        $('#lfeRows').html(d.rows.map(row).join(''));
+        $('#lfeRows').html(d.rows.map(replies ? replyRow : row).join(''));
         var from = (d.page - 1) * d.perPage + 1, to = from + d.rows.length - 1;
         $('#lfePagerText').text(fmt(from) + '–' + fmt(to) + ' of ' + fmt(d.total));
         $('#lfePrev').prop('disabled', d.page <= 1);
@@ -230,6 +289,53 @@ window.LfEmails = (function () {
             '<div class="lfe-when">' + when + '</div>' +
             '<div class="lfe-go"><button type="button" class="btn btn-sm btn-primary" data-view="' + r.id + '"><i class="bx bx-show me-1" aria-hidden="true"></i>View<span class="visually-hidden"> the email to ' + esc(who) + '</span></button></div>' +
         '</div>';
+    }
+
+    function replyRow(r) {
+        var who = r.lead ? r.lead.name : 'A deleted lead';
+        var flow = state.data.flow ? '' : (r.flow ? r.flow.name : '');
+        var where = [flow, r.step ? 'came in at ' + r.step : ''].filter(Boolean).join(' · ');
+        return '<div class="lfe-row" data-id="' + r.id + '">' +
+            '<div class="lfe-who"><strong>' + esc(who) + (r.lead && r.lead.deleted ? ' <span class="badge bg-light text-dark">Deleted</span>' : '') + '</strong>' +
+                '<div class="lfe-sub">' + esc(r.from || 'No address') + '</div>' + (r.lead && r.lead.place ? '<div class="lfe-sub">' + esc(r.lead.place) + '</div>' : '') + '</div>' +
+            '<div class="lfe-what">' + (r.subject ? '<div class="lfe-subject">' + esc(r.subject) + '</div>' : '') +
+                (r.replyId ? '<div class="lfe-quote">' + esc(r.text || '(no words, maybe only a picture or a file)') + '</div>' : '<div class="lfe-sub">No reply was kept for this one.</div>') +
+                (r.outcome ? '<div class="lfe-outcome"><i class="bx bx-subdirectory-right" aria-hidden="true"></i> ' + esc(r.outcome) + '</div>' : '') +
+                (where ? '<div class="lfe-sub mt-1">' + esc(where) + '</div>' : '') + '</div>' +
+            '<div class="lfe-when"><div>Replied <b>' + esc(r.at) + '</b></div></div>' +
+            '<div class="lfe-go">' + (r.replyId ? '<button type="button" class="btn btn-sm btn-primary" data-reply="' + r.replyId + '"><i class="bx bx-show me-1" aria-hidden="true"></i>Read<span class="visually-hidden"> the reply of ' + esc(who) + '</span></button>' : '') + '</div>' +
+        '</div>';
+    }
+
+    function openReply(id) {
+        show('reply');
+        state.reply = null;
+        $('#lfeReplyMeta').html('<dt>Loading</dt><dd><span class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></span></dd>');
+        $('#lfeReplyText').text('');
+        $('#lfeReplyWhole').prop('hidden', true).text('');
+        $('#lfeReplyFull').prop('hidden', true).attr('aria-expanded', 'false').find('span').text('Show the whole email');
+        $('#lfeReplyAnswered').prop('hidden', true);
+        $.get(URLS.reply, { id: id }).done(function (res) {
+            var r = res.data.reply;
+            state.reply = r;
+            var meta = [
+                ['Lead', r.lead ? r.lead.name + (r.lead.place ? ', ' + r.lead.place : '') + (r.lead.deleted ? ' (deleted)' : '') : 'A deleted lead'],
+                ['From', r.from],
+                ['To', r.to],
+                ['Replied', r.at],
+                ['Subject', r.subject || '(no subject)'],
+                ['Flow', [r.flow ? r.flow.name : '', r.step ? 'came in at ' + r.step : ''].filter(Boolean).join(' · ') || 'Not in a flow'],
+                ['Then', r.outcome || 'Nothing yet.']
+            ];
+            $('#lfeReplyMeta').html(meta.map(function (m) { return '<dt>' + esc(m[0]) + '</dt><dd>' + esc(m[1]) + '</dd>'; }).join(''));
+            $('#lfeReplyText').text(r.text || '(no words, maybe only a picture or a file)');
+            $('#lfeReplyWhole').text(r.full);
+            $('#lfeReplyFull').prop('hidden', !r.more);
+            $('#lfeReplyAnswered').prop('hidden', !r.answered).attr('title', r.answered ? (r.answered.subject || '(no subject)') + ', sent ' + r.answered.sentAt : '');
+            $('#lfeReplyInbox').attr('href', r.inbox);
+        }).fail(function (xhr) {
+            $('#lfeReplyMeta').html('<dt>Error</dt><dd>' + esc((xhr.responseJSON && xhr.responseJSON.message) || 'Could not load the reply.') + '</dd>');
+        });
     }
 
     function openEmail(id) {
@@ -291,6 +397,11 @@ window.LfEmails = (function () {
     $(el).on('click', '[data-kind]', function () {
         var k = $(this).data('kind');
         if (k === state.kind) { return; }
+        // a step of the replies is not an email step (and back), and a path is only for replies
+        if ((k === 'replied') !== (state.kind === 'replied')) {
+            state.nodeId = '';
+        }
+        state.branch = '';
         state.kind = k;
         state.page = 1;
         titles();
@@ -309,23 +420,53 @@ window.LfEmails = (function () {
     });
     $('#lfePrev').on('click', function () { if (state.page > 1) { state.page--; load(); } });
     $('#lfeNext').on('click', function () { state.page++; load(); });
-    $('#lfeRows').on('click', '[data-view]', function () { openEmail(Number($(this).data('view'))); });
+    $('#lfeRows').on('click', '[data-view]', function () { state.back = 'list'; openEmail(Number($(this).data('view'))); });
+    $('#lfeRows').on('click', '[data-reply]', function () { openReply(Number($(this).data('reply'))); });
     $('#lfeBack').on('click', function () {
+        if (state.back === 'reply' && state.reply) {
+            state.back = 'list';
+            show('reply');
+            $('#lfeReplyAnswered').trigger('focus');
+            return;
+        }
         show('list');
         var b = $('#lfeRows [data-view="' + (state.email ? state.email.id : 0) + '"]');
         if (b.length) { b.trigger('focus'); }
+    });
+    $('#lfeReplyBack').on('click', function () {
+        show('list');
+        var b = $('#lfeRows [data-reply="' + (state.reply ? state.reply.id : 0) + '"]');
+        if (b.length) { b.first().trigger('focus'); }
+    });
+    $('#lfeReplyFull').on('click', function () {
+        var open = $(this).attr('aria-expanded') !== 'true';
+        $(this).attr('aria-expanded', open ? 'true' : 'false').find('span').text(open ? 'Hide the whole email' : 'Show the whole email');
+        $('#lfeReplyWhole').prop('hidden', !open);
+    });
+    $('#lfeReplyAnswered').on('click', function () {
+        if (!state.reply || !state.reply.answered) { return; }
+        state.back = 'reply';
+        openEmail(state.reply.answered.id);
+    });
+    $('#lfePathClear').on('click', function () {
+        state.branch = '';
+        state.nodeId = '';
+        state.page = 1;
+        load();
     });
     $('#lfeTest').on('submit', sendTest);
     $('#lfeTo').on('input', function () { $(this).removeClass('is-invalid'); });
     el.addEventListener('hidden.bs.modal', function () { document.getElementById('lfeFrame').srcdoc = ''; });
 
     return {
-        /** opts: { flowId: 0 (every flow) | id, kind: 'sent' | 'opened' } */
+        /** opts: { flowId: 0 (every flow) | id, kind: 'sent' | 'opened' | 'replied', nodeId: one step, branch: one path of it (replies) } */
         open: function (opts) {
             opts = opts || {};
             state.flowId = Number(opts.flowId || 0);
-            state.kind = opts.kind === 'opened' ? 'opened' : 'sent';
-            state.nodeId = '';
+            state.kind = opts.kind === 'opened' || opts.kind === 'replied' ? opts.kind : 'sent';
+            state.nodeId = opts.nodeId ? String(opts.nodeId) : '';
+            state.branch = state.kind === 'replied' && opts.branch ? String(opts.branch) : '';
+            state.back = 'list';
             state.q = '';
             state.page = 1;
             state.data = null;

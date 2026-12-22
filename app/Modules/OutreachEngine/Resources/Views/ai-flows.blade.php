@@ -867,9 +867,9 @@ $(document).ready(function() {
     }
 
     function listTile(key, value, label, hot, emails, flowId) {
-        // "emails sent" and "opened" open the list of those emails (LfEmails, partials/_flow-emails)
+        // "emails sent", "opened" and "replied" open the list of those emails / replies (LfEmails, partials/_flow-emails)
         if (emails) {
-            return '<button type="button" class="aifl-stat aifl-stat-btn" data-emails="' + emails + '" data-flow="' + flowId + '" title="' + (emails === 'opened' ? 'See who opened' : 'See the emails sent') + '">' +
+            return '<button type="button" class="aifl-stat aifl-stat-btn" data-emails="' + emails + '" data-flow="' + flowId + '" title="' + ({ sent: 'See the emails sent', opened: 'See who opened', replied: 'See what they replied' })[emails] + '">' +
                 listCounted(key, value) + '<span>' + esc(label) + ' <i class="bx bx-chevron-right" aria-hidden="true"></i></span></button>';
         }
         return '<div class="aifl-stat' + (hot ? ' is-hot' : '') + '">' + listCounted(key, value) + '<span>' + esc(label) + '</span></div>';
@@ -928,7 +928,8 @@ $(document).ready(function() {
                 (f.needsYou ? listTile(k('needs'), f.needsYou, 'need you', true) : '') +
                 listTile(k('done'), f.finished, 'finished') +
                 listTile(k('sent'), f.sent, 'emails sent', false, 'sent', f.id) +
-                listTile(k('opened'), f.opened, 'opened', false, 'opened', f.id);
+                listTile(k('opened'), f.opened, 'opened', false, 'opened', f.id) +
+                listTile(k('replied'), f.replied, 'replied', false, 'replied', f.id);
 
             var total = Number(f.inFlow || 0) + Number(f.finished || 0);
             var share = total ? Math.max(0, Math.min(1, Number(f.finished || 0) / total)) : 0;

@@ -10,7 +10,8 @@ use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 
 /**
  * Simple numbers for a flow: per step (how many leads passed, how many are there now,
- * emails sent and opened, waiting for approval, branch counts) and for the whole flow.
+ * emails sent and opened, replies that came in there, waiting for approval, branch counts)
+ * and for the whole flow.
  *
  * The per-step part is in the shared builder's stats shape:
  *   { stepId: { text: "12 passed · 3 here", branches: { branchKey: 5 } } }
@@ -46,6 +47,15 @@ class FlowStats
             ->selectRaw('flowNodeId, COUNT(*) as n')
             ->pluck('n', 'flowNodeId');
 
+        // The replies that came in while the lead was at the step (the reply event keeps the
+        // message; "They replied while at ..., went to ..." is a second event without it). At a
+        // "Wait for a reply" step they are its "Replied" path, so no chip there.
+        $replies = OutreachFlowEvent::query()->where('flowId', $flowId)->active()
+            ->where('type', OutreachFlowEvent::TYPE_REPLY)->whereNotNull('inboundId')->whereNotNull('nodeId')
+            ->groupBy('nodeId')
+            ->selectRaw('nodeId, COUNT(*) as n')
+            ->pluck('n', 'nodeId');
+
         $approval = OutreachFlowDraft::query()->where('flowId', $flowId)->active()
             ->where('status', OutreachFlowDraft::STATUS_APPROVAL)
             ->groupBy('nodeId')
@@ -80,6 +90,9 @@ class FlowStats
                     if ((int) ($opened[$id] ?? 0) > 0) {
                         $parts[] = (int) $opened[$id] . ' opened';
                     }
+                    if ((int) ($replies[$id] ?? 0) > 0) {
+                        $parts[] = (int) $replies[$id] . ' replied';
+                    }
                     if ((int) ($approval[$id] ?? 0) > 0) {
                         $parts[] = (int) $approval[$id] . ' to approve';
                     }
@@ -95,6 +108,9 @@ class FlowStats
                     break;
                 default:
                     $parts[] = $p . ' passed';
+                    if ($node['kind'] !== 'wait_reply' && (int) ($replies[$id] ?? 0) > 0) {
+                        $parts[] = (int) $replies[$id] . ' replied';
+                    }
                     if ($h > 0) {
                         $parts[] = $h . ' here';
                     }

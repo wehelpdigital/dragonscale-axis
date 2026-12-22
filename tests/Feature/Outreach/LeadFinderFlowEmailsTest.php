@@ -12,11 +12,14 @@ use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Services\Flows\FlowGraph;
 use App\Modules\OutreachEngine\Services\Flows\FlowStarters;
+use App\Modules\OutreachEngine\Services\ImapClientService;
+use App\Modules\OutreachEngine\Services\InboundProcessor;
 use App\Modules\OutreachEngine\Services\OpenTracker;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use App\Modules\OutreachEngine\Services\UnsubscribeService;
 use App\Modules\OutreachEngine\Support\Businesses;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Http;
 
 /**
  * Lead Finder > Flows: the emails behind "N emails sent" and "N opened" (2026-12-21), one email as
@@ -91,6 +94,53 @@ class LeadFinderFlowEmailsTest extends OutreachTestCase
         return OutreachEmailLog::query()->where('leadId', $lead->id)->firstOrFail();
     }
 
+    private int $uid = 0;
+
+    /** The lead writes back (as the Inbox reads it from the mailbox). */
+    private function reply(OutreachLead $lead, string $text, array $over = []): void
+    {
+        $settings = OutreachSetting::query()->where('usersId', $this->admin()->id)->first();
+        $this->uid++;
+
+        (new InboundProcessor($settings, new ImapClientService($settings)))->ingest($this->admin()->id, array_merge([
+            'uid' => (string) $this->uid,
+            'from' => $lead->email,
+            'messageId' => 'reply' . $this->uid . '@resort.test',
+            'subject' => 'Re: Quick question about ' . $lead->businessName,
+            'text' => $text,
+            'date' => Carbon::now('Asia/Manila')->format('Y-m-d H:i:s'),
+        ], $over));
+    }
+
+    /** Claude sorts every reply into the path given. */
+    private function aiPicks(string $branch, string $reason): void
+    {
+        Http::fake(['api.anthropic.com/*' => Http::response([
+            'id' => 'msg_test', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5',
+            'content' => [['type' => 'text', 'text' => json_encode(['branch' => $branch, 'reason' => $reason, 'optOut' => false])]],
+            'stop_reason' => 'end_turn', 'usage' => ['input_tokens' => 120, 'output_tokens' => 40],
+        ])]);
+    }
+
+    /** Send → wait up to 3 days for a reply → the AI sorts it (Interested / Not interested). */
+    private function replyFlow(): OutreachFlow
+    {
+        return $this->flow('Replies', ['graph' => FlowGraph::from(['version' => 1, 'steps' => [
+            ['id' => 's1', 'kind' => 'start', 'data' => ['onlyVerified' => false]],
+            FlowStarters::send('s2', ['subject' => 'Quick question about {business_name}', 'body' => "Hi {business_name},\n\nWe help resorts take bookings online.\n\nJohn"]),
+            FlowStarters::waitReply('s3', 3, false,
+                [FlowStarters::decision('s4', '', [
+                    ['key' => 'interested', 'label' => 'Interested', 'description' => 'They want to know more.'],
+                    ['key' => 'no', 'label' => 'Not interested', 'description' => 'They say no.'],
+                ], [
+                    'interested' => [FlowStarters::end('s5', 'Interested')],
+                    'no' => [FlowStarters::end('s6', 'Not interested')],
+                ])],
+                [FlowStarters::end('s7', 'No reply')]
+            ),
+        ]])->toJson()]);
+    }
+
     /** Everything a test send must leave alone. */
     private function snapshot(): array
     {
@@ -103,6 +153,113 @@ class LeadFinderFlowEmailsTest extends OutreachTestCase
             OutreachSuppression::query()->count(),
             (string) OutreachSetting::query()->value('warmupStartedOn'),
         ];
+    }
+
+    // ==================== replies ====================
+
+    public function test_the_replied_numbers_open_what_the_leads_wrote_and_what_the_flow_did(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 10:00:00', 'Asia/Manila'));
+        $this->sendingSettings(['llmProvider' => 'claude', 'llmApiKey' => 'sk-ant-test-key', 'llmModel' => null]);
+        $this->aiPicks('interested', 'They asked for a demo.');
+        $flow = $this->replyFlow();
+        $one = $this->lead(1);
+        $two = $this->lead(2);
+        $this->sendAll(2);
+        $this->artisan('outreach:flows')->assertExitCode(0);
+        $this->assertCount(2, FakeFlowEmailsMailer::$sent);
+        $first = collect(FakeFlowEmailsMailer::$sent)->firstWhere('to', $one->email);
+
+        // the next day lead 1 answers; lead 2 never does
+        $this->travelTo(Carbon::parse('2026-12-02 09:00:00', 'Asia/Manila'));
+        $this->reply($one, "Hi John, sounds interesting.\nCan you show me a demo?\n\nOn Tue, John wrote:\n> Hi", ['inReplyTo' => '<' . $first['messageId'] . '>']);
+        $this->artisan('outreach:flows')->assertExitCode(0);
+
+        $this->actingAs($this->admin());
+
+        // the numbers: the Replied path of the wait, the AI's path, the flow's and the list's Replied
+        $stats = $this->getJson(route('outreach.aiflows.get', ['id' => $flow->id]))->assertOk()->json('data.stats');
+        $this->assertSame(1, $stats['nodes']['s3']['branches']['replied']);
+        $this->assertSame(1, $stats['nodes']['s4']['branches']['interested']);
+        $this->assertSame(1, $stats['totals']['replied']);
+        $this->assertStringNotContainsString('replied', $stats['nodes']['s3']['text'], 'at a Wait for a reply step its Replied path is the number');
+        $this->assertSame(1, collect($this->getJson(route('outreach.aiflows.data'))->json('data.flows'))->firstWhere('id', $flow->id)['replied']);
+
+        // every reply of the flow: the words they wrote (not the quoted email), and what the flow did
+        $list = $this->getJson(route('outreach.aiflows.emails', ['flowId' => $flow->id, 'kind' => 'replied']))->assertOk()
+            ->assertJsonPath('data.counts.replied', 1)->assertJsonPath('data.counts.sent', 2)->assertJsonPath('data.leads', 1)
+            ->assertJsonPath('data.total', 1)->json('data');
+        $row = $list['rows'][0];
+        $this->assertSame('Sunset Resort 1', $row['lead']['name']);
+        $this->assertSame("Hi John, sounds interesting.\nCan you show me a demo?", $row['text']);
+        $this->assertStringContainsString('The AI chose "Interested": They asked for a demo.', $row['outcome']);
+        $this->assertSame('Step 3 · Wait for a reply', $row['step']);
+        $this->assertSame([['id' => 's3', 'label' => $row['step']]], $list['replySteps']);
+        $replyId = $row['replyId'];
+        $this->assertNotNull($replyId);
+
+        // at one step, and down one path of a step (the reply that sent them there)
+        $this->getJson(route('outreach.aiflows.emails', ['flowId' => $flow->id, 'kind' => 'replied', 'nodeId' => 's3']))->assertJsonPath('data.total', 1);
+        $this->getJson(route('outreach.aiflows.emails', ['flowId' => $flow->id, 'kind' => 'replied', 'nodeId' => 's2']))->assertJsonPath('data.total', 0);
+        $path = $this->getJson(route('outreach.aiflows.emails', ['flowId' => $flow->id, 'kind' => 'replied', 'nodeId' => 's4', 'branch' => 'interested']))
+            ->assertOk()->assertJsonPath('data.total', 1)->json('data');
+        $this->assertStringEndsWith('→ Interested', $path['branch']['label']);
+        $this->assertSame($replyId, $path['rows'][0]['replyId']);
+        $this->assertStringContainsString('They asked for a demo.', $path['rows'][0]['outcome']);
+        $this->getJson(route('outreach.aiflows.emails', ['flowId' => $flow->id, 'kind' => 'replied', 'nodeId' => 's3', 'branch' => 'replied']))
+            ->assertJsonPath('data.total', 1)->assertJsonPath('data.rows.0.replyId', $replyId);
+        $this->getJson(route('outreach.aiflows.emails', ['flowId' => $flow->id, 'kind' => 'replied', 'nodeId' => 's4', 'branch' => 'no']))->assertJsonPath('data.total', 0);
+
+        // searching what they wrote
+        $this->getJson(route('outreach.aiflows.emails', ['flowId' => $flow->id, 'kind' => 'replied', 'q' => 'demo']))->assertJsonPath('data.total', 1);
+        $this->getJson(route('outreach.aiflows.emails', ['flowId' => $flow->id, 'kind' => 'replied', 'q' => 'pricing']))->assertJsonPath('data.total', 0);
+
+        // one reply: what they wrote, the whole email, the email they answered and the Inbox
+        $unread = \App\Modules\OutreachEngine\Models\OutreachInboundMessage::query()->whereKey($replyId)->value('readAt');
+        $reply = $this->getJson(route('outreach.aiflows.reply', ['id' => $replyId]))->assertOk()->json('data.reply');
+        $this->assertSame("Hi John, sounds interesting.\nCan you show me a demo?", $reply['text']);
+        $this->assertStringContainsString('John wrote:', $reply['full']);
+        $this->assertTrue($reply['more']);
+        $this->assertStringContainsString($one->email, $reply['from']);
+        $this->assertSame('Replies', $reply['flow']['name']);
+        $this->assertSame($this->logOf($one)->id, $reply['answered']['id']);
+        $this->assertStringEndsWith('/outreach-inbox?lead=' . $one->id, $reply['inbox']);
+        $this->assertStringContainsString('They asked for a demo.', $reply['outcome']);
+        $this->assertSame($unread, \App\Modules\OutreachEngine\Models\OutreachInboundMessage::query()->whereKey($replyId)->value('readAt'), 'reading it here changes nothing');
+
+        // every flow at once (the Flows list), and nobody else's
+        $this->getJson(route('outreach.aiflows.emails', ['kind' => 'replied']))->assertJsonPath('data.total', 1)->assertJsonPath('data.rows.0.flow.name', 'Replies');
+        $this->actingAs($this->admin('other@example.test'));
+        $this->getJson(route('outreach.aiflows.reply', ['id' => $replyId]))->assertNotFound();
+        $this->getJson(route('outreach.aiflows.emails', ['flowId' => $flow->id, 'kind' => 'replied']))->assertNotFound();
+        $this->getJson(route('outreach.aiflows.emails', ['kind' => 'replied']))->assertJsonPath('data.total', 0);
+    }
+
+    public function test_a_reply_at_a_step_that_does_not_wait_for_one_is_a_number_on_that_step(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 10:00:00', 'Asia/Manila'));
+        $this->sendingSettings();
+        $flow = $this->flow('Two emails', ['graph' => FlowGraph::from(['version' => 1, 'steps' => [
+            ['id' => 's1', 'kind' => 'start', 'data' => ['onlyVerified' => false]],
+            FlowStarters::send('s2', ['subject' => 'Quick question about {business_name}', 'body' => "Hi {business_name},\n\nJohn"]),
+            FlowStarters::wait('s3', 2),
+            FlowStarters::send('s4', ['subject' => '', 'body' => "Just checking in.\n\nJohn"]),
+            FlowStarters::end('s5', 'Done'),
+        ]])->toJson()]);
+        $lead = $this->lead(1);
+        $this->sendAll(1);
+        $this->artisan('outreach:flows')->assertExitCode(0);
+
+        $this->travelTo(Carbon::parse('2026-12-02 09:00:00', 'Asia/Manila'));
+        $this->reply($lead, 'How much is it?');
+        $this->artisan('outreach:flows')->assertExitCode(0);
+
+        $this->actingAs($this->admin());
+        $this->getJson(route('outreach.aiflows.get', ['id' => $flow->id]))->assertOk()->assertJsonPath('data.stats.nodes.s3.text', '1 passed · 1 replied');
+        $row = $this->getJson(route('outreach.aiflows.emails', ['flowId' => $flow->id, 'kind' => 'replied', 'nodeId' => 's3']))->assertOk()
+            ->assertJsonPath('data.total', 1)->json('data.rows.0');
+        $this->assertSame('How much is it?', $row['text']);
+        $this->assertStringContainsString('the flow stopped', $row['outcome']);
     }
 
     // ==================== the lists ====================
@@ -362,6 +519,7 @@ class LeadFinderFlowEmailsTest extends OutreachTestCase
             $html = $this->get($url)->assertOk()->getContent();
             $this->assertStringContainsString('id="lfeModal"', $html);
             $this->assertStringContainsString('LfEmails.open', $html);
+            $this->assertStringContainsString('data-count="replied"', $html);
             $this->assertStringContainsString('sandbox="allow-popups allow-popups-to-escape-sandbox"', $html);
             $this->assertStringNotContainsString('window.confirm(', $html);
         }

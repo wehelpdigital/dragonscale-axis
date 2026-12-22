@@ -6,7 +6,7 @@
 <!-- Toastr -->
 <link href="{{ URL::asset('build/libs/toastr/build/toastr.min.css') }}" rel="stylesheet" type="text/css" />
 <!-- Shared flow builder -->
-<link href="{{ asset('ai-flow/ai-flow-builder.css') }}?v=1.3.1" rel="stylesheet" type="text/css" />
+<link href="{{ asset('ai-flow/ai-flow-builder.css') }}?v=1.4.0" rel="stylesheet" type="text/css" />
 
 <style>
 .aif-name { font-size: 17px; font-weight: 600; }
@@ -284,7 +284,7 @@
 <!-- TinyMCE (the template editor) -->
 <script src="{{ URL::asset('build/libs/tinymce/tinymce.min.js') }}"></script>
 <!-- Shared flow builder -->
-<script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.3.1"></script>
+<script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.4.0"></script>
 
 @include('outreach::partials._ai-flow-timeline')
 @include('outreach::partials._flow-emails')
@@ -923,10 +923,10 @@ $(document).ready(function() {
         if (first) {
             totalsShown = {};
             $('#totals').html(TOTALS.map(function(d, i) {
-                // "Emails sent" and "Opened" open the list of those emails (LfEmails, partials/_flow-emails)
-                var list = d[0] === 'sent' || d[0] === 'opened';
+                // "Emails sent", "Opened" and "Replied" open the list of those emails / replies (LfEmails, partials/_flow-emails)
+                var list = d[0] === 'sent' || d[0] === 'opened' || d[0] === 'replied';
                 var tag = list ? 'button' : 'div';
-                return '<' + tag + (list ? ' type="button" data-emails="' + d[0] + '" title="' + (d[0] === 'opened' ? 'See who opened' : 'See the emails sent') + '"' : '') +
+                return '<' + tag + (list ? ' type="button" data-emails="' + d[0] + '" title="' + ({ sent: 'See the emails sent', opened: 'See who opened', replied: 'See what they replied' })[d[0]] + '"' : '') +
                     ' class="aif-total' + (list ? ' aif-total-btn' : '') + (still ? '' : ' aif-enter') + '" data-total="' + d[0] + '" style="--aif-delay: ' + (i * 45) + 'ms">' +
                     '<span class="aif-total-icon" aria-hidden="true"><i class="bx ' + d[2] + '"></i></span>' +
                     '<span><small class="text-secondary">' + d[1] + (list ? ' <i class="bx bx-chevron-right" aria-hidden="true"></i>' : '') + '</small><strong class="text-dark">0</strong></span></' + tag + '>';
@@ -956,6 +956,34 @@ $(document).ready(function() {
             window.requestAnimationFrame(frame);
             setTimeout(function() { if (totalsShown[d[0]] === to) { el.textContent = to.toLocaleString(); } }, delay + 850);
         });
+    }
+
+    // The numbers on the steps open what they count (builder 1.4.0): the emails a step sent and
+    // who opened them, the replies that came in at a step, the replies down an AI decision's
+    // path or a "Wait for a reply" step's Replied path, and the drafts waiting for your OK.
+    function statOpen(info) {
+        if (info.branch) {
+            if (info.kind === 'decision') {
+                return 'See the replies that went to "' + info.label + '"';
+            }
+            return info.kind === 'wait_reply' && info.branch === 'replied' ? 'See what they replied' : null;
+        }
+        return ({
+            'sent': 'See the emails this step sent',
+            'opened': 'See who opened them',
+            'replied': 'See what they replied',
+            'to approve': 'Open the Review page to approve them'
+        })[info.words] || null;
+    }
+
+    function onStat(info) {
+        if (info.branch) {
+            LfEmails.open({ flowId: FLOW_ID, kind: 'replied', nodeId: info.nodeId, branch: info.branch });
+        } else if (info.words === 'to approve') {
+            window.open('{{ route('outreach.aiflows.review') }}', '_blank', 'noopener');
+        } else {
+            LfEmails.open({ flowId: FLOW_ID, kind: info.words, nodeId: info.nodeId });
+        }
     }
 
     function renderReview(counts) {
@@ -1042,6 +1070,8 @@ $(document).ready(function() {
                 kinds: KINDS,
                 flow: d.graph,
                 stats: d.stats,
+                statOpen: statOpen,
+                onStat: onStat,
                 live: !!d.flow.on,
                 context: CTX,
                 height: 'calc(100vh - 230px)',

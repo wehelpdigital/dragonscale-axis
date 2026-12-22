@@ -18,6 +18,10 @@
  * setProblems, a check) never replays an entrance. All of it is off when the browser asks
  * for reduced motion.
  *
+ * Numbers that open (1.4.0): a page that passes statOpen / onStat makes the numbers on a step
+ * ("12 sent", "3 replied") and on a path label ("Replied 4") buttons that open what they count
+ * (a list of those emails, the replies, ...); clicking one does not open the step's editor.
+ *
  * ------------------------------------------------------------------------------------
  * FLOW JSON (version 1) - what getFlow() returns and setFlow() / options.flow take
  * ------------------------------------------------------------------------------------
@@ -55,6 +59,12 @@
  *                                                       // a chip's first whole number counts up
  *       statsLive: /^\s*[\d,]+\s+here\b/i,              // optional: chips that mean "people at this
  *                                                       // step now" (a dot, pulsing while live)
+ *       statOpen: function (info, builder) {            // optional (1.4.0): may this number open
+ *           return 'See the emails sent' or null;       // something? Its title, or null. info =
+ *       },                                              // {nodeId, kind, words: 'sent', count} for a
+ *                                                       // chip, {nodeId, kind, branch, label, count}
+ *                                                       // for a path label; only counts above 0 ask
+ *       onStat:   function (info, builder) {},          // a number that may open was clicked
  *       live:     true,                                 // optional: the flow is running (flowing
  *                                                       // connectors); setLive() changes it
  *       context:  { anything: 'the kinds need' },        // passed to every kind callback
@@ -143,7 +153,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.3.1';
+    var VERSION = '1.4.0';
 
     // Motion timings (ms). Keep in step with ai-flow-builder.css.
     var ENTER_MS = 360;        // .afb-enter
@@ -1519,7 +1529,7 @@
                 ]),
                 el('div', {class: 'afb-node-title text-dark', text: clip(this._title(node), 90)}),
                 summary ? el('div', {class: 'afb-node-summary text-secondary', text: summary}) : null,
-                stat && stat.text ? this._stats(node.id, String(stat.text), appearsAt + ENTER_MS / 2) : null,
+                stat && stat.text ? this._stats(node, String(stat.text), appearsAt + ENTER_MS / 2) : null,
                 problems.errors.length
                     ? el('div', {class: 'afb-node-problem afb-problem-error'}, [icon(this.icons.error), ' ', el('span', {text: problems.errors[0].message})])
                     : problems.warnings.length
@@ -1529,6 +1539,10 @@
 
             card.addEventListener('click', function () { self.openNode(node.id); });
             card.addEventListener('keydown', function (e) {
+                // a number inside that opens something answers its own keys
+                if (e.target !== card) {
+                    return;
+                }
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     self.openNode(node.id);
@@ -1547,17 +1561,54 @@
             });
         },
 
-        /** "12 passed · 3 here" as chips; each chip's first whole number counts up. */
-        _stats: function (id, text, startAt) {
+        /**
+         * May this number open what it counts (options.statOpen)? Its title, or ''. Only a
+         * number above 0, and only on a page that handles the click (options.onStat).
+         */
+        _opens: function (info) {
+            if (typeof this.o.onStat !== 'function' || typeof this.o.statOpen !== 'function' || !(info.count > 0)) {
+                return '';
+            }
+            try {
+                return String(this.o.statOpen(info, this) || '');
+            } catch (e) {
+                return '';
+            }
+        },
+
+        /** A number that opens something: a button that never also opens the step's editor. */
+        _openable: function (box, title, info) {
             var self = this;
+            box.setAttribute('type', 'button');
+            box.setAttribute('title', title);
+            box.setAttribute('aria-label', title);
+            box.addEventListener('click', function (e) {
+                e.stopPropagation();
+                self.o.onStat(info, self);
+            });
+            box.addEventListener('keydown', function (e) {
+                e.stopPropagation();
+            });
+            return box;
+        },
+
+        /** "12 passed · 3 here" as chips; each chip's first whole number counts up. */
+        _stats: function (node, text, startAt) {
+            var self = this;
+            var id = node.id;
             var box = el('div', {class: 'afb-node-stats'});
             text.split(/\s*·\s*/).forEach(function (part) {
                 part = part.trim();
                 if (!part) {
                     return;
                 }
-                var chip = el('span', {class: 'afb-stat' + (self.statsLive.test(part) ? ' afb-stat-live' : ''), title: part});
                 var m = /\d\.\d/.test(part) ? null : part.match(/^(.*?)(\d{1,3}(?:,\d{3})+|\d+)(.*)$/);
+                var info = m ? {nodeId: id, kind: node.kind, words: (m[1] + ' ' + m[3]).replace(/\s+/g, ' ').trim(), count: parseInt(m[2].replace(/,/g, ''), 10)} : null;
+                var opens = info ? self._opens(info) : '';
+                var chip = el(opens ? 'button' : 'span', {class: 'afb-stat' + (self.statsLive.test(part) ? ' afb-stat-live' : '') + (opens ? ' afb-stat-open' : ''), title: part});
+                if (opens) {
+                    self._openable(chip, opens, info);
+                }
                 if (m) {
                     if (m[1].trim()) {
                         chip.appendChild(document.createTextNode(m[1].trim()));
@@ -1585,9 +1636,15 @@
             (node.branches || []).forEach(function (branch, j) {
                 var laneKey = node.id + '/' + branch.key;
                 var headKey = 'h:' + laneKey;
-                var head = el('div', {class: 'afb-branch-head', title: branch.label}, [el('span', {class: 'afb-branch-label', text: branch.label})]);
+                var count = parseInt(counts[branch.key], 10);
+                var info = {nodeId: node.id, kind: node.kind, branch: branch.key, label: branch.label, count: isNaN(count) ? 0 : count};
+                var opens = self._opens(info);
+                var head = el(opens ? 'button' : 'div', {class: 'afb-branch-head' + (opens ? ' afb-branch-open' : ''), title: branch.label}, [el('span', {class: 'afb-branch-label', text: branch.label})]);
+                if (opens) {
+                    self._openable(head, opens, info);
+                }
                 if (counts[branch.key] !== undefined && counts[branch.key] !== null) {
-                    var n = parseInt(counts[branch.key], 10);
+                    var n = count;
                     head.appendChild(el('span', {class: 'afb-branch-count'}, [
                         isNaN(n) ? String(counts[branch.key]) : self._num(node.id + '|b:' + branch.key, n, false, self._shownAt(headKey, self._rowDelay(row)) + ENTER_MS / 2)
                     ]));

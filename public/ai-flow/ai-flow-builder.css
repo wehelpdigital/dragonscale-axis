@@ -726,6 +726,36 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* a number that opens what it counts (options.statOpen / onStat, 1.4.0) */
+.afb-stat-open {
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.afb-stat-open:hover {
+    border-color: var(--afb-primary);
+    background: color-mix(in srgb, var(--afb-primary) 14%, var(--afb-chip-bg));
+    color: var(--afb-primary-ink);
+}
+
+.afb-stat-open:focus-visible,
+.afb-branch-open:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--afb-ring);
+}
+
+.afb-branch-open {
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.afb-branch-open:hover {
+    border-color: var(--afb-primary);
+    box-shadow: var(--afb-shadow-hover);
+}
+
 /* people at this step now */
 .afb-stat-live::before {
     content: '';

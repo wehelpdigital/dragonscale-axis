@@ -80,6 +80,8 @@ Route::get('/outreach-ai-flow-timeline', [AiFlowsController::class, 'timeline'])
 // an address the admin types (counts nothing, changes nothing; FlowEmailsController).
 Route::get('/outreach-ai-flow-emails', [FlowEmailsController::class, 'index'])->name('outreach.aiflows.emails')->middleware('auth');
 Route::get('/outreach-ai-flow-email', [FlowEmailsController::class, 'show'])->name('outreach.aiflows.email')->middleware('auth');
+// One reply a lead wrote into a flow (the replies list is /outreach-ai-flow-emails?kind=replied); reading it changes nothing.
+Route::get('/outreach-ai-flow-reply', [FlowEmailsController::class, 'reply'])->name('outreach.aiflows.reply')->middleware('auth');
 Route::post('/outreach-ai-flow-email-test', [FlowEmailsController::class, 'test'])->name('outreach.aiflows.emailTest')->middleware(['auth', 'throttle:10,1,lf-test-send']);
 Route::post('/outreach-ai-flow-run-action', [AiFlowsController::class, 'runAction'])->name('outreach.aiflows.runAction')->middleware('auth');
 Route::get('/outreach-ai-flow-review', [AiFlowsController::class, 'review'])->name('outreach.aiflows.review')->middleware('auth');
