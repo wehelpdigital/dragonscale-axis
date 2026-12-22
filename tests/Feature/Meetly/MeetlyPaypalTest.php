@@ -90,6 +90,25 @@ class MeetlyPaypalTest extends MeetlyTestCase
             ->assertStatus(422)->assertJsonStructure(['errors' => ['returnUrl']]);
     }
 
+    public function test_the_5_and_20_gb_storage_packs_are_paid_with_gcash_only(): void
+    {
+        $this->enablePaypal();
+        foreach (['5gb', '20gb'] as $pack) {
+            $token = $this->checkoutToken(['type' => 'storage', 'pack' => $pack]);
+            $data = $this->signedGet('/api/meetly/v1/checkouts/'.$token)->assertOk()->json('data');
+            $this->assertSame([false, true], [$data['paypalEnabled'], $data['gcashOnly']]);
+            $this->start($token)->assertStatus(422)
+                ->assertJsonPath('message', 'This storage pack is paid with GCash only: PayPal\'s fee is more than the pack costs.');
+        }
+        $this->assertSame([], $this->paypalCalls);
+        $this->assertSame([null, null], MeetlyPayment::pluck('paypalOrderId')->all());
+
+        // A bigger pack can still be paid with PayPal.
+        $token = $this->checkoutToken(['type' => 'storage', 'pack' => '50gb']);
+        $this->signedGet('/api/meetly/v1/checkouts/'.$token)->assertJsonPath('data.paypalEnabled', true)->assertJsonPath('data.gcashOnly', false);
+        $this->start($token)->assertOk()->assertJsonPath('approveUrl', 'https://www.sandbox.paypal.com/checkoutnow?token=ORDER1XYZ');
+    }
+
     public function test_an_order_of_another_checkout_is_not_this_ones(): void
     {
         $this->enablePaypal();

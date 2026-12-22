@@ -162,9 +162,9 @@ final class MeetlySettings
     // Extra storage
 
     /**
-     * The storage packs on sale. One without a price is not sold.
+     * The storage packs on sale. One without a price is not sold; a gcashOnly one is not paid with PayPal.
      *
-     * @return list<array{key: string, label: string, mb: int, price: float, validDays: int}>
+     * @return list<array{key: string, label: string, mb: int, price: float, validDays: int, gcashOnly: bool}>
      */
     public static function storagePacks(): array
     {
@@ -178,13 +178,14 @@ final class MeetlySettings
                 'mb' => (int) $pack['mb'],
                 'price' => max(0, round((float) ($saved[$key] ?? $pack['price']), 2)),
                 'validDays' => $days,
+                'gcashOnly' => (bool) ($pack['gcashOnly'] ?? false),
             ];
         }
 
         return $packs;
     }
 
-    /** @return array{key: string, label: string, mb: int, price: float, validDays: int}|null */
+    /** @return array{key: string, label: string, mb: int, price: float, validDays: int, gcashOnly: bool}|null */
     public static function storagePack(string $key): ?array
     {
         return collect(self::storagePacks())->firstWhere('key', $key);

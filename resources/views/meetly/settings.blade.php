@@ -88,6 +88,9 @@
                             <div class="col-6 col-md-3">
                                 <label class="form-label text-dark" for="st{{ $pack['key'] }}">₱ for {{ $pack['label'] }}</label>
                                 <input type="number" step="0.01" min="0" class="form-control @error('storage.'.$pack['key']) is-invalid @enderror" id="st{{ $pack['key'] }}" name="storage[{{ $pack['key'] }}]" value="{{ old('storage.'.$pack['key'], $pack['price']) }}" required>
+                                @if ($pack['gcashOnly'])
+                                    <div class="form-text">GCash only: PayPal's fee is more than this pack costs.</div>
+                                @endif
                             </div>
                         @endforeach
                     </div>

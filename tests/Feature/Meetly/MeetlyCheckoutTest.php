@@ -14,7 +14,7 @@ use App\Services\Meetly\MeetlySettings;
 class MeetlyCheckoutTest extends MeetlyTestCase
 {
     private const PAYMENT_KEYS = ['token', 'ref', 'status', 'item', 'title', 'amount', 'currency', 'method', 'reference', 'note',
-        'gcash', 'paypalEnabled', 'createdAt', 'paidAt', 'reviewedAt', 'expiresAt'];
+        'gcash', 'paypalEnabled', 'gcashOnly', 'createdAt', 'paidAt', 'reviewedAt', 'expiresAt'];
 
     public function test_a_monthly_plan_checkout_is_priced_here(): void
     {
@@ -34,6 +34,7 @@ class MeetlyCheckoutTest extends MeetlyTestCase
         $this->assertNull($data['note']);
         $this->assertSame(['accountName' => self::GCASH_NAME, 'accountNumber' => self::GCASH_NUMBER, 'qrUrl' => null, 'note' => null], $data['gcash']);
         $this->assertFalse($data['paypalEnabled']);
+        $this->assertFalse($data['gcashOnly']);
         $this->assertSame(now('Asia/Manila')->toIso8601String(), $data['createdAt']);
         $this->assertStringEndsWith('+08:00', $data['createdAt']);
         $this->assertSame(now('Asia/Manila')->addHours(72)->toIso8601String(), $data['expiresAt']);

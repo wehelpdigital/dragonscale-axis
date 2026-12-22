@@ -77,11 +77,12 @@ return [
 
     // Extra storage for Meetly's library (the "storage" item), each pack for validDays days. Priced about 10%
     // over what the storage costs Meetly (about $0.02 per GB a month, PHP 1.17, so PHP 1.29 per GB).
+    // gcashOnly: PayPal's fee (about PHP 17 a payment) is more than these packs cost, so they are paid with GCash only.
     'storage_packs' => [
         'validDays' => 30,
         'packs' => [
-            '5gb' => ['label' => '5 GB', 'mb' => 5120, 'price' => 7],
-            '20gb' => ['label' => '20 GB', 'mb' => 20480, 'price' => 26],
+            '5gb' => ['label' => '5 GB', 'mb' => 5120, 'price' => 7, 'gcashOnly' => true],
+            '20gb' => ['label' => '20 GB', 'mb' => 20480, 'price' => 26, 'gcashOnly' => true],
             '50gb' => ['label' => '50 GB', 'mb' => 51200, 'price' => 65],
             '100gb' => ['label' => '100 GB', 'mb' => 102400, 'price' => 129],
             '250gb' => ['label' => '250 GB', 'mb' => 256000, 'price' => 322],

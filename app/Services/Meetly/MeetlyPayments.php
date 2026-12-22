@@ -241,6 +241,9 @@ class MeetlyPayments
     {
         $payment = $this->expireIfDue($payment);
         $this->assertPending($payment);
+        if (self::gcashOnly($payment)) {
+            throw new MeetlyPaymentException('This storage pack is paid with GCash only: PayPal\'s fee is more than the pack costs.', 422);
+        }
         if (! MeetlySettings::paypalReady()) {
             throw new MeetlyPaymentException('PayPal payments are not open just now. Please pay with GCash, or try again later.', 503);
         }
@@ -469,7 +472,9 @@ class MeetlyPayments
     /**
      * The Payment object of the contract:
      * {token, ref, status, item, title, amount, currency, method, reference, note,
-     *  gcash|null, paypalEnabled, createdAt, paidAt|null, reviewedAt|null, expiresAt|null}
+     *  gcash|null, paypalEnabled, gcashOnly, createdAt, paidAt|null, reviewedAt|null, expiresAt|null}
+     *
+     * gcashOnly: a small storage pack PayPal is not offered for (its fee is more than the pack costs).
      *
      * item: {type: plan, plan, months} | {type: hours, packs, hours, validDays} (webinar time)
      *     | {type: storage, pack, mb, validDays} | {type: credits, credits, validDays} (retired)
@@ -495,12 +500,20 @@ class MeetlyPayments
             'reference' => $payment->reference,
             'note' => $payment->note,
             'gcash' => MeetlySettings::gcash(),
-            'paypalEnabled' => MeetlySettings::paypalReady(),
+            'paypalEnabled' => MeetlySettings::paypalReady() && ! self::gcashOnly($payment),
+            'gcashOnly' => self::gcashOnly($payment),
             'createdAt' => MeetlyTime::iso($payment->created_at),
             'paidAt' => MeetlyTime::iso($payment->paidAt),
             'reviewedAt' => MeetlyTime::iso($payment->reviewedAt),
             'expiresAt' => MeetlyTime::iso($payment->expiresAt),
         ];
+    }
+
+    /** A storage pack that is paid with GCash only (config meetly.storage_packs, gcashOnly). */
+    public static function gcashOnly(MeetlyPayment $payment): bool
+    {
+        return $payment->itemType === 'storage'
+            && (bool) config('meetly.storage_packs.packs.'.$payment->storagePack.'.gcashOnly', false);
     }
 
     public static function planTitle(string $planName, int $months): string

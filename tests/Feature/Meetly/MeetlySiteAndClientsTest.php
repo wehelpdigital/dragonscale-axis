@@ -22,7 +22,7 @@ class MeetlySiteAndClientsTest extends MeetlyTestCase
                 'currency',
                 'plans' => ['free' => self::PLAN_KEYS, 'starter' => self::PLAN_KEYS, 'pro' => self::PLAN_KEYS, 'business' => self::PLAN_KEYS],
                 'hourPack' => ['enabled', 'hours', 'price', 'validDays', 'maxPacks'],
-                'storagePacks' => [['key', 'label', 'mb', 'price', 'validDays']],
+                'storagePacks' => [['key', 'label', 'mb', 'price', 'validDays', 'gcashOnly']],
                 'gcash' => ['enabled', 'accountName', 'accountNumber', 'qrUrl', 'note'],
                 'paypal' => ['enabled', 'mode'],
                 'supportEmail',
@@ -39,7 +39,8 @@ class MeetlySiteAndClientsTest extends MeetlyTestCase
         $this->assertEquals(['key' => 'business', 'name' => 'Business', 'price' => 2499, 'yearlyPrice' => 24990, 'maxParticipants' => 100, 'maxMeetingMinutes' => 720,
             'monthlyMinutes' => 0, 'storageMb' => 204800, 'transcriptionMinutes' => 1500, 'aiClips' => true, 'watermark' => false, 'active' => true], $data['plans']['business']);
         $this->assertEquals(['enabled' => true, 'hours' => 2, 'price' => 150, 'validDays' => 365, 'maxPacks' => 50], $data['hourPack']);
-        $this->assertEquals([['5gb', 5120, 7], ['20gb', 20480, 26], ['50gb', 51200, 65], ['100gb', 102400, 129], ['250gb', 256000, 322]], array_map(fn ($p) => [$p['key'], $p['mb'], $p['price']], $data['storagePacks']));
+        $this->assertEquals([['5gb', 5120, 7, true], ['20gb', 20480, 26, true], ['50gb', 51200, 65, false], ['100gb', 102400, 129, false], ['250gb', 256000, 322, false]],
+            array_map(fn ($p) => [$p['key'], $p['mb'], $p['price'], $p['gcashOnly']], $data['storagePacks']));
         $this->assertArrayNotHasKey('credits', $data);
         $this->assertSame(['enabled' => true, 'accountName' => self::GCASH_NAME, 'accountNumber' => self::GCASH_NUMBER, 'qrUrl' => null, 'note' => null], $data['gcash']);
         $this->assertSame(['enabled' => false, 'mode' => 'sandbox'], $data['paypal']);

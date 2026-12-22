@@ -82,7 +82,7 @@ class MeetlyCancelExpiryTest extends MeetlyTestCase
         $this->assertSame([$second, $first], array_column($data, 'token'));
         $this->assertSame(['pending', 'cancelled'], array_column($data, 'status'));
         $this->assertSame(['token', 'ref', 'status', 'item', 'title', 'amount', 'currency', 'method', 'reference', 'note',
-            'gcash', 'paypalEnabled', 'createdAt', 'paidAt', 'reviewedAt', 'expiresAt'], array_keys($data[0]));
+            'gcash', 'paypalEnabled', 'gcashOnly', 'createdAt', 'paidAt', 'reviewedAt', 'expiresAt'], array_keys($data[0]));
 
         // Unknown ref: an empty list. Past 72 h: shown as expired.
         $this->signedGet('/api/meetly/v1/clients/u_nobody/payments')->assertOk()->assertExactJson(['data' => []]);
