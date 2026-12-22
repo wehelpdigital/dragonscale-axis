@@ -126,7 +126,8 @@
     .ap-src { display: flex; flex-wrap: wrap; gap: 6px; }
     .ap-src span { font-size: 12px; border-radius: 12px; padding: 3px 10px; background: #e8f6ee; color: #06752e; }
     .ap-src span.is-no { background: #eef0f4; color: #4b5563; }
-    .ap-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ap-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .ap-show-label { font-size: 13px; color: #374151; font-weight: 600; margin-right: 2px; }
     .ap-find { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     .ap-find > input { flex: 1 1 220px; max-width: 380px; }
     .ap-find > select { flex: 0 1 auto; width: auto; max-width: 100%; }
@@ -393,7 +394,7 @@
     // batchId: the open batch; null = the newest with work in it, 0 = all closed (then page counts)
     // q and siteId narrow the open batch; itemId: the thing a link points at; stale: an answer that came while somebody was writing
     // ai: the things whose texts the AI is writing again now, itemId => 'Writing 2 of 5…'
-    const st = { business: @json($business), batchId: @json($batchId ?? ($page > 1 ? 0 : null)), page: @json($page), filter: 'all', q: '', siteId: @json($siteId), itemId: @json($itemId),
+    const st = { business: @json($business), batchId: @json($batchId ?? ($page > 1 ? 0 : null)), page: @json($page), filter: 'all', show: ['todo', 'done'].includes(new URLSearchParams(window.location.search).get('show')) ? new URLSearchParams(window.location.search).get('show') : 'all', q: '', siteId: @json($siteId), itemId: @json($itemId),
         open: {}, more: {}, groups: {}, shut: {}, groupsFor: null, D: null, seen: '', stale: false, changes: false, ai: {}, timer: null, polls: 0, req: 0 };
     let companies = @json(array_values($companies));
     const day = (d) => d ? new Date(d.replace(' ', 'T') + (d.length > 10 ? '' : 'T00:00:00')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
@@ -529,9 +530,13 @@
         const done = b.status === 'done';
         const high = st.D.items.filter((i) => i.status === 'todo' && i.impact === 'high').length, auto = st.D.items.filter(canChange).length;
         const here = company().sites.filter((x) => x.id === st.siteId || st.D.items.some((i) => i.siteId === x.id));
-        const F = [['all', 'All', b.total], ['todo', done ? 'Not done' : 'To do', b.todo], ['auto', 'DS AXIS can change', auto], ['high', 'High impact' + (done ? ', not done' : ' to do'), b.todo > high ? high : 0], ['done', 'Done', b.done], ['bad', 'Not on the website', b.notSeen], ['skipped', 'Skipped', b.skipped]].filter((f) => f[0] === 'all' || f[2] || st.filter === f[0]);
-        $('#apHead').html('<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3"><div class="ap-filters" role="group" aria-label="Show">' +
-            F.map((f) => '<button type="button" class="btn btn-sm ' + (st.filter === f[0] ? 'btn-primary' : 'btn-light') + '" data-filter="' + f[0] + '" aria-pressed="' + (st.filter === f[0]) + '">' + f[1] + ' (' + f[2] + ')</button>').join('') + '</div>' +
+        // Show: everything, only what is not marked done yet, or only what is marked done (2026-12-23; the user: "a filter in each batch to show only the ones that are not yet marked as done or only marked as done")
+        const S = [['all', 'All', b.total], ['todo', 'Not done yet', b.todo], ['done', 'Marked done', b.done]];
+        const F = [['auto', 'DS AXIS can change', auto], ['high', 'High impact' + (done ? ', not done' : ' to do'), b.todo > high ? high : 0], ['bad', 'Not on the website', b.notSeen], ['skipped', 'Skipped', b.skipped]].filter((f) => f[2] || st.filter === f[0]);
+        $('#apHead').html('<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3"><div class="ap-filters">' +
+            '<span class="ap-show-label" id="apShowLabel">Show</span><div class="btn-group btn-group-sm" role="group" aria-labelledby="apShowLabel">' +
+            S.map((f) => '<button type="button" class="btn ' + (st.show === f[0] ? 'btn-primary' : 'btn-light') + '" data-show="' + f[0] + '" aria-pressed="' + (st.show === f[0]) + '">' + f[1] + ' (' + f[2] + ')</button>').join('') + '</div>' +
+            (F.length ? '<div class="ap-filters ms-1" role="group" aria-label="Only">' + F.map((f) => '<button type="button" class="btn btn-sm ' + (st.filter === f[0] ? 'btn-primary' : 'btn-light') + '" data-filter="' + f[0] + '" aria-pressed="' + (st.filter === f[0]) + '">' + f[1] + ' (' + f[2] + ')</button>').join('') + '</div>' : '') + '</div>' +
             '<div class="d-flex flex-wrap gap-2 ap-head-acts">' +
             (OWN && !done ? '<button type="button" class="btn btn-sm btn-primary" data-own="item"><i class="bx bx-plus me-1" aria-hidden="true"></i>Add a thing to do</button>' : '') +
             (b.done ? '<button type="button" class="btn btn-sm btn-light" id="apCheckAll"><i class="bx bx-search me-1" aria-hidden="true"></i>Check the website now</button>' : '') +
@@ -669,7 +674,8 @@
     }
     const notSeen = (i) => i.status === 'done' && ['missing', 'back'].includes(i.check.state);
     const FILTER = { all: () => true, bad: notSeen, auto: canChange, high: (i) => i.status === 'todo' && i.impact === 'high' };
-    const narrowed = () => st.filter !== 'all' || !!st.q.trim() || !!st.siteId;
+    const SHOW = { all: () => true, todo: (i) => i.status === 'todo', done: (i) => i.status === 'done' };
+    const narrowed = () => st.filter !== 'all' || st.show !== 'all' || !!st.q.trim() || !!st.siteId;
     const words = (i) => [i.title, i.what, i.why, i.url, i.keyword, i.site, i.aiNote].concat(i.issueIds.map((id) => st.D.issues[id]).filter(Boolean).flatMap((x) => [x.title, x.url])).filter(Boolean).join(' ').toLowerCase();
     const matches = (i) => (!st.siteId || i.siteId === st.siteId) && st.q.trim().toLowerCase().split(/\s+/).every((w) => !w || words(i).includes(w));
     /* With a filter or a search on, every group that has something is open; else the first with work left, and what was clicked. */
@@ -681,18 +687,18 @@
             st.groupsFor = st.batchId;
             st.groups = first ? { [first.key]: true } : {};
         }
-        const is = FILTER[st.filter] || ((i) => i.status === st.filter), pass = (i) => is(i) && matches(i);
+        const is = FILTER[st.filter] || ((i) => i.status === st.filter), shown = SHOW[st.show] || SHOW.all, pass = (i) => shown(i) && is(i) && matches(i);
         const html = GROUPS.map((g) => {
             const mine = all.filter((i) => i.group === g.key), rows = mine.filter(pass);
             return rows.length ? groupBox(g, mine, rows) : '';
         }).join('');
-        $('#apItems').html(html || (st.D.batches.length ? '<div class="seo-empty"><i class="bx bx-check-circle"></i><p>Nothing here.</p>' + (all.length && narrowed() ? '<button type="button" class="btn btn-sm btn-light" id="apShowAll">Show the whole batch</button>' : '') + '</div>' : ''));
+        $('#apItems').html(html || (st.D.batches.length ? '<div class="seo-empty"><i class="bx bx-check-circle"></i><p>' + (st.show === 'done' && st.filter === 'all' && !st.q.trim() ? 'Nothing in this batch is marked done yet.' : st.show === 'todo' && st.filter === 'all' && !st.q.trim() ? 'Everything in this batch is marked done or skipped.' : 'Nothing here.') + '</p>' + (all.length && narrowed() ? '<button type="button" class="btn btn-sm btn-light" id="apShowAll">Show the whole batch</button>' : '') + '</div>' : ''));
     }
     /* A link to one thing: its group is open, and it is marked. */
     function goTo(id) {
         const i = st.D.items.find((x) => x.id === id);
         if (!i) { return; }
-        Object.assign(st, { filter: 'all', q: '', siteId: null, groupsFor: st.batchId, groups: { [i.group]: true } });
+        Object.assign(st, { filter: 'all', show: 'all', q: '', siteId: null, groupsFor: st.batchId, groups: { [i.group]: true } });
         drawHead(); drawItems();
         const el = document.querySelector('.ap-item[data-id="' + id + '"]');
         if (el) { el.classList.add('is-here'); el.scrollIntoView({ block: 'center' }); }
@@ -729,7 +735,7 @@
                 st.more.found = true;
                 if (made && made !== st.batchId) { other(made); return load(); }
             }
-            const now = JSON.stringify([st.D.items, st.D.batches, st.D.issues, st.D.last, st.D.pager, st.filter]);
+            const now = JSON.stringify([st.D.items, st.D.batches, st.D.issues, st.D.last, st.D.pager, st.filter, st.show]);
             drawCompanies(); drawProgress(); drawChanges(poll);
             // a poll that brought nothing new, or somebody writing in a card or in a menu: leave the list alone (until they are done)
             st.stale = !!poll && now !== st.seen && writing();
@@ -757,6 +763,7 @@
         if (st.batchId) { u.searchParams.set('batch', st.batchId); } else { u.searchParams.delete('batch'); }
         if (!st.batchId && st.page > 1) { u.searchParams.set('page', st.page); } else { u.searchParams.delete('page'); }
         if (st.siteId) { u.searchParams.set('siteId', st.siteId); } else { u.searchParams.delete('siteId'); }
+        if (st.show !== 'all') { u.searchParams.set('show', st.show); } else { u.searchParams.delete('show'); }
         u.searchParams.delete('item');
         window.history.replaceState(null, '', u.toString());
     }
@@ -840,7 +847,7 @@
         .on('click', '#apCsvProblems', function () { Seo.download(R.problems, { business: st.business }); })
         .on('input', '#apQ', function () { st.q = this.value; st.shut = {}; drawItems(); })
         .on('change', '#apSite', function () { st.siteId = Number(this.value) || null; st.shut = {}; drawItems(); address(); })
-        .on('click', '#apShowAll', function () { Object.assign(st, { filter: 'all', q: '', siteId: null }); drawHead(); drawItems(); address(); })
+        .on('click', '#apShowAll', function () { Object.assign(st, { filter: 'all', show: 'all', q: '', siteId: null }); drawHead(); drawItems(); address(); })
         .on('click', '[data-batch="reopen"]', function () {
             const b = panelOf(this);
             Seo.confirm({ title: 'Open ' + b.name + ' again?', text: 'What was recorded after it is removed, and starts over when you mark it done again.', okText: 'Open again' })
@@ -851,7 +858,17 @@
             Seo.confirm({ title: 'Delete ' + b.name + '?', okText: 'Delete', danger: true, text: 'Its ' + s(b.total, 'thing') + (b.status === 'done' ? ' and its results in Reports' : '') + ' go away. The next analysis brings back what still has to be done.' })
                 .then((y) => { if (y) { if (b.id === st.batchId) { other(0); } act(R.batch, { id: b.id, act: 'delete' }); } });
         })
-        .on('click', '[data-filter]', function () { st.filter = String($(this).data('filter')); st.shut = {}; drawHead(); drawItems(); })
+        .on('click', '[data-filter]', function () {
+            const f = String($(this).data('filter'));
+            st.filter = st.filter === f ? 'all' : f;
+            if ((st.filter === 'high' && st.show === 'done') || (st.filter === 'bad' && st.show === 'todo') || st.filter === 'skipped') { st.show = 'all'; }
+            st.shut = {}; drawHead(); drawItems(); address();
+        })
+        .on('click', '[data-show]', function () {
+            st.show = String($(this).data('show'));
+            if ((st.filter === 'high' && st.show === 'done') || (st.filter === 'bad' && st.show === 'todo') || (st.filter === 'skipped' && st.show !== 'all')) { st.filter = 'all'; }
+            st.shut = {}; drawHead(); drawItems(); address();
+        })
         .on('click', '#apCheckAll', function () { act(R.check, { batchId: st.batchId }, $(this)); })
         .on('click', '#apBatchDone', function () {
             const b = batch(), $b = $(this);
