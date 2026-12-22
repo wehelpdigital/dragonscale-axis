@@ -64,12 +64,8 @@ return [
             'color' => '#5b45f2',
             'icon' => 'images/ventures/meetly.svg',
         ],
-        'streamr' => [
-            'name' => 'Streamr',
-            'website_config' => 'streamr.app_url',
-            'color' => '#7c3aed',
-            'icon' => 'images/ventures/streamr.svg',
-        ],
+        // Streamr was taken off on 2026-12-22 (the business stopped): a company or website
+        // still keyed 'streamr' keeps its own name and works, it just cannot be picked again.
         'dragonscalegames' => [
             'name' => 'Dragon Scale Games',
             'website_config' => 'games.site.url',

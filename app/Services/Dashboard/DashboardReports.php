@@ -20,10 +20,10 @@ use Throwable;
  * Where each number comes from (one source per number, so a tile is the sum of its chart):
  *  - money in is in pesos and counted once:
  *      E-commerce  ecom_orders (deleteStatus 1, orderStatus complete / refunded, grandTotal, by created_at),
- *                  minus the orders the ventures log there: SAL- (Games), STR- (Streamr), MLY- (Meetly,
- *                  counted from its own payments instead) and ANI- (anee.io's old checkout);
+ *                  minus the orders the ventures log there: SAL- (Games), MLY- (Meetly, counted from
+ *                  its own payments instead), ANI- (anee.io's old checkout) and STR- (Streamr's, removed
+ *                  2026-12-22: its old orders are counted nowhere, they were never store sales);
  *      Games       ecom_orders SAL- (the game orders, already in pesos at the saved rate);
- *      Streamr     ecom_orders STR-;
  *      Meetly      meetly_payments status paid, amount, by paidAt (PHP);
  *      anee.io     as_orders status approved, total, by approvedAt (PHP only; USD orders are left out
  *                  and said so: no peso value is stored for them), plus the old ANI- e-commerce orders;
@@ -31,9 +31,9 @@ use Throwable;
  *    refunds (ecom_refund_requests processed, by processedAt) are not taken off "money in"; the
  *    store's own "Net sales" tile takes its refunds off;
  *  - sign-ups: anee.io members (anisystem_users, not pending), TouristGuidePh accounts (rg_owners),
- *    Games players (registeredAt), Streamr clients and Meetly clients (registeredAt);
+ *    Games players (registeredAt) and Meetly clients (registeredAt);
  *  - waiting for you (now, not in a range): anee.io orders in review, new TouristGuidePh inquiries and
- *    pending top-ups, Games payments in review, Streamr / store payments to check, Meetly payments in review;
+ *    pending top-ups, Games payments in review, store payments to check, Meetly payments in review;
  *  - LinkedIn, Studio and Lead Finder are the signed-in admin's own numbers (usersId); Studio's
  *    followers are the companies' pages, shared by every admin; everything else is business-wide.
  * The Resort Guru site writes UTC times, so its rows are moved to Philippine days (+8 h); the rest
@@ -57,16 +57,16 @@ final class DashboardReports
     public const CACHE_SECONDS = 300;
 
     /** The sidebar order: the order of the sections. */
-    public const ORDER = ['anee', 'tgph', 'games', 'streamr', 'meetly', 'linkedin', 'studio', 'leadfinder', 'store'];
+    public const ORDER = ['anee', 'tgph', 'games', 'meetly', 'linkedin', 'studio', 'leadfinder', 'store'];
 
     /**
      * The businesses that take money, in sidebar order. They are the only ones that share a chart,
      * so this is the colour order (eight colours cover them; the other three never share a chart).
      */
-    public const MONEY = ['anee', 'tgph', 'games', 'streamr', 'meetly', 'store'];
+    public const MONEY = ['anee', 'tgph', 'games', 'meetly', 'store'];
 
     public const NAMES = [
-        'anee' => 'anee.io', 'tgph' => 'TouristGuidePh', 'games' => 'Games', 'streamr' => 'Streamr', 'meetly' => 'Meetly',
+        'anee' => 'anee.io', 'tgph' => 'TouristGuidePh', 'games' => 'Games', 'meetly' => 'Meetly',
         'linkedin' => 'LinkedIn', 'studio' => 'Studio', 'leadfinder' => 'Lead Finder', 'store' => 'E-commerce',
     ];
 
@@ -202,7 +202,6 @@ final class DashboardReports
             'as_orders' => ["SELECT MIN(approvedAt) AS d FROM as_orders WHERE status = 'approved'", []],
             'anisystem_users' => ['SELECT MIN(created_at) AS d FROM anisystem_users WHERE deleteStatus = 1', []],
             'games_players' => ["SELECT MIN(registeredAt) AS d FROM games_players WHERE delete_status = 'active'", []],
-            'streamr_clients' => ["SELECT MIN(registeredAt) AS d FROM streamr_clients WHERE delete_status = 'active'", []],
             'meetly_payments' => ["SELECT MIN(paidAt) AS d FROM meetly_payments WHERE delete_status = 'active' AND status = 'paid'", []],
             'meetly_clients' => ["SELECT MIN(registeredAt) AS d FROM meetly_clients WHERE delete_status = 'active'", []],
             'linkedin_flow_runs' => ["SELECT MIN(invitedAt) AS d FROM linkedin_flow_runs WHERE usersId = ? AND delete_status = 'active'", [$uid]],
@@ -292,7 +291,7 @@ final class DashboardReports
     {
         $this->tables ??= $this->tableList(DB::connection(), [
             'ecom_orders', 'ecom_refund_requests', 'as_orders', 'anisystem_users', 'anisystem_subscriptions',
-            'games_players', 'games_player_activity', 'games_payments', 'streamr_clients', 'meetly_payments', 'meetly_clients',
+            'games_players', 'games_player_activity', 'games_payments', 'meetly_payments', 'meetly_clients',
             'linkedin_flow_runs', 'linkedin_flows', 'studio_posts', 'studio_post_targets', 'studio_brands', 'studio_link_clicks',
             'studio_short_links', 'studio_account_stats', 'studio_accounts', 'outreach_email_logs', 'outreach_leads',
         ]);
@@ -416,9 +415,9 @@ final class DashboardReports
     {
         $prefixes = [
             rtrim((string) config('games.salpakan.ecom_order_prefix', 'SAL'), '-') . '-' => 'games',
-            rtrim((string) config('streamr.order_prefix', 'STR-'), '-') . '-' => 'streamr',
             rtrim((string) config('meetly.order_prefix', 'MLY'), '-') . '-' => 'meetly',
             'ANI-' => 'anee',   // anee.io's checkout before 2026-09-30
+            'STR-' => 'streamr',   // Streamr's (removed 2026-12-22): no section reads them, so they count nowhere
         ];
         $sql = 'CASE';
         foreach ($prefixes as $prefix => $key) {
@@ -579,36 +578,6 @@ final class DashboardReports
             'tiles' => $tiles,
             'chart' => $this->chart('New players', 'Accounts made in the games', 'count', $players, 'bx-joystick',
                 'New players show here as the games sync their sign-ups (every 15 minutes).'),
-        ];
-    }
-
-    private function streamr(): array
-    {
-        $this->need(['streamr_clients']);
-        $ecom = $this->ecom();
-        $sales = $ecom['sales']['streamr'] ?? ['n' => [], 'amt' => []];
-        $clients = DB::table('streamr_clients')->where('delete_status', 'active')->whereNotIn('role', ['admin', 'super_admin']);
-        $new = $this->perDay(clone $clients, 'registeredAt')['n'];
-        $now = $this->now->format('Y-m-d H:i:s');
-        $active = (clone $clients)->where(function ($q) use ($now) {
-            $q->where(fn ($a) => $a->where('subscriptionState', 'active')
-                ->where(fn ($b) => $b->where('isLifetime', true)->orWhereNull('expiresAt')->orWhere('expiresAt', '>', $now)))
-                ->orWhere(fn ($g) => $g->where('subscriptionState', 'grace')
-                    ->where(fn ($b) => $b->whereNull('graceUntil')->orWhere('graceUntil', '>', $now)));
-        })->count();
-        $review = (int) ($ecom['waiting']['streamr'] ?? 0);
-
-        return [
-            'money' => $sales['amt'] ?? [], 'paid' => $sales['n'] ?? [], 'signups' => $new, 'waiting' => $review,
-            'tiles' => [
-                $this->moneyTile('money', 'Sales', $sales['amt'] ?? [], $this->sum($sales['n'] ?? []), 'paid order'),
-                ['key' => 'active', 'label' => 'Active clients', 'value' => (int) $active, 'format' => 'count', 'note' => 'On a plan now (grace days included)'],
-                ['key' => 'clients', 'label' => 'New clients', 'value' => $this->cur($new), 'format' => 'count',
-                    'change' => $this->changeOf($new), 'note' => 'Registered on Streamr'],
-                $this->waitTile('review', 'Payments to check', $review, 'receipts waiting for your OK', 'No receipts waiting'),
-            ],
-            'chart' => $this->chart('Sales', 'Plans and credits paid', 'money', $sales['amt'] ?? [], 'bx-receipt',
-                'Sales show here once a Streamr payment is approved.'),
         ];
     }
 
@@ -825,11 +794,11 @@ final class DashboardReports
     /** The section's name, icon and link. */
     private function section(string $key): array
     {
-        $img = ['anee' => 'anee.svg', 'tgph' => 'touristguideph.svg', 'games' => 'dragonscale-games.svg', 'streamr' => 'streamr.svg',
+        $img = ['anee' => 'anee.svg', 'tgph' => 'touristguideph.svg', 'games' => 'dragonscale-games.svg',
             'meetly' => 'meetly.svg', 'linkedin' => 'linkedin.svg', 'studio' => 'studio.svg'][$key] ?? null;
         $bx = ['leadfinder' => 'bx-target-lock', 'store' => 'bx-shopping-bag'][$key] ?? null;
         $route = ['anee' => 'anisenso-orders.index', 'tgph' => 'resort-guru.dashboard', 'games' => 'games-salpakan-reports.index',
-            'streamr' => 'streamr-sales.index', 'meetly' => 'meetly.dashboard', 'linkedin' => 'linkedin-flows.index',
+            'meetly' => 'meetly.dashboard', 'linkedin' => 'linkedin-flows.index',
             'studio' => 'studio-flows.index', 'leadfinder' => 'outreach.aiflows', 'store' => 'ecom-reports.sales'][$key];
         $query = in_array($key, ['linkedin', 'studio', 'leadfinder'], true) ? '?tab=reports' : '';
         $link = null;

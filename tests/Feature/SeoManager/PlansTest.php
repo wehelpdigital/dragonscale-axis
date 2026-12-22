@@ -894,7 +894,7 @@ class PlansTest extends SeoTestCase
         $this->actingAs($me)->postJson('/seo-plans-batch', ['id' => $i->batchId, 'act' => 'delete'])->assertStatus(404);
         $this->actingAs($me)->get('/seo-plans-export?batchId=' . $i->batchId)->assertStatus(404);
         $this->assertSame([], $this->actingAs($me)->getJson('/seo-plans-data?business=anee')->json('data.batches'));
-        $this->actingAs($me)->postJson('/seo-plans-start', ['business' => 'streamr'])->assertStatus(422);
+        $this->actingAs($me)->postJson('/seo-plans-start', ['business' => 'meetly'])->assertStatus(422);
         $this->assertSame(SeoPlanItem::TODO, $i->refresh()->status);
     }
 

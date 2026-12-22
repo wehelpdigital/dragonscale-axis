@@ -243,7 +243,7 @@
         }));
         if (!keys.length) {
             drEmptyInto('money-days', 'bx-wallet', 'No results yet',
-                'Sales and payments show here by day once anee.io, TouristGuidePh, Games, Streamr, Meetly or the stores take money in this range.');
+                'Sales and payments show here by day once anee.io, TouristGuidePh, Games, Meetly or the stores take money in this range.');
         } else {
             AxisCharts.render('#drc-money-days', AxisCharts.base('bar', {
                 chart: { stacked: true, height: 300 },

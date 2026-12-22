@@ -617,7 +617,9 @@ games_settings                           ← UNIQUE (gameKey, settingKey); key/v
 
 **Writes into e-commerce**: completed/refunded, non-test game orders become `ecom_orders` rows (`orderNumber` = `SAL-{remoteOrderId}`, unique, so never twice; `usersId` 0 = "System"; `shippingStatus` `not_applicable`; `paymentMethod` `online_payment`; `paymentVerificationStatus` `not_required`; `created_at` = when paid) with one `ecom_order_items` row (`productStore` = "Salpakan Tactics!", `productType` `access`), an `ecom_order_audit_logs` entry, the store row in `ecom_product_stores` (made once), and for refunds a processed full `ecom_refund_requests` + `ecom_refund_items` pair.
 
-### 2.5c Streamr Module (`streamr_*`, 2026-11-20)
+### 2.5c Streamr Module (`streamr_*`, 2026-11-20; removed 2026-12-22, tables kept)
+
+Streamr was removed on 2026-12-22 (codebase-architect §10.6; Meetly is the SaaS kept). Every table below was kept with its data, but nothing reads or writes them any more: the models, services, API and pages were removed. Its orders stay in `ecom_orders` as ordinary `STR-` orders (no Dashboard > Reports section counts them; their receipt pictures pointed at the removed `/streamr-proofs`, the bytes are still in `streamr_payment_proofs.bytes`). What follows is how they were written.
 
 Tables of the Streamr module (Streamr itself has its own database and never reads these; it calls `/api/streamr/v1`). One migration, `2026_11_20_100000_create_streamr_module_tables.php`, every create behind `hasTable`; `streamr_payment_proofs.bytes` is widened to LONGBLOB on MySQL/MariaDB only. Times are Asia/Manila wall-clock (Streamr sends ISO 8601 with an offset; `StreamrTime` converts). Shared by all admins: no `usersId`.
 
@@ -664,9 +666,9 @@ streamr_api_requests                     ← request log for Link status: direct
                                            durationMs, requestId, idempotencyKey, ip, note, created_at (no bodies; 30 days)
 ```
 
-**Model Mapping**: `StreamrClient`, `StreamrClientAction`, `StreamrOrder`, `StreamrPaymentProof`, `StreamrDeskTicket`, `StreamrDeskMessage`, `StreamrSetting`, `StreamrApiRequest` (all extend `BaseModel`).
+**Model Mapping**: none (`StreamrClient`, `StreamrClientAction`, `StreamrOrder`, `StreamrPaymentProof`, `StreamrDeskTicket`, `StreamrDeskMessage`, `StreamrSetting`, `StreamrApiRequest` were removed 2026-12-22)
 
-**Writes into e-commerce** (`StreamrOrderWriter`, per Streamr purchase): `ecom_orders` (`orderNumber` `STR-…`, `usersId` 0, `orderStatus` pending, `shippingStatus` `not_applicable`, `paymentMethod` `manual_gcash`/`manual_maya`/`manual_bank`, `paymentVerificationStatus` pending, `paymentScreenshot` NULL), one `ecom_order_items` row (`productStore` = "Streamr", `productType` `access`, `variantSku` `streamr:plan:…` / `streamr:pack:…`), one `ecom_order_payments` row (pending, `screenshot` = `streamr-proofs?order=…&n=…`, `verificationNotes` = the AI's reading), audit rows `order_created`, `payment_details_submitted`, `ai_receipt_check`, the CRM client (`clients_all_database`, by email) and the store row (made once). When Streamr approved it: the payment verified with an invoice number/token and the order verified + complete (guarded query-builder updates; audit `payment_verified` + `status_change`).
+**Wrote into e-commerce** (`StreamrOrderWriter`, removed, per Streamr purchase): `ecom_orders` (`orderNumber` `STR-…`, `usersId` 0, `orderStatus` pending, `shippingStatus` `not_applicable`, `paymentMethod` `manual_gcash`/`manual_maya`/`manual_bank`, `paymentVerificationStatus` pending, `paymentScreenshot` NULL), one `ecom_order_items` row (`productStore` = "Streamr", `productType` `access`, `variantSku` `streamr:plan:…` / `streamr:pack:…`), one `ecom_order_payments` row (pending, `screenshot` = `streamr-proofs?order=…&n=…`, `verificationNotes` = the AI's reading), audit rows `order_created`, `payment_details_submitted`, `ai_receipt_check`, the CRM client (`clients_all_database`, by email) and the store row (made once). When Streamr approved it: the payment verified with an invoice number/token and the order verified + complete (guarded query-builder updates; audit `payment_verified` + `status_change`).
 
 ---
 
@@ -1055,7 +1057,7 @@ The `task`, `income_logger`, `notification_*`, `difference_history` and `thresho
 
 ### Recommended Pattern for NEW Tables
 
-Use the Users `delete_status` pattern for consistency (as Streamr, Studio and Meetly do):
+Use the Users `delete_status` pattern for consistency (as Studio and Meetly do):
 ```sql
 delete_status ENUM('active', 'deleted') NOT NULL DEFAULT 'active'
 ```

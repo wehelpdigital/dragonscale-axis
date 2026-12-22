@@ -25,7 +25,7 @@ class DashboardReportsTest extends DashboardTestCase
         $this->ecomOrder('ORD-6', 777, $this->ago(1), ['deleteStatus' => 0]);            // deleted
         // ---- the ventures' copies in e-commerce ----
         $this->ecomOrder('SAL-abc', 250, $this->ago(3));                                  // Games
-        $this->ecomOrder('STR-20261210-AB12', 1500, $this->ago(5));                       // Streamr
+        $this->ecomOrder('STR-20261210-AB12', 1500, $this->ago(5));                       // Streamr's (removed): counted nowhere
         $this->ecomOrder('STR-20261214-CD34', 1500, $this->ago(1), ['orderStatus' => null, 'paymentVerificationStatus' => 'pending']);
         $this->ecomOrder('MLY-000001', 399, $this->ago(2));                               // Meetly: counted from meetly_payments
         $this->ecomOrder('ANI-20250101-ABCD', 199, $this->ago(10));                       // anee.io's old checkout
@@ -65,11 +65,6 @@ class DashboardReportsTest extends DashboardTestCase
         $this->gamePlayer($this->ago(45));
         DB::table('games_payments')->insert(['gameKey' => 'salpakan', 'checkoutToken' => 'tok-1', 'status' => 'review', 'totalPhp' => 99,
             'delete_status' => 'active', 'created_at' => $this->ago(1), 'updated_at' => $this->ago(1)]);
-
-        // ---- Streamr ----
-        $this->streamrClient($this->ago(3));
-        $this->streamrClient($this->ago(12), ['subscriptionState' => 'expired']);
-        $this->streamrClient($this->ago(4), ['role' => 'admin']);                           // Streamr's own admin
 
         // ---- Meetly ----
         $this->meetlyPayment(399, $this->ago(2));
@@ -185,16 +180,11 @@ class DashboardReportsTest extends DashboardTestCase
         $this->assertSame(2, $this->tile($tg['tiles'], 'fresh')['value']);   // one new inquiry + one top-up
         $this->assertEqualsWithDelta(500, $this->tile($tg['tiles'], 'money')['value'], 0.001);
 
-        // Games, Streamr, Meetly
+        // Games, Meetly
         $games = $this->section($r, 'games');
         $this->assertEqualsWithDelta(250, $this->tile($games['tiles'], 'money')['value'], 0.001);
         $this->assertSame(2, $this->tile($games['tiles'], 'players')['value']);
         $this->assertSame(1, $this->tile($games['tiles'], 'review')['value']);
-        $streamr = $this->section($r, 'streamr');
-        $this->assertEqualsWithDelta(1500, $this->tile($streamr['tiles'], 'money')['value'], 0.001);
-        $this->assertSame(1, $this->tile($streamr['tiles'], 'active')['value']);
-        $this->assertSame(2, $this->tile($streamr['tiles'], 'clients')['value']);
-        $this->assertSame(1, $this->tile($streamr['tiles'], 'review')['value']);
         $meetly = $this->section($r, 'meetly');
         $this->assertEqualsWithDelta(4389, $this->tile($meetly['tiles'], 'money')['value'], 0.001);
         $this->assertSame(1, $this->tile($meetly['tiles'], 'paying')['value']);
@@ -228,23 +218,22 @@ class DashboardReportsTest extends DashboardTestCase
         $this->assertEqualsWithDelta(997, $totals['anee'], 0.001);
         $this->assertEqualsWithDelta(500, $totals['tgph'], 0.001);
         $this->assertEqualsWithDelta(250, $totals['games'], 0.001);
-        $this->assertEqualsWithDelta(1500, $totals['streamr'], 0.001);
         $this->assertEqualsWithDelta(4389, $totals['meetly'], 0.001);
-        $this->assertEqualsWithDelta(1500, $totals['store'], 0.001);
-        $this->assertSame(['meetly', 'streamr', 'store', 'anee', 'tgph', 'games'], array_column($r['money']['totals'], 'key'));   // largest first
+        $this->assertEqualsWithDelta(1500, $totals['store'], 0.001);   // Streamr's old STR- orders are not store sales
+        $this->assertSame(['meetly', 'store', 'anee', 'tgph', 'games'], array_column($r['money']['totals'], 'key'));   // largest first
 
         // every business's day series adds up to its total, and the tile is the sum of all
         foreach ($r['money']['series'] as $key => $series) {
             $this->assertEqualsWithDelta($totals[$key], array_sum($series), 0.001, $key);
         }
         $money = $this->tile($r['kpis'], 'money');
-        $this->assertEqualsWithDelta(9136, $money['value'], 0.001);
-        $this->assertEqualsWithDelta(9136, array_sum($money['spark']), 0.001);
+        $this->assertEqualsWithDelta(7636, $money['value'], 0.001);
+        $this->assertEqualsWithDelta(7636, array_sum($money['spark']), 0.001);
         $this->assertSame('up', $money['change']['dir']);   // 2,499 in the 30 days before
-        $this->assertEqualsWithDelta(265.6, $money['change']['pct'], 0.05);
-        $this->assertSame(10, $this->tile($r['kpis'], 'paid')['value']);
-        $this->assertSame(9, $this->tile($r['kpis'], 'signups')['value']);
-        $this->assertSame(7, $this->tile($r['kpis'], 'waiting')['value']);
+        $this->assertEqualsWithDelta(205.6, $money['change']['pct'], 0.05);
+        $this->assertSame(9, $this->tile($r['kpis'], 'paid')['value']);
+        $this->assertSame(7, $this->tile($r['kpis'], 'signups')['value']);
+        $this->assertSame(6, $this->tile($r['kpis'], 'waiting')['value']);
         $this->assertEqualsWithDelta(500, $r['money']['refunds'], 0.001);
         $this->assertSame(DashboardReports::MONEY, $r['colorOrder']);
     }
@@ -332,12 +321,12 @@ class DashboardReportsTest extends DashboardTestCase
         $this->assertFalse($this->section($r, 'games')['ok']);
         $this->assertFalse($this->section($r, 'tgph')['ok']);
         $this->assertArrayNotHasKey('tiles', $this->section($r, 'games'));
-        foreach (['anee', 'streamr', 'meetly', 'linkedin', 'studio', 'leadfinder', 'store'] as $key) {
+        foreach (['anee', 'meetly', 'linkedin', 'studio', 'leadfinder', 'store'] as $key) {
             $this->assertTrue($this->section($r, $key)['ok'], $key);
         }
         $this->assertStringContainsString('TouristGuidePh, Games', implode(' ', $r['money']['notes']));
         $this->assertNotContains('games', array_column($r['money']['totals'], 'key'));
-        $this->assertEqualsWithDelta(9136 - 250 - 500, $this->tile($r['kpis'], 'money')['value'], 0.001);
+        $this->assertEqualsWithDelta(7636 - 250 - 500, $this->tile($r['kpis'], 'money')['value'], 0.001);
     }
 
     public function test_the_endpoint_answers_caches_and_refuses_guests(): void
@@ -351,16 +340,16 @@ class DashboardReportsTest extends DashboardTestCase
 
         $first = $this->actingAs($admin)->getJson('/dashboard-reports-data?range=30')->assertOk()->assertJsonPath('success', true);
         $this->assertFalse($first->json('data.updated.cached'));
-        $this->assertSame(9, count($first->json('data.sections')));
+        $this->assertSame(8, count($first->json('data.sections')));
 
         $this->ecomOrder('ORD-NEW', 1000, $this->ago(0));
         $again = $this->actingAs($admin)->getJson('/dashboard-reports-data?range=30')->assertOk();
         $this->assertTrue($again->json('data.updated.cached'));
-        $this->assertEqualsWithDelta(9136, $again->json('data.kpis.0.value'), 0.001);   // from the cache
+        $this->assertEqualsWithDelta(7636, $again->json('data.kpis.0.value'), 0.001);   // from the cache
 
         $fresh = $this->actingAs($admin)->getJson('/dashboard-reports-data?range=30&refresh=1')->assertOk();
         $this->assertFalse($fresh->json('data.updated.cached'));
-        $this->assertEqualsWithDelta(10136, $fresh->json('data.kpis.0.value'), 0.001);
+        $this->assertEqualsWithDelta(8636, $fresh->json('data.kpis.0.value'), 0.001);
     }
 
     public function test_the_query_count_stays_small(): void

@@ -19,7 +19,7 @@ DS AXIS serves as the **centralized admin backend** for Dragon Scale Web Company
 - **Access Control & Triggers** (Cross-Venture)
 - **Affiliates** (Cross-Venture, expanding)
 - **Games** (Salpakan Tactics!: players, play, sales and analytics codes synced from the game server; Section 8b)
-- **Streamr** (the livestream-selling SaaS: its purchases in /ecom-orders, client registry, payment reviews, support desk; a signed API both ways; Section 8c)
+- ~~Streamr~~ (the livestream-selling SaaS: removed 2026-12-22; its streamr_ tables kept with their data, nothing reads them; Meetly is the SaaS we keep)
 - **Future Ventures** (Designed for growth)
 
 ### 1.2 Skill System Architecture
@@ -545,44 +545,9 @@ The crypto Income Logger (`/crypto-income-logger`, `CryptoIncomeLoggerController
 
 ---
 
-## 8c. Streamr Module Flow
+## 8c. Streamr Module Flow (removed)
 
-Streamr is a separate app with its own database. Every call between it and AXIS carries `Authorization: Bearer {secret}`, `X-Streamr-Timestamp` (±300 s) and `X-Streamr-Signature` = hex HMAC-SHA256(secret, `"{timestamp}.{canonical}"`) — `App\Services\Streamr\StreamrSignature`, the twin of Streamr's own class.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│ A purchase (Streamr → AXIS)                                             │
-│  Streamr reads the receipt with its AI, then POST /api/streamr/v1/orders│
-│  (payload + receipt) → StreamrOrderWriter, one transaction:             │
-│    store "Streamr" (made once), CRM client, ecom_orders (pending),      │
-│    ecom_order_items, ecom_order_payments (pending, AI lines in the      │
-│    notes, picture = /streamr-proofs?order=&n=), proof bytes, audit rows │
-│    auto-approved by Streamr → payment verified + invoice, order         │
-│    verified + complete (query-builder updates: no doorbell back)        │
-│  Same uuid again → the same answer (duplicate: true); a re-upload after │
-│  a rejection → POST /orders/{number}/proofs (≤ 3); a re-read →          │
-│  POST /orders/{number}/ai-check.                                        │
-├─────────────────────────────────────────────────────────────────────────┤
-│ A decision (AXIS → Streamr)                                             │
-│  An admin verifies/rejects (Streamr > Payment reviews or /ecom-orders — │
-│  the same OrdersController code), sets a status, refunds, reverts…      │
-│  → $order->save() → StreamrEcomOrderObserver (STR- orders only) →       │
-│  after the response a signed POST {STREAMR_APP_URL}/api/mother/orders/  │
-│  changed → Streamr re-reads GET /api/streamr/v1/orders/{number} and     │
-│  applies the plan/credits. Lost doorbell: Streamr's 5-minute sync.      │
-├─────────────────────────────────────────────────────────────────────────┤
-│ Clients: Streamr pushes PUT /clients/{id} snapshots (newest wins). An   │
-│ action on Streamr > Clients is POSTed to /api/mother/clients/{id}/      │
-│ actions at once (15 s); Streamr applies it and returns the fresh        │
-│ snapshot. Logged in streamr_client_actions (Retry on failure).          │
-├─────────────────────────────────────────────────────────────────────────┤
-│ Support: Streamr pushes tickets/messages/status changes; a reply or     │
-│ close/reopen here is stored (origin mother), rung to Streamr after the  │
-│ response, and also served by GET /support/updates?since={last id}.     │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-**Rules**: the store name "Streamr" (`STREAMR_STORE_NAME`) is the match key of the items — never rename it. Nothing about a Streamr client, plan or credit is decided in AXIS; Streamr applies everything and sends its own emails (no trigger flows for the Streamr store). Receipts are kept as DB blobs and streamed only to signed-in admins. With `STREAMR_API_TOKEN` empty the API answers 503 and nothing is sent.
+Streamr was removed on 2026-12-22 (codebase-architect §10.6): nothing calls it and its `/api/streamr/v1` is gone (404); a decision on an `STR-` order in /ecom-orders no longer reaches Streamr. Its tables were kept with their data and nothing reads them.
 
 ---
 
@@ -925,7 +890,7 @@ The home page's Reports tab (`?tab=reports`): every business at a glance. `Dashb
 ```
 range 7 | 30 | 90 | all (default 30). Days are Philippine days; "now" = Asia/Manila.
   7/30/90 → the last N days to today, and the N days before for "vs the N days before" (one query covers both)
-  all     → from the first record of any business (orders, approved anee.io orders, members, players, Streamr/Meetly
+  all     → from the first record of any business (orders, approved anee.io orders, members, players, Meetly
             clients, Meetly payments, TouristGuidePh inquiries/accounts, my LinkedIn requests, Studio posts, Lead Finder
             emails), at most 730 days; no "change" lines
   over 90 days → summed into weeks starting Monday
@@ -933,16 +898,15 @@ tables  → one table list per connection (main + RgDb); a business whose table 
           ok=false ("Could not load this part", logged) and is left out of the totals with a note; the rest loads
 ```
 
-**Money in (pesos only, nothing counted twice).** `ecom_orders` with `deleteStatus = 1` and `orderStatus` complete or refunded, `grandTotal` by `DATE(created_at)`, split by order number: `SAL-` → Games, `STR-` → Streamr, `ANI-` → anee.io (the old checkout), `MLY-` → ignored (Meetly is read from its own payments), anything else → E-commerce (the stores). anee.io also adds `as_orders` approved (`total` by `approvedAt`) in PHP; USD orders have no peso value, so they are left out with a note. TouristGuidePh = `rg_gp_topups` approved (`php_amount` by `reviewed_at`). Meetly = `meetly_payments` paid (`amount` by `paidAt`, PHP only). `games_payments` are never summed (each one is also a `SAL-` order). The KPI "Money in" and the two money charts are before refunds; refunds = `ecom_refund_requests` processed (`approvedAmount` by `processedAt`, joined to a live order), shown on the chart's subtitle; E-commerce's "Net sales" = its sales minus its refunds. "Paid orders" = the count behind the money (orders, payments, top-ups).
+**Money in (pesos only, nothing counted twice).** `ecom_orders` with `deleteStatus = 1` and `orderStatus` complete or refunded, `grandTotal` by `DATE(created_at)`, split by order number: `SAL-` → Games, `STR-` → Streamr's old orders (removed 2026-12-22: counted nowhere), `ANI-` → anee.io (the old checkout), `MLY-` → ignored (Meetly is read from its own payments), anything else → E-commerce (the stores). anee.io also adds `as_orders` approved (`total` by `approvedAt`) in PHP; USD orders have no peso value, so they are left out with a note. TouristGuidePh = `rg_gp_topups` approved (`php_amount` by `reviewed_at`). Meetly = `meetly_payments` paid (`amount` by `paidAt`, PHP only). `games_payments` are never summed (each one is also a `SAL-` order). The KPI "Money in" and the two money charts are before refunds; refunds = `ecom_refund_requests` processed (`approvedAmount` by `processedAt`, joined to a live order), shown on the chart's subtitle; E-commerce's "Net sales" = its sales minus its refunds. "Paid orders" = the count behind the money (orders, payments, top-ups).
 
-**The other KPI tiles.** New sign-ups = anee.io members + TouristGuidePh accounts + Games players + Streamr clients + Meetly clients (the same series as each section). Waiting for you (now, not the range) = anee.io `as_orders` review + TouristGuidePh new inquiries and pending top-ups + `games_payments` review + Streamr `STR-` orders waiting for a payment check + `meetly_payments` review + store orders waiting for a payment check (`paymentVerificationStatus` pending, `orderStatus` pending or null); amber clock icon + words when above 0, green check "Nothing waiting right now" at 0.
+**The other KPI tiles.** New sign-ups = anee.io members + TouristGuidePh accounts + Games players + Meetly clients (the same series as each section). Waiting for you (now, not the range) = anee.io `as_orders` review + TouristGuidePh new inquiries and pending top-ups + `games_payments` review + `meetly_payments` review + store orders waiting for a payment check (`paymentVerificationStatus` pending, `orderStatus` pending or null); amber clock icon + words when above 0, green check "Nothing waiting right now" at 0.
 
 **Per business** (whole business unless "your numbers"):
 
 - anee.io: Money in (above); New members = `anisystem_users` `deleteStatus = 1`, `status` not pending, system emails left out, by `created_at` (the chart); On a paid plan now = distinct `anisystem_subscriptions.userId` active, `price > 0`, not expired; Orders to check = `as_orders` review.
 - TouristGuidePh (`RgDb`; the site writes UTC, so its days are shifted to Manila): Inquiries = `rg_business_inquiries` not spam, by `created_at` (the chart); To answer or check = new inquiries + pending top-ups; New accounts = `rg_owners`; Gold Points sold (when any) else Trips planned (`rg_trips` in the range).
 - Games: Sales (`SAL-` orders); New players = `games_players` by `registeredAt` (the chart); Players who played = distinct `remotePlayerId` in `games_player_activity` (`activityDate`, the game server's UTC day); Payments to check = `games_payments` review.
-- Streamr: Sales (`STR-` orders, the chart); Active clients = `streamr_clients` (not admin roles) active and not expired, or in grace; New clients by `registeredAt`; Payments to check (`STR-` orders waiting).
 - Meetly: Payments (the chart); Paying clients = `meetly_clients` active on a plan other than free that has not ended; New clients by `registeredAt`; Payments to check = `meetly_payments` review.
 - LinkedIn (your numbers: `usersId` and your live flows): Connect requests sent = `linkedin_flow_runs.invitedAt`; Accepted = `connectedAt` (the chart) + acceptance rate of the requests sent in the range; People who replied = `replyAt`.
 - Studio (your numbers): Posts published = `studio_post_targets` published (one per platform) of your live posts of live companies (the chart); Link clicks = `studio_link_clicks` on your live links, bots left out; Followers gained = each connected page's last `studio_account_stats.followers` in the range minus its last count before it (or its first in the range): the companies' shared pages, every admin sees the same.
@@ -1280,8 +1244,7 @@ Log::info(DB::getQueryLog());
 | `AniSensoCourseController` | Removed 2026-12-14 (course data stays for e-commerce) | — |
 | `Games\SalpakanSettingsController` | Salpakan analytics codes, sync status, Sync now, peso rate | `saveAnalytics()`, `syncNow()`, `saveRate()`, `retryAcumbamail()` |
 | `Games\SalpakanPlayersController` / `SalpakanUsageController` / `SalpakanSalesController` / `SalpakanReportsController` | Salpakan players, play, inactive segment, orders, reports (read-only) | `data()`, `export()`, `inactiveExport()`, `totals()`, `sales()`, `usage()`, `location()` |
-| `Api\StreamrApiController` | Streamr's API into AXIS (orders, state, references, clients, support) | `createOrder()`, `addProof()`, `aiCheck()`, `order()`, `orders()`, `upsertClient()`, `supportTicket()`, `supportUpdates()` |
-| `Streamr\StreamrPaymentsController` / `StreamrClientsController` / `StreamrSupportController` / `StreamrSalesController` / `StreamrHealthController` | Streamr payment reviews, clients + actions, support desk, sales, link status | `one()`, `action()`, `reply()`, `setStatus()`, `data()`, `export()`, `ping()`, `retryAction()` |
+| `Api\StreamrApiController`, `Streamr\*` | Removed 2026-12-22 with Streamr | — |
 
 ### API Endpoints
 
@@ -1289,7 +1252,7 @@ Log::info(DB::getQueryLog());
 |----------|--------|---------|
 | `/api/check-process` | GET | Removed 2026-12-15 with the Crypto Checker (404 now) |
 | `/api/user` | GET | Get authenticated user (Sanctum) |
-| `/api/streamr/v1/*` | GET/POST/PUT | Streamr only (StreamrApiToken: bearer + timestamp + HMAC; 120/min) — see Section 8c |
+| `/api/streamr/v1/*` | GET/POST/PUT | Removed 2026-12-22 with Streamr (404 now) |
 | `/api/seo-ext/v1/{ping,capture,next,done}` | GET/POST | The optional "DS AXIS SEO Helper" extension only (next: never a job, done: nothing, kept for 1.0.0) (SeoExtensionToken: `Bearer seo_...`; 120/min) — see Section 8j |
 
 ### Cron Jobs (Expected)

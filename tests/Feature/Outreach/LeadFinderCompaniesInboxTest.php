@@ -888,11 +888,11 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->assertSame('Acme Hotels', $data->json('data.companies.0.name'));
 
         $this->postJson(route('outreach.companies.save'), [
-            'id' => $old->id, 'businessKey' => 'streamr', 'autoTag' => 'off', 'mailboxMode' => 'main',
+            'id' => $old->id, 'businessKey' => 'meetly', 'autoTag' => 'off', 'mailboxMode' => 'main',
             'dailySendCap' => 20, 'warmupStartCap' => 5, 'warmupIncrementPerDay' => 1,
         ])->assertOk();
-        $this->assertSame('streamr', $old->fresh()->businessKey);
-        $this->assertSame('Streamr', $old->fresh()->name);
+        $this->assertSame('meetly', $old->fresh()->businessKey);
+        $this->assertSame('Meetly', $old->fresh()->name);
     }
 
     // ==================== the spam scorer ====================

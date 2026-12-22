@@ -20,7 +20,7 @@ use Tests\TestCase;
  * SQLite one before anything connects, every MySQL-type connection is aimed at an address that
  * does not exist, the Resort Guru connection's host is emptied (so App\Support\RgDb falls back to
  * the same in-memory database), and setUp refuses to go on unless both really are SQLite in memory.
- * Only the tables the report reads are made: the Games, Streamr and Meetly ones from their real
+ * Only the tables the report reads are made: the Games and Meetly ones from their real
  * migrations, the rest as minimal copies with the real column names.
  *
  * Run with: vendor/bin/phpunit -c phpunit.dashboard.xml
@@ -156,16 +156,6 @@ abstract class DashboardTestCase extends TestCase
         ], $over));
     }
 
-    protected function streamrClient(string $at, array $over = []): void
-    {
-        static $id = 500;
-        $id++;
-        DB::table('streamr_clients')->insert(array_merge([
-            'streamrUserId' => $id, 'email' => 's' . $id . '@example.test', 'role' => 'client', 'subscriptionState' => 'active',
-            'expiresAt' => $this->ago(-30), 'registeredAt' => $at, 'delete_status' => 'active', 'created_at' => $at, 'updated_at' => $at,
-        ], $over));
-    }
-
     protected function meetlyPayment(float $amount, ?string $paidAt, array $over = []): void
     {
         DB::table('meetly_payments')->insert(array_merge([
@@ -245,7 +235,6 @@ abstract class DashboardTestCase extends TestCase
         (require base_path('database/migrations/2026_10_27_100000_create_games_tables.php'))->up();
         (require base_path('database/migrations/2026_10_28_120000_create_games_site_tables.php'))->up();
         (require base_path('database/migrations/2026_12_01_120000_add_paypal_and_sender_to_games_payments.php'))->up();
-        (require base_path('database/migrations/2026_11_20_100000_create_streamr_module_tables.php'))->up();
         (require base_path('database/migrations/2026_12_07_200000_create_meetly_tables.php'))->up();
         (require base_path('database/migrations/2026_12_08_120000_add_credits_to_meetly_payments_table.php'))->up();
 
