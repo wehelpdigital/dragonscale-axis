@@ -11,6 +11,7 @@ use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Services\Accounts\AccountWork;
+use App\Modules\SeoManager\Services\Accounts\OwnerIp;
 use App\Modules\SeoManager\Services\Desktop\Content\ContentStore;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Growth\Growth;
@@ -51,6 +52,7 @@ class PlansController extends SeoController
         if (!$this->installed()) {
             return $this->notInstalled();
         }
+        OwnerIp::seen($request, $this->uid());   // for a step about internal traffic: the admin's own address
         $companies = $this->companies();
         $site = $request->filled('siteId') ? $this->site($request->siteId) : null;
         $key = $site ? $site->businessKey : (string) $request->business;
@@ -144,6 +146,7 @@ class PlansController extends SeoController
         }
         if (!$request->boolean('poll')) {
             Plans::sync($this->uid());   // what an Approve button or a check changed since
+            OwnerIp::seen($request, $this->uid());
         }
         $companies = $this->companies();
         $key = (string) $request->business;
@@ -341,6 +344,7 @@ class PlansController extends SeoController
             return $this->note($i, (string) $request->aiNote);
         }
         if ($request->act === 'acct-do') {   // DS AXIS does it in Google Analytics / the tracked keywords, now
+            OwnerIp::seen($request, $this->uid());
             if (!AccountWork::ready() || $i->status !== SeoPlanItem::TODO || $batch->status !== SeoPlanBatch::OPEN) {
                 return $this->fail('Only something still to do in an open batch can be done.');
             }

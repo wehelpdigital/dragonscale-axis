@@ -6,6 +6,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Support\GoogleAuth;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -22,6 +23,12 @@ final class Google
 
     public string $source;
 
+    /**
+     * Robot visits to leave out of every GA4 report (Services\Accounts\LeaveOut: the site's groups), as a Data
+     * API filter expression; null = every visit. Set per site by the check and Goals, never by the looking.
+     */
+    private ?array $leaveOut = null;
+
     public function __construct(array $creds, string $source = 'seo')
     {
         $this->creds = $creds;
@@ -34,6 +41,19 @@ final class Google
         [$creds, $source] = GoogleAuth::credentials($settings);
 
         return $creds ? new self($creds, $source) : null;
+    }
+
+    /** Every GA4 report after this leaves out the site's robot groups (Services\Accounts\LeaveOut). */
+    public function leavingOut(array $groups): self
+    {
+        $this->leaveOut = \App\Modules\SeoManager\Services\Accounts\LeaveOut::filter($groups);
+
+        return $this;
+    }
+
+    public function leavesOut(): bool
+    {
+        return $this->leaveOut !== null;
     }
 
     public function email(): string
@@ -212,11 +232,26 @@ final class Google
         if ($orderBy) {
             $body['orderBys'] = [$orderBy];
         }
-        if ($filter) {
+        if ($filter && $this->leaveOut) {
+            $body['dimensionFilter'] = ['andGroup' => ['expressions' => [['filter' => $filter], $this->leaveOut]]];
+        } elseif ($filter) {
             $body['dimensionFilter'] = ['filter' => $filter];
+        } elseif ($this->leaveOut) {
+            $body['dimensionFilter'] = $this->leaveOut;
         }
         $res = Http::withToken(GoogleAuth::token($this->creds, GoogleAuth::GA))->timeout(30)
             ->post(self::GA_API . '/properties/' . $id . ':runReport', $body);
+        if (!$res->successful() && $this->leaveOut && $res->status() === 400 && preg_match('/incompatible|not compatible/i', (string) $res->json('error.message'))) {
+            // a report the robot groups cannot be put on: that one with every visit, rather than none
+            Log::warning('SEO Manager: GA4 report without the robot groups', ['property' => $id, 'error' => mb_substr((string) $res->json('error.message'), 0, 300)]);
+            $leave = $this->leaveOut;
+            $this->leaveOut = null;
+            try {
+                return $this->gaReport($propertyId, $from, $to, $dims, $metrics, $limit, $orderBy, $filter);
+            } finally {
+                $this->leaveOut = $leave;
+            }
+        }
         if (!$res->successful()) {
             throw new RuntimeException('Google Analytics: ' . ($res->json('error.message') ?: 'HTTP ' . $res->status()));
         }

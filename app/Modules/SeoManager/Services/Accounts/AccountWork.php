@@ -35,7 +35,10 @@ use RuntimeException;
  * The looking a thing asks for is done too, read only (LOOKS): Google Analytics reports (ga_look, from
  * a fixed list of dimensions and metrics) and whether the Google tag is in the site's pages
  * (site_tag_check, only that website's pages); a second Claude pass (REPORT) writes what they show and
- * what is still left for the admin.
+ * what is still left for the admin. The robot visits it shows are left out of DS AXIS's own numbers
+ * (LeaveOut, with Undo) and the admin gets the steps for Google's own filter with the same conditions;
+ * the admin's internet address is put into a step by DS AXIS (OwnerIp), never sent to Claude; a step
+ * that only checks what the looks show already is dropped (2026-12-22, the user: "can't ai do this").
  *
  * When: every minute (seo:work) for the batches switched "Ready to be fixed", and at once when the admin
  * presses the button on a thing. The desktop app leaves these things alone (holds()); one that turns out
@@ -235,11 +238,14 @@ final class AccountWork
             try {
                 $rep = self::report($ai, $i, $site, $plan, $r);
                 [$found, $forYou] = [$rep['found'], $rep['forYou']];
+                if ($rep['leaveOut']) {
+                    self::leaveOut($i, $site, $rep['leaveOut'], $r);
+                }
             } catch (\Throwable $e) {
                 $found = ['DS AXIS looked at ' . implode('; ', array_column($r['looks'], 'label')) . ', but could not write up what it found: ' . mb_substr($e->getMessage(), 0, 200)];
             }
         }
-        $steps = array_values(array_unique(array_merge($r['left'], $forYou)));
+        $steps = OwnerIp::fill(self::needed(array_values(array_unique(array_merge($r['left'], $forYou)))), (int) $i->usersId);
         $lines = array_merge($r['done'], $r['skipped'] ? ['Already so: ' . implode('; ', $r['skipped'])] : [], $r['notes'], $r['failed']);
         $note = mb_substr(implode("\n", $lines) ?: ($r['looks'] ? 'DS AXIS looked at ' . implode('; ', array_column($r['looks'], 'label')) . '.' : $plan['summary']), 0, 4000);
         $open = self::links($about, $state, $r, $steps);
@@ -390,7 +396,9 @@ Decide what to do for this one thing:
 - Do only what the thing asks. The owner's note for the AI, when there is one, comes first and wins over the thing's text.
 - Use the accounts as they are now (given below): exact event names (topEventsLast28Days, keyEvents), keywords exactly as tracked. Leave out an operation that would change nothing.
 - When the thing asks to look at reports or pages (find odd or robot visits, check a page, check that the tag loads, compare sources, countries or devices), do that looking yourself with ga_look and site_tag_check instead of steps for the owner; after the looks you write up what they show. Never give the owner a step that only opens a report or a page to look at it.
-- What the thing asks that none of the operations can do goes into forYou: short steps the owner follows, with the exact values to type and where to click. Google keeps these to its own screens: internal traffic (Admin > Data streams > the stream > Configure tag settings > Show more > Define internal traffic, then Admin > Data filters), unwanted referrals, cross-domain measurement, the Search Console link (Admin > Product links > Search Console links). In Ubersuggest only the tracked keywords can be changed.
+- What the thing asks that none of the operations can do goes into forYou: short steps the owner follows, with the exact values to type and where to click. Google keeps these to its own screens: internal traffic (Admin > Data streams > the stream > Configure tag settings > Show more > Define internal traffic, then Admin > Data filters), data filters, unwanted referrals, cross-domain measurement, the Search Console link (Admin > Product links > Search Console links). In Ubersuggest only the tracked keywords can be changed.
+- Robot, spam or broken visits: look for them with ga_look (for example country, browser, deviceCategory or operatingSystem with sessions, engagedSessions and averageSessionDuration, or the Direct visits only). After the looks DS AXIS leaves the robot groups out of its own numbers and writes the owner the steps for Google's own filter itself, so plan no steps for them.
+- Internal traffic (the owner's own team's visits) only when the thing or the owner's note asks for it. Where the owner's internet address goes, write OWNER_IP exactly: DS AXIS puts in the address the owner uses DS AXIS from. Never send the owner to look their address up.
 - When the thing is about the website itself (its code, its pages, putting the Google tag on pages), with nothing to change in the accounts: handles none, no ops, no forYou, and why says so; the desktop app does it.
 - desktopAppSaid, when given: the desktop app (it changes the website's code) tried this thing and could not, saying why. Do the part in the accounts it names with the operations (e.g. ga_key_event_add when it says an event has to be a key event), and put what is left for a person (e.g. a setting on the website's server) into forYou; do not answer handles none then.
 - When an account cannot be read (connected false), still list the operations the thing needs: DS AXIS tells the owner why they could not be done.
@@ -407,6 +415,7 @@ TXT;
             'desktopAppSaid' => $i->agentState === 'not_possible' ? $i->agentNote : null,
             'accounts' => self::shown($state),
         ];
+        $in['robotVisitsDsAxisLeavesOutAlready'] = array_map([LeaveOut::class, 'label'], LeaveOut::groups($site));
         $a = $ai->json(self::SYSTEM, json_encode($in, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), self::schema(), 4000, 'medium', 90);
 
         return self::normalize($a);
@@ -584,6 +593,9 @@ TXT;
 You planned one thing from a website's SEO action plan for the owner of a small Philippine company, and DS AXIS has done it: the changes below are made, and the looks below are what DS AXIS read in Google Analytics (reports) and on the website's pages. Write for the owner, who is not an SEO expert:
 - found: up to 6 short sentences on what the looks show, with the numbers that matter and what they mean (for example which visits look like robots and why, or whether the Google tag is on the pages). Only what the data shows; say plainly when it shows nothing unusual, and when a look could not be read.
 - forYou: only the steps still left for the owner, with the exact values to type and where to click (Google keeps some settings to its own screens, such as internal traffic). Leave out the looking DS AXIS did already. Empty when nothing is left.
+- Never a step that only checks something the looks show already. Google Analytics counting visits that land on a page means its tag runs on that page (also when it comes through Google Tag Manager), so no Tag Manager Preview or Tag Assistant step for that.
+- Internal traffic (the owner's own team's visits) only when the thing or the owner's note asks for it, or the looks show the team's visits. Where the owner's internet address goes, write OWNER_IP exactly: DS AXIS puts in the address the owner uses DS AXIS from. Never send the owner to look their address up.
+- leaveOut: the groups of visits the looks show are robots or not real people, for DS AXIS to leave out of its own numbers. A clear case only: many visits with no engaged visits and about 0 seconds, from a country, browser, device or operating system where real visitors would engage. Each group is 1 to 3 conditions that must all match, each an exact value as it appears in the looks, on country, region, city, browser, operatingSystem, deviceCategory, screenResolution, sessionSource or sessionMedium. Never a group with real engaged visitors or goal completions in it, never the Philippines, never a browser, device, operating system or medium alone (pair it with a country). why: the numbers that show it, in a few words. DS AXIS writes the owner the steps for Google's own filter with the same conditions, so do not put those steps in forYou. Empty when the looks show no clear robots, and for groups in robotVisitsDsAxisLeavesOutAlready.
 Write simply. The owner's note for the AI, when there is one, comes first.
 TXT;
 
@@ -596,15 +608,50 @@ TXT;
             'changed' => $r['done'], 'alreadySo' => $r['skipped'], 'couldNotDo' => $r['failed'],
             'looks' => $r['looks'],
             'stepsYouPlannedForTheOwner' => $plan['forYou'],
+            'robotVisitsDsAxisLeavesOutAlready' => array_map([LeaveOut::class, 'label'], LeaveOut::groups($site)),
         ];
         $str = ['type' => 'string'];
+        $group = ['type' => 'object', 'additionalProperties' => false, 'required' => ['conditions', 'why'], 'properties' => [
+            'conditions' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['dim', 'value'],
+                'properties' => ['dim' => ['type' => 'string', 'enum' => array_keys(LeaveOut::DIMS)], 'value' => $str]]],
+            'why' => $str,
+        ]];
         $a = $ai->json(self::REPORT, json_encode($in, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), [
-            'type' => 'object', 'additionalProperties' => false, 'required' => ['found', 'forYou'],
-            'properties' => ['found' => ['type' => 'array', 'items' => $str], 'forYou' => ['type' => 'array', 'items' => $str]],
+            'type' => 'object', 'additionalProperties' => false, 'required' => ['found', 'forYou', 'leaveOut'],
+            'properties' => ['found' => ['type' => 'array', 'items' => $str], 'forYou' => ['type' => 'array', 'items' => $str], 'leaveOut' => ['type' => 'array', 'items' => $group]],
         ], 3000, 'medium', 90);
         $clean = fn ($l, int $n) => array_slice(array_values(array_filter(array_map(fn ($x) => mb_substr(trim((string) $x), 0, 600), (array) $l))), 0, $n);
 
-        return ['found' => $clean($a['found'] ?? [], 6), 'forYou' => $clean($a['forYou'] ?? [], 12)];
+        return ['found' => $clean($a['found'] ?? [], 6), 'forYou' => $clean($a['forYou'] ?? [], 12), 'leaveOut' => LeaveOut::clean(array_filter((array) ($a['leaveOut'] ?? []), 'is_array'))];
+    }
+
+    /**
+     * The robot groups the looks showed: left out of DS AXIS's own numbers from now on (the check and Goals ask
+     * Google without them; Undo puts them back), and the steps for Google's own filter, which only its screens make.
+     */
+    private static function leaveOut(SeoPlanItem $i, SeoSite $site, array $groups, array &$r): void
+    {
+        if (!LeaveOut::ready()) {
+            return;
+        }
+        [$added, $already] = LeaveOut::add($site, $groups, Carbon::now()->toDateTimeString());
+        if ($added) {
+            $label = 'DS AXIS leaves these robot visits out of its own numbers now: ' . implode('; ', array_map([LeaveOut::class, 'label'], $added));
+            SeoAccountChange::create(['usersId' => $i->usersId, 'siteId' => $site->id, 'itemId' => $i->id, 'service' => 'axis', 'op' => 'ga_leave_out', 'target' => null,
+                'label' => mb_substr($label, 0, 255), 'before' => null, 'after' => ['groups' => $added], 'appliedBy' => self::WHO, 'appliedAt' => Carbon::now(), 'delete_status' => 'active']);
+            $r['done'][] = $label;
+            $r['changed']++;
+        }
+        if ($already) {
+            $r['skipped'][] = 'DS AXIS left out ' . implode('; ', array_map([LeaveOut::class, 'label'], $already)) . ' already';
+        }
+        array_push($r['left'], ...LeaveOut::googleSteps(array_merge($added, $already)));
+    }
+
+    /** Steps that only check what DS AXIS has seen already go (Google Analytics counting visits on a page = its tag runs there). */
+    private static function needed(array $steps): array
+    {
+        return array_values(array_filter($steps, fn ($s) => !preg_match('/tags fired|tag assistant/i', $s)));
     }
 
     private static function gaOp(array &$ga, array $o, array &$r, callable $log): void
@@ -847,6 +894,13 @@ TXT;
                 }
                 break;
             case 'axis':
+                if ($c->op === 'ga_leave_out') {   // the robot visits count in DS AXIS's numbers again
+                    $site = SeoSite::find($c->siteId);
+                    if ($site) {
+                        LeaveOut::remove($site, (array) ($a['groups'] ?? []));
+                    }
+                    break;
+                }
                 Tracked::axisUndo($a, $c->op);
                 break;
             case 'ubersuggest':

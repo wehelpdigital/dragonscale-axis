@@ -12,6 +12,7 @@ use App\Modules\SeoManager\Models\SeoRun;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Models\SeoUbItem;
+use App\Modules\SeoManager\Services\Accounts\LeaveOut;
 use App\Modules\SeoManager\Services\Checks\DeepChecks;
 use App\Modules\SeoManager\Services\Checks\SiteProbe;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
@@ -214,7 +215,7 @@ final class Analyzer
         }
         $this->site = $site;
         $this->settings = SeoSetting::for((int) $site->usersId);
-        $this->google = Google::for($this->settings);
+        $this->google = Google::for($this->settings)?->leavingOut(LeaveOut::groups($site));   // robot visits DS AXIS was told to leave out
 
         try {
             $this->stepCrawl();
@@ -458,7 +459,7 @@ final class Analyzer
             $this->site->update(['gaStatus' => 'ok', 'gaError' => null, 'gaCheckedAt' => Carbon::now()]);
             $this->ok['ga'] = true;
             $sessions = (int) array_sum(array_map(fn ($r) => (int) $r['sessions'], $landing));
-            $this->run->step('ga', 'done', number_format($sessions) . ' visits in 28 days');
+            $this->run->step('ga', 'done', number_format($sessions) . ' visits in 28 days' . ($this->google->leavesOut() ? ', robot visits left out' : ''));
         } catch (\Throwable $e) {
             $this->site->update(['gaStatus' => 'error', 'gaError' => mb_substr($e->getMessage(), 0, 300), 'gaCheckedAt' => Carbon::now()]);
             $this->run->step('ga', 'failed', $e->getMessage());

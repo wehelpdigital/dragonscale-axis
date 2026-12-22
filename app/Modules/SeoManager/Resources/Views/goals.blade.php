@@ -249,6 +249,9 @@
             html += '<div class="alert alert-warning text-dark py-2 small mb-2" role="status"><i class="bx bx-info-circle me-1" aria-hidden="true"></i>' + esc(ga.message) + ' ' + link + '.' +
                 (ga.source === 'saved' ? ' <br>Until then this page shows the totals your checks saved day by day.' : '') + '</div>';
         }
+        if (ga.status === 'ok' && ga.source !== 'saved' && (ga.leftOut || []).length) {
+            html += '<div class="alert alert-light border text-dark py-2 small mb-2" role="status"><i class="bx bx-bot me-1" aria-hidden="true"></i>Robot visits DS AXIS leaves out of these numbers: ' + ga.leftOut.map(esc).join('; ') + '. <span class="text-secondary">(Undo it on the Action plan thing that found them.)</span></div>';
+        }
         const bh = d.behaviour || {};
         if (bh.applies && !bh.available) {
             const errs = Object.values(bh.errors || {});

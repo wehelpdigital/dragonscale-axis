@@ -6,8 +6,10 @@ use App\Modules\SeoManager\Models\SeoAccountChange;
 use App\Modules\SeoManager\Models\SeoKeyword;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
+use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Accounts\AccountWork;
+use App\Modules\SeoManager\Services\Accounts\LeaveOut;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -727,5 +729,134 @@ class AccountWorkTest extends SeoTestCase
         AccountWork::forget();
         $this->assertTrue(Schema::hasColumn('seo_plan_items', 'acctSteps'));
         $this->assertTrue(AccountWork::holds($t->fresh()));
+    }
+
+    public function test_robot_visits_it_finds_are_left_out_of_its_own_numbers_and_the_steps_fit(): void
+    {
+        // the admin's address, from the Action plan (Cloudflare's header); a private one is never kept
+        $this->actingAs($this->admin())->withHeaders(['CF-Connecting-IP' => '10.0.0.8'])->getJson('/seo-plans-data?business=anee&batchId=' . $this->b->id)->assertOk();
+        $this->assertNull(SeoSetting::for($this->site->usersId)->ownerIp);
+        $this->actingAs($this->admin())->withHeaders(['CF-Connecting-IP' => '203.0.113.7'])->getJson('/seo-plans-data?business=anee&batchId=' . $this->b->id)->assertOk();
+        $this->assertSame('203.0.113.7', SeoSetting::for($this->site->usersId)->ownerIp);
+
+        $i = $this->thing(['title' => 'Find and remove robot or broken visits from Google Analytics', 'area' => 'analytics',
+            'what' => '1. Look at the Direct visits by country and device. 2. Add your office IP address under Define internal traffic.']);
+        $this->lookRows = ['country,browser,deviceCategory' => [['China', 'Android Webview', 'mobile', 112, 0, 0], ['China', 'Chrome', 'desktop', 66, 0, 0], ['Philippines', 'Chrome', 'mobile', 42, 21, 169]]];
+        $look = self::op('ga_look', ['label' => 'Direct visits by country, browser and device', 'dimensions' => ['country', 'browser', 'deviceCategory'], 'metrics' => ['sessions', 'engagedSessions', 'averageSessionDuration'],
+            'filter' => ['field' => 'sessionDefaultChannelGroup', 'match' => 'equals', 'value' => 'Direct']]);
+        $cond = fn ($dim, $value) => ['dim' => $dim, 'value' => $value];
+        $this->claude = function ($in) use ($look, $cond) {
+            if (isset($in['looks'])) {
+                return ['found' => ['China mobile visits on Android Webview (112) and China desktop Chrome (66) had no engaged visits: robots.', 'Your real visitors are in the Philippines.'],
+                    'forYou' => [
+                        'Find your office\'s public IP address: on the office internet, search Google for "what is my IP" and copy the number shown.',
+                        'In Google Analytics, go to Admin > Data streams > anee.io > Configure tag settings > Show more > Define internal traffic > Create: name Office, Match type "IP address equals", Value OWNER_IP.',
+                        'Then Admin > Data filters > Internal Traffic: set it to Active and Save.',
+                        'Optional: in Google Tag Manager, click Preview, open https://anee.io/blog/palay-drawing and check that the Google Analytics tag shows under "Tags Fired".',
+                    ],
+                    'leaveOut' => [
+                        ['conditions' => [$cond('country', 'China'), $cond('browser', 'Android Webview')], 'why' => '112 visits, 0 engaged'],
+                        ['conditions' => [$cond('country', 'China'), $cond('browser', 'Chrome'), $cond('deviceCategory', 'desktop')], 'why' => '66 visits, 0 engaged'],
+                        ['conditions' => [$cond('browser', 'Android Webview'), $cond('country', 'China')], 'why' => 'the same group again'],
+                        ['conditions' => [$cond('country', 'Philippines'), $cond('browser', 'Chrome')], 'why' => 'never'],
+                        ['conditions' => [$cond('browser', 'Chrome')], 'why' => 'too wide alone'],
+                        ['conditions' => [$cond('country', '(not set)')], 'why' => 'too wide alone'],
+                        ['conditions' => [$cond('userId', 'x'), $cond('country', 'China')], 'why' => 'not a dimension DS AXIS takes'],
+                    ]];
+            }
+
+            return ['handles' => 'part', 'summary' => 'DS AXIS looks at the visits.', 'why' => '', 'forYou' => [], 'ops' => [$look]];
+        };
+
+        $this->assertSame(1, AccountWork::work());
+        $i->refresh();
+        $this->assertSame('person', $i->acctState);
+
+        // left out of DS AXIS's own numbers, as one change with Undo
+        $groups = LeaveOut::groups($this->site->fresh());
+        $this->assertSame(['Country China + Browser Android Webview', 'Country China + Browser Chrome + Device category desktop'], array_map([LeaveOut::class, 'label'], $groups));
+        $c = SeoAccountChange::sole();
+        $this->assertSame(['axis', 'ga_leave_out'], [$c->service, $c->op]);
+        $this->assertStringStartsWith('DS AXIS leaves these robot visits out of its own numbers now: Country China + Browser Android Webview; ', $c->label);
+        $this->assertSame([], $this->writes(), 'nothing changed in Google Analytics');
+
+        // the steps: Google's own filter with the same conditions first, the address filled in, no look-up, no check of what DS AXIS saw
+        $steps = $i->acctSteps['steps'];
+        $this->assertStringContainsString('Admin > Data filters > Create filter > Custom condition traffic', $steps[0]);
+        $this->assertStringContainsString('filter 1: Country exactly matches "China" AND Browser exactly matches "Android Webview"; filter 2: Country exactly matches "China" AND Browser exactly matches "Chrome" AND Device category exactly matches "desktop"', $steps[1]);
+        $this->assertStringContainsString('Testing', $steps[2]);
+        $this->assertStringContainsString('Active', $steps[3]);
+        $this->assertCount(6, $steps);
+        $this->assertStringContainsString('Value 203.0.113.7 (the address you last used DS AXIS from, on ', $steps[4]);
+        $this->assertStringNotContainsString('OWNER_IP', implode(' ', $steps));
+        $this->assertStringNotContainsString('what is my IP', implode(' ', $steps));
+        $this->assertStringNotContainsString('Tags Fired', implode(' ', $steps));
+
+        // the address never went to Claude; Claude was told how to write it and about the groups
+        $this->assertStringNotContainsString('203.0.113.7', json_encode($this->asked));
+        [$system1] = $this->asked[0];
+        [$system2, $in2, $schema2] = end($this->asked);
+        $this->assertStringContainsString('write OWNER_IP exactly', $system1);
+        $this->assertStringContainsString('leaveOut: the groups of visits the looks show are robots', $system2);
+        $this->assertSame(array_keys(LeaveOut::DIMS), $schema2['properties']['leaveOut']['items']['properties']['conditions']['items']['properties']['dim']['enum']);
+        $this->assertSame([], $in2['robotVisitsDsAxisLeavesOutAlready']);
+
+        // Goals and the check ask Google without them; the looking still sees every visit
+        $this->gaReports = [];
+        $this->actingAs($this->admin())->getJson('/seo-goals-data?siteId=' . $this->site->id)->assertOk()
+            ->assertJsonPath('data.ga.leftOut', ['Country China + Browser Android Webview', 'Country China + Browser Chrome + Device category desktop']);
+        $this->assertNotEmpty($this->gaReports);
+        $f = fn ($dim, $v) => ['filter' => ['fieldName' => $dim, 'stringFilter' => ['matchType' => 'EXACT', 'value' => $v]]];
+        $not = ['notExpression' => ['orGroup' => ['expressions' => [
+            ['andGroup' => ['expressions' => [$f('country', 'China'), $f('browser', 'Android Webview')]]],
+            ['andGroup' => ['expressions' => [$f('country', 'China'), $f('browser', 'Chrome'), $f('deviceCategory', 'desktop')]]],
+        ]]]];
+        foreach ($this->gaReports as $body) {
+            $this->assertSame($not, $body['dimensionFilter']);
+        }
+        $this->gaReports = [];
+        $google = \App\Modules\SeoManager\Services\Google::for(SeoSetting::for($this->site->usersId))->leavingOut($groups);
+        $google->gaReport(self::PID, '28daysAgo', 'yesterday', ['landingPage'], ['sessions'], 10, null, ['fieldName' => 'sessionDefaultChannelGroup', 'stringFilter' => ['matchType' => 'EXACT', 'value' => 'Direct']]);
+        $this->assertSame(['andGroup' => ['expressions' => [$f('sessionDefaultChannelGroup', 'Direct'), $not]]], $this->gaReports[0]['dimensionFilter']);
+
+        // asked again: the groups are there already, the steps for Google's filter stay, nothing is added twice
+        AccountWork::ask($i);
+        AccountWork::work();
+        $i->refresh();
+        $this->assertSame(1, SeoAccountChange::count());
+        $this->assertStringContainsString('Custom condition traffic', $i->acctSteps['steps'][0]);
+        [, $in3] = end($this->asked);
+        $this->assertCount(2, $in3['robotVisitsDsAxisLeavesOutAlready']);
+
+        // Undo: they count in DS AXIS's numbers again
+        $this->actingAs($this->admin())->postJson('/seo-plans-account', ['id' => $c->id])->assertOk();
+        $this->assertSame([], LeaveOut::groups($this->site->fresh()));
+        $this->assertNotNull($c->fresh()->undoneAt);
+        $this->assertSame('undone', $i->fresh()->acctState);
+    }
+
+    public function test_things_with_internal_traffic_or_tag_checks_are_asked_again_and_the_migration_goes_both_ways(): void
+    {
+        $old = $this->thing(['title' => 'Find and remove robot or broken visits from Google Analytics', 'acctState' => 'person', 'acctAt' => Carbon::now(),
+            'acctSteps' => ['steps' => ['Find your office\'s public IP address: search Google for "what is my IP".', 'Admin > Define internal traffic > Create.'], 'open' => [], 'found' => ['robots']]]);
+        $tag = $this->thing(['title' => 'Check the tag', 'acctState' => 'person', 'acctAt' => Carbon::now(), 'acctSteps' => ['steps' => ['In Tag Manager click Preview and look under "Tags Fired".'], 'open' => []]]);
+        $other = $this->thing(['title' => 'Link Search Console', 'acctState' => 'person', 'acctAt' => Carbon::now(), 'acctSteps' => ['steps' => ['Admin > Product links > Search Console links > Link.'], 'open' => []]]);
+        $done = $this->thing(['title' => 'Define internal traffic', 'acctState' => 'person', 'acctAt' => Carbon::now(), 'status' => SeoPlanItem::DONE, 'acctSteps' => ['steps' => ['Define internal traffic.'], 'open' => []]]);
+
+        $m = require base_path('app/Modules/SeoManager/Database/Migrations/2026_12_22_700000_seo_manager_leave_out_robots.php');
+        $m->up();
+        $this->assertSame(['asked', 'asked', 'person', 'person'], [$old->fresh()->acctState, $tag->fresh()->acctState, $other->fresh()->acctState, $done->fresh()->acctState]);
+
+        $m->down();
+        $this->assertFalse(Schema::hasColumn('seo_sites', 'gaLeaveOut'));
+        $this->assertFalse(Schema::hasColumn('seo_settings', 'ownerIp'));
+        LeaveOut::forget();
+        $this->assertSame([], LeaveOut::groups($this->site->fresh()));
+        $this->actingAs($this->admin())->withHeaders(['CF-Connecting-IP' => '203.0.113.7'])->getJson('/seo-plans-data?business=anee&batchId=' . $this->b->id)->assertOk();
+        $m->up();
+        $m->up();
+        LeaveOut::forget();
+        $this->assertTrue(Schema::hasColumn('seo_sites', 'gaLeaveOut'));
+        $this->assertTrue(LeaveOut::ready());
     }
 }

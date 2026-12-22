@@ -7,6 +7,7 @@ use App\Modules\SeoManager\Models\SeoPage;
 use App\Modules\SeoManager\Models\SeoRun;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Accounts\LeaveOut;
 use App\Modules\SeoManager\Services\Behavior\SiteBehavior;
 use App\Support\RgInsights;
 use Carbon\Carbon;
@@ -58,7 +59,7 @@ class GoalAdvisor
 
     public static function dataKey(SeoSite $site): string
     {
-        return 'seo_goals:data:' . $site->id . ':' . md5((string) $site->ga4PropertyId . '|' . $site->url . '|' . $site->businessKey);
+        return 'seo_goals:data:' . $site->id . ':' . md5((string) $site->ga4PropertyId . '|' . $site->url . '|' . $site->businessKey . '|' . json_encode(LeaveOut::groups($site)));
     }
 
     public static function aiKey(int $siteId): string
@@ -135,7 +136,8 @@ class GoalAdvisor
             'totals' => null, 'previous' => null, 'daily' => [], 'goals' => [], 'likelyGoals' => [], 'eventCount' => 0,
             'landing' => [], 'channels' => [], 'devices' => [], 'chance' => 'keyEvents'];
 
-        $google = Google::for($this->settings);
+        $google = Google::for($this->settings)?->leavingOut(LeaveOut::groups($this->site));   // robot visits DS AXIS was told to leave out
+        $out['leftOut'] = array_map([LeaveOut::class, 'label'], LeaveOut::groups($this->site));
         if (!$google) {
             $out['status'] = 'no_key';
             $out['message'] = 'Google Analytics is not connected: add the Google service account key in SEO Manager > Settings, then give its email Viewer access in GA4 (Admin > Property access management).';
