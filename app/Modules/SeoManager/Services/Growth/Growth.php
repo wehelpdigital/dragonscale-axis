@@ -73,6 +73,11 @@ final class Growth
             $n++;
         }
         $n += GrowthPlacer::publishReady();
+        try {
+            $n += AneeRefit::work();   // anee.io's posts made to lead to anee.io
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return $n;
     }

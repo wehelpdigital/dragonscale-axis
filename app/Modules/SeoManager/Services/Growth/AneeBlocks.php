@@ -39,6 +39,10 @@ final class AneeBlocks
         if ($a['steps'] && $a['stepsAfter'] >= count($a['sections'])) {
             $blocks[] = self::steps($a);
         }
+        // 2026-12-23 (Promote): the call to action that names the anee.io tool
+        if (($a['cta']['title'] ?? '') !== '') {
+            $blocks[] = ['type' => 'cta', 'title' => mb_substr($a['cta']['title'], 0, 200), 'text' => mb_substr($a['cta']['text'], 0, 1000), 'label' => $a['cta']['label'] ?: 'Start now', 'url' => '/signup'];
+        }
         if ($a['faq']) {
             $blocks[] = ['type' => 'heading', 'level' => 2, 'text' => 'Frequently asked questions'];
             $blocks[] = ['type' => 'faq', 'items' => array_map(fn ($f) => ['q' => mb_substr($f['q'], 0, 300), 'a' => mb_substr($f['a'], 0, 4000)], $a['faq'])];

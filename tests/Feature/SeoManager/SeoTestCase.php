@@ -5,6 +5,7 @@ namespace Tests\Feature\SeoManager;
 use App\Models\User;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Growth\Promote;
 use App\Support\RgDb;
 use Carbon\Carbon;
 use Illuminate\Database\Schema\Blueprint;
@@ -37,6 +38,16 @@ abstract class SeoTestCase extends TestCase
     public const NOW = '2026-12-18 10:00:00';
 
     private static ?string $pem = null;
+
+    /** anee.io's rule and tools, as its /mother-api/pitch gives them. */
+    public const PITCH = [
+        'rules' => "--- anee.io is the answer (test) ---\nNever a ready amount for the farmer's own farm: what it depends on, and the anee.io tool that works it out.\nThe anee.io tools:\n- NPK Plus Calculator",
+        'tools' => [
+            ['key' => 'npk', 'name' => 'NPK Plus Calculator', 'benefit' => 'Counts every bag each lot needs to reach the target yield.', 'path' => '/features/npk-plus-calculator'],
+            ['key' => 'chat', 'name' => 'Chat with Anee', 'benefit' => 'Send a photo and Anee names the pest.', 'path' => '/features'],
+        ],
+        'names' => ['npk plus calculator', 'npk plus', 'chat with anee'],
+    ];
 
     public function createApplication()
     {
@@ -93,6 +104,8 @@ abstract class SeoTestCase extends TestCase
 
         Http::preventStrayRequests();
         Sleep::fake();
+        // anee.io's rule and tools (GET /mother-api/pitch), without asking anee.io
+        Promote::$fake = self::PITCH;
         $this->travelTo(Carbon::parse(self::NOW, 'Asia/Manila'));
         $this->createTables();
     }

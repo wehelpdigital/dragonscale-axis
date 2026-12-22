@@ -100,6 +100,17 @@
                 @if (!$aiReady)
                     <div class="alert alert-warning text-dark small mt-2 mb-0"><i class="bx bx-error me-1"></i>Add your Claude API key in <a href="{{ route('seo.settings') }}" class="text-primary">SEO Manager > Settings</a>: Claude thinks of the keywords and writes the articles.</div>
                 @endif
+                @if ($refit)
+                    <div class="border rounded p-2 mt-2 small text-dark" id="grRefit">
+                        <i class="bx bx-rocket me-1 text-primary" aria-hidden="true"></i><strong>anee.io's posts lead to anee.io.</strong>
+                        @if ($set['refits'])
+                            DS AXIS reads each post of the blog and the Farmers' questions: one that gives a ready amount, rate, product or schedule, or does not name the anee.io tool with a call to action, is rewritten by anee.io's writer (up to {{ $set['refits'] }} a day), with Undo in the action plan.
+                        @else
+                            Rewriting the posts that do not is off (Settings).
+                        @endif
+                        <span class="text-secondary">{{ $refit['read'] }} of {{ $refit['posts'] }} read: {{ $refit['ok'] }} led there already, {{ $refit['done'] }} rewritten{{ $refit['waiting'] ? ', ' . $refit['waiting'] . ' waiting' : '' }}{{ $refit['failed'] ? ', ' . $refit['failed'] . ' left as they were (the rewrite did not pass)' : '' }}{{ $refit['undone'] ? ', ' . $refit['undone'] . ' undone' : '' }}.</span>
+                    </div>
+                @endif
                 @if (!$ubReady)
                     <div class="alert alert-warning text-dark small mt-2 mb-0"><i class="bx bx-error me-1"></i>Connect Ubersuggest in <a href="{{ route('seo.settings') }}" class="text-primary">SEO Manager > Settings</a>: the keyword research asks its keyword ideas.</div>
                 @endif
@@ -153,6 +164,11 @@
                             <div class="col-sm-6 col-lg-3">
                                 <label class="form-label" for="grRounds">Research rounds at most</label>
                                 <input type="number" min="1" max="8" class="form-control form-control-sm" id="grRounds" name="rounds" value="{{ $set['rounds'] }}">
+                            </div>
+                            <div class="col-sm-6 col-lg-3">
+                                <label class="form-label" for="grRefits">anee.io posts rewritten a day</label>
+                                <input type="number" min="0" max="50" class="form-control form-control-sm" id="grRefits" name="refits" value="{{ $set['refits'] }}" aria-describedby="grRefitsHelp">
+                                <div class="form-text" id="grRefitsHelp">Posts that do not lead to anee.io, rewritten by anee.io's writer. 0 = off.</div>
                             </div>
                             <div class="col-12">
                                 <div class="form-label">Websites that grow</div>
@@ -532,7 +548,7 @@
         e.preventDefault();
         const f = this;
         const data = { on: f.on.checked ? 1 : 0, day: f.day.value, time: f.time.value, articles: f.articles.value, answers: f.answers.value, keywords: f.keywords.value, minVolume: f.minVolume.value,
-            maxSd: f.maxSd.value, lookups: f.lookups.value, rounds: f.rounds.value, sites: $(f).find('[name="sites[]"]:checked').map(function () { return this.value; }).get() };
+            maxSd: f.maxSd.value, lookups: f.lookups.value, rounds: f.rounds.value, refits: f.refits.value, sites: $(f).find('[name="sites[]"]:checked').map(function () { return this.value; }).get() };
         const $b = $(f).find('[type=submit]').prop('disabled', true);
         Seo.post(R.settings, data).then((res) => { toastr.success(res.message); return load(true); }).finally(() => $b.prop('disabled', false));
     });

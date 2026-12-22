@@ -41,7 +41,7 @@ class SeoSetting extends BaseModel
      * keywords to collect, the articles to write, the least searches a month and the most SEO difficulty a
      * keyword may have, the Ubersuggest searches and research rounds one week may spend.
      */
-    const GROWTH = ['on' => true, 'day' => 1, 'time' => '07:00', 'keywords' => 30, 'articles' => 2, 'answers' => 3, 'minVolume' => 50, 'maxSd' => 40, 'lookups' => 12, 'rounds' => 4];
+    const GROWTH = ['on' => true, 'day' => 1, 'time' => '07:00', 'keywords' => 30, 'articles' => 2, 'answers' => 3, 'minVolume' => 50, 'maxSd' => 40, 'lookups' => 12, 'rounds' => 4, 'refits' => 10];
 
     protected $casts = [
         'extSeenAt' => 'datetime',
@@ -85,6 +85,7 @@ class SeoSetting extends BaseModel
             'on' => (bool) $g['on'], 'day' => $int($g['day'], 1, 7, 1), 'time' => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) $g['time']) ? $g['time'] : '07:00',
             'keywords' => $int($g['keywords'], 5, 100, 30), 'articles' => $int($g['articles'], 0, 10, 2), 'answers' => $int($g['answers'], 0, 10, 3), 'minVolume' => $int($g['minVolume'], 0, 100000, 50),
             'maxSd' => $int($g['maxSd'], 1, 100, 40), 'lookups' => $int($g['lookups'], 1, 60, 12), 'rounds' => $int($g['rounds'], 1, 8, 4),
+            'refits' => $int($g['refits'], 0, 50, 10),   // anee.io's posts rewritten a day to lead to anee.io (Growth\AneeRefit)
         ];
     }
 

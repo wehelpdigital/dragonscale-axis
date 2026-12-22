@@ -20,6 +20,7 @@ use App\Modules\SeoManager\Services\Growth\Growth;
 use App\Modules\SeoManager\Services\Growth\GrowthPlacer;
 use App\Modules\SeoManager\Services\Growth\GrowthQuestions;
 use App\Modules\SeoManager\Services\Growth\GrowthResearch;
+use App\Modules\SeoManager\Services\Growth\Promote;
 use App\Modules\SeoManager\Services\SeoAi;
 use App\Support\RgDb;
 use Carbon\Carbon;
@@ -48,6 +49,9 @@ class GrowthTest extends SeoTestCase
     private array $aneeAnswers = [];
     /** anee.io's live pages: path => html. */
     private array $aneeHtml = [];
+    /** anee.io's GET /mother-api/pitch: [status, body]; null = 404. */
+    private ?array $pitch = null;
+    private int $pitchAsked = 0;
 
     protected function setUp(): void
     {
@@ -88,6 +92,13 @@ class GrowthTest extends SeoTestCase
             $a = array_shift($this->aneeAnswers) ?? [500, ['success' => false, 'message' => 'Nothing more in this test.']];
 
             return Http::response($a[1], $a[0]);
+        }
+
+        if ($path === '/mother-api/pitch') {
+            $this->assertSame(['writer-token-for-tests'], $r->header('X-Anee-Token'));
+            $this->pitchAsked++;
+
+            return Http::response($this->pitch[1] ?? '', $this->pitch[0] ?? 404);
         }
 
         if ($r->method() === 'GET' && isset($this->aneeHtml[$path])) {
@@ -164,6 +175,7 @@ class GrowthTest extends SeoTestCase
             'sources' => [['title' => 'DTI rates', 'url' => 'https://www.dti.gov.ph/rates'], ['title' => 'PSA', 'url' => 'https://psa.gov.ph/stats'], ['title' => 'Bad', 'url' => 'javascript:alert(1)']],
             'category' => 'Web design', 'tags' => ['web developer', 'Philippines', 'rates'],
             'forWhom' => 'Small business owners.', 'when' => 'Before you build a site.', 'where' => 'The Philippines.', 'why' => 'To pay a fair price.',
+            'cta' => ['title' => 'Get a fixed price for your website', 'text' => 'You know the cost before any work starts.', 'label' => 'See the rates', 'path' => '/services'],
         ];
     }
 
@@ -306,6 +318,13 @@ class GrowthTest extends SeoTestCase
         $this->assertStringNotContainsString('evil.example', json_encode($c->page));
         $this->assertStringNotContainsString('javascript:', json_encode($c->page));
         $this->assertStringContainsString('<h2 id="faq">Frequently asked questions</h2>', $html);
+        // it leads the reader to what the business offers: the planner and the writer are told, the call to action goes to the business page
+        $this->assertStringContainsString('relates its topic to what', json_decode($this->asks('You plan new articles')[0]['messages'][0]['content'], true)['leadsTo']['rule']);
+        $this->assertStringContainsString('--- What the article leads to', $writes[0]['system']);
+        $this->assertStringContainsString('<div class="cta"><p><strong>Get a fixed price for your website</strong></p>', $html);
+        $this->assertStringContainsString('<a class="cta-button" href="/services">See the rates</a>', $html);
+        $this->assertLessThan(strpos($html, '<h2 id="faq">'), strpos($html, 'class="cta"'));
+        $this->assertSame('pass', collect($c->checks)->firstWhere('key', 'leads')['state']);
         $this->assertSame(['BlogPosting', 'FAQPage', 'HowTo', 'BreadcrumbList'], array_column($c->page['jsonld'], '@type'));
         $this->assertStringContainsString('<meta property="og:title"', $c->page['head']);
         $this->assertSame(['/blog/freelance-web-developer-philippines', 'https://johntugare.com/blog/freelance-web-developer-philippines'], [$c->page['path'], $c->page['url']]);
@@ -443,6 +462,10 @@ class GrowthTest extends SeoTestCase
             'heroImage' => json_encode(['src' => '/images/site/rice-field.jpg', 'alt' => 'A rice farming field in Nueva Ecija', 'credit' => 'anee.io']),
             'blocks' => json_encode([['type' => 'text', 'text' => 'Palay.']]), 'status' => 'published', 'deleteStatus' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);
+        DB::table('as_site_pages')->insert([
+            'section' => 'features', 'slug' => 'npk-plus-calculator', 'title' => 'NPK Plus Calculator', 'focusKeyword' => 'npk calculator', 'excerpt' => 'Counts every bag.',
+            'blocks' => json_encode([['type' => 'text', 'text' => 'Counts every bag.']]), 'status' => 'published', 'deleteStatus' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
         return $this->site('anee', 'https://anee.io');
     }
@@ -459,6 +482,8 @@ class GrowthTest extends SeoTestCase
                 ['type' => 'heading', 'level' => 2, 'text' => 'When should you plant?'],
                 ['type' => 'list', 'ordered' => false, 'items' => ['40 kg of seed per hectare', 'Water 5 cm deep']],
                 ['type' => 'image', 'src' => '/images/new-picture.jpg', 'alt' => 'New', 'caption' => ''],
+                ['type' => 'text', 'text' => 'How much fertilizer each lot needs depends on its soil and your target yield: the [NPK Plus Calculator](/features/npk-plus-calculator) works it out.'],
+                ['type' => 'cta', 'title' => 'Count your fertilizer with the NPK Plus Calculator', 'text' => 'A guess costs sacks you did not need.', 'label' => 'Start now', 'url' => '/signup'],
                 ['type' => 'faq', 'items' => [['q' => 'When do I plant?', 'a' => 'After the rains.']]],
                 ['type' => 'sources', 'items' => [['label' => 'PhilRice', 'url' => 'https://www.philrice.gov.ph/']]],
             ],
@@ -491,8 +516,12 @@ class GrowthTest extends SeoTestCase
         $this->assertSame(SeoContent::WRITTEN, $c->status, (string) $c->error);
         $page = $c->page['anee'];
         $this->assertSame(['/images/site/rice-field.jpg', 'rice-farming-tips', ['rice farming tips', 'palay tips']], [$page['heroImage']['src'], $page['slug'], $page['keywords']]);
-        $this->assertSame(['text', 'heading', 'list', 'faq', 'sources'], array_column($page['blocks'], 'type'), 'a picture anee.io does not have is left out');
+        $this->assertSame(['text', 'heading', 'list', 'text', 'cta', 'faq', 'sources'], array_column($page['blocks'], 'type'), 'a picture anee.io does not have is left out');
         $this->assertSame('Plant 25 days after the rains. Read [palay](/crops/palay) and a page that is gone.', $page['blocks'][0]['text']);
+        $this->assertStringContainsString('[NPK Plus Calculator](/features/npk-plus-calculator)', $page['blocks'][3]['text'], 'the tool\'s page may always be linked');
+        $this->assertSame('pass', collect($c->checks)->firstWhere('key', 'leads')['state']);
+        $this->assertSame(['POST', 'GET', 'GET'], array_column($this->anee, 0), 'it leads to anee.io: not sent back');
+        $this->assertStringContainsString('anee.io is the answer: no ready amounts', $sent['notes']);
         $this->assertSame([['title' => 'PhilRice', 'url' => 'https://www.philrice.gov.ph/']], $c->sources);
         $this->assertSame([], $this->claudeCalls, 'anee.io wrote it: no Claude');
 
@@ -553,7 +582,12 @@ class GrowthTest extends SeoTestCase
         $this->assertSame(SeoContent::WRITTEN, $c->status, (string) $c->error);
         $page = $c->page['anee'];
         $this->assertSame(['rice-farming-tips-2', '/images/site/rice-field.jpg'], [$page['slug'], $page['heroImage']['src']]);
-        $this->assertSame(['callout', 'heading', 'text', 'list', 'heading', 'table', 'steps', 'heading', 'faq', 'sources'], array_column($page['blocks'], 'type'));
+        $this->assertSame(['callout', 'heading', 'text', 'list', 'heading', 'table', 'steps', 'cta', 'heading', 'faq', 'sources'], array_column($page['blocks'], 'type'));
+        $this->assertSame(['Get a fixed price for your website', 'See the rates', '/signup'], [$page['blocks'][7]['title'], $page['blocks'][7]['label'], $page['blocks'][7]['url']], 'anee.io\'s call to action goes to sign up');
+        $system = $this->asks('You write one article')[0]['system'];
+        $this->assertStringContainsString('--- anee.io is the answer (test) ---', $system);
+        $this->assertStringContainsString('cta: the call to action. title: names the anee.io tool', $system);
+        $this->assertStringContainsString('"/features/npk-plus-calculator","NPK Plus Calculator"', $this->asks('You write one article')[0]['messages'][0]['content']);
 
         // the week's batch switched "Ready to be fixed": seo:grow publishes it, and anee.io's checks take the blocks as they are
         GrowthPlacer::place($run, $site);
@@ -561,6 +595,105 @@ class GrowthTest extends SeoTestCase
         $this->assertSame(1, GrowthPlacer::publishReady(), (string) $c->fresh()->error);
         $this->assertSame(SeoContent::PUBLISHED, $c->fresh()->status);
         $this->assertSame('published', DB::table('as_site_pages')->where('slug', 'rice-farming-tips-2')->value('status'));
+    }
+
+    public function test_an_anee_page_that_gives_a_ready_answer_goes_back_to_anees_writer_once_to_lead_to_anee(): void
+    {
+        $this->withClaude();
+        $site = $this->aneeSite();
+        $run = $this->run_($site);
+        $c = $this->content($site, $run, ['format' => 'anee', 'focusKeyword' => 'rice farming tips', 'title' => 'Rice farming tips']);
+        $ready = self::aneePage();
+        $ready['blocks'] = array_values(array_filter($ready['blocks'], fn ($b) => !in_array($b['type'], ['cta'], true) && !str_contains((string) ($b['text'] ?? ''), 'NPK')));
+        $ready['blocks'][] = ['type' => 'text', 'text' => 'Use 4 bags of 16-20-0 per hectare.'];
+        $this->aneeAnswers = [
+            [200, ['success' => true, 'data' => ['id' => 41, 'status' => 'ready', 'page' => $ready]]],
+            [200, ['success' => true, 'data' => ['id' => 42, 'status' => 'pending']]],
+            [200, ['success' => true, 'data' => ['id' => 42, 'status' => 'ready', 'page' => self::aneePage()]]],
+        ];
+        $ai = new SeoAi(SeoSetting::for($site->usersId));
+
+        Growth::write($c, $site, $ai);
+        $c->refresh();
+        $this->assertSame([SeoContent::WRITING, 42], [$c->status, $c->job['id']]);
+        $this->assertSame(["It never names the anee.io tool that works this out for the farmer's own lot.", 'It has no call to action for anee.io.'], $c->job['leadsAsked']);
+        $again = $this->anee[1];
+        $this->assertSame(['POST', '/mother-api/writer', false, 'blog', 'Use 4 bags of 16-20-0 per hectare.'], [$again[0], $again[1], $again[2]['research'], $again[2]['section'], end($again[2]['current']['blocks'])['text']]);
+        $this->assertStringContainsString('Improve this page so it follows the rule "anee.io is the answer": It never names the anee.io tool', $again[2]['notes']);
+        $this->assertStringContainsString('remove any ready amount', $again[2]['notes']);
+
+        Growth::write($c->fresh(), $site, $ai);
+        $c->refresh();
+        $this->assertSame(SeoContent::WRITTEN, $c->status, (string) $c->error);
+        $this->assertSame(['GET', '/mother-api/writer/42'], [$this->anee[2][0], $this->anee[2][1]]);
+        $this->assertContains('cta', array_column($c->page['anee']['blocks'], 'type'));
+        $this->assertSame('pass', collect($c->checks)->firstWhere('key', 'leads')['state']);
+
+        // sent back only once: a page that still does not lead there is kept, and its check says so
+        $c2 = $this->content($site, $run, ['format' => 'anee', 'focusKeyword' => 'palay tips', 'title' => 'Palay tips']);
+        $this->aneeAnswers = [
+            [200, ['success' => true, 'data' => ['id' => 43, 'status' => 'ready', 'page' => ['slug' => 'palay-tips'] + $ready]]],
+            [200, ['success' => true, 'data' => ['id' => 44, 'status' => 'ready', 'page' => ['slug' => 'palay-tips'] + $ready]]],
+        ];
+        Growth::write($c2, $site, $ai);
+        $c2->refresh();
+        $this->assertSame([SeoContent::WRITTEN, 44, 5], [$c2->status, $c2->job['id'], count($this->anee)]);
+        $leads = collect($c2->checks)->firstWhere('key', 'leads');
+        $this->assertSame(['fail', 'Leads to anee.io'], [$leads['state'], $leads['label']]);
+        $this->assertStringContainsString('never names the anee.io tool', $leads['note']);
+    }
+
+    public function test_anees_rule_and_tools_come_from_anee_io_kept_and_the_checks_say_what_is_missing(): void
+    {
+        $site = $this->aneeSite();
+        Promote::$fake = null;
+        $this->pitch = [200, ['success' => true, 'data' => ['rules' => '--- anee.io is the answer (from anee.io) ---', 'names' => ['npk plus calculator', 'npk plus'],
+            'tools' => [['key' => 'npk', 'name' => 'NPK Plus Calculator', 'benefit' => 'Counts every bag.', 'path' => 'features/npk-plus-calculator'], ['name' => '']]]]];
+
+        $a = Promote::anee();
+        $this->assertSame(['--- anee.io is the answer (from anee.io) ---', [['key' => 'npk', 'name' => 'NPK Plus Calculator', 'benefit' => 'Counts every bag.',
+            'path' => '/features/npk-plus-calculator', 'url' => 'https://anee.io/features/npk-plus-calculator']]], [$a['rules'], $a['tools']]);
+        $this->assertSame([['NPK Plus Calculator', 'Counts every bag.', 'https://anee.io/features/npk-plus-calculator']], Promote::tools());
+        Promote::anee();
+        $this->assertSame(1, $this->pitchAsked, 'kept 12 hours');
+
+        // anee.io cannot be reached: the last good copy; never read: the short copy of the same rule
+        \Illuminate\Support\Facades\Cache::forget(Promote::CACHE);
+        $this->pitch = [500, ['success' => false]];
+        $this->assertSame('--- anee.io is the answer (from anee.io) ---', Promote::anee()['rules']);
+        \Illuminate\Support\Facades\Cache::forget(Promote::CACHE);
+        \Illuminate\Support\Facades\Cache::forget(Promote::KEEP);
+        $this->assertSame([Promote::FALLBACK, Promote::NAMES], [Promote::anee()['rules'], Promote::anee()['names']]);
+        $this->assertStringContainsString('NPK Plus Calculator', Promote::FALLBACK);
+
+        // every other site: the article leads to what the business offers, still answered fully
+        $other = $this->site('johntugare', 'https://johntugare.com');
+        $this->assertStringContainsString('(https://johntugare.com) offers and leads the reader there', Promote::rule($other, 'article'));
+        $this->assertStringContainsString('never an advertisement', Promote::leadsTo($other, 'article')['rule']);
+        Promote::$fake = self::PITCH;
+        $this->assertSame([['NPK Plus Calculator', 'Counts every bag each lot needs to reach the target yield.', 'https://anee.io/features/npk-plus-calculator'],
+            ['Chat with Anee', 'Send a photo and Anee names the pest.', 'https://anee.io/features']], Promote::leadsTo($site, 'anee')['tools']);
+        $this->assertStringNotContainsString('The anee.io tools', Promote::rule($site, 'anee', false));
+
+        // what the check finds on an anee.io page
+        $page = ['excerpt' => 'How much depends on your soil.', 'blocks' => [['type' => 'text', 'text' => 'Use 4 bags per hectare.'], ['type' => 'sources', 'items' => [['label' => 'NPK Plus Calculator', 'url' => 'https://x.test']]]]];
+        $this->assertSame(["It never names the anee.io tool that works this out for the farmer's own lot.", 'It has no call to action for anee.io.'], Promote::aneeProblems($page), 'a tool named only in the sources does not count');
+        $page['blocks'][] = ['type' => 'cta', 'title' => 'Plant better', 'text' => 'Sign up today.', 'label' => 'Start now', 'url' => '/signup'];
+        $page['excerpt'] = 'How much depends on your soil: the [NPK Plus](/features/npk-plus-calculator) app counts it.';
+        $this->assertSame(['Its call to action does not name anee.io or the tool.'], Promote::aneeProblems($page));
+        $page['blocks'][2]['text'] = 'Sign up to anee.io today.';
+        $this->assertSame([], Promote::aneeProblems($page));
+        $page['excerpt'] = 'Chat with Anee names the pest from a photo.';
+        $this->assertSame([], Promote::aneeProblems($page), 'Chat with Anee is a tool too');
+
+        // the checks: a must on anee.io, a warning elsewhere
+        $facts = ContentRules::fromAnee(['title' => 'Corn', 'focusKeyword' => 'corn fertilizer', 'excerpt' => 'Use 4 bags.', 'blocks' => [['type' => 'text', 'text' => 'Use 4 bags.']]]) + ['kind' => 'answer'];
+        $leads = collect(ContentRules::check($facts))->firstWhere('key', 'leads');
+        $this->assertSame(['fail', 'answers', 'Leads to anee.io'], [$leads['state'], $leads['group'], $leads['label']]);
+        $art = self::article('freelance web developer philippines');
+        unset($art['cta']);
+        $leads = collect(ContentRules::check(ContentRules::fromArticle($art + ['schemaTypes' => ['BlogPosting']]) + ['kind' => 'guide']))->firstWhere('key', 'leads');
+        $this->assertSame(['warn', 'Leads to what the business offers'], [$leads['state'], $leads['label']]);
     }
 
     // ------------------------------------------------------------------ what people ask, answered
@@ -591,6 +724,8 @@ class GrowthTest extends SeoTestCase
             'focusKeyword' => 'when to plant palay', 'mainKeywords' => ['when to plant palay'], 'excerpt' => 'Plant palay when the rains start, June to July in Luzon. See [palay](/crops/palay).',
             'category' => 'Rice', 'lang' => 'en', 'blocks' => [
                 ['type' => 'text', 'text' => 'Plant 25 days after the rains start.'], ['type' => 'heading', 'level' => 2, 'text' => 'Is it the same in Nueva Ecija?'],
+                ['type' => 'text', 'text' => 'The NPK Plus Calculator counts the fertilizer for your own lot.'],
+                ['type' => 'cta', 'title' => 'Plan your palay with the NPK Plus Calculator', 'text' => 'Right on time, right on the bags.', 'label' => 'Start now', 'url' => '/signup'],
                 ['type' => 'faq', 'items' => [['q' => 'Can I plant in the dry season?', 'a' => 'Yes, with water from an irrigation canal.']]],
                 ['type' => 'sources', 'items' => [['label' => 'PhilRice', 'url' => 'https://www.philrice.gov.ph/']]],
             ],
@@ -793,7 +928,13 @@ class GrowthTest extends SeoTestCase
             ->assertStatus(422)->assertJsonPath('message', 'Give the time as HH:MM, for example 07:00.');
         $this->actingAs($admin)->postJson('/seo-growth-settings', ['on' => 1, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'answers' => 4, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5, 'sites' => [$site->id]])
             ->assertOk();
-        $this->assertSame(['on' => true, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'answers' => 4, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5], SeoSetting::for($admin->id)->growth());
+        $this->assertSame(['on' => true, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'answers' => 4, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5, 'refits' => 10], SeoSetting::for($admin->id)->growth(),
+            'anee.io posts a day: its default when the form does not send it');
+        $this->actingAs($admin)->postJson('/seo-growth-settings', ['on' => 1, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'answers' => 4, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5, 'refits' => 0, 'sites' => [$site->id]])
+            ->assertOk();
+        $this->assertSame(0, SeoSetting::for($admin->id)->growth()['refits']);
+        $this->actingAs($admin)->postJson('/seo-growth-settings', ['on' => 1, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5, 'refits' => 51])
+            ->assertStatus(422)->assertJsonPath('message', 'From 0 to 50 anee.io posts a day.');
         $this->assertSame([true, false], [$site->fresh()->growthOn, $other->fresh()->growthOn]);
 
         // Grow now needs Claude

@@ -11,6 +11,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
+use App\Modules\SeoManager\Services\Growth\AneeRefit;
 use App\Modules\SeoManager\Services\Growth\ContentRules;
 use App\Modules\SeoManager\Services\Growth\Growth;
 use App\Modules\SeoManager\Services\Growth\GrowthContext;
@@ -47,6 +48,7 @@ class GrowthController extends SeoController
             'set' => $s->growth(),
             'aiReady' => (new SeoAi($s))->ready(),
             'ubReady' => UbConnect::for($this->uid())->connected(),
+            'refit' => AneeRefit::summary($this->uid()),
             'nextAt' => Growth::dueAt($s->growth())->lt(Carbon::now('Asia/Manila')) ? Growth::dueAt($s->growth())->addWeek()->format('D j M, g:i A') : Growth::dueAt($s->growth())->format('D j M, g:i A'),
         ]);
     }
@@ -167,11 +169,13 @@ class GrowthController extends SeoController
             'on' => 'required|boolean', 'day' => 'required|integer|between:1,7', 'time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'keywords' => 'required|integer|between:5,100', 'articles' => 'required|integer|between:0,10', 'answers' => 'nullable|integer|between:0,10', 'minVolume' => 'required|integer|between:0,100000',
             'maxSd' => 'required|integer|between:1,100', 'lookups' => 'required|integer|between:1,60', 'rounds' => 'required|integer|between:1,8',
+            'refits' => 'nullable|integer|between:0,50',
             'sites' => 'nullable|array', 'sites.*' => 'integer',
         ], [
             'time.regex' => 'Give the time as HH:MM, for example 07:00.',
             'articles.between' => 'From 0 to 10 articles a week per website.',
             'answers.between' => 'From 0 to 10 answer pages a week per website.',
+            'refits.between' => 'From 0 to 50 anee.io posts a day.',
             'keywords.between' => 'From 5 to 100 good keywords a week.',
         ]);
         if ($v->fails()) {
@@ -180,7 +184,8 @@ class GrowthController extends SeoController
         $d = $v->validated();
         $s = SeoSetting::for($this->uid());
         $d['answers'] ??= $s->growth()['answers'];
-        $s->forceFill(['growth' => ['on' => (bool) $d['on']] + array_map('intval', array_intersect_key($d, array_flip(['day', 'keywords', 'articles', 'answers', 'minVolume', 'maxSd', 'lookups', 'rounds']))) + ['time' => $d['time']]])->save();
+        $d['refits'] ??= $s->growth()['refits'];
+        $s->forceFill(['growth' => ['on' => (bool) $d['on']] + array_map('intval', array_intersect_key($d, array_flip(['day', 'keywords', 'articles', 'answers', 'minVolume', 'maxSd', 'lookups', 'rounds', 'refits']))) + ['time' => $d['time']]])->save();
         $on = array_map('intval', $d['sites'] ?? []);
         foreach ($this->sites() as $site) {
             $site->update(['growthOn' => in_array((int) $site->id, $on, true)]);

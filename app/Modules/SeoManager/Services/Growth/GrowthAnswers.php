@@ -67,6 +67,8 @@ final class GrowthAnswers
             'pagesItHas' => array_map(fn ($p) => array_values(array_filter([$p['url'], $p['title']])), $pages),
             'articleIdeas' => $ideas->map(fn ($i) => [$i->id, $i->title ?: $i->focusKeyword])->values()->all(),
             'keywordsTaken' => $taken,
+            // 2026-12-23: what every answer leads the reader to (Promote)
+            'leadsTo' => Promote::leadsTo($this->site, $this->format),
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['answers', 'pages', 'ideas', 'skip'],
             'properties' => [
@@ -189,7 +191,7 @@ You decide where a small Philippine business's website answers what people ask o
 Put each question in at most one place:
 - ideas: the article idea that answers it as part of its topic ([{id, questionIds}], at most 10 questions an idea).
 - pages: a page the site has where its answer belongs, as a short section of questions and answers ([{path, questionIds}]): only a path from pagesItHas, only when the page is about exactly that topic; at most pagesWanted pages, 2 to 6 questions each. pagesWanted 0 = none.
-- answers: a short page of its own that answers one question fully (and 0 to 4 close ones), when no page or idea covers it and people really ask it: at most answerPagesWanted. focusKeyword: the search it is for, 2 to 6 words as people type it, never one in keywordsTaken. title: the question as people ask it, natural. angle: in 2 sentences, who asks it and what the answer has to give them (a number, a date, steps, a price), and which page of the site to lead them to. priority: 1 to 10, 10 = write first (asked most, closest to what the business offers).
+- answers: a short page of its own that answers one question fully (and 0 to 4 close ones), when no page or idea covers it and people really ask it: at most answerPagesWanted. focusKeyword: the search it is for, 2 to 6 words as people type it, never one in keywordsTaken. title: the question as people ask it, natural. angle: in 2 sentences, who asks it and what the answer has to give them, and what it leads them to (leadsTo, the rule every answer follows): for anee.io what the answer depends on and how it is worked out (never a ready amount, rate, product or schedule) and the one anee.io tool from leadsTo.tools that works it out for their own lot, by its exact name; for other sites the answer itself (a number, a date, steps, a price) and the page of the business that offers what they need. priority: 1 to 10, 10 = write first (asked most, closest to what the business offers).
 - skip: the ids not worth answering on this site (another country, a brand it does not sell, near-duplicates of one placed, unclear).
 Questions you leave out of every list wait for next week.
 TXT;

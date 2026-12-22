@@ -102,6 +102,16 @@ final class Autopilot
                 $s->autoApprove ? 'on' : 'off', $n ? $n . ' page change' . ($n === 1 ? '' : 's') . ' this week' : 'none this week', $s->autoApprove ? 'every minute, after a check finds one' : null);
         }
 
+        // anee.io's posts made to lead to anee.io (Growth\AneeRefit)
+        if ($r = \App\Modules\SeoManager\Services\Growth\AneeRefit::summary($userId)) {
+            $per = $s->growth()['refits'];
+            $job('refit', 'bx-rocket', 'anee.io\'s posts lead to anee.io', 'Each post of the blog and the Farmers\' questions read by Claude; one that gives a ready amount, rate, product or schedule, or does not name the anee.io tool with a call to action, is rewritten by anee.io\'s writer, with Undo.',
+                !$per ? 'off' : (!$ai ? 'needs' : 'on'), $r['week'] ? $r['week'] . ' post' . ($r['week'] === 1 ? '' : 's') . ' rewritten this week' : ($r['lastAt'] ? 'read ' . $when($r['lastAt']) : 'none yet'),
+                $per ? ($r['read'] < $r['posts'] || $r['waiting'] ? 'every minute, up to ' . $per . ' a day' : 'as new posts go up') : null,
+                $r['read'] . ' of ' . $r['posts'] . ' posts read: ' . $r['ok'] . ' led there already, ' . $r['done'] . ' rewritten' . ($r['waiting'] ? ', ' . $r['waiting'] . ' waiting' : '') . '.',
+                ['label' => 'Content growth', 'url' => route('seo.growth')]);
+        }
+
         // Google Analytics settings and tracked keywords
         if (Schema::hasTable('seo_account_changes')) {
             $n = SeoAccountChange::whereIn('siteId', $ids ?: [0])->whereNull('undoneAt')->where('appliedAt', '>=', $week)->count();

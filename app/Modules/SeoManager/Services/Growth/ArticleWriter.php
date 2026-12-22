@@ -82,6 +82,14 @@ TXT;
     {
         $pages = GrowthContext::pages($this->site, 120);
         $format = $c->format ?: 'article';
+        if ($format === 'anee') {
+            // 2026-12-23 (Promote): the pages of anee.io's tools may always be linked
+            foreach (Promote::anee()['tools'] as $t) {
+                if (! in_array($t['path'], array_column($pages, 'url'), true)) {
+                    $pages[] = ['url' => $t['path'], 'title' => $t['name'], 'keyword' => ''];
+                }
+            }
+        }
         $pictures = $format === 'article' ? [] : GrowthContext::pictures($this->site, $c->focusKeyword . ' ' . $c->title . ' ' . implode(' ', array_column((array) $c->keywords, 'keyword')), 30);
         $user = "The article to write, as JSON:\n" . $this->brief($c)
             . "\n\nThe research notes (facts with their sources):\n" . ($job['notes'] ?? '')
@@ -94,22 +102,34 @@ TXT;
             $user .= "\n\nYour article before, as JSON:\n" . json_encode($was, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
                 . "\n\nThe checks found this. Fix each, keep everything else as it is:\n- " . implode("\n- ", $problems ?: []);
         }
-        $a = $this->ai->json(self::system($format, $c->kind), $user, self::schema(), 20000, 'medium', 300);
+        $a = $this->ai->json(self::system($this->site, $format, $c->kind), $user, self::schema(), 20000, 'medium', 300);
 
         return $this->clean($a, $pages, $pictures, $c);
     }
 
-    private static function system(string $format, ?string $kind = null): string
+    private static function system(SeoSite $site, string $format, ?string $kind = null): string
     {
-        return "You write one article for a website of a small Philippine business. It has to rank on Google and be the page AI assistants and Google's AI overviews quote. "
+        $anee = $format === 'anee';
+
+        return "You write one article for a website of a small Philippine business. It has to rank on Google and be the page AI assistants and Google's AI overviews quote, and lead its readers to what the business offers. "
             . "Write in plain, warm, easy English for Filipino readers (Taglish words only where people really use them), in the active voice, with short sentences and short words.\n\n"
+            // 2026-12-23 (Promote): what every article leads to, before the other rules
+            . Promote::rule($site, $format) . "\n\n"
             . ($kind === 'answer' ? "This one is an answer page: it answers one question people ask (the first of \"questions\") fully and to the point, in " . ContentRules::ANSWER_WORDS . " to 800 words. "
-                . "The title is the question as people ask it; the excerpt is the answer itself, so it can be quoted as it is; the sections give the details a reader needs to act on it (numbers, dates, steps, prices, where), "
-                . "then the close questions given; end by leading the reader to the page of the site that helps them next.\n\n" : '')
-            . "The rules every article is checked against:\n" . ContentRules::rules($kind) . "\n\n"
+                . ($anee
+                    ? "The title is the question as people ask it; the excerpt answers it honestly (what the answer depends on, and that the anee.io tool works it out for their own lot), so it can be quoted as it is; the sections explain what it depends on, how it is worked out, the signs and the mistakes, "
+                        . "then the close questions given; the call to action names the tool.\n\n"
+                    : "The title is the question as people ask it; the excerpt is the answer itself, so it can be quoted as it is; the sections give the details a reader needs to act on it (numbers, dates, steps, prices, where), "
+                        . "then the close questions given; end by leading the reader to the page of the site that helps them next.\n\n") : '')
+            . "The rules every article is checked against:\n" . ContentRules::rules($kind, $format) . "\n\n"
             . "How to fill the fields:\n"
             . "- title: the headline (the page's only H1), natural, with the focus keyword. metaTitle: the title Google shows. slug: the focus keyword's words with hyphens, small letters.\n"
-            . "- excerpt: the first paragraph, the direct answer (25 to 80 words, with the focus keyword). takeaways: 3 to 5 key points, one sentence each.\n"
+            . ($anee
+                ? "- excerpt: the first paragraph (25 to 80 words, with the focus keyword): what the answer depends on, and that the anee.io tool works it out for the farmer's own lot. takeaways: 3 to 5 key points, one sentence each.\n"
+                : "- excerpt: the first paragraph, the direct answer (25 to 80 words, with the focus keyword). takeaways: 3 to 5 key points, one sentence each.\n")
+            . ($anee
+                ? "- cta: the call to action. title: names the anee.io tool (for example \"Count your corn fertilizer with NPK Plus\"); text: one sentence on why getting it right matters, then 2 or 3 short benefit lines, each on its own line; label \"Start now\"; path \"/signup\".\n"
+                : "- cta: the call to action at the end. title: the next step on the site, in a few words; text: one or two sentences on why; label: a short action (\"See the rates\", \"Book now\"); path: the page of the site that offers it, from the list given.\n")
             . "- sections: the body, in order. heading: an H2 (level 2) or an H3 (level 3, only after an H2). body: Markdown with paragraphs, '- ' lists, '1. ' lists, tables (| a | b |), **bold** and links only: no headings, no HTML, no pictures inside it. "
             . "Links to the site: [words](/path) with a path from the list given only. Links to sources: [words](https://...) from the research only. A link's words are never exactly the focus keyword.\n"
             . "- howToName + steps: when the article teaches how to do something, the steps (name, text), placed after section stepsAfter (0 = the first section); else howToName \"\" and no steps.\n"
@@ -137,6 +157,7 @@ TXT;
             'images' => $list($obj(['after' => ['type' => 'integer'], 'src' => $s, 'shows' => $s, 'alt' => $s, 'title' => $s, 'caption' => $s])),
             'sources' => $list($obj(['title' => $s, 'url' => $s])),
             'category' => $s, 'tags' => $list($s), 'forWhom' => $s, 'when' => $s, 'where' => $s, 'why' => $s,
+            'cta' => $obj(['title' => $s, 'text' => $s, 'label' => $s, 'path' => $s]),
         ]);
     }
 
@@ -182,7 +203,19 @@ TXT;
             'images' => $images, 'sources' => array_values(array_slice($sources, 0, 20)),
             'category' => $t($a['category'] ?? '', 60), 'tags' => array_values(array_filter(array_map(fn ($x) => $t($x, 40), array_slice((array) ($a['tags'] ?? []), 0, 8)), 'strlen')),
             'forWhom' => $t($a['forWhom'] ?? '', 300), 'when' => $t($a['when'] ?? '', 300), 'where' => $t($a['where'] ?? '', 300), 'why' => $t($a['why'] ?? '', 300),
+            'cta' => self::cta((array) ($a['cta'] ?? []), $paths, $c->format === 'anee'),
         ];
+    }
+
+    /** The call to action: its words, and a page of the site (anee.io: sign up) to go to. */
+    private static function cta(array $x, array $paths, bool $anee): array
+    {
+        $t = fn ($v, int $n) => mb_substr(trim((string) $v), 0, $n);
+        $path = $t($x['path'] ?? '', 300);
+        $p = rtrim((string) parse_url($path, PHP_URL_PATH), '/') ?: '/';
+        $ok = $anee ? '/signup' : (str_starts_with($path, '/') && isset($paths[$p]) ? $path : '');
+
+        return ['title' => $t($x['title'] ?? '', 200), 'text' => $t($x['text'] ?? '', 1000), 'label' => $t($x['label'] ?? '', 60) ?: ($anee ? 'Start now' : ''), 'path' => $ok];
     }
 
     /** Markdown links to the site's pages that are not in $paths lose their link (the words stay); only http(s) links go out. */
@@ -287,6 +320,10 @@ TXT;
         }
         if ($a['steps'] && $a['stepsAfter'] >= count($a['sections'])) {
             $out .= self::stepsHtml($a, $md, $e);
+        }
+        if (($a['cta']['title'] ?? '') !== '') {
+            $go = $a['cta']['path'] !== '' && $a['cta']['label'] !== '' ? '<p><a class="cta-button" href="' . $e($a['cta']['path']) . '">' . $e($a['cta']['label']) . '</a></p>' : '';
+            $out .= '<div class="cta"><p><strong>' . $e($a['cta']['title']) . '</strong></p>' . ($a['cta']['text'] !== '' ? $md($a['cta']['text']) : '') . $go . "</div>\n";
         }
         if ($a['faq']) {
             $out .= "<h2 id=\"faq\">Frequently asked questions</h2>\n";

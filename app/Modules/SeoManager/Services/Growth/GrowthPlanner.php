@@ -60,6 +60,8 @@ final class GrowthPlanner
             'ideasAlready' => $ideas->map(fn ($i) => $i->title ?: $i->focusKeyword)->values()->all(),
             'howOurArticlesDo' => Learned::articles($this->site),
             'keywordsTaken' => array_values(array_unique($taken)),
+            // 2026-12-23: what every article leads the reader to (Promote)
+            'leadsTo' => Promote::leadsTo($this->site, $this->format),
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['ideas'],
             'properties' => ['ideas' => ['type' => 'array', 'items' => [
@@ -113,14 +115,14 @@ final class GrowthPlanner
     }
 
     const SYSTEM = <<<'TXT'
-You plan new articles for one website of a small Philippine business, to bring it more visitors from Google and to be the page AI assistants quote. You get its good keywords this week ([keyword, searches a month, difficulty 0-100, intent]), what people ask ([id, text, kind]), the pages it has, the ideas it already has, and the keywords taken already.
+You plan new articles for one website of a small Philippine business, to bring it more visitors from Google and to be the page AI assistants quote, and to lead those readers to what the business offers (leadsTo is the rule every article follows). You get its good keywords this week ([keyword, searches a month, difficulty 0-100, intent]), what people ask ([id, text, kind]), the pages it has, the ideas it already has, and the keywords taken already.
 
 Make up to ideasWanted article ideas:
 - focusKeyword: exactly one keyword from "keywords", never one in keywordsTaken, never one a page in pagesItHas is about already (two pages on one search compete with each other). Prefer more searches and lower difficulty, and what brings readers who need what the business offers.
 - keywords: 2 to 8 other keywords from "keywords" that the same article answers (the same search intent: Google shows the same pages for them). A keyword goes in one idea only.
 - questionIds: the ids of 3 to 10 questions the article answers.
 - title: the article's headline, natural, with the focus keyword.
-- angle: in 2 or 3 sentences, who it is for, what it answers that the pages on Google today do not, and which page of the site it should lead the reader to.
+- angle: in 2 or 3 sentences, who it is for, what it answers that the pages on Google today do not, and what it leads the reader to (leadsTo): for anee.io the one anee.io tool from leadsTo.tools that works the answer out for the farmer's own lot, by its exact name, and why it matters here; for other sites the page of the business that offers what the reader needs.
 - kind: guide, howto (steps), list, comparison, answer (one question answered fully) or local (a place).
 - priority: 1 to 10, 10 = write first (most reachable searches, closest to what the business sells).
 Never an idea that repeats a page the site has or an idea already there.

@@ -477,6 +477,7 @@ final class DesktopApp
         $c->update(['undoneAt' => Carbon::now(), 'undoneBy' => mb_substr($who, 0, 80)]);
         Growth::undone($c);
         \App\Modules\SeoManager\Services\PictureMend::undone($c);
+        \App\Modules\SeoManager\Services\Growth\AneeRefit::undone($c);
         SeoSite::where('id', $c->siteId)->update(['sitemapDueAt' => Carbon::now()->addMinutes(3), 'sitemapTries' => 0]);
         foreach (SeoPlanItem::active()->whereIn('id', $c->itemIds ?: [0])->get() as $i) {
             if ($i->status === SeoPlanItem::DONE && SeoPlanBatch::active()->where('id', $i->batchId)->where('status', SeoPlanBatch::OPEN)->exists()) {

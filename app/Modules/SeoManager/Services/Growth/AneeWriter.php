@@ -16,6 +16,10 @@ use RuntimeException;
  * starts a job, GET /mother-api/writer/{id} is asked each minute until the page is there. The main picture
  * is then chosen from the pictures anee.io's pages already show. When anee.io cannot be reached or fails
  * twice, ArticleWriter writes it here instead, in anee.io's blocks.
+ *
+ * 2026-12-23 (Promote): anee.io is the answer. Its writer follows that rule itself; a page that still
+ * names no anee.io tool or has no call to action that names one is sent back to it once, as the page
+ * to improve (current), with what is missing.
  */
 final class AneeWriter
 {
@@ -79,13 +83,15 @@ final class AneeWriter
     {
         $qs = (array) $c->questions;
         $more = array_column((array) $c->keywords, 'keyword');
-        $n = trim(($c->kind === 'answer' ? 'This is a page of Farmers\' questions: it answers "' . ($qs[0] ?? $c->title) . '" fully and to the point, in ' . ContentRules::ANSWER_WORDS . ' to 800 words. '
-                . 'The title is the question as farmers ask it; the first paragraph is the answer itself; then the details a farmer needs to act on it, and the close questions.' . "\n" : '')
+        $n = trim(($c->kind === 'answer' ? 'This is a page of Farmers\' questions: it answers "' . ($qs[0] ?? $c->title) . '" fully and honestly, in ' . ContentRules::ANSWER_WORDS . ' to 800 words. '
+                . 'The title is the question as farmers ask it; the first paragraph says what the answer depends on and that the anee.io tool works it out for their own lot (never a ready amount); '
+                . 'then how it is worked out, the signs and the mistakes, the close questions, and the call to action that names the tool.' . "\n" : '')
             . ($c->angle ? $c->angle . "\n" : '')
             . ($qs ? "Answer these questions people ask, as subheadings or in the FAQ:\n- " . implode("\n- ", array_slice($qs, 0, 8)) . "\n" : '')
             . ($more ? 'Also use: ' . implode(', ', array_slice($more, 0, 8)) . ".\n" : '')
-            . 'For AI answers: the first paragraph answers the main question directly in 25 to 80 words with the focus keyword; at least 2 subheadings are questions, each answered in its first sentence; '
-            . 'exact facts with numbers and their sources; a numbered steps block or a table where it helps; an FAQ of 3 to 8 questions with direct 2 to 4 sentence answers.');
+            . 'anee.io is the answer: no ready amounts, rates, products or schedules for the reader\'s farm; name the anee.io tool that works it out for their lot, link its page, and end with a call to action that names it. '
+            . 'For AI answers: the first paragraph answers in 25 to 80 words with the focus keyword (what it depends on, and the tool); at least 2 subheadings are questions, each answered in its first sentence; '
+            . 'exact facts with numbers and their sources; a numbered steps block or a table where it helps; an FAQ of 3 to 8 questions with 2 to 4 sentence answers.');
 
         return mb_substr($n, 0, self::NOTES);
     }
@@ -100,6 +106,9 @@ final class AneeWriter
             $slug = $base . '-' . $i;
         }
         $paths = array_flip(array_map(fn ($x) => $x['url'], GrowthContext::pages($this->site, 400)));
+        foreach (Promote::anee()['tools'] as $t) {
+            $paths[$t['path']] = true;   // the pages of anee.io's tools may always be linked
+        }
         $blocks = [];
         foreach ((array) ($p['blocks'] ?? []) as $b) {
             if (is_array($b) && ($b['type'] ?? '') !== 'image') {
@@ -123,6 +132,31 @@ final class AneeWriter
             'heroImage' => $pic ? ['src' => $pic['src'], 'alt' => $pic['alt'] ?: mb_substr((string) ($p['title'] ?? $focus), 0, 200), 'credit' => $pic['credit'] ?? ''] : null,
             'blocks' => $blocks,
         ];
+        // anee.io is the answer: a page that does not lead there goes back to anee.io's writer once, to improve
+        $leads = Promote::aneeProblems($page);
+        if ($leads && empty($job['leadsAsked'])) {
+            try {
+                $d = $this->call('post', '/mother-api/writer', [
+                    'section' => $section, 'topic' => mb_substr($page['title'] ?: ($c->title ?: $c->focusKeyword), 0, 300), 'focusKeyword' => mb_substr($page['focusKeyword'], 0, 120),
+                    'keywords' => array_slice(array_values(array_unique(array_merge([$page['focusKeyword']], $page['keywords']))), 0, 20), 'lang' => $page['lang'],
+                    'notes' => mb_substr('Improve this page so it follows the rule "anee.io is the answer": ' . implode(' ', $leads)
+                        . ' Name the anee.io tool that works it out for the farmer\'s own lot and why it matters, link its page once, remove any ready amount, rate, product or schedule for their farm, '
+                        . 'and end with a call to action that names the tool. Keep the facts, the headings and what is right.', 0, self::NOTES),
+                    'research' => false, 'current' => $p, 'admin' => self::WHO,
+                ], 60);
+                $job = ['writer' => 'anee', 'id' => (int) ($d['id'] ?? 0), 'startedAt' => Carbon::now()->toIso8601String(), 'polls' => 0, 'leadsAsked' => $leads] + $job;
+                if (($d['status'] ?? '') === 'ready' && is_array($d['page'] ?? null)) {
+                    return $this->ready($c, $job, $d['page']);
+                }
+                if ($job['id']) {
+                    $c->update(['job' => $job]);
+
+                    return false;
+                }
+            } catch (RuntimeException $e) {
+                // anee.io could not take it again: the page as it came, its check says what is missing
+            }
+        }
         $checks = ContentRules::check(ContentRules::fromAnee($page) + ['kind' => $c->kind]);
         unset($job['error']);
         $c->update([

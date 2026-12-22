@@ -106,6 +106,9 @@ final class ContentRules
             'images' => array_values(array_map(fn ($im) => ['alt' => (string) ($im['alt'] ?? ''), 'src' => (string) ($im['src'] ?? '')], array_filter((array) ($a['images'] ?? []), 'is_array'))),
             'internal' => $internal, 'outbound' => $outbound, 'anchors' => $anchors, 'faq' => $faq, 'lists' => $lists + (empty($a['steps']) ? 0 : 1) + (empty($a['takeaways']) ? 0 : 1),
             'tables' => $tables, 'takeaways' => count((array) ($a['takeaways'] ?? [])), 'steps' => count((array) ($a['steps'] ?? [])), 'schema' => (array) ($a['schemaTypes'] ?? []),
+            // 2026-12-23 (Promote): it leads the reader to what the business offers, with a call to action
+            'leads' => trim((string) ($a['cta']['title'] ?? '')) !== '' ? [] : ['It has no call to action that leads the reader to what the business offers.'],
+            'leadsStrict' => false,
         ];
     }
 
@@ -193,6 +196,8 @@ final class ContentRules
             'anchors' => $anchors, 'faq' => $faq, 'lists' => $lists, 'tables' => $tables, 'takeaways' => 0, 'steps' => $steps,
             // anee.io draws Article, FAQPage and HowTo data from the page's own blocks
             'schema' => array_values(array_filter(['Article', $faq ? 'FAQPage' : null, $steps ? 'HowTo' : null, 'BreadcrumbList'])),
+            // 2026-12-23 (Promote): anee.io is the answer: the tool named, a call to action that names it
+            'format' => 'anee', 'leads' => Promote::aneeProblems($p), 'leadsStrict' => true,
         ];
     }
 
@@ -319,8 +324,16 @@ final class ContentRules
 
         // ---- answer engines, generative engines, AI overviews
         $iw = self::wordCount((string) $x['intro']);
-        $put('answer_first', 'answers', 'A direct answer first', $iw >= 25 && $iw <= 80 && $has((string) $x['intro']) ? 'pass' : ($iw ? 'warn' : 'fail'),
-            'The first paragraph has ' . $iw . ' words; 25 to 80 that answer the main question directly, with the keyphrase, so an AI or a featured snippet can quote it.');
+        $anee = ($x['format'] ?? '') === 'anee';
+        $put('answer_first', 'answers', $anee ? 'The answer first' : 'A direct answer first', $iw >= 25 && $iw <= 80 && $has((string) $x['intro']) ? 'pass' : ($iw ? 'warn' : 'fail'),
+            'The first paragraph has ' . $iw . ' words; 25 to 80 that answer the main question'
+            . ($anee ? ' (what it depends on, and that the anee.io tool works it out for the farmer\'s own lot)' : ' directly') . ', with the keyphrase, so an AI or a featured snippet can quote it.');
+        if (array_key_exists('leads', $x)) {
+            $leads = (array) $x['leads'];
+            $put('leads', 'answers', $anee ? 'Leads to anee.io' : 'Leads to what the business offers', $leads ? (empty($x['leadsStrict']) ? 'warn' : 'fail') : 'pass',
+                $leads ? implode(' ', $leads) . ($anee ? ' Name the anee.io tool that works it out for the farmer\'s own lot, why it matters, and end with a call to action that names it (no ready amounts).' : '')
+                    : ($anee ? 'It names the anee.io tool and its call to action leads there.' : 'Its call to action leads the reader to what the business offers.'));
+        }
         $nf = count($x['faq']);
         $put('faq', 'answers', 'Questions and answers', $nf >= 3 && $nf <= 8 ? 'pass' : ($nf ? 'warn' : 'fail'),
             $nf ? $nf . ' questions with answers (FAQ data); 3 to 8.' : 'Add 3 to 8 questions people really ask, each with a short direct answer.');
@@ -362,15 +375,19 @@ final class ContentRules
     }
 
     /** The rules in words, for the writer's instructions (the same numbers the checks use). */
-    public static function rules(?string $kind = null): string
+    public static function rules(?string $kind = null, ?string $format = null): string
     {
+        $first = $format === 'anee'
+            ? 'the first paragraph answers the main question honestly in 25 to 80 words with the keyphrase: what the answer depends on, and that the anee.io tool works it out for the reader\'s own lot (never a ready amount, rate, product or schedule), so it can be quoted as it is. '
+            : 'the first paragraph answers the main question directly in 25 to 80 words with the keyphrase, so it can be quoted as it is. ';
+
         return "SEO (Yoast): one focus keyphrase of 1 to 4 content words. The SEO title (metaTitle) starts with it and has 35 to 60 characters. The meta description has 120 to 156 characters and the keyphrase once. "
             . "The slug is the keyphrase's words joined by hyphens. The keyphrase is in the first paragraph, in 30 to 75 percent of the H2 and H3 subheadings (or a synonym), and makes 0.5 to 3 percent of the words. "
             . "The title is the only H1: sections are H2, with H3 only inside an H2. At least " . self::minWords($kind) . " words. At least 2 links to other pages of the site (only from the list given), at least 2 links to trusted sources. "
             . "A link's words are never exactly the keyphrase.\n"
             . "Readability (Yoast): at most a quarter of sentences over 20 words, paragraphs of 2 to 4 sentences and never over 150 words, a subheading at least every 300 words, passive voice in under 10 percent of sentences, "
             . "transition words (also, but, so, because, for example, first, then, after that, finally, however, as a result) in at least 30 percent of sentences, never three sentences in a row starting with the same word, short common words (Flesch reading ease 60 or more).\n"
-            . "Answer engines, generative engines and AI overviews (AEO, GEO, AIO): the first paragraph answers the main question directly in 25 to 80 words with the keyphrase, so it can be quoted as it is. "
+            . "Answer engines, generative engines and AI overviews (AEO, GEO, AIO): " . $first
             . "Then 3 to 5 key points. At least 2 subheadings are the questions people ask, each answered in its first sentence. Use lists, numbered steps and tables where they help. "
             . "Give exact facts with numbers (at least 5), each true and from the research notes, and name where they come from. End with 3 to 8 questions people really ask, each with a direct answer of 2 to 4 sentences. "
             . "Write about the entities by their full names (places, products, organizations), and say who the page is for.\n"
