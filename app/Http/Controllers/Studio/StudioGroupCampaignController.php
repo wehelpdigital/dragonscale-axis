@@ -64,6 +64,7 @@ class StudioGroupCampaignController extends StudioBaseController
                 'options' => route('studio-group-campaign.options'),
                 'save' => route('studio-group-campaign.save'),
                 'action' => route('studio-group-campaign.action'),
+                'details' => route('studio-group-campaign.details'),
                 'share' => route('studio-groups.share'),
                 'groups' => route('studio-groups.index'),
                 'shareSettings' => route('studio-settings.index') . '#share',
@@ -291,7 +292,38 @@ class StudioGroupCampaignController extends StudioBaseController
         return $this->ok(['id' => $camp->id, 'started' => null], $camp->status === 'draft' && $message === 'Saved.' ? 'Saved as a draft. Press "Start" when you are ready.' : $message);
     }
 
-    /** {id, action: start | pause | resume | end | copy | delete} */
+    /**
+     * 2026-12-23: what is behind a number. ?id (the campaign), what (interactions | reactions |
+     * comments | reshares | views | clicks), and optionally groupId, targetId or shareId.
+     */
+    public function details(Request $request)
+    {
+        if (! $this->ready()) {
+            return $this->fail(self::NOT_INSTALLED);
+        }
+        $camp = $this->own($request->query('id'));
+        if (! $camp) {
+            return $this->fail('That campaign was not found.', 404);
+        }
+        $what = (string) $request->query('what', 'interactions');
+        if (! in_array($what, ['interactions', 'reactions', 'comments', 'reshares', 'views', 'clicks'], true)) {
+            return $this->fail('Which numbers?');
+        }
+        $filter = [
+            'groupId' => (int) $request->query('groupId'),
+            'targetId' => (int) $request->query('targetId'),
+            'shareId' => (int) $request->query('shareId'),
+        ];
+        try {
+            return $this->ok(StudioGroupCampaigns::details($camp, $what, $filter));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->fail('The details could not be read just now. Try again.', 500);
+        }
+    }
+
+    /** {id, action: start | pause | resume | end | copy | delete | read (2026-12-23: its shares' numbers and comments again)} */
     public function action(Request $request)
     {
         if (! $this->ready()) {
@@ -310,6 +342,16 @@ class StudioGroupCampaignController extends StudioBaseController
                     return $this->ok(['id' => $camp->id], StudioGroupCampaigns::pause($camp));
                 case 'end':
                     return $this->ok(['id' => $camp->id], StudioGroupCampaigns::end($camp, 'you ended it'));
+                case 'read':
+                    $n = StudioGroupCampaigns::readAgain($camp);
+                    if (! $n) {
+                        return $this->fail('None of its shares can be read now: a share is read once it is in its group, with its link.');
+                    }
+                    $daysNeeded = (int) ceil($n / StudioGroupShares::READS_PER_DAY);
+
+                    return $this->ok(['id' => $camp->id, 'asked' => $n], ($n === 1 ? 'Its share is' : $n . ' shares are') . ' read again: the numbers, the comments and who reacted. '
+                        . 'The extension reads up to ' . StudioGroupShares::READS_PER_DAY . ' a day inside your sharing hours, a few minutes apart'
+                        . ($daysNeeded > 1 ? ', so this takes about ' . $daysNeeded . ' days.' : '.'));
                 case 'copy':
                     $copy = StudioGroupCampaigns::copy($camp);
 

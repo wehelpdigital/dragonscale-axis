@@ -1598,38 +1598,86 @@ class StudioGroupShares
             'shares' => $num($result['shares'] ?? null), 'views' => $num($result['views'] ?? null)];
         $days = self::cfg($s)['metricsDays'] ?: [1];
         $base = ($row instanceof StudioGroupShare ? ($row->publishedAt ?: $row->sharedAt) : $row->sharedAt) ?: $now;
-        // the latest of the days that has come (a late read counts for the day it caught up to)
-        $done = min((int) $row->metricsReads, count($days) - 1);
-        $idx = $done;
-        foreach ($days as $i => $d) {
-            if ($i >= $done && $base->copy()->addDays($d)->lte($now->copy()->addHour())) {
-                $idx = $i;
-            }
-        }
         $metrics = is_array($row->metrics) ? $row->metrics : [];
-        $metrics['day'] = isset($metrics['day']) && is_array($metrics['day']) ? $metrics['day'] : [];
-        $metrics['day'][(string) $days[$idx]] = $read + ['at' => $now->format('Y-m-d H:i:s')];
+        $reads = (int) $row->metricsReads;
+        // 2026-12-23: a read the admin asked for ("Read again") before the next of the days has come
+        // updates the numbers and the comments; the day-by-day readings and the next read stay
+        $extra = ! empty($metrics['asked']) && ! ($reads < count($days) && $base->copy()->addDays($days[$reads])->lte($now->copy()->addHour()));
+        unset($metrics['asked']);
+        if (! $extra) {
+            // the latest of the days that has come (a late read counts for the day it caught up to)
+            $done = min($reads, count($days) - 1);
+            $idx = $done;
+            foreach ($days as $i => $d) {
+                if ($i >= $done && $base->copy()->addDays($d)->lte($now->copy()->addHour())) {
+                    $idx = $i;
+                }
+            }
+            $metrics['day'] = isset($metrics['day']) && is_array($metrics['day']) ? $metrics['day'] : [];
+            $metrics['day'][(string) $days[$idx]] = $read + ['at' => $now->format('Y-m-d H:i:s')];
+        }
         foreach ($read as $k => $v) {
             if ($v !== null || ! array_key_exists($k, $metrics)) {
                 $metrics[$k] = $v;
             }
         }
         $metrics['readAt'] = $now->format('Y-m-d H:i:s');
+        // 2026-12-23 (extension 1.11.0): the kinds of reactions, and when the comments and people were read
+        $kinds = StudioShareEngagements::kinds($result['reactionKinds'] ?? null);
+        if ($kinds) {
+            $metrics['kinds'] = $kinds;
+        }
+        $details = StudioShareEngagements::hasDetails($result);
+        if ($details) {
+            $metrics['detailsAt'] = $now->format('Y-m-d H:i:s');
+        }
         $row->update([
             'metrics' => $metrics,
             'metricsAt' => $now,
-            'metricsReads' => $idx + 1,
-            'nextMetricsAt' => isset($days[$idx + 1]) ? $base->copy()->addDays($days[$idx + 1]) : null,
+            'metricsReads' => $extra ? $reads : $idx + 1,
+            'nextMetricsAt' => $extra ? (isset($days[$reads]) ? $base->copy()->addDays($days[$reads]) : null)
+                : (isset($days[$idx + 1]) ? $base->copy()->addDays($days[$idx + 1]) : null),
         ]);
 
-        return 'Numbers read: ' . ($read['reactions'] ?? '–') . ' reactions, ' . ($read['comments'] ?? '–') . ' comments.';
+        $kept = '';
+        if ($details) {
+            try {
+                [$c, $p] = StudioShareEngagements::keep((int) $row->usersId, $row instanceof StudioGroupShare ? 'group' : 'profile', (int) $row->id, $result, $now);
+                $kept = ' ' . $c . ' comment' . ($c === 1 ? '' : 's') . ' and ' . $p . ' ' . ($p === 1 ? 'person' : 'people') . ' kept.';
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return 'Numbers read: ' . ($read['reactions'] ?? '–') . ' reactions, ' . ($read['comments'] ?? '–') . ' comments.' . $kept;
+    }
+
+    /**
+     * 2026-12-23: "Read again": the share's numbers, comments and people are read at the extension's
+     * next turn (within the sharing hours and the day's reads), whatever its 1-3-7 days say.
+     * Returns false when it cannot be read (not in a group / on the profile, or no link to it).
+     *
+     * @param  StudioGroupShare|StudioProfileShare  $row
+     */
+    public static function askRead($row, ?Carbon $now = null): bool
+    {
+        $now = $now ?: self::now();
+        $live = $row instanceof StudioGroupShare ? $row->status === 'published' : $row->status === 'shared';
+        if (! $live || ! $row->permalink || $row->removedAt) {
+            return false;
+        }
+        $metrics = is_array($row->metrics) ? $row->metrics : [];
+        $metrics['asked'] = $now->format('Y-m-d H:i:s');
+        $row->update(['metrics' => $metrics, 'nextMetricsAt' => $row->nextMetricsAt && $row->nextMetricsAt->lt($now) ? $row->nextMetricsAt : $now]);
+
+        return true;
     }
 
     // ------------------------------------------------------------------
     // The admin's buttons
     // ------------------------------------------------------------------
 
-    /** approve | now | save (new words) | skip | rewrite | done. */
+    /** approve | now | save (new words) | skip | rewrite | done | read (2026-12-23: its numbers and comments again). */
     public static function act(StudioGroupShare $share, StudioShareSetting $s, string $action, ?string $text = null): string
     {
         $now = self::now();
@@ -1717,6 +1765,12 @@ class StudioGroupShares
                 }
 
                 return 'New words written.';
+            case 'read':
+                if (! self::askRead($share, $now)) {
+                    throw new RuntimeException($share->removedAt ? 'Facebook no longer shows this post in the group.' : 'Only a share that is in the group, with its link, can be read.');
+                }
+
+                return 'It is read again at the extension\'s next turn: its numbers, its comments and who reacted (inside your sharing hours, at most ' . self::READS_PER_DAY . ' reads a day).';
             case 'done':
                 if (! in_array($share->status, ['unsure', 'failed'], true)) {
                     throw new RuntimeException('This share is ' . $label . '.');
@@ -1797,6 +1851,12 @@ class StudioGroupShares
             'lastError' => $share->lastError,
             'metrics' => ['reactions' => $m['reactions'] ?? null, 'comments' => $m['comments'] ?? null, 'shares' => $m['shares'] ?? null, 'views' => $m['views'] ?? null],
             'metricsAt' => optional($share->metricsAt)->format('M j, g:i A'),
+            // 2026-12-23: the kinds of reactions, whether the comments were read, "Read again"
+            'kinds' => isset($m['kinds']) && is_array($m['kinds']) ? $m['kinds'] : null,
+            'detailsRead' => ! empty($m['detailsAt']),
+            'readAsked' => ! empty($m['asked']),
+            'canRead' => $share->status === 'published' && (bool) $share->permalink && ! $share->removedAt,
+            'removed' => (bool) $share->removedAt,
             // 2026-12-16: planned by a group campaign
             'campaignId' => $share->campaignId ? (int) $share->campaignId : null,
             'campaign' => $share->campaignId ? optional($share->campaign)->name : null,

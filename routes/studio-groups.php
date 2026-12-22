@@ -24,3 +24,5 @@ Route::get('/studio-group-campaign-data', [StudioGroupCampaignController::class,
 Route::get('/studio-group-campaign-options', [StudioGroupCampaignController::class, 'options'])->name('studio-group-campaign.options')->middleware('auth');
 Route::post('/studio-group-campaign-save', [StudioGroupCampaignController::class, 'save'])->name('studio-group-campaign.save')->middleware('auth');
 Route::post('/studio-group-campaign-action', [StudioGroupCampaignController::class, 'action'])->name('studio-group-campaign.action')->middleware('auth');
+// 2026-12-23: what is behind a number (the comments, who reacted, each share's numbers)
+Route::get('/studio-group-campaign-details', [StudioGroupCampaignController::class, 'details'])->name('studio-group-campaign.details')->middleware('auth');

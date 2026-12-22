@@ -4,6 +4,7 @@
 
 @section('css')
 @include('studio._styles')
+<link href="{{ \App\Services\Studio\StudioStorage::versioned('axis-charts/axis-charts.css') }}" rel="stylesheet" type="text/css" />
 <link href="{{ \App\Services\Studio\StudioStorage::versioned('studio-app/css/studio-group-campaign.css') }}" rel="stylesheet" type="text/css" />
 @endsection
 
@@ -70,6 +71,27 @@
     </div>
 
     @if ($installed)
+        {{-- 2026-12-23: what is behind a number (studio-group-campaign-report.js) --}}
+        <div class="modal fade st-modal" id="gcWho" tabindex="-1" aria-labelledby="gcWhoTitle">
+            <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div class="min-w-0">
+                            <h5 class="modal-title" id="gcWhoTitle">Results</h5>
+                            <small class="text-secondary d-block" id="gcWhoScope"></small>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body" id="gcWhoBody"></div>
+                    <div class="modal-footer">
+                        <small class="text-secondary me-auto">Read by the Sharer extension with the numbers. Names and words are as Facebook showed them.</small>
+                        <button type="button" class="btn btn-light" id="gcWhoRead" style="display: none;"><i class="bx bx-refresh me-1"></i>Read these again</button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="modal fade st-modal" id="gcModal" tabindex="-1" aria-labelledby="gcModalTitle">
             <div class="modal-dialog modal-xl modal-dialog-scrollable">
                 <form class="modal-content" id="gcForm" autocomplete="off" novalidate>
@@ -193,5 +215,7 @@
 
 @section('script')
 <script>window.STUDIO_GROUP_CAMPAIGN = @json($pageData);</script>
-@include('studio._scripts', ['files' => ['studio-group-campaign']])
+<script src="{{ URL::asset('build/libs/apexcharts/apexcharts.min.js') }}"></script>
+<script src="{{ \App\Services\Studio\StudioStorage::versioned('axis-charts/axis-charts.js') }}"></script>
+@include('studio._scripts', ['files' => ['studio-group-campaign-report', 'studio-group-campaign']])
 @endsection

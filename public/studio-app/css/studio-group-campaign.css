@@ -60,3 +60,31 @@
   #gcModal .gc-pick { grid-template-columns: 1fr; }
   #gcModal .gc-filter { max-width: none; }
 }
+
+/* 2026-12-23: the results (studio-group-campaign-report.js): tiles that open what is behind them, the charts, the "Who" modal */
+#studio.gc-page .gc-kpi-btn { position: relative; text-align: left; width: 100%; padding: 0; border: 1px solid var(--bs-border-color); color: inherit; cursor: pointer; }
+#studio.gc-page .gc-kpi-btn:hover { border-color: rgba(var(--bs-primary-rgb), .55); box-shadow: 0 .2rem .6rem rgba(var(--bs-primary-rgb), .12); }
+#studio.gc-page .gc-kpi-btn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+#studio.gc-page .gc-kpi-more { position: absolute; top: .55rem; right: .6rem; color: var(--bs-secondary-color); font-size: 1.1rem; }
+#studio.gc-page .gc-kpi-btn:hover .gc-kpi-more { color: var(--bs-primary); }
+#studio.gc-page .gc-chart { border: 1px solid var(--bs-border-color); border-radius: .7rem; padding: .85rem 1rem; height: 100%; background: var(--bs-body-bg); }
+#studio.gc-page .gc-chart .axc-card-title { color: var(--bs-emphasis-color, #191919); }
+#studio.gc-page .gc-chart .axc-card-sub { color: var(--bs-secondary-color); }
+#studio.gc-page .gc-num-link { text-decoration: none; font-weight: 600; color: var(--bs-emphasis-color, #212529); text-align: left; }
+#studio.gc-page .gc-num-link:hover { color: var(--bs-primary); text-decoration: underline; }
+#studio.gc-page .gc-num-link.small { font-weight: 500; font-size: .8rem; }
+#gcWho .gc-who-share { border: 1px solid var(--bs-border-color); border-radius: .7rem; padding: .75rem .9rem; }
+#gcWho .gc-who-share + .gc-who-share { margin-top: .75rem; }
+#gcWho .gc-who-post { overflow-wrap: anywhere; }
+#gcWho .gc-who-nums { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .45rem; }
+#gcWho .gc-who-sec { border-top: 1px dashed var(--bs-border-color); margin-top: .65rem; padding-top: .6rem; }
+#gcWho .gc-who-h { font-weight: 600; font-size: .85rem; margin-bottom: .4rem; }
+#gcWho .gc-comment { display: flex; gap: .6rem; padding: .45rem 0; }
+#gcWho .gc-comment + .gc-comment { border-top: 1px solid var(--bs-border-color-translucent, rgba(0, 0, 0, .06)); }
+#gcWho .gc-comment.is-reply { margin-left: 2.2rem; }
+#gcWho .gc-av { flex: none; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .85rem; background: rgba(var(--bs-primary-rgb), .12); color: var(--bs-primary); }
+#gcWho .gc-comment-text { white-space: pre-line; overflow-wrap: anywhere; margin-top: .1rem; }
+#gcWho .gc-people { display: flex; flex-wrap: wrap; gap: .35rem; }
+#gcWho .gc-person { border: 1px solid var(--bs-border-color); border-radius: 999px; padding: .2rem .65rem; font-size: .84rem; }
+#gcWho .min-w-0 { min-width: 0; }
+#studio.gc-page .gc-chart .axc-table-toggle { white-space: nowrap; flex: none; }

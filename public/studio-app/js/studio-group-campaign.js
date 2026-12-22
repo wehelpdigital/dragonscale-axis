@@ -12,6 +12,10 @@
  * AI. While a campaign is running or paused the regular group sharing is off.
  * Data: window.STUDIO_GROUP_CAMPAIGN and GET routes.data (?id), refreshed every
  * 30 s (not while words are being edited or the editor is open).
+ * (2026-12-23) Its results: the result tiles, the Results card with charts, and every
+ * number opening what is behind it (the comments, who reacted, each share's numbers):
+ * studio-group-campaign-report.js (window.StudioGcReport). The charts are kept as they
+ * are when a refresh brings the same results.
  */
 (function ($) {
     'use strict';
@@ -20,7 +24,8 @@
     if (!C || !C.installed || !window.Studio) return;
     const esc = Studio.esc;
     const L = C.limits || {};
-    const S = { id: Number(C.picked) || 0, data: null, loading: false, filter: 'open', opts: null, optsBrand: 0, ticks: [], picks: [], editing: null, start: false };
+    const S = { id: Number(C.picked) || 0, data: null, loading: false, filter: 'open', opts: null, optsBrand: 0, ticks: [], picks: [], editing: null, start: false, reportSig: '' };
+    const R = window.StudioGcReport || null;
     const num = (n) => (n === null || n === undefined || n === '' ? '–' : Number(n).toLocaleString());
     const plural = (n, one, many) => num(n) + ' ' + (Number(n) === 1 ? one : (many || one + 's'));
     const OPEN = ['writing', 'review', 'ready', 'sharing', 'unsure', 'failed'];
@@ -133,6 +138,8 @@
     function renderDetail() {
         const d = S.data.current;
         if (!d) {
+            if (R) R.drop();
+            S.reportSig = '';
             $('#gcDetail').html('<div class="card"><div class="card-body text-center py-5"><i class="bx bx-target-lock text-secondary" style="font-size: 3rem;"></i>'
                 + '<p class="text-dark mt-2 mb-1">Pick a campaign, or make a new one.</p>'
                 + '<small class="text-secondary d-block mb-3">A campaign shares one company\'s Page posts into a few groups, more often than the regular group sharing.</small>'
@@ -146,7 +153,6 @@
         if (d.endedText) dates.push('ended ' + d.endedText);
         else if (d.endsText) dates.push('ends ' + d.endsText);
         if (!dates.length) dates.push('made ' + d.createdText);
-        const inter = (s.reactions || 0) + (s.comments || 0) + (s.reshares || 0);
         let h = '<div class="card"><div class="card-body">'
             + '<div class="d-flex flex-wrap align-items-start gap-2 mb-2"><div class="flex-grow-1 min-w-0">'
             + '<h4 class="text-dark mb-1 gc-title">' + esc(d.name) + ' <span class="badge ' + esc(d.statusClass) + ' align-middle">' + esc(d.statusLabel) + '</span></h4>'
@@ -160,22 +166,46 @@
             + kpi('bx-share-alt', num(s.shared), 'Shared', s.planned ? num(s.planned) + ' planned' + (s.review ? ' · ' + num(s.review) + ' waiting for your OK' : '') : (s.groups ? 'into ' + plural(s.groups, 'group') : ''))
             + kpi('bx-check-circle', num(s.published), 'In the groups', s.declined ? num(s.declined) + ' declined by admins' : '')
             + kpi('bx-time', num(s.pending), 'Waiting for admins', s.failed ? num(s.failed) + ' failed or unsure' : '')
-            + kpi('bx-heart', s.measured ? num(inter) : '–', 'Interactions', s.measured ? num(s.reactions) + ' reactions · ' + num(s.comments) + ' comments' : 'Read after each share')
-            + kpi('bx-link', num(s.clicks), 'Link clicks', '')
+            + (R ? R.tiles(d) : '')
             + '</div>';
-        h += groupsCard(d) + postsCard(d) + queueCard(d);
+        h += '<div id="gcReportSlot"></div>' + groupsCard(d) + postsCard(d) + queueCard(d);
         // keep what is being typed when the page is redrawn
         const typing = {};
         $('#gcQueue [data-share]').each(function () {
             const $t = $(this).find('[data-text]');
             if ($t.length && $t.data('dirty')) typing[$(this).data('share')] = $t.val();
         });
+        // the Results charts stay as they are when the same results come again (no redraw every 30 s)
+        const sig = R && d.report ? d.id + '|' + JSON.stringify(d.report) + '|' + ((S.data.agent || {}).version || '') : '';
+        const $keep = sig && sig === S.reportSig ? $('#gcReport').detach() : null;
+        if (!$keep && R) R.drop();
         $('#gcDetail').html(h);
         Object.keys(typing).forEach((id) => { $('#gcQueue [data-share="' + id + '"] [data-text]').val(typing[id]).data('dirty', true); });
+        if ($keep && $keep.length) {
+            $('#gcReportSlot').replaceWith($keep);
+        } else if (R && d.report) {
+            $('#gcReportSlot').replaceWith(R.card(d, S.data.agent || {}));
+            R.draw(d);
+            S.reportSig = sig;
+        } else {
+            $('#gcReportSlot').remove();
+            S.reportSig = '';
+        }
+    }
+
+    /** "3 reactions · 2 comments" of a group or post, from the campaign's report. */
+    function breakdown(rows) {
+        const out = {};
+        (rows || []).forEach((r) => {
+            const parts = [r.reactions ? plural(r.reactions, 'reaction') : '', r.comments ? plural(r.comments, 'comment') : '', r.reshares ? plural(r.reshares, 'reshare') : ''].filter(Boolean);
+            if (parts.length) out[r.id] = parts.join(' · ');
+        });
+        return out;
     }
 
     function groupsCard(d) {
         const rows = d.groups || [];
+        const byGroup = breakdown(d.report && d.report.groups);
         const inN = rows.filter((g) => g.in).length;
         let body;
         if (!rows.length) {
@@ -198,7 +228,9 @@
                         + (r.rankMode === 'always' ? ' <span class="badge bg-primary"><i class="bx bx-pin me-1"></i>Always</span>' : '')
                         + (r.score !== null && r.score !== undefined ? '<div class="small text-secondary">Score <b class="text-dark">' + esc(r.score) + '</b></div>' : '') + '</td>'
                         + '<td>' + shared + '</td>'
-                        + '<td>' + (g.interactions === null ? '<span class="text-secondary small">No numbers yet</span>' : '<b class="text-dark">' + num(g.interactions) + '</b>') + '</td>'
+                        + '<td>' + (g.interactions === null ? '<span class="text-secondary small">No numbers yet</span>'
+                            : '<button type="button" class="btn btn-link p-0 gc-num-link" data-who="interactions" data-group="' + g.id + '" title="The comments, who reacted and each share\'s numbers">' + num(g.interactions) + ' <i class="bx bx-chevron-right"></i></button>'
+                            + (byGroup[g.id] ? '<div class="small text-secondary">' + esc(byGroup[g.id]) + '</div>' : '')) + '</td>'
                         + '<td>' + (g.in ? (g.postsLeft ? '<b class="text-dark">' + num(g.postsLeft) + '</b>' : '<span class="small text-secondary" title="Every post is shared or planned here; it waits for a new one">None left</span>') : '<span class="text-secondary">–</span>') + '</td>'
                         + '<td class="small"><span class="text-dark">' + (g.lastSharedAt ? esc(g.lastSharedAt) : 'Never') + '</span>'
                         + (g.nextAt ? '<div class="text-secondary">next ' + esc(g.nextAt) + '</div>' : '') + '</td></tr>';
@@ -211,11 +243,13 @@
 
     function postsCard(d) {
         const rows = d.posts || [];
+        const byPost = breakdown(d.report && d.report.posts);
         const body = rows.length
             ? '<div class="sf-rows">' + rows.map((p, i) => '<div class="sf-row"><div class="pic">' + (p.thumb ? '<img src="' + esc(p.thumb) + '" alt="" loading="lazy">' : '<i class="bx bxl-facebook"></i>') + '</div><div class="txt">'
                 + '<b title="' + esc(p.excerpt) + '">' + (d.postMode === 'pick' ? '<span class="gc-order">' + (i + 1) + '</span> ' : '') + esc(p.excerpt || 'Page post') + '</b>'
                 + '<small>Posted ' + esc(p.publishedAt) + '</small>'
                 + '<small class="text-dark">' + (p.shared ? 'Shared to ' + plural(p.shared, 'group') + (p.published ? ' · ' + num(p.published) + ' in' : '') : 'Not shared to a group yet') + '</small>'
+                + (byPost[p.id] ? '<small><button type="button" class="btn btn-link p-0 gc-num-link small" data-who="interactions" data-target="' + p.id + '"><i class="bx bx-like"></i> ' + esc(byPost[p.id]) + ' <i class="bx bx-chevron-right"></i></button></small>' : '')
                 + '<div class="acts"><a class="btn btn-sm btn-light" href="' + esc(p.url) + '" target="_blank" rel="noopener"><i class="bx bx-link-external"></i> Page post</a></div></div></div>').join('') + '</div>'
             : '<div class="text-center py-3"><p class="text-dark mb-1">No posts to share yet.</p><small class="text-secondary">'
                 + (d.postMode === 'pick' ? 'Edit the campaign to pick its posts.' : 'Its Facebook Page posts from the last ' + plural(d.postDays, 'day') + ' show here.') + '</small></div>';
@@ -231,6 +265,7 @@
         else if (s.status === 'ready') acts = btn('save', 'Save words', 'btn-light', 'bx-save') + btn('now', 'Share now', 'btn-light', 'bx-send') + btn('rewrite', 'Write again', 'btn-light', 'bx-bot') + btn('skip', 'Skip', 'btn-light text-danger', 'bx-x');
         else if (s.status === 'failed' || s.status === 'unsure') acts = btn('approve', 'Share again', 'btn-primary', 'bx-revision') + btn('done', 'It is in the group', 'btn-light', 'bx-check') + btn('skip', 'Skip', 'btn-light text-danger', 'bx-x');
         else if (s.status === 'skipped') acts = btn('approve', 'Share after all', 'btn-light', 'bx-undo');
+        else if (s.canRead && !s.readAsked) acts = btn('read', 'Read again', 'btn-light', 'bx-refresh');
         if (s.postUrl) acts += '<a class="btn btn-sm btn-light" href="' + esc(s.postUrl) + '" target="_blank" rel="noopener"><i class="bx bx-link-external"></i> Page post</a>';
         if (s.permalink) acts += '<a class="btn btn-sm btn-light" href="' + esc(s.permalink) + '" target="_blank" rel="noopener"><i class="bx bx-link-external"></i> In the group</a>';
         let when = '';
@@ -238,8 +273,11 @@
         else if (s.sharedAt) when = ' · shared ' + s.sharedAt;
         const m = s.metrics || {};
         const has = ['reactions', 'comments', 'shares', 'views'].some((k) => m[k] !== null && m[k] !== undefined);
-        const numbers = has ? '<div class="mt text-dark"><i class="bx bx-heart"></i> ' + num(m.reactions) + ' · <i class="bx bx-comment"></i> ' + num(m.comments) + ' · <i class="bx bx-share"></i> ' + num(m.shares)
-            + (m.views !== null && m.views !== undefined ? ' · <i class="bx bx-show"></i> ' + num(m.views) : '') + (s.metricsAt ? ' <span class="text-secondary">(' + esc(s.metricsAt) + ')</span>' : '') + '</div>' : '';
+        const numbers = has ? '<div class="mt"><button type="button" class="btn btn-link p-0 gc-num-link text-dark" data-who="interactions" data-share-who="' + s.id + '" title="Its comments and who reacted">'
+            + '<i class="bx bx-heart"></i> ' + num(m.reactions) + ' · <i class="bx bx-comment"></i> ' + num(m.comments) + ' · <i class="bx bx-share"></i> ' + num(m.shares)
+            + (m.views !== null && m.views !== undefined ? ' · <i class="bx bx-show"></i> ' + num(m.views) : '') + ' <i class="bx bx-chevron-right"></i></button>'
+            + (s.metricsAt ? ' <span class="text-secondary small">(' + esc(s.metricsAt) + ')</span>' : '')
+            + (s.readAsked ? ' <span class="badge bg-info text-white">Waiting to be read again</span>' : '') + '</div>' : (s.readAsked ? '<div class="mt"><span class="badge bg-info text-white">Waiting to be read</span></div>' : '');
         let words = '';
         if (s.editable) words = '<textarea class="form-control" rows="4" maxlength="2000" data-text placeholder="What you say in the group when sharing it">' + esc(s.text) + '</textarea>';
         else if (s.text) words = '<div class="mt text-dark gc-words">“' + esc(s.text) + '”</div>';
@@ -612,9 +650,11 @@
     }
 
     load();
-    // live: every 30 s, but never while words are typed or the editor is open
+    // "Read again" in the results' modal
+    $(document).on('gc:reload', () => load(true));
+    // live: every 30 s, but never while words are typed or the editor (or the results' modal) is open
     setInterval(() => {
-        if (document.hidden || $('#gcModal').hasClass('show') || $('#gcQueue textarea:focus').length) return;
+        if (document.hidden || $('#gcModal').hasClass('show') || (R && R.isOpen()) || $('#gcQueue textarea:focus').length) return;
         if ($('#gcQueue [data-text]').filter(function () { return $(this).data('dirty'); }).length) return;
         load(true);
     }, 30000);

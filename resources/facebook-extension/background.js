@@ -13,7 +13,8 @@
  *                 Group > the group, so it comes with its photo (1.3.0; before: the
  *                 group's "Write something..." box with the post's address)
  *   group_check   your group post: published, waiting for the admins, or declined
- *   post_metrics  a post's reactions, comments, shares and views
+ *   post_metrics  a post's reactions, comments, shares and views, and (1.11.0) who is
+ *                 behind them: the comments' words, who reacted, who shared
  *   group_search  Facebook's group search for some words: the groups it shows (1.2.0)
  *   group_join    a group's page: Join, and the group's questions answered with
  *                 the words DS AXIS's AI writes for them (POST /answers) (1.2.0)
@@ -79,7 +80,8 @@ const TIMEOUTS = {
   group_share: 4 * MINUTE,
   group_verify: 2 * MINUTE,
   group_check: 2 * MINUTE,
-  post_metrics: 2 * MINUTE,
+  // (1.11.0: it also opens the comments and the lists of who reacted / shared)
+  post_metrics: 3 * MINUTE,
   group_search: 3 * MINUTE,
   // the group's questions: DS AXIS's AI writes the answers, then they are typed
   group_join: 5 * MINUTE,
@@ -939,7 +941,8 @@ function doneText(task, outcome, label) {
     case 'post_metrics': {
       const parts = [['reactions', 'reactions'], ['comments', 'comments'], ['shares', 'shares'], ['views', 'views']]
         .filter(([k]) => typeof r[k] === 'number').map(([k, w]) => r[k] + ' ' + w);
-      return label + ' — ' + (parts.length ? parts.join(', ') : 'no numbers shown');
+      const who = Array.isArray(r.commentList) ? ' (' + r.commentList.length + ' comment' + (r.commentList.length === 1 ? '' : 's') + ' read)' : '';
+      return label + ' — ' + (parts.length ? parts.join(', ') : 'no numbers shown') + who;
     }
     default:
       return label + ' — done';

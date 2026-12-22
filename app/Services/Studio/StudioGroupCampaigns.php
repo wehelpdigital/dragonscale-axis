@@ -6,6 +6,7 @@ use App\Models\StudioBrand;
 use App\Models\StudioFbGroup;
 use App\Models\StudioGroupCampaign;
 use App\Models\StudioGroupShare;
+use App\Models\StudioLinkClick;
 use App\Models\StudioPostTarget;
 use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
@@ -609,7 +610,280 @@ class StudioGroupCampaigns
             ->sortBy(fn ($x) => sprintf('%02d-%s', $order[$x->status] ?? 99, in_array($x->status, ['writing', 'review', 'ready', 'sharing'], true) ? optional($x->dueAt)->format('YmdHis') : (99999999999999 - (int) optional($x->sharedAt ?: $x->updated_at)->format('YmdHis'))))
             ->map(fn ($x) => StudioGroupShares::row($x))->values();
 
-        return self::view($camp) + ['groups' => $groups, 'posts' => $postRows, 'queue' => $queue];
+        return self::view($camp) + ['groups' => $groups, 'posts' => $postRows, 'queue' => $queue, 'report' => self::report($camp, $now)];
+    }
+
+    // ------------------------------------------------------------------
+    // The report (2026-12-23). The user: "in the group campaign, it says 2 interactions,
+    // results are not shown in a report graph manner, and details are not shown like it
+    // says 2 comments but no way to see those comments (of course we need to see those as
+    // well) and so on". Charts of the results, and every number opens what is behind it.
+    // ------------------------------------------------------------------
+
+    /** The days a report covers at most. */
+    public const REPORT_DAYS = 90;
+
+    /** What the report and the details read of a campaign's shares that went out. */
+    private static function sharedOf(StudioGroupCampaign $camp): Collection
+    {
+        return StudioGroupShare::active()->where('campaignId', $camp->id)->whereIn('status', ['pending', 'published', 'declined', 'unsure'])
+            ->with(['group', 'post'])->orderByDesc('sharedAt')->orderByDesc('id')->get();
+    }
+
+    private static function num(StudioGroupShare $x, string $k): int
+    {
+        $m = is_array($x->metrics) ? $x->metrics : [];
+
+        return isset($m[$k]) && is_numeric($m[$k]) ? (int) $m[$k] : 0;
+    }
+
+    private static function measured(StudioGroupShare $x): bool
+    {
+        $m = is_array($x->metrics) ? $x->metrics : [];
+
+        return $x->status === 'published' && (isset($m['reactions']) || isset($m['comments']) || isset($m['shares']));
+    }
+
+    /** The share's clicks on its tracked link: [shareId => clicks]. */
+    private static function clicksOf(Collection $shares): Collection
+    {
+        return $shares->isEmpty() ? collect() : StudioShortLink::whereIn('groupShareId', $shares->pluck('id'))->get(['id', 'groupShareId', 'clicks'])
+            ->groupBy('groupShareId')->map(fn ($l) => (int) $l->sum('clicks'));
+    }
+
+    /**
+     * The campaign's results: the totals (and what is behind them: comments and people kept, shares
+     * whose comments were not read yet), each day (shares that went out, the interactions read so far,
+     * link clicks), by group, by post, and the kinds of reactions.
+     */
+    public static function report(StudioGroupCampaign $camp, ?Carbon $now = null): array
+    {
+        $now = $now ?: self::now();
+        $shares = self::sharedOf($camp);
+        $live = $shares->where('status', 'published');
+        $measured = $live->filter(fn ($x) => self::measured($x));
+        $clicks = self::clicksOf($shares);
+        $kept = StudioShareEngagements::counts('group', $live->pluck('id')->all());
+        $sum = fn (Collection $list, string $k) => (int) $list->sum(fn ($x) => self::num($x, $k));
+        $kinds = [];
+        foreach ($measured as $x) {
+            foreach ((array) ($x->metrics['kinds'] ?? []) as $k => $v) {
+                if (isset(StudioShareEngagements::KINDS[$k]) && is_numeric($v)) {
+                    $kinds[$k] = ($kinds[$k] ?? 0) + (int) $v;
+                }
+            }
+        }
+        $keptOf = fn ($x, string $kind) => (int) ($kept[$x->id][$kind] ?? 0);
+
+        $totals = [
+            'shared' => $shares->count(),
+            'published' => $live->count(),
+            'measured' => $measured->count(),
+            'reactions' => $sum($measured, 'reactions'),
+            'comments' => $sum($measured, 'comments'),
+            'reshares' => $sum($measured, 'shares'),
+            'views' => $measured->contains(fn ($x) => isset($x->metrics['views'])) ? $sum($measured, 'views') : null,
+            'clicks' => (int) $clicks->sum(),
+            'keptComments' => (int) $live->sum(fn ($x) => $keptOf($x, 'comment')),
+            'keptReactors' => (int) $live->sum(fn ($x) => $keptOf($x, 'reaction')),
+            'keptSharers' => (int) $live->sum(fn ($x) => $keptOf($x, 'share')),
+            'detailsRead' => $live->filter(fn ($x) => ! empty($x->metrics['detailsAt']))->count(),
+            // counted comments whose words were never read (before extension 1.11.0, or not read since)
+            'notRead' => $measured->filter(fn ($x) => self::num($x, 'comments') > $keptOf($x, 'comment') && empty($x->metrics['detailsAt']))->count(),
+            'canRead' => $live->filter(fn ($x) => $x->permalink && ! $x->removedAt)->count(),
+            'asked' => $live->filter(fn ($x) => ! empty($x->metrics['asked']))->count(),
+        ];
+
+        // each day: from the first share (or the start) to today (or the end), the last REPORT_DAYS at most
+        $first = $shares->min('sharedAt') ?: $camp->startedAt;
+        $last = $camp->endedAt && $camp->endedAt->lt($now) ? $camp->endedAt->copy() : $now->copy();
+        $days = [];
+        if ($first) {
+            $from = ($first instanceof Carbon ? $first->copy() : Carbon::parse($first))->timezone('Asia/Manila')->startOfDay();
+            $to = $last->copy()->timezone('Asia/Manila')->startOfDay();
+            if ($from->lt($to->copy()->subDays(self::REPORT_DAYS - 1))) {
+                $from = $to->copy()->subDays(self::REPORT_DAYS - 1);
+            }
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $days[] = $d->format('Y-m-d');
+            }
+        }
+        $sharedOn = $shares->filter(fn ($x) => $x->sharedAt)->groupBy(fn ($x) => $x->sharedAt->copy()->timezone('Asia/Manila')->format('Y-m-d'))->map->count();
+        // the interactions as read so far: each share's readings (1, 3, 7 days, and the newest)
+        $points = [];
+        foreach ($measured as $x) {
+            $m = $x->metrics;
+            $list = [];
+            foreach ((array) ($m['day'] ?? []) as $r) {
+                if (is_array($r) && ! empty($r['at'])) {
+                    $list[] = [(string) $r['at'], (int) ($r['reactions'] ?? 0), (int) ($r['comments'] ?? 0), (int) ($r['shares'] ?? 0)];
+                }
+            }
+            if (! empty($m['readAt'])) {
+                $list[] = [(string) $m['readAt'], self::num($x, 'reactions'), self::num($x, 'comments'), self::num($x, 'shares')];
+            }
+            usort($list, fn ($a, $b) => strcmp($a[0], $b[0]));
+            $points[] = $list;
+        }
+        $clicksOn = [];
+        if ($days && $clicks->sum() > 0) {
+            $linkIds = StudioShortLink::whereIn('groupShareId', $shares->pluck('id'))->pluck('id');
+            $clicksOn = StudioLinkClick::whereIn('linkId', $linkIds)->where('isBot', false)
+                ->whereBetween('clickedAt', [$days[0] . ' 00:00:00', end($days) . ' 23:59:59'])
+                ->get(['clickedAt'])->groupBy(fn ($c) => $c->clickedAt->format('Y-m-d'))->map->count()->all();
+        }
+        $byDay = [];
+        foreach ($days as $day) {
+            $end = $day . ' 23:59:59';
+            $r = $c = $s = 0;
+            foreach ($points as $list) {
+                $at = null;
+                foreach ($list as $pt) {
+                    if (strcmp($pt[0], $end) <= 0) {
+                        $at = $pt;
+                    }
+                }
+                if ($at) {
+                    $r += $at[1];
+                    $c += $at[2];
+                    $s += $at[3];
+                }
+            }
+            $byDay[] = ['date' => $day, 'title' => Carbon::parse($day)->format('D, M j'), 'shared' => (int) ($sharedOn[$day] ?? 0),
+                'reactions' => $r, 'comments' => $c, 'reshares' => $s, 'clicks' => (int) ($clicksOn[$day] ?? 0)];
+        }
+
+        $line = function (Collection $mine) use ($clicks, $sum) {
+            $in = $mine->where('status', 'published');
+            $mm = $in->filter(fn ($x) => self::measured($x));
+
+            return [
+                'shared' => $mine->count(),
+                'published' => $in->count(),
+                'measured' => $mm->count(),
+                'reactions' => $sum($mm, 'reactions'),
+                'comments' => $sum($mm, 'comments'),
+                'reshares' => $sum($mm, 'shares'),
+                'views' => $mm->contains(fn ($x) => isset($x->metrics['views'])) ? $sum($mm, 'views') : null,
+                'clicks' => (int) $mine->sum(fn ($x) => (int) ($clicks[$x->id] ?? 0)),
+            ];
+        };
+        $byGroup = $shares->groupBy('groupId')->map(function ($mine, $gid) use ($line) {
+            $g = $mine->first()->group;
+
+            return ['id' => (int) $gid, 'name' => $g ? ($g->name ?: 'Group ' . ($g->fbGroupId ?: $g->id)) : 'A removed group',
+                'url' => $g ? StudioGroupShares::groupUrl($g) : null] + $line($mine);
+        })->sortByDesc(fn ($r) => sprintf('%09d-%05d', $r['reactions'] + $r['comments'] + $r['reshares'], $r['shared']))->values();
+        $byPost = $shares->groupBy('targetId')->map(function ($mine, $tid) use ($line) {
+            $p = $mine->first()->post;
+
+            return ['id' => (int) $tid, 'name' => $p ? $p->excerpt(70) : 'A removed post'] + $line($mine);
+        })->sortByDesc(fn ($r) => sprintf('%09d-%05d', $r['reactions'] + $r['comments'] + $r['reshares'], $r['shared']))->values();
+
+        return [
+            'totals' => $totals,
+            'kinds' => $kinds,
+            'days' => $byDay,
+            'groups' => $byGroup,
+            'posts' => $byPost,
+            'agent' => StudioShareEngagements::AGENT,
+        ];
+    }
+
+    /**
+     * What is behind a number: what = interactions | reactions | comments | reshares | views | clicks,
+     * for the whole campaign or one group (groupId), post (targetId) or share (shareId). Each share
+     * that went into a group with its numbers, and its comments (what they wrote) and the people
+     * who reacted or shared, as the extension read them.
+     */
+    public static function details(StudioGroupCampaign $camp, string $what, array $filter = []): array
+    {
+        $shares = self::sharedOf($camp);
+        $scope = 'The whole campaign';
+        if (! empty($filter['shareId'])) {
+            $shares = $shares->where('id', (int) $filter['shareId']);
+            $one = $shares->first();
+            $scope = $one ? 'One share, in ' . optional($one->group)->name : 'One share';
+        } elseif (! empty($filter['groupId'])) {
+            $shares = $shares->where('groupId', (int) $filter['groupId']);
+            $g = optional($shares->first())->group;
+            $scope = 'In ' . ($g ? ($g->name ?: 'Group ' . ($g->fbGroupId ?: $g->id)) : 'this group');
+        } elseif (! empty($filter['targetId'])) {
+            $shares = $shares->where('targetId', (int) $filter['targetId']);
+            $p = optional($shares->first())->post;
+            $scope = 'Of the post "' . ($p ? $p->excerpt(60) : 'removed') . '"';
+        }
+        $live = $shares->where('status', 'published')->values();
+        $clicks = self::clicksOf($shares);
+        $kinds = [
+            'interactions' => ['comment', 'reaction', 'share'],
+            'comments' => ['comment'],
+            'reactions' => ['reaction'],
+            'reshares' => ['share'],
+        ][$what] ?? [];
+        $kept = $kinds ? StudioShareEngagements::forShares('group', $live->pluck('id')->all(), $kinds) : collect();
+        $counts = StudioShareEngagements::counts('group', $live->pluck('id')->all());
+
+        $rows = $live->map(function (StudioGroupShare $x) use ($kept, $clicks, $counts) {
+            $m = is_array($x->metrics) ? $x->metrics : [];
+            $mine = $kept->get($x->id, collect());
+            $g = $x->group;
+
+            return [
+                'id' => $x->id,
+                'groupId' => $x->groupId,
+                'groupName' => $g ? ($g->name ?: 'Group ' . ($g->fbGroupId ?: $g->id)) : 'A removed group',
+                'groupUrl' => $g ? StudioGroupShares::groupUrl($g) : null,
+                'excerpt' => $x->post ? $x->post->excerpt(90) : '',
+                'permalink' => $x->permalink,
+                'sharedAt' => optional($x->sharedAt)->format('M j, g:i A'),
+                'measured' => self::measured($x),
+                'reactions' => $m['reactions'] ?? null,
+                'comments' => $m['comments'] ?? null,
+                'reshares' => $m['shares'] ?? null,
+                'views' => $m['views'] ?? null,
+                'clicks' => (int) ($clicks[$x->id] ?? 0),
+                'kinds' => isset($m['kinds']) && is_array($m['kinds']) ? $m['kinds'] : null,
+                'readAt' => ! empty($m['readAt']) ? Carbon::parse($m['readAt'])->format('M j, g:i A') : null,
+                'detailsRead' => ! empty($m['detailsAt']),
+                'readAsked' => ! empty($m['asked']),
+                'canRead' => (bool) $x->permalink && ! $x->removedAt,
+                'removed' => (bool) $x->removedAt,
+                'kept' => ['comment' => (int) ($counts[$x->id]['comment'] ?? 0), 'reaction' => (int) ($counts[$x->id]['reaction'] ?? 0), 'share' => (int) ($counts[$x->id]['share'] ?? 0)],
+                'commentList' => $mine->where('kind', 'comment')->map(fn ($e) => StudioShareEngagements::view($e))->values(),
+                'reactors' => $mine->where('kind', 'reaction')->map(fn ($e) => StudioShareEngagements::view($e))->values(),
+                'sharers' => $mine->where('kind', 'share')->map(fn ($e) => StudioShareEngagements::view($e))->values(),
+            ];
+        });
+        // the shares with something to show first (most of what was asked), then the newest
+        $key = ['interactions' => fn ($r) => (int) $r['reactions'] + (int) $r['comments'] + (int) $r['reshares'], 'reactions' => fn ($r) => (int) $r['reactions'],
+            'comments' => fn ($r) => (int) $r['comments'], 'reshares' => fn ($r) => (int) $r['reshares'], 'views' => fn ($r) => (int) $r['views'], 'clicks' => fn ($r) => (int) $r['clicks']][$what] ?? null;
+        if ($key) {
+            $rows = $rows->sortByDesc(fn ($r) => sprintf('%09d-%012d', $key($r), $r['id']));
+        }
+
+        return [
+            'what' => $what,
+            'scope' => $scope,
+            'filter' => array_filter(['groupId' => (int) ($filter['groupId'] ?? 0), 'targetId' => (int) ($filter['targetId'] ?? 0), 'shareId' => (int) ($filter['shareId'] ?? 0)]),
+            'waiting' => $shares->where('status', 'pending')->count(),
+            'shares' => $rows->values(),
+            'agent' => StudioShareEngagements::AGENT,
+        ];
+    }
+
+    /** "Read again" for a whole campaign: its shares in the groups are read at the extension's next turns. */
+    public static function readAgain(StudioGroupCampaign $camp, ?Carbon $now = null): int
+    {
+        $n = 0;
+        $list = StudioGroupShare::active()->where('campaignId', $camp->id)->where('status', 'published')->whereNotNull('permalink')->whereNull('removedAt')->orderBy('sharedAt')->get();
+        foreach ($list as $x) {
+            if (StudioGroupShares::askRead($x, $now)) {
+                $n++;
+            }
+        }
+
+        return $n;
     }
 
     /** What the editor offers for a company: its groups (with their standing) and the Page posts that can be picked. */

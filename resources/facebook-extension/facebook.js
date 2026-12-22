@@ -21,6 +21,11 @@
  *  group_check   your post in the group's "your content" lists (published / pending /
  *                declined), found by its first words or by the Page post it links to.
  *  post_metrics  a post's reactions, comments, shares and views (1.2K, 3M, "1,234").
+ *                (1.11.0, 2026-12-23) Then who is behind them: the comments under the post
+ *                (who, the words, when, the comment's own link), the kinds of reactions, and
+ *                the names in Facebook's "who reacted" / "who shared" lists. To see them it
+ *                presses "View more comments", a long comment's "See more", and the post's
+ *                own reaction and share counts (each list is closed again).
  *  group_search  Facebook's group search results: each group's address, name, public or
  *                private, members, posts a week, joined / asked already (scrolls for more).
  *  group_join    a group's page: the requirements read again, "Join group", a rules
@@ -69,7 +74,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 13;
+  const V = 14;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -1579,6 +1584,268 @@
     return { ok: true, result: { state: list, permalink, steps } };
   }
 
+  // ---- (1.11.0, 2026-12-23) who is behind the numbers ----
+  // The user: "it says 2 comments but no way to see those comments (of course we need to see
+  // those as well) and so on". After the numbers, post_metrics reads the comments under the
+  // post (who, the words, when Facebook says, the comment's own link; "View more comments"
+  // and a comment's "See more" are pressed, a few times at most), the kinds of reactions
+  // ("Like: 3 people"), and the names in Facebook's own "who reacted" and "who shared" lists
+  // (opened from the post's numbers, scrolled a little, closed again). Each part is read on
+  // its own: one that fails is said in the steps and the numbers stay as they were read.
+
+  const KIND_OF = { like: 'like', gusto: 'like', love: 'love', puso: 'love', care: 'care', alaga: 'care', haha: 'haha', nakakatawa: 'haha',
+    wow: 'wow', nakakamangha: 'wow', sad: 'sad', malungkot: 'sad', angry: 'angry', galit: 'angry' };
+  const KIND_COUNT = new RegExp('^(like|love|care|haha|wow|sad|angry|gusto|puso|alaga|nakakatawa|nakakamangha|malungkot|galit)\\s*:\\s*' + NUM + '(?:\\s+(?:people|person|tao|katao))?$', 'i');
+  /** "View more comments", "View 3 more comments", "See all 5 replies", "2 replies", "Ana replied · 2 replies", and the Filipino ones. */
+  const MORE_COMMENTS = /^((view|see|show) (\d+ )?(more|previous|all|other|earlier)( \d+)? (comments?|replies|reply)|(view|see) (\d+ )?(comments?|replies|reply)|\d+ (more )?(replies|reply)|.{1,60} replied( · \d+ repl(y|ies))?|(tingnan|ipakita|makita) (ang )?(\d+ )?(pa(ng)? )?(iba pang|lahat ng|higit pang|nakaraang|na )?(mga )?(komento|sagot|tugon)|\d+ (na )?(sagot|tugon))$/i;
+  const SEE_MORE = /^(see more|tingnan pa|higit pa)$/i;
+  const SHARES_LABEL = new RegExp('^' + NUM + '\\s+(?:shares?|(?:na |mga )?(?:pagbabahagi|share|beses na ibinahagi|ibinahagi))$', 'i');
+  const REACTIONS_OF_COMMENT = new RegExp('^' + NUM + '\\s+(?:reactions?|(?:na |mga )?(?:reaksyon|reaksiyon))\\b', 'i');
+  const SHUT = /^(close|isara)$/i;
+  const COMMENTS_MAX = 100;
+  const PEOPLE_MAX = 60;
+  const NOT_PEOPLE = new Set(['groups', 'pages', 'page', 'pg', 'events', 'watch', 'reel', 'reels', 'photo', 'photos', 'photo.php', 'hashtag', 'stories',
+    'story.php', 'marketplace', 'gaming', 'help', 'settings', 'notifications', 'messages', 'friends', 'bookmarks', 'search', 'login', 'policies',
+    'privacy', 'ads', 'business', 'me', 'sharer', 'sharer.php', 'share', 'permalink.php', 'l.php', 'home.php', 'video', 'videos', 'live',
+    'fundraisers', 'saved', 'memories', 'plugins', 'dialog', 'about', 'careers', 'legal', 'terms', 'recover', 'checkpoint', 'composer', 'media',
+    'public', 'places', 'offers', 'jobs', 'games', 'lite', 'mobile', 'latest', 'feeds', 'story', 'notes', 'apps', 'developers', 'campaign',
+    'watchparty', 'commerce', 'shops', 'instantgames', 'messenger', 'onthisday', 'privacy_center', 'reg', 'r.php', 'ufi']);
+
+  /** A person's own address from a link (as the friend finder reads them): {key, url}, or null. */
+  function personOf(href) {
+    let u;
+    try { u = new URL(String(href || ''), location.origin); } catch (e) { return null; }
+    if (!/(^|\.)facebook\.com$/i.test(u.hostname)) return null;
+    const path = u.pathname.replace(/^\/+|\/+$/g, '');
+    let k = null;
+    let m = path.match(/^groups\/[^/]+\/user\/(\d{5,20})/);
+    if (m) k = m[1];
+    else if (/^profile\.php$/i.test(path)) k = /^\d{5,20}$/.test(u.searchParams.get('id') || '') ? u.searchParams.get('id') : null;
+    else if ((m = path.match(/^people\/[^/]+\/(\d{5,20})/))) k = m[1];
+    else {
+      const parts = path.split('/');
+      const first = (parts[0] || '').toLowerCase();
+      if (parts.length === 1 && first && !NOT_PEOPLE.has(first) && /^[a-z0-9.]{5,50}$/.test(first) && /[a-z]/.test(first)) k = first;
+    }
+    return k ? { key: k, url: /^\d+$/.test(k) ? 'https://www.facebook.com/profile.php?id=' + k : 'https://www.facebook.com/' + k } : null;
+  }
+
+  /** In this comment itself, not in a reply nested inside it. */
+  const ownIn = (el, art) => el.closest('[role="article"]') === art;
+
+  function readComment(art) {
+    const label = ariaOf(art);
+    const links = Array.from(art.querySelectorAll('a[href]')).filter((l) => ownIn(l, art));
+    let who = null;
+    let name = '';
+    for (const l of links) {
+      const p = personOf(l.href);
+      const t = norm(l.innerText || ariaOf(l));
+      if (p && t && t.length <= 80 && !TIME_TEXT.test(t)) { who = p; name = t; break; }
+    }
+    if (!name) {
+      const m = label.match(/^(?:comment|reply|komento|tugon|sagot) (?:by|ni|mula kay|mula sa) (.{2,80}?)(?: to | sa | \d| (?:a|an|one) [a-z]+ ago| [a-z]+ ago|$)/i);
+      name = m ? m[1] : '';
+    }
+    if (!name) return null;
+    let id = null;
+    let link = null;
+    let when = '';
+    const timeLink = links.find((l) => /[?&](comment_id|reply_comment_id)=/.test(l.href));
+    if (timeLink) {
+      try {
+        const u = new URL(timeLink.href, location.origin);
+        id = u.searchParams.get('reply_comment_id') || u.searchParams.get('comment_id');
+        const keep = new URL(u.origin + u.pathname);
+        ['comment_id', 'reply_comment_id'].forEach((k) => { if (u.searchParams.get(k)) keep.searchParams.set(k, u.searchParams.get(k)); });
+        link = keep.href;
+      } catch (e) { /* no link */ }
+      when = norm(timeLink.innerText || ariaOf(timeLink));
+    }
+    if (!when) {
+      const m = label.match(/(\d+ \w+ ago|(?:a|an|one) \w+ ago|\d+ \w+ ang nakalipas)$/i);
+      when = m ? m[1] : '';
+    }
+    const blocks = Array.from(art.querySelectorAll('div[dir="auto"]')).filter((el) => ownIn(el, art));
+    const lines = [];
+    for (const el of blocks.filter((el) => !blocks.some((o) => o !== el && el.contains(o)))) {
+      const a = el.closest('a[href]');
+      if (a && personOf(a.href)) continue; // the name
+      const t = String(el.innerText || '').trim();
+      if (!t || t === name || lines.includes(t) || SEE_MORE.test(t)) continue;
+      lines.push(t);
+    }
+    const media = Array.from(art.querySelectorAll('img')).some((i) => ownIn(i, art) && i.getBoundingClientRect().width > 48);
+    let likes = null;
+    for (const el of art.querySelectorAll('[aria-label]')) {
+      if (!ownIn(el, art)) continue;
+      const m = ariaOf(el).match(REACTIONS_OF_COMMENT);
+      if (m) { likes = parseCount(m[1]); break; }
+    }
+    return {
+      id, name: name.slice(0, 190), key: who ? who.key : null, url: who ? who.url : null, text: lines.join('\n').slice(0, 3000),
+      when: when.slice(0, 40), link, reply: /^(reply|tugon|sagot)\b/i.test(label), media, likes,
+    };
+  }
+
+  /** "View more comments" and a long comment's "See more", a few times at most. */
+  async function openComments(where, step) {
+    const done = new Set();
+    let pressed = 0;
+    for (let round = 0; round < 8; round++) {
+      const more = clickables(where).filter((el) => !done.has(el) && !disabled(el) && MORE_COMMENTS.test(said(el)));
+      const longOnes = Array.from(where.querySelectorAll('[role="article"] [role="button"]'))
+        .filter((el) => !done.has(el) && isCommentArticle(el.closest('[role="article"]')) && visible(el) && SEE_MORE.test(textOf(el)));
+      const next = more[0] || longOnes[0];
+      if (!next) break;
+      done.add(next);
+      await humanPress(next);
+      pressed++;
+      await pause(1200, 2400);
+    }
+    if (pressed) step('Opened more comments (' + pressed + ' press' + (pressed === 1 ? '' : 'es') + ')');
+  }
+
+  function readComments(where) {
+    const out = [];
+    const seen = new Set();
+    for (const a of where.querySelectorAll('[role="article"]')) {
+      if (out.length >= COMMENTS_MAX) break;
+      if (!isCommentArticle(a) || !a.getClientRects().length) continue;
+      const c = readComment(a);
+      if (!c || (!c.text && !c.media)) continue;
+      const k = c.id || (c.name + '|' + c.text);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(c);
+    }
+    return out;
+  }
+
+  /** {like: 3, love: 1}: the kinds Facebook shows by the post's reactions ("Like: 3 people"). */
+  function readKinds(scope) {
+    const kinds = {};
+    for (const el of scope.querySelectorAll('[aria-label]')) {
+      if (nestedIn(el, scope)) continue;
+      const m = ariaOf(el).match(KIND_COUNT);
+      if (!m) continue;
+      const k = KIND_OF[m[1].toLowerCase()];
+      const n = parseCount(m[2]);
+      if (k && n !== null) kinds[k] = Math.max(kinds[k] || 0, n);
+    }
+    return Object.keys(kinds).length ? kinds : null;
+  }
+
+  /** What opens Facebook's list of who reacted: the count by the reaction icons ("12", "Ana and 11 others"), else an icon. */
+  function reactionsOpener(scope) {
+    const own = clickables(scope).filter((el) => !nestedIn(el, scope) && !disabled(el));
+    const near = [];
+    for (const t of scope.querySelectorAll('[aria-label]')) {
+      if (nestedIn(t, scope) || !WHO_REACTED.test(ariaOf(t))) continue;
+      for (let p = t.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) {
+        near.push(...own.filter((el) => p.contains(el) && !t.contains(el)));
+        if (near.length) break;
+      }
+    }
+    const count = (el) => {
+      const t = textOf(el);
+      return /^(all reactions:?\s*)?\d[\d.,]*\s*[KkM]?$/i.test(t) || AND_OTHERS.test(t);
+    };
+    return near.find(count) || own.find(count) || own.find((el) => KIND_COUNT.test(ariaOf(el))) || null;
+  }
+
+  function sharesOpener(scope) {
+    return clickables(scope).find((el) => !nestedIn(el, scope) && !disabled(el) && (SHARES_LABEL.test(textOf(el)) || SHARES_LABEL.test(ariaOf(el)))) || null;
+  }
+
+  function scrollerIn(box) {
+    return Array.from(box.querySelectorAll('div')).find((el) => el.scrollHeight > el.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) || null;
+  }
+
+  /** Facebook's own list of people (who reacted / who shared): opened from `opener`, read, closed. */
+  async function peopleFrom(opener, what, step) {
+    const before = new Set(dialogs());
+    await humanPress(opener);
+    const box = await waitFor(() => dialogs().filter((d) => !before.has(d)).reverse().find((d) => d.querySelector('a[href]')), 8000);
+    if (!box) {
+      step('The list of ' + what + ' did not open');
+      return null;
+    }
+    await pause(900, 1800);
+    const people = new Map();
+    const take = () => {
+      for (const a of box.querySelectorAll('a[href]')) {
+        if (people.size >= PEOPLE_MAX) return;
+        const p = personOf(a.href);
+        const name = norm(a.innerText || ariaOf(a));
+        if (!p || !name || name.length > 80 || people.has(p.key)) continue;
+        people.set(p.key, { key: p.key, url: p.url, name: name.slice(0, 190) });
+      }
+    };
+    take();
+    for (let i = 0; i < 4 && people.size < PEOPLE_MAX; i++) {
+      const sc = scrollerIn(box);
+      if (!sc) break;
+      const was = people.size;
+      sc.scrollTop = sc.scrollHeight;
+      await pause(1200, 2200);
+      take();
+      if (people.size === was) break;
+    }
+    const shut = clickables(box).find((el) => SHUT.test(ariaOf(el))) || clickables(box).find((el) => SHUT.test(textOf(el)));
+    if (shut) press(shut);
+    else pressEscape();
+    await pause(600, 1200);
+    if (box.isConnected && visible(box)) pressEscape();
+    step('Read the list of ' + what + ': ' + people.size);
+    return Array.from(people.values());
+  }
+
+  /** The comments, the kinds of reactions and who reacted / shared, each on its own. */
+  async function readWho(post, root, counts, step) {
+    const out = { commentList: [] };
+    const scope = post || root;
+    try {
+      const kinds = readKinds(scope);
+      if (kinds) out.reactionKinds = kinds;
+    } catch (e) { /* the numbers are enough */ }
+    const where = post && post.querySelector('[role="article"]') ? post : root;
+    if (counts.comments === null || counts.comments > 0) {
+      try {
+        await openComments(where, step);
+        out.commentList = readComments(where);
+        step('Read the comments: ' + out.commentList.length);
+      } catch (e) {
+        step('Could not read the comments: ' + String((e && e.message) || e).slice(0, 120));
+      }
+    }
+    if (counts.reactions > 0) {
+      try {
+        const opener = reactionsOpener(scope);
+        if (opener) {
+          const list = await peopleFrom(opener, 'who reacted', step);
+          if (list) out.reactorList = list;
+        } else {
+          step('No list of who reacted to open');
+        }
+      } catch (e) {
+        step('Could not read who reacted: ' + String((e && e.message) || e).slice(0, 120));
+      }
+    }
+    if (counts.shares > 0) {
+      try {
+        const opener = sharesOpener(scope);
+        if (opener) {
+          const list = await peopleFrom(opener, 'who shared', step);
+          if (list) out.sharerList = list;
+        }
+      } catch (e) {
+        step('Could not read who shared: ' + String((e && e.message) || e).slice(0, 120));
+      }
+    }
+    return out;
+  }
+
   // ---- post_metrics ----
 
   async function postMetrics(task, steps) {
@@ -1590,12 +1857,16 @@
     await lookAround(2, 4);
     await backToTop();
 
+    let post = null;
+    let root = mainEl();
     const read = () => {
       const main = mainEl();
       const scopes = [];
-      for (const root of dialogs().reverse().concat([main])) {
-        const art = Array.from(root.querySelectorAll('[role="article"]')).find((a) => visible(a) && !a.parentElement.closest('[role="article"]') && !isCommentArticle(a));
-        if (art) { scopes.push(art); break; }
+      post = null;
+      root = main;
+      for (const r of dialogs().reverse().concat([main])) {
+        const art = Array.from(r.querySelectorAll('[role="article"]')).find((a) => visible(a) && !a.parentElement.closest('[role="article"]') && !isCommentArticle(a));
+        if (art) { scopes.push(art); post = art; root = r; break; }
       }
       scopes.push(main, ...document.querySelectorAll('[role="complementary"]'));
       for (const s of scopes) {
@@ -1611,7 +1882,16 @@
     }
     counts = counts || { reactions: null, comments: null, shares: null, views: null };
     step('Read: ' + Object.entries(counts).map(([k, v]) => k + ' ' + (v === null ? '—' : v)).join(', '));
-    return { ok: true, result: Object.assign(counts, { steps }) };
+    // (1.11.0) who is behind them; the numbers above stay whatever happens here
+    let who = {};
+    if (task.who !== false) {
+      try {
+        who = await readWho(post, root, counts, step);
+      } catch (e) {
+        step('Could not read who: ' + String((e && e.message) || e).slice(0, 120));
+      }
+    }
+    return { ok: true, result: Object.assign(counts, who, { steps }) };
   }
 
   // ---- posts a week (search results, a group's About) ----

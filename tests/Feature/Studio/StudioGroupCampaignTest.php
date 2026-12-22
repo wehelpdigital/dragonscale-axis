@@ -8,6 +8,7 @@ use App\Models\StudioGroupShare;
 use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
 use App\Models\StudioSetting;
+use App\Models\StudioShareEngagement;
 use App\Models\StudioShareSetting;
 use App\Services\Studio\StudioGroupCampaigns;
 use App\Services\Studio\StudioGroupShares;
@@ -91,6 +92,12 @@ class StudioGroupCampaignTest extends StudioTestCase
     private function api(string $method, string $path, array $body = [])
     {
         return $this->withHeaders(['Authorization' => 'Bearer ' . $this->key, 'X-Agent-Version' => '1.6.0'])->json($method, '/api/studio-share/v1' . $path, $body);
+    }
+
+    /** The extension's post_metrics read of a group share. */
+    private function reportRead(int $shareId, array $result)
+    {
+        return $this->api('POST', '/report', ['taskId' => 'pm-g' . $shareId, 'ok' => true, 'result' => $result]);
     }
 
     private function nextTask(): ?array
@@ -491,5 +498,121 @@ class StudioGroupCampaignTest extends StudioTestCase
         $this->assertStringNotContainsString('December sale', $sent[1]);
         $this->assertSame('Sino dito nagtatanim ng palay ngayong Disyembre?', $mine->fresh()->text);
         $this->assertSame('Mga ka-farmer, baka makatulong ito.', $regular->fresh()->text);
+    }
+
+    /**
+     * 2026-12-23, the user: "in the group campaign, it says 2 interactions, results are not shown
+     * in a report graph manner, and details are not shown like it says 2 comments but no way to
+     * see those comments (of course we need to see those as well) and so on".
+     */
+    public function test_its_results_show_the_comments_and_people_behind_each_number_and_can_be_read_again(): void
+    {
+        $this->paired(['metricsDays' => '1,3,7']);
+        $admin = $this->admin();
+        $g1 = $this->group(['name' => 'Palay Growers PH']);
+        $g2 = $this->group(['name' => 'Mais Farmers']);
+        $t1 = $this->livePost(3000);
+        $t2 = $this->livePost(2900);
+        $camp = $this->camp(['status' => 'running', 'groupIds' => [$g1->id, $g2->id], 'startedAt' => $this->at('2026-11-24 08:00:00')]);
+        $at = $this->at('2026-11-24 09:00:00');
+        $a = $this->shareFor($g1, $t1, ['campaignId' => $camp->id, 'status' => 'published', 'sharedAt' => $at, 'publishedAt' => $at,
+            'permalink' => 'https://www.facebook.com/groups/' . $g1->fbGroupId . '/posts/700/', 'nextMetricsAt' => $at->copy()->addDay()]);
+        $b = $this->shareFor($g2, $t2, ['campaignId' => $camp->id, 'status' => 'published', 'sharedAt' => $at->copy()->addHour(), 'publishedAt' => $at->copy()->addHour(),
+            'permalink' => 'https://www.facebook.com/groups/' . $g2->fbGroupId . '/posts/800/', 'metricsReads' => 1, 'nextMetricsAt' => $at->copy()->addDays(3)->addHour(),
+            'metrics' => ['reactions' => 2, 'comments' => 1, 'shares' => 0, 'views' => null, 'readAt' => '2026-11-25 09:30:00',
+                'day' => ['1' => ['reactions' => 2, 'comments' => 1, 'shares' => 0, 'views' => null, 'at' => '2026-11-25 09:30:00']]]]);
+        $waiting = $this->shareFor($g2, $t1, ['campaignId' => $camp->id, 'status' => 'pending', 'sharedAt' => $this->at('2026-11-25 08:00:00')]);
+        // the regular group sharing's share is not the campaign's
+        $this->shareFor($g1, $t2, ['status' => 'published', 'sharedAt' => $at, 'publishedAt' => $at, 'permalink' => 'https://www.facebook.com/groups/1/posts/900/',
+            'metrics' => ['reactions' => 50, 'comments' => 9, 'shares' => 4, 'readAt' => '2026-11-25 09:00:00']]);
+
+        // the extension (1.11.0) reads the numbers with the comments, the kinds of reactions and who reacted / shared
+        $res = $this->reportRead($a->id, ['reactions' => 3, 'comments' => 2, 'shares' => 1, 'views' => null,
+            'reactionKinds' => ['like' => 2, 'love' => 1, 'fly' => 9],
+            'commentList' => [
+                ['id' => '1234567', 'name' => 'Juan Dela Cruz', 'key' => '100001234', 'url' => 'https://www.facebook.com/profile.php?id=100001234&__tn__=R',
+                    'text' => "Saan po ito mabibili?\nSalamat!", 'when' => '5h', 'link' => 'https://www.facebook.com/groups/1/posts/700/?comment_id=1234567&__cft__[0]=abc',
+                    'reply' => false, 'media' => false, 'likes' => 1],
+                ['id' => null, 'name' => 'Maria', 'key' => 'maria.santos', 'url' => 'javascript:alert(1)', 'text' => '', 'media' => true, 'reply' => true, 'when' => '2h'],
+                ['name' => '', 'text' => 'No name: left out.'],
+            ],
+            'reactorList' => [['key' => '100001234', 'url' => 'https://www.facebook.com/profile.php?id=100001234', 'name' => 'Juan Dela Cruz'],
+                ['key' => 'maria.santos', 'url' => 'https://evil.example/x', 'name' => 'Maria Santos']],
+            'sharerList' => [['key' => 'pedro.p', 'url' => 'https://www.facebook.com/pedro.p', 'name' => 'Pedro Penduko']],
+        ])->assertOk();
+        $this->assertStringContainsString('2 comments and 3 people kept.', $res->json('data.message'));
+        $rows = StudioShareEngagement::where('shareType', 'group')->where('shareId', $a->id)->orderBy('id')->get();
+        $this->assertSame(['comment', 'comment', 'reaction', 'reaction', 'share'], $rows->pluck('kind')->all());
+        $this->assertSame(['c1234567', "Saan po ito mabibili?\nSalamat!", 'https://www.facebook.com/profile.php?id=100001234',
+            'https://www.facebook.com/groups/1/posts/700/?comment_id=1234567', '5h', 1, false],
+            [$rows[0]->itemKey, $rows[0]->text, $rows[0]->profileUrl, $rows[0]->url, $rows[0]->whenText, $rows[0]->likes, $rows[0]->isReply]);
+        $this->assertSame([true, true, null, 'https://www.facebook.com/maria.santos'], [$rows[1]->isReply, $rows[1]->hasMedia, $rows[1]->text, $rows[1]->profileUrl],
+            'only facebook.com links are kept; else the address from the person\'s key');
+        $this->assertSame('https://www.facebook.com/maria.santos', $rows[3]->profileUrl);
+        $a->refresh();
+        $this->assertSame([['like' => 2, 'love' => 1], 1, [1]], [$a->metrics['kinds'], $a->metricsReads, array_keys($a->metrics['day'])]);
+        $this->assertArrayHasKey('detailsAt', $a->metrics);
+
+        // "Read again" for the whole campaign: its two shares in the groups, not the one waiting for the admins
+        $this->actingAs($admin)->postJson(route('studio-group-campaign.action'), ['id' => $camp->id, 'action' => 'read'])->assertOk()
+            ->assertJsonPath('data.asked', 2)->assertJsonFragment(['message' => '2 shares are read again: the numbers, the comments and who reacted. The extension reads up to 12 a day inside your sharing hours, a few minutes apart.']);
+        $a->refresh();
+        $this->assertArrayHasKey('asked', $a->metrics);
+        $this->assertSame(now('Asia/Manila')->format('Y-m-d H:i'), $a->nextMetricsAt->format('Y-m-d H:i'));
+        $this->actingAs($admin)->postJson(route('studio-groups.share'), ['id' => $waiting->id, 'action' => 'read'])->assertStatus(422)
+            ->assertJsonFragment(['message' => 'Only a share that is in the group, with its link, can be read.']);
+
+        // the extra read updates the numbers and the comments (a comment read again is the same one); the day's readings and the next read stay
+        $this->travel(10)->minutes();
+        $this->reportRead($a->id, ['reactions' => 4, 'comments' => 3, 'shares' => 1, 'views' => null, 'commentList' => [
+            ['id' => '1234567', 'name' => 'Juan Dela Cruz', 'key' => '100001234', 'text' => 'Saan po ito mabibili? Salamat po!', 'when' => '5h'],
+            ['id' => '7654321', 'name' => 'Ana Reyes', 'key' => 'ana.reyes', 'text' => 'Meron po ba sa Nueva Ecija?', 'when' => '1m'],
+        ]])->assertOk();
+        $a->refresh();
+        $this->assertSame([4, 3, 1, 1, [1]], [$a->metrics['reactions'], $a->metrics['comments'], $a->metrics['shares'], $a->metricsReads, array_keys($a->metrics['day'])]);
+        $this->assertArrayNotHasKey('asked', $a->metrics);
+        $this->assertSame($at->copy()->addDays(3)->format('Y-m-d H:i'), $a->nextMetricsAt->format('Y-m-d H:i'), 'day 3 is still read on day 3');
+        $comments = StudioShareEngagement::where('shareId', $a->id)->where('kind', 'comment')->orderBy('id')->get();
+        $this->assertSame(['Juan Dela Cruz', 'Maria', 'Ana Reyes'], $comments->pluck('name')->all());
+        $this->assertSame('Saan po ito mabibili? Salamat po!', $comments[0]->text);
+
+        // the report: totals, each day, by group, by post (the regular share left out)
+        $data = $this->actingAs($admin)->getJson(route('studio-group-campaign.data', ['id' => $camp->id]))->assertOk();
+        $r = $data->json('data.current.report');
+        $t = $r['totals'];
+        $this->assertSame([3, 2, 2, 6, 4, 1, 3, 2, 1, 1, 2, 1], [$t['shared'], $t['published'], $t['measured'], $t['reactions'], $t['comments'], $t['reshares'],
+            $t['keptComments'], $t['keptReactors'], $t['keptSharers'], $t['notRead'], $t['canRead'], $t['asked']]);
+        $this->assertSame(['like' => 2, 'love' => 1], $r['kinds']);
+        $this->assertSame([['2026-11-24', 2, 0, 0], ['2026-11-25', 1, 6, 4]], array_map(fn ($d) => [$d['date'], $d['shared'], $d['reactions'], $d['comments']], $r['days']));
+        $this->assertSame([[$g1->id, 4, 3, 1, 1], [$g2->id, 2, 1, 0, 2]], array_map(fn ($g) => [$g['id'], $g['reactions'], $g['comments'], $g['reshares'], $g['shared']], $r['groups']));
+        $this->assertSame([[$t1->id, 8], [$t2->id, 3]], array_map(fn ($p) => [$p['id'], $p['reactions'] + $p['comments'] + $p['reshares']], $r['posts']));
+        $this->assertSame('1.11.0', $r['agent']);
+        $queue = collect($data->json('data.current.queue'));
+        $this->assertSame([true, false, true], [$queue->firstWhere('id', $a->id)['canRead'], $queue->firstWhere('id', $a->id)['readAsked'], $queue->firstWhere('id', $b->id)['readAsked']]);
+
+        // what is behind a number: the comments of the whole campaign (most first), who reacted in one group
+        $who = $this->actingAs($admin)->getJson(route('studio-group-campaign.details', ['id' => $camp->id, 'what' => 'comments']))->assertOk();
+        $who->assertJsonPath('data.scope', 'The whole campaign');
+        $this->assertSame([$a->id, $b->id], array_column($who->json('data.shares'), 'id'));
+        $this->assertSame(['Juan Dela Cruz', 'Maria', 'Ana Reyes'], array_column($who->json('data.shares.0.commentList'), 'name'));
+        $this->assertSame([1, [], false], [$who->json('data.shares.1.comments'), $who->json('data.shares.1.commentList'), $who->json('data.shares.1.detailsRead')]);
+        $this->assertSame(1, $who->json('data.waiting'));
+        $one = $this->actingAs($admin)->getJson(route('studio-group-campaign.details', ['id' => $camp->id, 'what' => 'reactions', 'groupId' => $g1->id]))->assertOk();
+        $one->assertJsonPath('data.scope', 'In Palay Growers PH');
+        $this->assertCount(1, $one->json('data.shares'));
+        $this->assertSame(['Juan Dela Cruz', 'Maria Santos'], array_column($one->json('data.shares.0.reactors'), 'name'));
+        $this->assertSame([], $one->json('data.shares.0.commentList'), 'only what was asked');
+        $share = $this->actingAs($admin)->getJson(route('studio-group-campaign.details', ['id' => $camp->id, 'what' => 'interactions', 'shareId' => $a->id]))->assertOk();
+        $this->assertSame([[$a->id], ['Pedro Penduko']], [array_column($share->json('data.shares'), 'id'), array_column($share->json('data.shares.0.sharers'), 'name')]);
+
+        // the admin's own only; unknown numbers refused
+        $other = $this->admin('other@example.test');
+        $this->actingAs($other)->getJson(route('studio-group-campaign.details', ['id' => $camp->id, 'what' => 'comments']))->assertStatus(404);
+        $this->actingAs($other)->postJson(route('studio-group-campaign.action'), ['id' => $camp->id, 'action' => 'read'])->assertStatus(404);
+        $this->actingAs($admin)->getJson(route('studio-group-campaign.details', ['id' => $camp->id, 'what' => 'everything']))->assertStatus(422);
+
+        // the page has the charts and the details' window
+        $this->actingAs($admin)->get(route('studio-group-campaign.index'))->assertOk()
+            ->assertSee('studio-group-campaign-report.js')->assertSee('axis-charts.js')->assertSee('id="gcWho"', false);
     }
 }
