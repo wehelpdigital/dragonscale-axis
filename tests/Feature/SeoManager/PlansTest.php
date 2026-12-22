@@ -579,6 +579,34 @@ class PlansTest extends SeoTestCase
         }
     }
 
+    public function test_structured_data_that_leaves_out_a_fact_the_page_does_not_have_is_done(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $howTo = fn (string $more) => '<script type="application/ld+json">{"@context":"https://schema.org","@type":"HowTo","name":"Plant rice",'
+            . '"step":[{"@type":"HowToStep","text":"Soak the seeds."}]' . $more . '}</script></head>';
+        foreach (['/blog/rice', '/blog/corn'] as $p) {
+            $this->page($p);
+            $this->web[self::BASE . $p] = str_replace('</head>', $howTo(''), $this->web[self::BASE . $p]);
+        }
+        $warn = $this->issue($site, 'schema_warnings', ['category' => 'schema', 'evidence' => ['affected' => [
+            ['url' => self::BASE . '/blog/rice', 'note' => 'HowTo: image, totalTime'], ['url' => self::BASE . '/blog/corn', 'note' => 'HowTo: image, totalTime']], 'total' => 2]]);
+        $t = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$warn->id]]);
+        $this->markDone($t);
+        $this->look($t);
+        $this->assertSame(SeoPlanItem::MISSING, $t->checkState);
+        $this->assertStringContainsString('Still on 2 of 2 pages', $t->checkNote);
+        $this->assertStringContainsString('HowTo: image)', $t->checkNote, 'only the picture is asked for');
+        $this->assertStringNotContainsString('totalTime', $t->checkNote);
+
+        // the fixer adds the pictures and leaves out the total time the pages do not state
+        foreach (['/blog/rice', '/blog/corn'] as $p) {
+            $this->web[self::BASE . $p] = str_replace($howTo(''), $howTo(',"image":"' . self::BASE . '/rice.jpg"'), $this->web[self::BASE . $p]);
+        }
+        $this->look($t);
+        $this->assertSame(SeoPlanItem::OK, $t->checkState, (string) $t->checkNote);
+        $this->assertSame('Fixed on all 2 pages looked at.', $t->checkNote);
+    }
+
     public function test_every_kind_of_problem_can_be_looked_at(): void
     {
         $site = $this->site('anee', self::BASE);

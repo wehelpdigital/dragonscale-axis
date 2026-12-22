@@ -44,6 +44,22 @@ class DeepChecksTest extends SeoTestCase
         $this->assertEqualsCanonicalizing(['Product', 'Organization', 'BreadcrumbList', 'Hotel', 'WebSite', 'Event'], $r['types']);
     }
 
+    public function test_facts_only_the_business_knows_are_never_counted_as_missing(): void
+    {
+        $steps = '"step":[{"@type":"HowToStep","text":"Soak the seeds."}]';
+        $r = StructuredData::check([
+            '{"@context":"https://schema.org","@type":"HowTo","name":"Plant rice","image":"rice.jpg",' . $steps . '}',
+            '{"@context":"https://schema.org","@type":"MobileApplication","name":"anee.io","offers":{"@type":"Offer","price":"0","priceCurrency":"PHP"},"applicationCategory":"BusinessApplication","operatingSystem":"Android"}',
+        ]);
+        $this->assertSame([], $r['errors']);
+        $this->assertSame([], $r['warnings'], 'no total time and no ratings: the pages do not have them, so nothing is missing');
+
+        $r = StructuredData::check(['{"@context":"https://schema.org","@type":"HowTo","name":"Plant rice",' . $steps . '}']);
+        $this->assertSame(['image'], $r['warnings'][0]['missing'], 'a picture is still asked for, the total time is not');
+        $r = StructuredData::check(['{"@context":"https://schema.org","@type":"HowTo","name":"Plant rice","totalTime":"PT2H",' . $steps . '}']);
+        $this->assertSame([], $r['errors'], 'a page that does state a time may still say it');
+    }
+
     public function test_robots_txt_is_read_the_way_google_reads_it(): void
     {
         $r = new Robots("User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nDisallow: /private\nAllow: /private/open\nDisallow: /*.pdf$\n\nSitemap: https://x.ph/sitemap.xml\n");

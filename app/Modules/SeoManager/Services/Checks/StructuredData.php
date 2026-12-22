@@ -9,6 +9,7 @@ namespace App\Modules\SeoManager\Services\Checks;
  * Each rule is [required, recommended]; "a|b" means one of them is enough. Required ones
  * missing stop the rich result (errors); recommended ones missing make it weaker (warnings,
  * only on the top-level items so nested authors and publishers do not flood the list).
+ * Recommended fields in ONLY_IF_TRUE are never counted as missing.
  */
 final class StructuredData
 {
@@ -37,6 +38,14 @@ final class StructuredData
         'TouristAttraction' => [['name'], ['address|geo', 'description', 'image']],
         'ImageObject' => [['contentUrl|url'], []],
     ];
+
+    /**
+     * Recommended fields that state a fact only the business knows: how long a how-to takes, the
+     * ratings or reviews people gave an app. A page that does not have the fact has to leave the
+     * field out, so a missing one is never a warning (it kept fixed pages "not done": the desktop
+     * app rightly would not invent a total time; made-up ratings are against Google's rules).
+     */
+    const ONLY_IF_TRUE = ['totalTime', 'aggregateRating|review'];
 
     /** Types checked with another type's rule. */
     const ALIAS = [
@@ -126,7 +135,7 @@ final class StructuredData
                 if ($missing) {
                     $out['errors'][] = ['type' => $type, 'missing' => $missing, 'where' => $where];
                 }
-                if ($depth === 0 && ($weak = self::missing($node, $rule[1]))) {
+                if ($depth === 0 && ($weak = self::missing($node, array_diff($rule[1], self::ONLY_IF_TRUE)))) {
                     $out['warnings'][] = ['type' => $type, 'missing' => $weak, 'where' => $where];
                 }
             }
