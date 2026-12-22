@@ -170,8 +170,8 @@ class FlowThread
         ];
     }
 
-    /** Our unsubscribe footer is noise for the AI. */
-    protected static function withoutFooter(string $text): string
+    /** Our unsubscribe footer is noise for the AI (and is not the words of an email). */
+    public static function withoutFooter(string $text): string
     {
         return trim((string) preg_replace('/If you would rather not hear from me again, unsubscribe here\.?\s*$/i', '', $text));
     }

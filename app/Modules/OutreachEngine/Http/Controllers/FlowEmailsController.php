@@ -11,6 +11,7 @@ use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Services\Flows\FlowGraph;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
+use App\Modules\OutreachEngine\Services\Flows\FlowThread;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\OpenTracker;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
@@ -173,11 +174,17 @@ class FlowEmailsController extends Controller
             }
 
             $user = Auth::user();
+            // Its words as plain text: shown when the copy cannot be drawn in the browser, and
+            // "words" says whether it had any besides the unsubscribe line.
+            $text = (string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', FlowText::toPlain($html));
 
             return response()->json(['success' => true, 'message' => 'Loaded.', 'data' => [
                 'email' => $row + [
                     'html' => $html,
-                    'kept' => $html !== '',
+                    'kept' => trim($html) !== '',
+                    'text' => FlowText::clip($text, 20000),
+                    // (no-break spaces from an empty editor paragraph are not words)
+                    'words' => (string) preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', '', FlowThread::withoutFooter($text)) !== '',
                 ],
                 'you' => $user ? (string) $user->email : '',
             ]]);

@@ -383,6 +383,37 @@ class LeadFinderFlowEmailsTest extends OutreachTestCase
         $this->assertStringNotContainsString('/outreach-open', $email['html'], 'no tracker picture: looking at it is not an open');
         $this->assertStringContainsString('/outreach-open?t=' . $log->trackingId, $real['body'], 'the lead\'s email had one');
         $this->assertSame($this->admin()->email, $this->getJson(route('outreach.aiflows.email', ['id' => $log->id]))->json('data.you'));
+        // its words as plain text, for a browser that does not draw the copy
+        $this->assertTrue($email['kept']);
+        $this->assertTrue($email['words']);
+        $this->assertStringStartsWith("Hi Sunset Resort 1,\n\nWe help resorts take bookings online: www.johntugare.test", $email['text']);
+        $this->assertStringEndsWith('unsubscribe here.', $email['text']);
+        $this->assertStringNotContainsString('<', $email['text']);
+    }
+
+    public function test_an_email_that_went_out_with_only_the_unsubscribe_line_says_so(): void
+    {
+        $this->sendingSettings();
+        $flow = $this->flow();
+        $lead = $this->lead(1);
+        $footer = (new UnsubscribeService())->apply('<p>&nbsp;</p>', 'https://axis.test/outreach-unsubscribe?t=' . str_repeat('a', 32));
+        $make = fn (string $body) => OutreachEmailLog::create([
+            'usersId' => $this->admin()->id, 'leadId' => $lead->id, 'subjectUsed' => 'Hello', 'bodyUsed' => $body, 'trackingId' => str_repeat('a', 32),
+            'status' => OutreachEmailLog::STATUS_SENT, 'sentAt' => Carbon::now(), 'flowId' => $flow->id, 'flowNodeId' => 's2', 'mailbox' => 'main', 'delete_status' => 'active',
+        ]);
+
+        $this->actingAs($this->admin());
+        $empty = $this->getJson(route('outreach.aiflows.email', ['id' => $make($footer)->id]))->assertOk()->json('data.email');
+        $this->assertTrue($empty['kept']);
+        $this->assertFalse($empty['words'], 'nothing but the unsubscribe line');
+        $this->assertSame('If you would rather not hear from me again, unsubscribe here.', $empty['text']);
+
+        $blank = $this->getJson(route('outreach.aiflows.email', ['id' => $make("  \n ")->id]))->assertOk()->json('data.email');
+        $this->assertFalse($blank['kept'], 'only spaces: no copy to show');
+
+        $words = $this->getJson(route('outreach.aiflows.email', ['id' => $make('<p>Hi there,</p><title>x' . $footer)->id]))->assertOk()->json('data.email');
+        $this->assertTrue($words['words'], 'words a browser would hide are still words');
+        $this->assertStringStartsWith('Hi there,', $words['text']);
     }
 
     // ==================== the test send ====================
@@ -520,7 +551,9 @@ class LeadFinderFlowEmailsTest extends OutreachTestCase
             $this->assertStringContainsString('id="lfeModal"', $html);
             $this->assertStringContainsString('LfEmails.open', $html);
             $this->assertStringContainsString('data-count="replied"', $html);
-            $this->assertStringContainsString('sandbox="allow-popups allow-popups-to-escape-sandbox"', $html);
+            $this->assertStringContainsString('sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"', $html, 'no allow-scripts: nothing in a copy can run');
+            $this->assertStringContainsString('id="lfeWordsBox"', $html);
+            $this->assertStringContainsString('id="lfeNoWords"', $html);
             $this->assertStringNotContainsString('window.confirm(', $html);
         }
     }

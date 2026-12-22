@@ -66,7 +66,16 @@
                     <div class="lfe-one">
                         <div class="lfe-view">
                             <dl class="lfe-meta" id="lfeMeta"></dl>
-                            <iframe id="lfeFrame" class="lfe-frame" title="The email as it was sent" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+                            <div class="alert alert-danger py-2 px-3 small mb-2" id="lfeNoWords" role="alert" hidden>
+                                <i class="bx bx-error-circle me-1" aria-hidden="true"></i><strong>This email went out with no words of its own</strong>, only the unsubscribe line.
+                                Open the step that sent it and write the email (or pick a template that has words).
+                            </div>
+                            {{-- same origin (scripts stay off: no allow-scripts, and the copy's own CSP) so the page can tell whether the copy drew --}}
+                            <iframe id="lfeFrame" class="lfe-frame" title="The email as it was sent" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+                            <div id="lfeWordsBox" hidden>
+                                <p class="small text-dark mt-2 mb-1"><i class="bx bx-info-circle text-primary me-1" aria-hidden="true"></i>The kept copy did not show in this browser, so here are its words, as the lead got them:</p>
+                                <div class="lfe-said lfe-whole mt-0" id="lfeWords"></div>
+                            </div>
                             <p class="small text-secondary mt-2 mb-0">This is the copy kept when it went out: the same subject, words, links and unsubscribe footer.
                                 The open tracker picture is left out, so looking at it here never counts as an open, and the unsubscribe link here does nothing.</p>
                         </div>
@@ -163,7 +172,7 @@ window.LfEmails = (function () {
     };
     var TOKEN = '{{ csrf_token() }}';
     var KEEP = 'lf-test-to';
-    var state = { flowId: 0, kind: 'sent', nodeId: '', branch: '', q: '', page: 1, data: null, email: null, reply: null, back: 'list', asked: 0 };
+    var state = { flowId: 0, kind: 'sent', nodeId: '', branch: '', q: '', page: 1, data: null, email: null, reply: null, back: 'list', asked: 0, frameTimer: null };
     var TITLES = { sent: 'Emails sent', opened: 'Who opened', replied: 'Replies' };
     var el = document.getElementById('lfeModal');
     var modal = null;
@@ -338,10 +347,46 @@ window.LfEmails = (function () {
         });
     }
 
+    /**
+     * Did the copy draw? Its words, as plain text, under the box when the box stays empty (the
+     * email's own HTML hid them, or the browser would not draw it).
+     */
+    function drawn(e) {
+        var frame = document.getElementById('lfeFrame');
+        var doc = null;
+        try { doc = frame.contentDocument; } catch (x) { doc = null; }
+        var ours = !!(doc && doc.documentElement && doc.documentElement.getAttribute('data-lfe') === String(e.id));
+        var seen = ours && doc.body && String(doc.body.innerText || '').trim() !== '';
+        return { ours: ours, seen: seen };
+    }
+    function watchFrame(e) {
+        var frame = document.getElementById('lfeFrame');
+        var settle = function (final) {
+            if (!state.email || state.email.id !== e.id) { return; }
+            var d = drawn(e);
+            if (!d.ours && !final) { return; }   // an older page of the box: wait for this one
+            // decided once (a hidden box would read differently)
+            clearTimeout(state.frameTimer);
+            frame.onload = null;
+            var empty = !d.seen && e.kept && String(e.text || '').trim() !== '';
+            $('#lfeWords').text(empty ? e.text : '');
+            $('#lfeWordsBox').prop('hidden', !empty);
+            $('#lfeFrame').prop('hidden', empty);   // the words take the empty box's place
+        };
+        frame.onload = function () { settle(false); };
+        clearTimeout(state.frameTimer);
+        state.frameTimer = setTimeout(function () { settle(true); }, 2500);
+    }
+
     function openEmail(id) {
         show('one');
         $('#lfeMeta').html('<dt>Loading</dt><dd><span class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></span></dd>');
+        clearTimeout(state.frameTimer);
+        document.getElementById('lfeFrame').onload = null;
         document.getElementById('lfeFrame').srcdoc = '';
+        $('#lfeWordsBox, #lfeNoWords').prop('hidden', true);
+        $('#lfeFrame').prop('hidden', false);
+        $('#lfeWords').text('');
         $('#lfeTo').removeClass('is-invalid');
         $.get(URLS.one, { id: id }).done(function (res) {
             var e = res.data.email;
@@ -356,7 +401,9 @@ window.LfEmails = (function () {
                 ['Opened', e.opened ? plural(e.opened.count, 'time') + ', first ' + e.opened.first + (e.opened.count > 1 ? ', last ' + e.opened.last : '') : (e.tracked ? 'Not yet' : 'Not tracked (the open tracker was off)')]
             ];
             $('#lfeMeta').html(meta.map(function (m) { return '<dt>' + esc(m[0]) + '</dt><dd>' + esc(m[1]) + '</dd>'; }).join(''));
-            document.getElementById('lfeFrame').srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+            $('#lfeNoWords').prop('hidden', !(e.kept && e.words === false));
+            watchFrame(e);
+            document.getElementById('lfeFrame').srcdoc = '<!DOCTYPE html><html data-lfe="' + Number(e.id) + '"><head><meta charset="utf-8">' +
                 '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'; form-action \'none\'">' +
                 '<base target="_blank"><style>body{margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222;background:#fff;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style></head><body>' +
                 (e.kept ? e.html : '<p style="color:#555">No copy of this email was kept.</p>') + '</body></html>';
@@ -456,7 +503,11 @@ window.LfEmails = (function () {
     });
     $('#lfeTest').on('submit', sendTest);
     $('#lfeTo').on('input', function () { $(this).removeClass('is-invalid'); });
-    el.addEventListener('hidden.bs.modal', function () { document.getElementById('lfeFrame').srcdoc = ''; });
+    el.addEventListener('hidden.bs.modal', function () {
+        clearTimeout(state.frameTimer);
+        document.getElementById('lfeFrame').onload = null;
+        document.getElementById('lfeFrame').srcdoc = '';
+    });
 
     return {
         /** opts: { flowId: 0 (every flow) | id, kind: 'sent' | 'opened' | 'replied', nodeId: one step, branch: one path of it (replies) } */
