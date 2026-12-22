@@ -73,7 +73,8 @@ class SeoPlanBatch extends BaseModel
             'status' => $this->status,
             'madeAt' => $fmt($this->created_at),
             'analysis' => (bool) $this->planId,   // false: what checks found with no batch open (PlanIntake), or the admin's own
-            'own' => $this->madeBy !== null,       // made by the admin (PlanOwn)
+            'own' => $this->madeBy !== null && $this->madeBy !== 'DS AXIS content growth',   // made by the admin (PlanOwn)
+            'growth' => $this->madeBy === 'DS AXIS content growth',   // the week's articles (Services\Growth)
             'startedAt' => $fmt($this->startedAt),
             'doneAt' => $fmt($this->doneAt),
             'doneBy' => $this->doneBy,

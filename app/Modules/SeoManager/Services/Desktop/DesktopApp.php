@@ -12,6 +12,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\Accounts\AccountWork;
+use App\Modules\SeoManager\Services\Growth\Growth;
 use App\Modules\SeoManager\Services\Desktop\Content\ContentStore;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
 use App\Modules\SeoManager\Services\Fixes;
@@ -220,6 +221,9 @@ final class DesktopApp
         }
         $items = SeoPlanItem::active()->whereIn('batchId', $batches->keys())->where('status', SeoPlanItem::TODO)->orderBy('batchId')->orderBy('itemOrder')->orderBy('id')->get()
             ->filter(fn (SeoPlanItem $i) => self::wanted($i) && !AccountWork::holds($i))->values();   // settings in the admin's accounts: DS AXIS does them itself
+        // articles the content growth wrote for anee.io and TouristGuide.ph: DS AXIS publishes them itself
+        $held = array_flip(Growth::held($items));
+        $items = $items->filter(fn (SeoPlanItem $i) => !isset($held[$i->id]))->values();
         if ($items->isEmpty()) {
             return [];
         }
@@ -366,6 +370,8 @@ final class DesktopApp
                 'rule' => Analyzer::HOW[$x->code] ?? null,
             ], fn ($v) => $v !== null && $v !== ''))->values()->all(),
             'brief' => SeoExport::planBrief($i, $site, $issues, $page),
+            // a new article the content growth wrote: the whole of it, to put in the site's code as it is
+            'article' => Growth::package($i),
         ], fn ($v) => $v !== null && $v !== '' && $v !== []);
     }
 
@@ -469,6 +475,7 @@ final class DesktopApp
         }
         $store->undo($c, $who);
         $c->update(['undoneAt' => Carbon::now(), 'undoneBy' => mb_substr($who, 0, 80)]);
+        Growth::undone($c);
         SeoSite::where('id', $c->siteId)->update(['sitemapDueAt' => Carbon::now()->addMinutes(3), 'sitemapTries' => 0]);
         foreach (SeoPlanItem::active()->whereIn('id', $c->itemIds ?: [0])->get() as $i) {
             if ($i->status === SeoPlanItem::DONE && SeoPlanBatch::active()->where('id', $i->batchId)->where('status', SeoPlanBatch::OPEN)->exists()) {
@@ -498,6 +505,7 @@ final class DesktopApp
                 }
                 // the site goes live in a few minutes: the first look waits for it
                 $i->update(['agentState' => 'fixed', 'agentNote' => $note, 'agentAt' => $now, 'agentCommit' => $commit ? strtolower($commit) : null, 'nextCheckAt' => $now->copy()->addMinutes($pages->isEmpty() ? self::DEPLOY_MINUTES + 5 : 12)]);
+                Growth::placed($i->fresh());
                 $run->count('fixed');
 
                 return 'Marked done. DS AXIS looks at the live website in about ' . (self::DEPLOY_MINUTES + 5) . ' minutes.';

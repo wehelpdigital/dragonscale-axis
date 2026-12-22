@@ -24,7 +24,11 @@ abstract class ContentStore
 
     public static function byKey(string $key): ?self
     {
-        return $key === 'anee' ? new AneePages() : null;
+        return match ($key) {
+            'anee' => new AneePages(),
+            'tgblog' => new TgBlogPosts(),   // the content growth's TouristGuide.ph posts (not the desktop app's)
+            default => null,
+        };
     }
 
     abstract public function key(): string;

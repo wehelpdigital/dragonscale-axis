@@ -1,0 +1,726 @@
+<?php
+
+namespace Tests\Feature\SeoManager;
+
+use App\Modules\SeoManager\Models\SeoContent;
+use App\Modules\SeoManager\Models\SeoGrowthKeyword;
+use App\Modules\SeoManager\Models\SeoGrowthQuestion;
+use App\Modules\SeoManager\Models\SeoGrowthRun;
+use App\Modules\SeoManager\Models\SeoKeyword;
+use App\Modules\SeoManager\Models\SeoPage;
+use App\Modules\SeoManager\Models\SeoPageChange;
+use App\Modules\SeoManager\Models\SeoPlanBatch;
+use App\Modules\SeoManager\Models\SeoPlanItem;
+use App\Modules\SeoManager\Models\SeoRun;
+use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Desktop\DesktopApp;
+use App\Modules\SeoManager\Services\Growth\ContentRules;
+use App\Modules\SeoManager\Services\Growth\Growth;
+use App\Modules\SeoManager\Services\Growth\GrowthPlacer;
+use App\Modules\SeoManager\Services\Growth\GrowthQuestions;
+use App\Modules\SeoManager\Services\Growth\GrowthResearch;
+use App\Modules\SeoManager\Services\SeoAi;
+use App\Support\RgDb;
+use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Content growth: the weekly keyword research in rounds (Ubersuggest's keyword ideas, Claude's seeds and
+ * verdicts), what people ask, the article ideas, the articles (anee.io's own writer, or Claude with web
+ * research and one revision after the checks), and where they go: anee.io's pages and TouristGuide.ph's blog
+ * (published by DS AXIS, with Undo) or the desktop app (every other site, with the whole article).
+ * Test time: Friday 18 Dec 2026, 10:00 in Manila (its week starts Monday 14 Dec).
+ */
+class GrowthTest extends SeoTestCase
+{
+    use FakesUbersuggest;
+
+    /** system-prompt marker => answer (an array, or fn (array $body, int $nth): array). */
+    private array $claude = [];
+    /** [marker, body] of every Claude call. */
+    private array $claudeCalls = [];
+    /** anee.io's writer: [method, path, body]. */
+    private array $anee = [];
+    private array $aneeAnswers = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Growth::forget();
+        DesktopApp::forget();
+        $this->connectUbersuggest();
+        Http::fake([
+            'api.anthropic.com/*' => fn (Request $r) => $this->claudeSays($r),
+            'anee.io/*' => fn (Request $r) => $this->aneeSays($r),
+        ]);
+    }
+
+    // ------------------------------------------------------------------ fakes
+
+    private function claudeSays(Request $r)
+    {
+        $body = $r->data();
+        foreach ($this->claude as $marker => $answer) {
+            if (str_contains((string) $body['system'], $marker)) {
+                $this->claudeCalls[] = [$marker, $body];
+                $nth = count(array_filter($this->claudeCalls, fn ($c) => $c[0] === $marker));
+                $a = $answer instanceof \Closure ? $answer($body, $nth) : $answer;
+
+                return Http::response(isset($a['content']) ? $a : self::claudeAnswer($a));
+            }
+        }
+
+        return Http::response(['type' => 'error', 'error' => ['type' => 'api_error', 'message' => 'This test has no answer for that.']], 500);
+    }
+
+    private function aneeSays(Request $r)
+    {
+        $path = (string) parse_url($r->url(), PHP_URL_PATH);
+        if (str_starts_with($path, '/mother-api/writer')) {
+            $this->assertSame(['writer-token-for-tests'], $r->header('X-Anee-Token'));
+            $this->anee[] = [$r->method(), $path, $r->data()];
+            $a = array_shift($this->aneeAnswers) ?? [500, ['success' => false, 'message' => 'Nothing more in this test.']];
+
+            return Http::response($a[1], $a[0]);
+        }
+
+        return Http::response('', $r->method() === 'HEAD' && in_array($path, ['/images/site/rice-field.jpg'], true) ? 200 : 404);
+    }
+
+    private function asks(string $marker): array
+    {
+        return array_values(array_map(fn ($c) => $c[1], array_filter($this->claudeCalls, fn ($c) => $c[0] === $marker)));
+    }
+
+    /** What Claude's web research gives back: its notes and the pages it read. */
+    private static function researched(string $notes = 'Rates run from PHP 15,000 to PHP 80,000 (DTI survey, 2026).'): array
+    {
+        return [
+            'id' => 'msg_research', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5', 'stop_reason' => 'end_turn',
+            'usage' => ['input_tokens' => 10, 'output_tokens' => 10],
+            'content' => [
+                ['type' => 'server_tool_use', 'id' => 'srv_1', 'name' => 'web_search', 'input' => ['query' => 'web developer rates philippines']],
+                ['type' => 'web_search_tool_result', 'tool_use_id' => 'srv_1', 'content' => [
+                    ['type' => 'web_search_result', 'url' => 'https://www.dti.gov.ph/rates', 'title' => 'DTI rates', 'encrypted_content' => 'x'],
+                    ['type' => 'web_search_result', 'url' => 'https://psa.gov.ph/stats', 'title' => 'PSA', 'encrypted_content' => 'x'],
+                ]],
+                ['type' => 'text', 'text' => $notes],
+            ],
+        ];
+    }
+
+    private function settings(array $growth): SeoSetting
+    {
+        $s = SeoSetting::for($this->admin()->id);
+        $s->forceFill(['growth' => $growth + SeoSetting::GROWTH])->save();
+
+        return $s;
+    }
+
+    /** A full article as Claude writes it, for the focus keyword. */
+    private static function article(string $focus, array $over = []): array
+    {
+        $kw = $focus;
+
+        return $over + [
+            'title' => ucfirst($kw) . ': Rates and How to Hire One',
+            'metaTitle' => ucfirst($kw) . ': rates, tips and a guide',
+            'metaDescription' => 'What a ' . $kw . ' charges in 2026, what to check before you hire one, and the questions to ask, with real rates and sources for small businesses.',
+            'slug' => str_replace(' ', '-', $kw),
+            'focusKeyword' => $kw,
+            'synonyms' => ['web developer for hire'],
+            'excerpt' => 'A ' . $kw . ' charges PHP 15,000 to PHP 80,000 for a small business website, based on the pages, the shop and the upkeep. '
+                . 'So ask for three quotes, check past work, and agree on the steps in writing before you pay.',
+            'takeaways' => ['Rates run from PHP 15,000 to PHP 80,000.', 'Ask for 3 quotes.', 'Put the steps in writing.'],
+            'sections' => [
+                ['heading' => 'How much does a ' . $kw . ' charge?', 'level' => 2,
+                    'body' => "Most charge PHP 15,000 for 1 page and PHP 60,000 for a shop. See [our services](/services) and [an old page](/made-up).\n\n- A 1-page site: PHP 15,000\n- A shop: PHP 60,000"],
+                ['heading' => 'What should you check before you hire?', 'level' => 2,
+                    'body' => 'First, look at 3 sites they made. Then check the business name with the [DTI](https://www.dti.gov.ph/rates). Also ask who owns the domain after 12 months.'],
+                ['heading' => 'Rates by project', 'level' => 3, 'body' => "| Project | Price |\n|---|---|\n| Landing page | PHP 15,000 |\n| Shop | PHP 60,000 |"],
+            ],
+            'howToName' => 'How to hire one',
+            'stepsAfter' => 1,
+            'steps' => [['name' => 'Write what you need', 'text' => 'List the pages, about 5 to 10.'], ['name' => 'Ask for 3 quotes', 'text' => 'Compare them side by side.']],
+            'faq' => [
+                ['q' => 'How long does a website take?', 'a' => 'About 2 to 6 weeks. A shop takes longer.'],
+                ['q' => 'Do I pay all at once?', 'a' => 'No. Most ask 50 percent first and 50 percent at the end.'],
+                ['q' => 'Who owns the website?', 'a' => 'You do, once it is paid. Put it in the contract.'],
+            ],
+            'images' => [
+                ['after' => 0, 'src' => '', 'shows' => 'A developer at a laptop', 'alt' => 'A ' . $kw . ' at work on a laptop at home', 'title' => 'At work', 'caption' => 'Most work from home.'],
+                ['after' => 1, 'src' => 'https://evil.example/x.jpg', 'shows' => '', 'alt' => 'A picture from somewhere else', 'title' => '', 'caption' => ''],
+            ],
+            'sources' => [['title' => 'DTI rates', 'url' => 'https://www.dti.gov.ph/rates'], ['title' => 'PSA', 'url' => 'https://psa.gov.ph/stats'], ['title' => 'Bad', 'url' => 'javascript:alert(1)']],
+            'category' => 'Web design', 'tags' => ['web developer', 'Philippines', 'rates'],
+            'forWhom' => 'Small business owners.', 'when' => 'Before you build a site.', 'where' => 'The Philippines.', 'why' => 'To pay a fair price.',
+        ];
+    }
+
+    private function run_(SeoSite $site, string $step = 'write'): SeoGrowthRun
+    {
+        $run = Growth::start($site, 'now');
+        $run->forceFill(['status' => SeoGrowthRun::RUNNING, 'step' => $step])->save();
+
+        return $run;
+    }
+
+    private function content(SeoSite $site, SeoGrowthRun $run, array $over = []): SeoContent
+    {
+        return SeoContent::create($over + [
+            'usersId' => $site->usersId, 'siteId' => $site->id, 'runId' => $run->id, 'status' => SeoContent::WRITING, 'format' => 'article', 'kind' => 'guide',
+            'focusKeyword' => 'freelance web developer philippines', 'volume' => 400, 'keywords' => [['keyword' => 'web developer rates philippines', 'volume' => 200, 'sd' => 15]],
+            'questions' => ['How much does a freelance web developer charge?'], 'angle' => 'For small business owners who want a fair price.', 'priority' => 8,
+            'title' => 'Freelance Web Developer Philippines', 'delete_status' => 'active',
+        ]);
+    }
+
+    private function tick(SeoGrowthRun $run, int $max = 20): SeoGrowthRun
+    {
+        for ($n = 0; $n < $max && in_array($run->status, [SeoGrowthRun::QUEUED, SeoGrowthRun::RUNNING], true); $n++) {
+            Growth::tick($run);
+            $run->refresh();
+        }
+
+        return $run;
+    }
+
+    // ------------------------------------------------------------------ the whole week, for a site the desktop app changes
+
+    public function test_a_week_researches_keywords_in_rounds_finds_questions_plans_writes_and_puts_the_article_in_the_plan(): void
+    {
+        $this->withClaude();
+        $this->settings(['keywords' => 5, 'articles' => 1, 'rounds' => 3, 'lookups' => 10, 'minVolume' => 50, 'maxSd' => 40]);
+        $site = $this->site('johntugare', 'https://johntugare.com');
+        SeoPage::create(['siteId' => $site->id, 'url' => 'https://johntugare.com/services', 'urlHash' => sha1('services'), 'httpStatus' => 200, 'title' => 'Services', 'checkedAt' => now()]);
+        SeoKeyword::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'keyword' => 'hire web developer', 'source' => 'manual', 'delete_status' => 'active']);
+        SeoRun::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'trigger' => 'manual', 'status' => SeoRun::DONE, 'score' => 80, 'summary' => 'Fine.', 'steps' => [],
+            'stats' => ['gsc' => ['topQueries' => [['query' => 'how to hire a web developer', 'clicks' => 3, 'impressions' => 90, 'position' => 9.1], ['query' => 'john tugare', 'clicks' => 9, 'impressions' => 20, 'position' => 1]]]]]);
+
+        $row = fn (string $k, int $v, int $sd) => ['keyword' => $k, 'volume' => $v, 'sd' => $sd, 'pd' => 10, 'cpc' => 0.5, 'competition' => 0.2, 'search_intent' => 'commercial'];
+        $this->ubAnswers['match_keywords'] = function (array $args) use ($row) {
+            return match ($args['keywords'][0]) {
+                'freelance web developer' => ['searched_keywords' => [$row('freelance web developer', 900, 30)], 'suggestions' => [
+                    $row('freelance web developer philippines', 400, 20), $row('hire web developer', 300, 35), $row('web developer rates philippines', 200, 15),
+                    $row('web developer salary', 5000, 70), $row('web developer jobs near me', 20, 10), $row('spider man web', 99999, 10),
+                ]],
+                // nothing measured in the Philippines: the worldwide numbers
+                'website cost philippines' => isset($args['locId']) ? ['searched_keywords' => [], 'suggestions' => []] : ['searched_keywords' => [], 'suggestions' => [
+                    $row('website cost philippines', 700, 25), $row('how much is a website in the philippines', 150, 18), $row('website maintenance cost', 120, 30),
+                ]],
+            };
+        };
+        $this->ubAnswers['google_suggestions'] = ['keywords' => ['freelance web developer' => [
+            'questions' => ['how much does a freelance web developer charge', 'what does a web developer do'],
+            'comparisons' => ['freelance web developer vs agency'], 'suggestions' => ['freelance web developer near me'], 'prepositions' => [],
+        ]], 'failedKeywords' => [], 'emptyKeywords' => []];
+        $this->claude = [
+            'You do keyword research' => fn ($b, $n) => ['seeds' => $n === 1 ? ['Freelance  Web Developer'] : ['freelance web developer', 'website cost philippines'], 'enough' => false, 'note' => 'Prices next.'],
+            'You check keyword ideas' => function ($b) {
+                $text = $b['messages'][0]['content'];
+                $list = json_decode(substr($text, strrpos($text, "\n") + 1), true);
+
+                return ['keywords' => array_map(fn ($k) => ['keyword' => $k[0], 'fit' => str_contains($k[0], 'spider') ? 'no' : 'yes', 'why' => str_contains($k[0], 'spider') ? 'A film.' : 'Fits.'], $list)];
+            },
+            'answer what people ask' => ['keep' => [['n' => 0, 'keyword' => 'freelance web developer'], ['n' => 2, 'keyword' => ''], ['n' => 3, 'keyword' => '']],
+                'prompts' => [['text' => 'I run a small resort in Siargao, who can build my booking website?', 'kind' => 'prompt', 'keyword' => 'freelance web developer']]],
+            'You plan new articles' => function ($b) {
+                $in = json_decode($b['messages'][0]['content'], true);
+                $qs = array_column($in['questions'], 0);
+
+                return ['ideas' => [
+                    ['focusKeyword' => 'Freelance web developer philippines', 'keywords' => ['hire web developer', 'web developer rates philippines', 'freelance web developer', 'made up'], 'questionIds' => $qs,
+                        'title' => 'Freelance Web Developer Philippines: Rates and How to Hire One', 'angle' => 'For owners who want a fair price.', 'kind' => 'guide', 'priority' => 9],
+                    ['focusKeyword' => 'web developer salary', 'keywords' => [], 'questionIds' => [], 'title' => 'Salary', 'angle' => '', 'kind' => 'answer', 'priority' => 10],
+                    ['focusKeyword' => 'website cost philippines', 'keywords' => ['web developer rates philippines', 'how much is a website in the philippines'], 'questionIds' => [],
+                        'title' => 'Website Cost in the Philippines', 'angle' => 'Prices.', 'kind' => 'answer', 'priority' => 6],
+                    ['focusKeyword' => 'website cost philippines', 'keywords' => [], 'questionIds' => [], 'title' => 'Again', 'angle' => '', 'kind' => 'list', 'priority' => 5],
+                ]];
+            },
+            'You research one article' => self::researched(),
+            // the first draft fails the checks: it is sent back once with what they found
+            'You write one article' => fn ($b, $n) => $n === 1
+                ? ['title' => 'Short', 'metaTitle' => 'x', 'metaDescription' => 'y', 'slug' => 'x', 'focusKeyword' => 'freelance web developer philippines', 'excerpt' => 'Short.',
+                    'sections' => [['heading' => 'One', 'level' => 2, 'body' => 'Too little.']], 'faq' => [], 'images' => [], 'sources' => []]
+                : self::article('freelance web developer philippines'),
+        ];
+
+        $run = $this->tick(Growth::start($site));
+
+        // the research: two rounds, the second from the worldwide numbers, until there were enough good keywords
+        $this->assertSame([SeoGrowthRun::DONE, 'done', 2, 4], [$run->status, $run->step, $run->rounds, $run->lookups], (string) $run->error);
+        $asked = $this->asked('match_keywords');
+        $this->assertSame(['freelance web developer', 'website cost philippines', 'website cost philippines'], array_map(fn ($a) => $a['keywords'][0], $asked));
+        $this->assertSame([2608, 2608, null], array_map(fn ($a) => $a['locId'] ?? null, $asked), 'the Philippines first, then the world');
+        $k = SeoGrowthKeyword::where('siteId', $site->id)->get()->keyBy('keyword');
+        $this->assertCount(10, $k);
+        $this->assertSame([SeoGrowthKeyword::WEAK, 'Tracked already.'], [$k['hire web developer']->status, $k['hire web developer']->why]);
+        $this->assertSame([SeoGrowthKeyword::WEAK, 'Too hard (difficulty 70).'], [$k['web developer salary']->status, $k['web developer salary']->why]);
+        $this->assertSame([SeoGrowthKeyword::WEAK, 'Too few searches (20).'], [$k['web developer jobs near me']->status, $k['web developer jobs near me']->why]);
+        $this->assertSame([SeoGrowthKeyword::OFF, 'A film.'], [$k['spider man web']->status, $k['spider man web']->why]);
+        $this->assertSame(['world', 315.0], [$k['website cost philippines']->place, (float) $k['website cost philippines']->score]);
+        $this->assertSame(SeoGrowthKeyword::GOOD, $k['website maintenance cost']->status, 'not used by an idea: kept for the next weeks');
+        $this->assertStringContainsString('enough for this week', $run->log['researchEnd']);
+        $seeds = $this->asks('You do keyword research');
+        $this->assertStringContainsString('freelance web developer', json_encode(json_decode(substr($seeds[1]['messages'][0]['content'], strpos($seeds[1]['messages'][0]['content'], "\n") + 1), true)['seedsTried']));
+
+        // what people ask: Google's questions and comparisons, Search Console's questions, what people ask AI assistants
+        $q = SeoGrowthQuestion::where('siteId', $site->id)->orderBy('id')->get();
+        $this->assertSame(['how much does a freelance web developer charge', 'freelance web developer vs agency', 'how to hire a web developer', 'I run a small resort in Siargao, who can build my booking website?'], $q->pluck('text')->all());
+        $this->assertSame(['google', 'google', 'search_console', 'ai'], $q->pluck('source')->all());
+        $this->assertSame(['question', 'comparison', 'question', 'prompt'], $q->pluck('kind')->all());
+        $this->assertSame(['ph'], array_column($this->asked('google_suggestions'), 'country'));
+
+        // the ideas: only researched keywords, never one twice; the best one written this week
+        $ideas = SeoContent::where('siteId', $site->id)->orderBy('id')->get();
+        $this->assertSame(['freelance web developer philippines', 'website cost philippines'], $ideas->pluck('focusKeyword')->all());
+        $this->assertSame(['web developer rates philippines', 'freelance web developer'], array_column($ideas[0]->keywords, 'keyword'));
+        $this->assertSame(['how much is a website in the philippines'], array_column($ideas[1]->keywords, 'keyword'));
+        $this->assertSame([SeoContent::WRITTEN, SeoContent::IDEA], $ideas->pluck('status')->all());
+        $this->assertCount(4, $ideas[0]->questions);
+        $this->assertSame(4, SeoGrowthQuestion::where('contentId', $ideas[0]->id)->count());
+        $this->assertSame(SeoGrowthKeyword::USED, $k['freelance web developer philippines']->fresh()->status);
+
+        // the article: researched on the web first, written, sent back once, then kept
+        $writes = $this->asks('You write one article');
+        $this->assertCount(2, $writes);
+        $this->assertStringContainsString('PHP 15,000 to PHP 80,000 (DTI survey', $writes[0]['messages'][0]['content']);
+        $this->assertStringContainsString('The checks found this', $writes[1]['messages'][0]['content']);
+        $this->assertSame('web_search_20260318', $this->asks('You research one article')[0]['tools'][0]['type']);
+        $c = $ideas[0];
+        $this->assertSame([true, 2], [$c->job['revised'], count($c->job['found'])]);
+        $html = $c->page['html'];
+        $this->assertStringContainsString('<a href="/services">our services</a>', $html);
+        $this->assertStringContainsString('an old page', $html);
+        $this->assertStringNotContainsString('/made-up', $html, 'a link to a page the site does not have loses its link');
+        $this->assertStringNotContainsString('evil.example', json_encode($c->page));
+        $this->assertStringNotContainsString('javascript:', json_encode($c->page));
+        $this->assertStringContainsString('<h2 id="faq">Frequently asked questions</h2>', $html);
+        $this->assertSame(['BlogPosting', 'FAQPage', 'HowTo', 'BreadcrumbList'], array_column($c->page['jsonld'], '@type'));
+        $this->assertStringContainsString('<meta property="og:title"', $c->page['head']);
+        $this->assertSame(['/blog/freelance-web-developer-philippines', 'https://johntugare.com/blog/freelance-web-developer-philippines'], [$c->page['path'], $c->page['url']]);
+        $this->assertSame(ContentRules::score($c->checks), $c->score);
+        $this->assertSame(['https://www.dti.gov.ph/rates', 'https://psa.gov.ph/stats'], array_column($c->sources, 'url'));
+
+        // the action plan: a batch of its own, a "New article" thing, the keyword tracked
+        $b = SeoPlanBatch::find($run->batchId);
+        $this->assertSame([Growth::WHO, 'Content growth: johntugare.com, week of 14 Dec 2026'], [$b->madeBy, $b->label]);
+        $i = SeoPlanItem::where('batchId', $b->id)->sole();
+        $this->assertSame(['New article: Freelance web developer philippines: Rates and How to Hire One', 'new', 'growth', 'new_page', 'freelance web developer philippines', 'high'],
+            [$i->title, $i->taskGroup, $i->writtenBy, $i->checkRule['type'], $i->keyword, $i->impact]);
+        $this->assertStringContainsString('Everything is ready in "article"', $i->what);
+        $this->assertSame([$i->id, $b->id], [$c->fresh()->itemId, $c->fresh()->batchId]);
+        $this->assertSame(['growth', 20], [SeoKeyword::where('keyword', 'freelance web developer philippines')->value('source'), (int) SeoKeyword::where('keyword', 'freelance web developer philippines')->value('difficulty')]);
+        $this->assertSame(['done', 'done', 'done', 'done', 'done'], array_column($run->steps, 'state'));
+
+        // the plan page shows it as a growth batch, with the article to read
+        $d = $this->actingAs($this->admin())->getJson('/seo-plans-data?business=johntugare')->assertOk()->json('data');
+        $this->assertSame([true, false], [$d['batches'][0]['growth'], $d['batches'][0]['own']]);
+        $this->assertSame(['id' => $c->id, 'status' => SeoContent::WRITTEN, 'format' => 'article'], array_intersect_key($d['items'][0]['growth'], array_flip(['id', 'status', 'format'])));
+
+        // the desktop app gets the whole article with the thing, and marks it on the website when it is done
+        $this->assertSame([], Growth::held(SeoPlanItem::where('id', $i->id)->get()));
+        $pack = Growth::package($i);
+        $this->assertSame([$html, '/blog/freelance-web-developer-philippines', 'A developer at a laptop'], [$pack['html'], $pack['path'], $pack['pictures'][0]['shows']]);
+        $b->update(['readyToFix' => true, 'readyAt' => now()]);
+        $code = $this->actingAs($this->admin())->postJson('/seo-app-key')->json('data.code');
+        $token = json_decode(base64_decode(strtr(substr($code, 8), '-_', '+/')), true)['k'];
+        $job = $this->withHeaders(['Authorization' => 'Bearer ' . $token, 'X-App-Version' => '1.1.0', 'X-App-Machine' => 'OFFICE-PC'])->postJson('/api/seo-app/v1/start')
+            ->assertOk()->json('data.sites.0.code.0');
+        $this->assertSame([$i->id, $html], [$job['itemId'], $job['article']['html']]);
+        $i->update(['resultUrl' => 'https://johntugare.com/blog/freelance-web-developer-philippines']);
+        Growth::placed($i->fresh());
+        $this->assertSame([SeoContent::PLACED, 'https://johntugare.com/blog/freelance-web-developer-philippines'], [$c->fresh()->status, $c->fresh()->target]);
+    }
+
+    public function test_the_research_stops_on_its_rounds_and_searches_and_says_when_ubersuggest_or_claude_is_missing(): void
+    {
+        $this->settings(['keywords' => 50, 'rounds' => 2, 'lookups' => 3]);
+        $site = $this->site('johntugare', 'https://johntugare.com');
+
+        // no Claude key: the run stops at once and says where to put it
+        $run = $this->tick(Growth::start($site));
+        $this->assertSame(SeoGrowthRun::FAILED, $run->status);
+        $this->assertStringContainsString('Settings', $run->error);
+        $this->assertSame('failed', $run->steps['research']['state']);
+
+        // Ubersuggest signed out: the same
+        $this->withClaude();
+        SeoSetting::for($this->admin()->id)->forceFill(['ubConnectedAt' => null])->save();
+        $s = SeoSetting::for($this->admin()->id);
+        $s->setUb(null);
+        $s->save();
+        $run = $this->tick(Growth::start($site));
+        $this->assertSame(SeoGrowthRun::FAILED, $run->status);
+        $this->assertStringContainsString('Connect Ubersuggest', $run->error);
+
+        // the searches of the week run out before there are enough keywords
+        $this->connectUbersuggest();
+        $this->ubAnswers['match_keywords'] = fn (array $a) => ['searched_keywords' => [], 'suggestions' => [['keyword' => $a['keywords'][0] . ' tips', 'volume' => 500, 'sd' => 10]]];
+        $this->claude = [
+            'You do keyword research' => fn ($b, $n) => ['seeds' => ['seo ' . $n . 'a', 'seo ' . $n . 'b', 'seo ' . $n . 'c', 'seo ' . $n . 'd'], 'enough' => false, 'note' => ''],
+            'You check keyword ideas' => ['keywords' => []],   // no verdict: "maybe", so weak
+        ];
+        $run = Growth::start($site);
+        Growth::tick($run);
+        $run->refresh();
+        $this->assertSame(['questions', 1, 3], [$run->step, $run->rounds, $run->lookups], 'three searches allowed: the fourth seed waits');
+        $this->assertStringContainsString('Ubersuggest searches of the week are used', $run->log['researchEnd']);
+        $this->assertSame(3, SeoGrowthKeyword::where('runId', $run->id)->where('status', SeoGrowthKeyword::WEAK)->count());
+
+        // Ubersuggest is busy: the round is tried again a minute later, nothing is lost
+        $run2 = Growth::start($this->site('johntugare', 'https://blog.johntugare.com'));
+        $this->ubAnswers['match_keywords'] = 'Error: The report is still preparing. Try again in a few minutes.';
+        Growth::tick($run2);
+        $run2->refresh();
+        $this->assertSame(['research', SeoGrowthRun::RUNNING], [$run2->step, $run2->status]);
+        $this->assertSame(0, (int) $run2->rounds);
+    }
+
+    public function test_googles_suggestions_are_read_as_questions_and_comparisons(): void
+    {
+        $out = GrowthQuestions::suggestions(['keywords' => ['Rice Farming' => [
+            'questions' => ['how to start rice farming', ' '],
+            'comparisons' => ['rice farming vs corn farming'],
+            'prepositions' => ['rice farming for beginners', 'rice farming or fishing'],
+            'suggestions' => ['rice farming tips', 'magkano ang puhunan sa palay'],
+        ]]]);
+        $this->assertSame([
+            ['how to start rice farming', 'question', 'rice farming'],
+            ['rice farming vs corn farming', 'comparison', 'rice farming'],
+            ['rice farming or fishing', 'comparison', 'rice farming'],
+            ['magkano ang puhunan sa palay', 'question', 'rice farming'],
+        ], $out);
+        $this->assertSame(0.0, GrowthResearch::score(1000, 100));
+        $this->assertSame(500.0, GrowthResearch::score(1000, null), 'no difficulty: counted as 50');
+    }
+
+    public function test_the_checks_follow_yoast_and_what_ai_answers_quote(): void
+    {
+        $good = ContentRules::check(ContentRules::fromArticle(self::article('rice farming tips', [
+            'sections' => array_map(fn ($n) => ['heading' => $n % 2 ? 'What are the best rice farming tips?' : 'How do you plant on time?', 'level' => 2,
+                'body' => 'First, plant 25 days after the rains start, because the soil holds water then. Also use 40 kg of seed per hectare. So the rice farming tips here save money. '
+                    . 'Then check the field every 7 days. Finally, harvest at 85 percent ripe grain. See [our guide](/crops/palay) and [PhilRice](https://www.philrice.gov.ph/).'], range(1, 9)),
+        ]) + ['schemaTypes' => ['BlogPosting', 'FAQPage']]));
+        $state = array_column($good, 'state', 'key');
+        foreach (['keyphrase', 'title_keyphrase', 'desc_keyphrase', 'slug', 'intro', 'single_h1', 'internal_links', 'competing_links', 'schema', 'faq', 'question_headings', 'faq_schema', 'sources', 'answer_first'] as $key) {
+            $this->assertSame('pass', $state[$key], $key . ': ' . collect($good)->firstWhere('key', $key)['note']);
+        }
+
+        $bad = ContentRules::check(ContentRules::fromArticle([
+            'title' => 'Tips', 'metaTitle' => 'All about farming in the Philippines and why you should read this very long title', 'metaDescription' => 'Short.',
+            'slug' => 'tips', 'focusKeyword' => 'rice farming tips for small farms in luzon visayas mindanao this rainy year', 'excerpt' => 'Hello.',
+            'sections' => [['heading' => 'Intro', 'level' => 2, 'body' => 'See [rice farming tips for small farms in luzon visayas mindanao this rainy year](/x).']],
+            'images' => [['alt' => 'image of rice', 'src' => '/a.jpg'], ['alt' => '', 'src' => '/b.jpg']], 'faq' => [], 'sources' => [],
+        ]));
+        $state = array_column($bad, 'state', 'key');
+        foreach (['keyphrase', 'title_keyphrase', 'title_length', 'desc_length', 'desc_keyphrase', 'intro', 'length', 'competing_links', 'alt_text', 'faq', 'faq_schema', 'schema', 'sources'] as $key) {
+            $this->assertSame('fail', $state[$key], $key);
+        }
+        $this->assertLessThan(ContentRules::score($good), ContentRules::score($bad));
+        $this->assertStringContainsString('Keyphrase length:', implode("\n", ContentRules::problems($bad, false)));
+        $this->assertStringContainsString('Flesch reading ease 60 or more', ContentRules::rules());
+    }
+
+    // ------------------------------------------------------------------ anee.io
+
+    private function aneeSite(): SeoSite
+    {
+        config(['anisystem.url' => 'https://anee.io', 'services.anisystem_media.token' => 'writer-token-for-tests']);
+        DB::table('as_site_pages')->insert([
+            'section' => 'crops', 'slug' => 'palay', 'title' => 'Palay', 'metaTitle' => 'Palay', 'metaDescription' => 'Palay.', 'focusKeyword' => 'palay', 'excerpt' => 'Palay.',
+            'heroImage' => json_encode(['src' => '/images/site/rice-field.jpg', 'alt' => 'A rice farming field in Nueva Ecija', 'credit' => 'anee.io']),
+            'blocks' => json_encode([['type' => 'text', 'text' => 'Palay.']]), 'status' => 'published', 'deleteStatus' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return $this->site('anee', 'https://anee.io');
+    }
+
+    private static function aneePage(): array
+    {
+        return [
+            'title' => 'Rice Farming Tips for Small Farms', 'slug' => 'rice-farming-tips', 'metaTitle' => 'Rice farming tips: a guide for small farms in the Philippines',
+            'metaDescription' => 'Rice farming tips for small farms: when to plant, how much seed, and how to harvest on time, from PhilRice data and farmers in Nueva Ecija this year.',
+            'focusKeyword' => 'rice farming tips', 'mainKeywords' => ['rice farming tips', 'palay tips (high)'], 'excerpt' => 'These rice farming tips help a small farm plant on time. See [palay](/crops/palay).',
+            'category' => 'Rice', 'lang' => 'en',
+            'blocks' => [
+                ['type' => 'text', 'text' => 'Plant 25 days after the rains. Read [palay](/crops/palay) and [a page that is gone](/blog/gone).'],
+                ['type' => 'heading', 'level' => 2, 'text' => 'When should you plant?'],
+                ['type' => 'list', 'ordered' => false, 'items' => ['40 kg of seed per hectare', 'Water 5 cm deep']],
+                ['type' => 'image', 'src' => '/images/new-picture.jpg', 'alt' => 'New', 'caption' => ''],
+                ['type' => 'faq', 'items' => [['q' => 'When do I plant?', 'a' => 'After the rains.']]],
+                ['type' => 'sources', 'items' => [['label' => 'PhilRice', 'url' => 'https://www.philrice.gov.ph/']]],
+            ],
+        ];
+    }
+
+    public function test_anee_articles_come_from_anees_own_writer_and_go_live_with_publish_and_undo(): void
+    {
+        $this->withClaude();
+        $site = $this->aneeSite();
+        $run = $this->run_($site);
+        $c = $this->content($site, $run, ['format' => 'anee', 'focusKeyword' => 'rice farming tips', 'title' => 'Rice farming tips', 'keywords' => [['keyword' => 'palay tips', 'volume' => 90, 'sd' => 9]]]);
+        $this->aneeAnswers = [
+            [200, ['success' => true, 'data' => ['id' => 41, 'status' => 'pending']]],
+            [200, ['success' => true, 'data' => ['id' => 41, 'status' => 'pending']]],
+            [200, ['success' => true, 'data' => ['id' => 41, 'status' => 'ready', 'page' => self::aneePage()]]],
+        ];
+        $ai = new SeoAi(SeoSetting::for($site->usersId));
+
+        Growth::write($c, $site, $ai);
+        $this->assertSame(['POST', '/mother-api/writer'], [$this->anee[0][0], $this->anee[0][1]]);
+        $sent = $this->anee[0][2];
+        $this->assertSame(['blog', 'rice farming tips', ['rice farming tips', 'palay tips'], true], [$sent['section'], $sent['focusKeyword'], $sent['keywords'], $sent['research']]);
+        $this->assertStringContainsString('How much does a freelance web developer charge?', $sent['notes']);
+        $this->assertSame(41, $c->fresh()->job['id']);
+        Growth::write($c->fresh(), $site, $ai);
+        $this->assertSame([SeoContent::WRITING, 1], [$c->fresh()->status, $c->fresh()->job['polls']]);
+        Growth::write($c->fresh(), $site, $ai);
+        $c->refresh();
+        $this->assertSame(SeoContent::WRITTEN, $c->status, (string) $c->error);
+        $page = $c->page['anee'];
+        $this->assertSame(['/images/site/rice-field.jpg', 'rice-farming-tips', ['rice farming tips', 'palay tips']], [$page['heroImage']['src'], $page['slug'], $page['keywords']]);
+        $this->assertSame(['text', 'heading', 'list', 'faq', 'sources'], array_column($page['blocks'], 'type'), 'a picture anee.io does not have is left out');
+        $this->assertSame('Plant 25 days after the rains. Read [palay](/crops/palay) and a page that is gone.', $page['blocks'][0]['text']);
+        $this->assertSame([['title' => 'PhilRice', 'url' => 'https://www.philrice.gov.ph/']], $c->sources);
+        $this->assertSame([], $this->claudeCalls, 'anee.io wrote it: no Claude');
+
+        // in the plan, held from the desktop app; Publish puts it on anee.io
+        $this->assertSame(1, GrowthPlacer::place($run, $site));
+        $i = SeoPlanItem::find($c->fresh()->itemId);
+        $this->assertSame([$i->id], Growth::held(SeoPlanItem::where('id', $i->id)->get()));
+        $this->assertNull(Growth::package($i));
+        $this->assertStringContainsString('Publish in SEO Manager > Content growth', $i->what);
+        $res = $this->actingAs($this->admin())->postJson('/seo-growth-publish', ['id' => $c->id])->assertOk();
+        $this->assertSame('Published on anee.io: https://anee.io/blog/rice-farming-tips', $res->json('message'));
+        $row = DB::table('as_site_pages')->where('slug', 'rice-farming-tips')->first();
+        $this->assertSame(['blog', 'published', 'rice farming tips'], [$row->section, $row->status, $row->focusKeyword]);
+        $c->refresh();
+        $change = SeoPageChange::find($c->changeId);
+        $this->assertSame([SeoContent::PUBLISHED, 'anee', true, [$i->id]], [$c->status, $change->store, (bool) $change->isNew, $change->itemIds]);
+        $this->assertSame([SeoPlanItem::DONE, 'https://anee.io/blog/rice-farming-tips'], [$i->fresh()->status, $i->fresh()->resultUrl]);
+        $this->assertNotNull($site->fresh()->sitemapDueAt);
+        $this->actingAs($this->admin())->postJson('/seo-growth-publish', ['id' => $c->id])->assertStatus(422)->assertJsonPath('message', 'It is on the website already.');
+
+        // Undo: a draft again, and not published again by itself
+        $this->actingAs($this->admin())->postJson('/seo-growth-undo', ['id' => $c->id])->assertOk()->assertJsonPath('data.content.status', SeoContent::UNDONE);
+        $this->assertSame('draft', DB::table('as_site_pages')->where('slug', 'rice-farming-tips')->value('status'));
+        SeoPlanBatch::find($i->batchId)->update(['readyToFix' => true]);
+        $this->assertSame(0, GrowthPlacer::publishReady());
+    }
+
+    public function test_when_anees_writer_fails_twice_claude_writes_it_in_anees_blocks_and_a_ready_batch_publishes_it(): void
+    {
+        $this->withClaude();
+        $site = $this->aneeSite();
+        $run = $this->run_($site);
+        $c = $this->content($site, $run, ['format' => 'anee', 'focusKeyword' => 'rice farming tips', 'title' => 'Rice farming tips']);
+        // a draft has the address already: the article takes the next one
+        DB::table('as_site_pages')->insert(['section' => 'blog', 'slug' => 'rice-farming-tips', 'title' => 'Old', 'status' => 'draft', 'deleteStatus' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->aneeAnswers = [[500, ['success' => false, 'message' => 'The writer is down.']], [503, []]];
+        $this->claude = [
+            'You research one article' => self::researched('PhilRice: 40 kg of seed per hectare.'),
+            'You write one article' => self::article('rice farming tips', [
+                'sections' => [
+                    ['heading' => 'When should you plant rice?', 'level' => 2, 'body' => "Plant 25 days after the rains. See [palay](/crops/palay).\n\n1. Soak the seed\n2. Sow it"],
+                    ['heading' => 'Rice farming tips on seed', 'level' => 2, 'body' => "| Seed | kg |\n|---|---|\n| Inbred | 40 |"],
+                ],
+                'images' => [['after' => 0, 'src' => '/images/site/rice-field.jpg', 'shows' => 'A field', 'alt' => 'A rice farming field at planting time', 'title' => 'Field', 'caption' => 'Planting time.']],
+            ]),
+        ];
+        $ai = new SeoAi(SeoSetting::for($site->usersId));
+
+        Growth::write($c, $site, $ai);
+        $this->assertSame([1, SeoContent::WRITING], [$c->fresh()->job['fails'], $c->fresh()->status]);
+        Growth::write($c->fresh(), $site, $ai);
+        $this->assertSame('claude', $c->fresh()->job['writer']);
+        Growth::write($c->fresh(), $site, $ai);   // the research
+        for ($n = 0; $n < 2 && $c->fresh()->status === SeoContent::WRITING; $n++) {
+            Growth::write($c->fresh(), $site, $ai);   // the article (sent back once when the checks find much)
+        }
+        $c->refresh();
+        $this->assertSame(SeoContent::WRITTEN, $c->status, (string) $c->error);
+        $page = $c->page['anee'];
+        $this->assertSame(['rice-farming-tips-2', '/images/site/rice-field.jpg'], [$page['slug'], $page['heroImage']['src']]);
+        $this->assertSame(['callout', 'heading', 'text', 'list', 'heading', 'table', 'steps', 'heading', 'faq', 'sources'], array_column($page['blocks'], 'type'));
+
+        // the week's batch switched "Ready to be fixed": seo:grow publishes it, and anee.io's checks take the blocks as they are
+        GrowthPlacer::place($run, $site);
+        SeoPlanBatch::find($c->fresh()->batchId)->update(['readyToFix' => true]);
+        $this->assertSame(1, GrowthPlacer::publishReady(), (string) $c->fresh()->error);
+        $this->assertSame(SeoContent::PUBLISHED, $c->fresh()->status);
+        $this->assertSame('published', DB::table('as_site_pages')->where('slug', 'rice-farming-tips-2')->value('status'));
+    }
+
+    // ------------------------------------------------------------------ TouristGuide.ph
+
+    private function tgTables(): void
+    {
+        RgDb::schema()->table('rg_blog_posts', function (Blueprint $t) {
+            foreach (['subtitle', 'cover_path', 'tags'] as $c) {
+                $t->string($c, 500)->nullable();
+            }
+            foreach (['excerpt', 'tldr', 'content_html', 'wwww_json'] as $c) {
+                $t->text($c)->nullable();
+            }
+            $t->string('status', 20)->default('draft');
+            $t->dateTime('published_at')->nullable();
+            $t->unsignedBigInteger('author_id')->nullable();
+        });
+        RgDb::schema()->create('rg_media', function (Blueprint $t) {
+            $t->id();
+            $t->string('path');
+            $t->string('kind', 20)->nullable();
+            $t->string('alt')->nullable();
+            $t->string('caption')->nullable();
+            $t->string('credit')->nullable();
+        });
+        RgDb::table('rg_media')->insert([
+            ['path' => 'media/siargao-cloud9.jpg', 'kind' => 'image', 'alt' => 'Cloud 9 surfing boardwalk in Siargao', 'caption' => null, 'credit' => 'TG'],
+            ['path' => 'media/boracay.jpg', 'kind' => 'image', 'alt' => 'White Beach in Boracay', 'caption' => null, 'credit' => 'TG'],
+        ]);
+        RgDb::table('rg_blog_posts')->insert(['slug' => 'siargao-travel-guide', 'title' => 'Old guide', 'status' => 'published', 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    public function test_touristguide_articles_become_blog_posts_live_after_the_sync_with_undo_to_a_draft(): void
+    {
+        $this->withClaude();
+        $this->tgTables();
+        $site = $this->site('touristguideph', 'https://touristguide.ph');
+        $run = $this->run_($site);
+        $c = $this->content($site, $run, ['format' => 'tg', 'focusKeyword' => 'siargao travel guide', 'title' => 'Siargao travel guide']);
+        $this->claude = [
+            'You research one article' => self::researched('Cloud 9 is in General Luna.'),
+            'You write one article' => self::article('siargao travel guide', [
+                'images' => [['after' => 0, 'src' => 'media/siargao-cloud9.jpg', 'shows' => 'Cloud 9', 'alt' => 'Cloud 9 boardwalk, a stop in any siargao travel guide', 'title' => 'Cloud 9', 'caption' => 'The boardwalk.']],
+                'sections' => [['heading' => 'How do you get to Siargao?', 'level' => 2, 'body' => 'Fly to Sayak, about 45 minutes. Read [the old guide](/blog/siargao-travel-guide).']],
+            ]),
+        ];
+        $ai = new SeoAi(SeoSetting::for($site->usersId));
+        Growth::write($c, $site, $ai);
+        for ($n = 0; $n < 2 && $c->fresh()->status === SeoContent::WRITING; $n++) {
+            Growth::write($c->fresh(), $site, $ai);
+        }
+        $c->refresh();
+        $this->assertSame(SeoContent::WRITTEN, $c->status, (string) $c->error);
+        $this->assertStringContainsString('media/siargao-cloud9.jpg', $this->asks('You write one article')[0]['messages'][0]['content'], 'the site\'s own pictures, nearest first');
+        $post = $c->page['post'];
+        $this->assertSame(['siargao-travel-guide-2', 'media/siargao-cloud9.jpg'], [$post['slug'], $post['cover_path']]);
+        $this->assertStringContainsString('<img src="/storage/media/siargao-cloud9.jpg"', $post['content_html']);
+        $this->assertStringContainsString('<a href="/blog/siargao-travel-guide">the old guide</a>', $post['content_html']);
+        $this->assertStringNotContainsString('Key points', $post['content_html'], 'the post shows its own TL;DR box');
+        $this->assertStringStartsWith('- ', $post['tldr']);
+        $this->assertSame(['BlogPosting', 'BreadcrumbList'], array_column($c->page['jsonld'], '@type'), 'what the site sends itself');
+
+        // the plan: the article, and once a thing for the desktop app to send FAQ data with blog posts
+        GrowthPlacer::place($run, $site);
+        $items = SeoPlanItem::where('batchId', $c->fresh()->batchId)->orderBy('id')->get();
+        $this->assertSame(['New article: Siargao travel guide: Rates and How to Hire One', GrowthPlacer::TG_FAQ], $items->pluck('title')->all());
+        $this->assertSame([[$items[0]->id], null], [Growth::held($items), Growth::package($items[1])]);
+
+        $res = $this->actingAs($this->admin())->postJson('/seo-growth-publish', ['id' => $c->id])->assertOk();
+        $this->assertStringContainsString('after its next database sync: https://touristguide.ph/blog/siargao-travel-guide-2', $res->json('message'));
+        $row = RgDb::table('rg_blog_posts')->where('slug', 'siargao-travel-guide-2')->first();
+        $this->assertSame(['published', (int) $this->admin()->id, 'media/siargao-cloud9.jpg'], [$row->status, (int) $row->author_id, $row->cover_path]);
+        $this->assertSame(['why' => 'To pay a fair price.', 'when' => 'Before you build a site.', 'where' => 'The Philippines.', 'whom' => 'Small business owners.'], json_decode($row->wwww_json, true));
+        $this->assertSame($post['content_html'], $row->content_html);
+        $i = $items[0]->fresh();
+        $this->assertSame(SeoPlanItem::DONE, $i->status);
+        $this->assertSame(Carbon::now()->addHours(12)->toDateTimeString(), $i->nextCheckAt->toDateTimeString(), 'checked on the live site after its sync');
+
+        $this->actingAs($this->admin())->postJson('/seo-growth-undo', ['id' => $c->id])->assertOk()->assertJsonPath('message', 'Taken down: it is a draft in TouristGuide.ph > Blog now.');
+        $this->assertSame('draft', RgDb::table('rg_blog_posts')->where('id', $row->id)->value('status'));
+        $this->assertSame(SeoContent::UNDONE, $c->fresh()->status);
+
+        // a post with a script is refused, and the reason kept on the article
+        $d = $this->content($site, $run, ['format' => 'tg', 'focusKeyword' => 'boracay', 'status' => SeoContent::WRITTEN,
+            'page' => ['post' => ['slug' => 'boracay', 'content_html' => '<p>Hi</p><script>alert(1)</script>'] + $post]]);
+        $this->actingAs($this->admin())->postJson('/seo-growth-publish', ['id' => $d->id])->assertStatus(422);
+        $this->assertStringContainsString('may not have (<script)', $d->fresh()->error);
+        $this->assertNull(RgDb::table('rg_blog_posts')->where('slug', 'boracay')->first());
+    }
+
+    // ------------------------------------------------------------------ the week, the page
+
+    public function test_the_week_starts_by_itself_once_per_site_on_the_day_and_time_set(): void
+    {
+        $this->settings(['day' => 5, 'time' => '11:00']);
+        $a = $this->site('anee', 'https://anee.io');
+        $b = $this->site('johntugare', 'https://johntugare.com');
+        $this->site('meetly', 'https://meetly.ph', ['growthOn' => false]);
+        $this->assertSame('2026-12-14', Growth::week());
+        $this->assertSame('2026-12-18 11:00', Growth::dueAt(SeoSetting::for($a->usersId)->growth())->format('Y-m-d H:i'));
+
+        $this->assertSame(0, Growth::schedule(), 'not yet');
+        $this->travelTo(Carbon::parse('2026-12-18 11:01', 'Asia/Manila'));
+        $this->assertSame(2, Growth::schedule());
+        $this->assertSame(0, Growth::schedule(), 'once a week');
+        $runs = SeoGrowthRun::orderBy('siteId')->get();
+        $this->assertSame([[$a->id, $b->id], ['auto', 'auto'], ['2026-12-14', '2026-12-14']], [$runs->pluck('siteId')->all(), $runs->pluck('trigger')->all(), $runs->map(fn ($r) => $r->week->toDateString())->all()]);
+        $this->assertSame($runs[0]->id, Growth::start($a)->id, 'one open run per site');
+
+        // the next week
+        SeoGrowthRun::query()->update(['status' => SeoGrowthRun::DONE]);
+        $this->travelTo(Carbon::parse('2026-12-25 11:30', 'Asia/Manila'));
+        $this->assertSame(2, Growth::schedule());
+        $this->settings(['on' => false, 'day' => 5, 'time' => '11:00']);
+        $this->travelTo(Carbon::parse('2027-01-01 12:00', 'Asia/Manila'));
+        $this->assertSame(0, Growth::schedule(), 'switched off');
+    }
+
+    public function test_the_page_its_settings_and_what_can_be_done_to_an_article(): void
+    {
+        $admin = $this->admin();
+        $site = $this->site('johntugare', 'https://johntugare.com');
+        $other = $this->site('anee', 'https://anee.io');
+        $run = $this->run_($site, 'place');
+        $idea = $this->content($site, $run, ['status' => SeoContent::IDEA]);
+        SeoGrowthKeyword::create(['usersId' => $admin->id, 'siteId' => $site->id, 'runId' => $run->id, 'keyword' => $idea->focusKeyword, 'status' => SeoGrowthKeyword::USED, 'contentId' => $idea->id, 'delete_status' => 'active']);
+
+        $html = $this->actingAs($admin)->get('/seo-growth?content=' . $idea->id)->assertOk()->getContent();
+        $this->assertStringContainsString('value="' . $site->id . '" selected', $html);
+        $d = $this->actingAs($admin)->getJson('/seo-growth-data?siteId=' . $site->id)->assertOk()->json('data');
+        $this->assertSame(['article', [$idea->id]], [$d['format'], array_column($d['contents'], 'id')]);
+        $this->actingAs($admin)->getJson('/seo-growth-content?id=' . $idea->id)->assertOk()->assertJsonPath('data.focusKeyword', 'freelance web developer philippines');
+
+        // another admin sees none of it
+        $this->actingAs($this->admin('other@example.test'))->getJson('/seo-growth-content?id=' . $idea->id)->assertStatus(404);
+        $this->actingAs($this->admin('other@example.test'))->getJson('/seo-growth-data?siteId=' . $site->id)->assertStatus(404);
+
+        // settings
+        $this->actingAs($admin)->postJson('/seo-growth-settings', ['on' => 1, 'day' => 3, 'time' => '7:00', 'keywords' => 30, 'articles' => 2, 'minVolume' => 50, 'maxSd' => 40, 'lookups' => 12, 'rounds' => 4])
+            ->assertStatus(422)->assertJsonPath('message', 'Give the time as HH:MM, for example 07:00.');
+        $this->actingAs($admin)->postJson('/seo-growth-settings', ['on' => 1, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5, 'sites' => [$site->id]])
+            ->assertOk();
+        $this->assertSame(['on' => true, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5], SeoSetting::for($admin->id)->growth());
+        $this->assertSame([true, false], [$site->fresh()->growthOn, $other->fresh()->growthOn]);
+
+        // Grow now needs Claude
+        $this->actingAs($admin)->postJson('/seo-growth-now', ['siteId' => $site->id])->assertStatus(422);
+
+        // write an idea now: it joins the open run, which goes back to writing
+        $this->actingAs($admin)->postJson('/seo-growth-write', ['id' => $idea->id])->assertOk();
+        $this->assertSame([SeoContent::WRITING, $run->id], [$idea->fresh()->status, $idea->fresh()->runId]);
+        $this->withClaude();
+        Growth::tick($run->fresh());
+        $this->assertSame('write', $run->fresh()->step, 'an idea picked meanwhile is written before the batch is made');
+
+        // write again with a note; skip: its keyword is not suggested again
+        $idea->update(['status' => SeoContent::WRITTEN]);
+        $this->actingAs($admin)->postJson('/seo-growth-rewrite', ['id' => $idea->id, 'note' => 'Shorter, please.'])->assertOk();
+        $this->assertStringContainsString('The owner asks: Shorter, please.', $idea->fresh()->angle);
+        $this->assertSame(SeoContent::WRITING, $idea->fresh()->status);
+        $this->actingAs($admin)->postJson('/seo-growth-skip', ['id' => $idea->id])->assertStatus(422);
+        $idea->update(['status' => SeoContent::IDEA]);
+        $this->actingAs($admin)->postJson('/seo-growth-skip', ['id' => $idea->id])->assertOk();
+        $this->assertSame([SeoContent::SKIPPED, SeoGrowthKeyword::OFF], [$idea->fresh()->status, SeoGrowthKeyword::where('contentId', $idea->id)->value('status')]);
+
+        // an article for the desktop app cannot be published from here
+        $art = $this->content($site, $run, ['status' => SeoContent::WRITTEN, 'focusKeyword' => 'web design cebu']);
+        $this->actingAs($admin)->postJson('/seo-growth-publish', ['id' => $art->id])->assertStatus(422)->assertJsonPath('message', 'The desktop app adds this article to the website\'s code. Switch its batch to "Ready to be fixed" in the Action plan.');
+    }
+}

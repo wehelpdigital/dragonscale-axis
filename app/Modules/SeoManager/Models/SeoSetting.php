@@ -25,7 +25,7 @@ class SeoSetting extends BaseModel
         'usersId', 'googleEmail', 'aiModel', 'aiEffort', 'extTokenHint', 'extSeenAt', 'extVersion',
         'extJobsOn', 'dailyAnalyze', 'crawlLimit', 'autoResearch', 'researchDays', 'delete_status',
         'appTokenHint', 'appPairedAt', 'appSeenAt', 'appVersion', 'appMachine', 'appSites', 'autoFix', 'fixDays', 'fixTime', 'fixRequestedAt',
-        'readyNew', 'autoAnalyze', 'analyzeDays', 'analyzeTime', 'lastAutoAnalyzeAt',
+        'readyNew', 'autoAnalyze', 'analyzeDays', 'analyzeTime', 'lastAutoAnalyzeAt', 'growth',
     ];
 
     protected $hidden = ['googleCredentials', 'aiKey', 'extTokenHash', 'psiKey', 'ubAuth', 'appTokenHash'];
@@ -35,6 +35,13 @@ class SeoSetting extends BaseModel
     const FIX_TIME = '10:00';
     const ANALYZE_DAYS = [1, 4];
     const ANALYZE_TIME = '06:00';
+
+    /**
+     * Content growth (Services\Growth), once a week: on, the weekday (1 = Monday) and time (Manila), the good
+     * keywords to collect, the articles to write, the least searches a month and the most SEO difficulty a
+     * keyword may have, the Ubersuggest searches and research rounds one week may spend.
+     */
+    const GROWTH = ['on' => true, 'day' => 1, 'time' => '07:00', 'keywords' => 30, 'articles' => 2, 'minVolume' => 50, 'maxSd' => 40, 'lookups' => 12, 'rounds' => 4];
 
     protected $casts = [
         'extSeenAt' => 'datetime',
@@ -52,6 +59,7 @@ class SeoSetting extends BaseModel
         'readyNew' => 'boolean',
         'autoAnalyze' => 'boolean',
         'lastAutoAnalyzeAt' => 'datetime',
+        'growth' => 'array',
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
@@ -64,6 +72,19 @@ class SeoSetting extends BaseModel
     public function scopeForUser($query, $userId)
     {
         return $query->where('usersId', $userId);
+    }
+
+    /** The content growth settings, each one known and sound. */
+    public function growth(): array
+    {
+        $g = array_replace(self::GROWTH, array_intersect_key((array) ($this->growth ?? []), self::GROWTH));
+        $int = fn ($v, $lo, $hi, $d) => is_numeric($v) ? max($lo, min($hi, (int) $v)) : $d;
+
+        return [
+            'on' => (bool) $g['on'], 'day' => $int($g['day'], 1, 7, 1), 'time' => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) $g['time']) ? $g['time'] : '07:00',
+            'keywords' => $int($g['keywords'], 5, 100, 30), 'articles' => $int($g['articles'], 0, 10, 2), 'minVolume' => $int($g['minVolume'], 0, 100000, 50),
+            'maxSd' => $int($g['maxSd'], 1, 100, 40), 'lookups' => $int($g['lookups'], 1, 60, 12), 'rounds' => $int($g['rounds'], 1, 8, 4),
+        ];
     }
 
     public static function for(int $userId): self

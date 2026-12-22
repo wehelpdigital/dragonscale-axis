@@ -17,7 +17,7 @@ class SeoSite extends BaseModel
     protected $fillable = [
         'usersId', 'businessKey', 'name', 'url', 'host', 'sitemapUrl', 'gscProperty', 'ga4PropertyId',
         'gscStatus', 'gscError', 'gscCheckedAt', 'gaStatus', 'gaError', 'gaCheckedAt',
-        'score', 'lastRunId', 'lastAnalyzedAt', 'notes', 'sitemapDueAt', 'sitemapTries', 'sitemapSentAt', 'sitemapError', 'delete_status',
+        'score', 'lastRunId', 'lastAnalyzedAt', 'notes', 'sitemapDueAt', 'sitemapTries', 'sitemapSentAt', 'sitemapError', 'growthOn', 'delete_status',
     ];
 
     protected $casts = [
@@ -28,6 +28,7 @@ class SeoSite extends BaseModel
         'sitemapDueAt' => 'datetime',
         'sitemapSentAt' => 'datetime',
         'sitemapTries' => 'integer',
+        'growthOn' => 'boolean',
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',
     ];

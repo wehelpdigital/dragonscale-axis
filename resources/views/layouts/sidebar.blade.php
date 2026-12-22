@@ -877,6 +877,12 @@
                                 <span key="t-seo-research">Ubersuggest</span>
                             </a>
                         </li>
+                        <li class="{{ request()->is('seo-growth*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.growth') }}" class="waves-effect {{ request()->is('seo-growth*') ? 'active' : '' }}">
+                                <i class="bx bx-trending-up"></i>
+                                <span key="t-seo-growth">Content growth</span>
+                            </a>
+                        </li>
                         <li class="{{ request()->is('seo-reports*') ? 'mm-active' : '' }}">
                             <a href="{{ route('seo.reports') }}" class="waves-effect {{ request()->is('seo-reports*') ? 'active' : '' }}">
                                 <i class="bx bx-bar-chart-alt-2"></i>

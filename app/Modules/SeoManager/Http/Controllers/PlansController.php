@@ -13,6 +13,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Services\Accounts\AccountWork;
 use App\Modules\SeoManager\Services\Desktop\Content\ContentStore;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
+use App\Modules\SeoManager\Services\Growth\Growth;
 use App\Modules\SeoManager\Services\Plans\PlanChecks;
 use App\Modules\SeoManager\Services\Plans\PlanDrafts;
 use App\Modules\SeoManager\Services\Plans\PlanMaker;
@@ -196,10 +197,12 @@ class PlansController extends SeoController
         $pages = SeoExport::planPages($items);
         $wrote = $this->wrote($items);
         $changed = $this->changed($items);
+        $grown = Growth::forItems($items);
 
         return [
             'items' => $items->map(fn (SeoPlanItem $i) => $i->toBrief($sites[$i->siteId] ?? null) + [
                 'pages' => $wrote[$i->id] ?? [],
+                'growth' => $grown[$i->id] ?? null,   // the article the content growth wrote for it
                 'acctChanges' => $changed[$i->id] ?? [],
                 'sourceNames' => array_values(array_filter(array_map(fn ($s) => PlanDrafts::SOURCE_LABEL[$s] ?? null, $i->sources ?: []))),
                 'brief' => SeoExport::planBrief($i, $sites[$i->siteId] ?? null, $issues->only($i->issueIds ?: []), $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null),
@@ -272,7 +275,8 @@ class PlansController extends SeoController
             }
             Plans::forget($this->uid());
 
-            return $this->ok($c->isNew ? 'The new page is taken down: it is a draft in anee.io > Website pages now.' : 'The page is as it was before.');
+            return $this->ok($c->store === 'tgblog' ? 'The new post is taken down: it is a draft in TouristGuide.ph > Blog now.'
+                : ($c->isNew ? 'The new page is taken down: it is a draft in anee.io > Website pages now.' : 'The page is as it was before.'));
         }
         $store = ContentStore::byKey((string) $c->store);
 

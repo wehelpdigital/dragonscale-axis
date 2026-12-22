@@ -1,0 +1,252 @@
+<?php
+
+namespace App\Modules\SeoManager\Http\Controllers;
+
+use App\Modules\SeoManager\Models\SeoContent;
+use App\Modules\SeoManager\Models\SeoGrowthKeyword;
+use App\Modules\SeoManager\Models\SeoGrowthQuestion;
+use App\Modules\SeoManager\Models\SeoGrowthRun;
+use App\Modules\SeoManager\Models\SeoPageChange;
+use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Services\Desktop\DesktopApp;
+use App\Modules\SeoManager\Services\Growth\ContentRules;
+use App\Modules\SeoManager\Services\Growth\Growth;
+use App\Modules\SeoManager\Services\Growth\GrowthContext;
+use App\Modules\SeoManager\Services\Growth\GrowthPlacer;
+use App\Modules\SeoManager\Services\Plans\Plans;
+use App\Modules\SeoManager\Services\SeoAi;
+use App\Modules\SeoManager\Services\UbConnect;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * SEO Manager > Content growth (/seo-growth): the weekly runs per website (their steps as they go), the
+ * keywords found, what people ask, the articles (read each with its checks, Publish, Undo, Write again,
+ * Skip), and the settings (the day and time, how many keywords and articles, the numbers a good keyword
+ * needs, which websites grow).
+ */
+class GrowthController extends SeoController
+{
+    public function index(Request $request)
+    {
+        if (!$this->installed() || !Growth::ready()) {
+            return $this->notInstalled();
+        }
+        $s = SeoSetting::for($this->uid());
+        $open = $request->content ? $this->mine($request->content) : null;   // "Read the article" from the action plan
+
+        return view('seo::growth', [
+            'sites' => $this->sites()->map(fn ($x) => $x->toBrief() + ['growthOn' => (bool) $x->growthOn, 'format' => GrowthContext::format($x)])->values()->all(),
+            'siteId' => $open ? (int) $open->siteId : ((int) $request->siteId ?: null),
+            'contentId' => $open?->id,
+            'set' => $s->growth(),
+            'aiReady' => (new SeoAi($s))->ready(),
+            'ubReady' => UbConnect::for($this->uid())->connected(),
+            'nextAt' => Growth::dueAt($s->growth())->lt(Carbon::now('Asia/Manila')) ? Growth::dueAt($s->growth())->addWeek()->format('D j M, g:i A') : Growth::dueAt($s->growth())->format('D j M, g:i A'),
+        ]);
+    }
+
+    public function data(Request $request)
+    {
+        $site = $this->site($request->siteId);
+        if (!$site) {
+            return $this->fail('Pick a website.', 404);
+        }
+        $runs = SeoGrowthRun::active()->where('siteId', $site->id)->orderByDesc('id')->limit(12)->get();
+        $kw = SeoGrowthKeyword::active()->where('siteId', $site->id);
+        $contents = SeoContent::active()->where('siteId', $site->id)->orderByRaw("CASE status WHEN 'writing' THEN 0 WHEN 'written' THEN 1 WHEN 'idea' THEN 3 ELSE 2 END")
+            ->orderByDesc('priority')->orderByDesc('id')->limit(200)->get();
+
+        return $this->ok('OK', [
+            'format' => GrowthContext::format($site), 'where' => GrowthContext::where(GrowthContext::format($site)), 'growthOn' => (bool) $site->growthOn,
+            'runs' => $runs->map(fn (SeoGrowthRun $r) => [
+                'id' => $r->id, 'week' => optional($r->week)->format('j M Y'), 'trigger' => $r->trigger, 'status' => $r->status, 'step' => $r->step, 'steps' => $r->steps ?: [],
+                'rounds' => $r->rounds, 'lookups' => $r->lookups, 'found' => $r->found, 'picked' => $r->picked, 'questions' => $r->questions, 'ideas' => $r->ideas, 'written' => $r->written,
+                'batchId' => $r->batchId, 'error' => $r->error, 'startedAt' => optional($r->startedAt)->timezone('Asia/Manila')?->format('j M, g:i A'),
+                'finishedAt' => optional($r->finishedAt)->timezone('Asia/Manila')?->format('j M, g:i A'), 'end' => $r->log['researchEnd'] ?? null,
+            ])->values()->all(),
+            'counts' => [
+                'good' => (clone $kw)->where('status', SeoGrowthKeyword::GOOD)->count(), 'used' => (clone $kw)->where('status', SeoGrowthKeyword::USED)->count(),
+                'weak' => (clone $kw)->where('status', SeoGrowthKeyword::WEAK)->count(), 'off' => (clone $kw)->where('status', SeoGrowthKeyword::OFF)->count(),
+                'questions' => SeoGrowthQuestion::active()->where('siteId', $site->id)->count(),
+                'published' => SeoContent::active()->where('siteId', $site->id)->whereIn('status', [SeoContent::PUBLISHED, SeoContent::PLACED])->count(),
+            ],
+            'keywords' => (clone $kw)->orderByRaw("CASE status WHEN 'good' THEN 0 WHEN 'used' THEN 1 WHEN 'weak' THEN 2 ELSE 3 END")->orderByDesc('score')->limit(300)
+                ->get(['keyword', 'volume', 'sd', 'cpc', 'intent', 'place', 'status', 'why', 'seed', 'round', 'contentId'])->all(),
+            'questions' => SeoGrowthQuestion::active()->where('siteId', $site->id)->orderByDesc('id')->limit(200)->get(['id', 'text', 'kind', 'source', 'keyword', 'contentId'])->all(),
+            'contents' => $contents->map(fn (SeoContent $c) => $this->brief($c))->values()->all(),
+            'open' => (bool) $runs->first(fn ($r) => $r->open()),
+        ]);
+    }
+
+    private function brief(SeoContent $c): array
+    {
+        return [
+            'id' => $c->id, 'status' => $c->status, 'format' => $c->format, 'kind' => $c->kind, 'focusKeyword' => $c->focusKeyword, 'volume' => $c->volume,
+            'title' => $c->title, 'angle' => $c->angle, 'priority' => $c->priority, 'score' => $c->score, 'target' => $c->target, 'error' => $c->error, 'itemId' => $c->itemId,
+            'keywords' => array_column((array) $c->keywords, 'keyword'), 'questions' => (array) $c->questions, 'tries' => $c->tries, 'writer' => $c->job['writer'] ?? null,
+            'fails' => $c->checks ? ContentRules::failures($c->checks) : null, 'writtenAt' => optional($c->writtenAt)->timezone('Asia/Manila')?->format('j M Y'),
+            'publishedAt' => optional($c->publishedAt)->timezone('Asia/Manila')?->format('j M Y'),
+        ];
+    }
+
+    /** One article to read: the text as it will show, its checks, its meta, its structured data. */
+    public function content(Request $request)
+    {
+        $c = $this->mine($request->id);
+        if (!$c) {
+            return $this->fail('That article is not known. Reload the page.', 404);
+        }
+        $page = $c->page ?: [];
+        $a = $page['article'] ?? null;
+        $anee = $page['anee'] ?? null;
+
+        return $this->ok('OK', $this->brief($c) + [
+            'checks' => $c->checks ?: [], 'groups' => ContentRules::GROUPS, 'sources' => $c->sources ?: [],
+            'meta' => [
+                'title' => $anee['metaTitle'] ?? ($a['metaTitle'] ?? null), 'description' => $anee['metaDescription'] ?? ($a['metaDescription'] ?? null),
+                'url' => $c->target ?: ($page['url'] ?? ($anee ? GrowthContext::aneeUrl('blog', (string) $anee['slug']) : null)), 'slug' => $anee['slug'] ?? ($a['slug'] ?? $c->slug),
+            ],
+            'html' => $page['html'] ?? null,
+            'anee' => $anee ? ['excerpt' => $anee['excerpt'] ?? '', 'blocks' => $anee['blocks'] ?? [], 'heroImage' => $anee['heroImage'] ?? null, 'title' => $anee['title'] ?? ''] : null,
+            'jsonld' => $page['jsonld'] ?? [], 'head' => $page['head'] ?? null,
+            'images' => array_map(fn ($im) => ['src' => $im['src'] ?? '', 'alt' => $im['alt'] ?? '', 'title' => $im['title'] ?? '', 'caption' => $im['caption'] ?? '', 'shows' => $im['shows'] ?? ''], $a['images'] ?? []),
+            'post' => isset($page['post']) ? array_intersect_key($page['post'], array_flip(['tldr', 'tags', 'cover_path', 'wwww_json', 'subtitle'])) : null,
+        ]);
+    }
+
+    public function now(Request $request)
+    {
+        $site = $this->site($request->siteId);
+        if (!$site) {
+            return $this->fail('Pick a website.', 404);
+        }
+        $s = SeoSetting::for($this->uid());
+        if (!(new SeoAi($s))->ready()) {
+            return $this->fail('Add your Claude API key in SEO Manager > Settings first: Claude thinks of the keywords and writes the articles.');
+        }
+        if (!UbConnect::for($this->uid())->connected()) {
+            return $this->fail('Connect Ubersuggest in SEO Manager > Settings first: the keyword research asks its keyword ideas.', 422, ['connect' => route('seo.settings') . '#ubersuggest']);
+        }
+        $run = Growth::start($site, 'now');
+
+        return $this->ok($run->wasRecentlyCreated ? 'Started. It goes a step a minute: the keywords first, then the articles.' : 'It is growing already.', ['id' => $run->id]);
+    }
+
+    public function settings(Request $request)
+    {
+        $v = Validator::make($request->all(), [
+            'on' => 'required|boolean', 'day' => 'required|integer|between:1,7', 'time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'keywords' => 'required|integer|between:5,100', 'articles' => 'required|integer|between:0,10', 'minVolume' => 'required|integer|between:0,100000',
+            'maxSd' => 'required|integer|between:1,100', 'lookups' => 'required|integer|between:1,60', 'rounds' => 'required|integer|between:1,8',
+            'sites' => 'nullable|array', 'sites.*' => 'integer',
+        ], [
+            'time.regex' => 'Give the time as HH:MM, for example 07:00.',
+            'articles.between' => 'From 0 to 10 articles a week per website.',
+            'keywords.between' => 'From 5 to 100 good keywords a week.',
+        ]);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $d = $v->validated();
+        $s = SeoSetting::for($this->uid());
+        $s->forceFill(['growth' => ['on' => (bool) $d['on']] + array_map('intval', array_intersect_key($d, array_flip(['day', 'keywords', 'articles', 'minVolume', 'maxSd', 'lookups', 'rounds']))) + ['time' => $d['time']]])->save();
+        $on = array_map('intval', $d['sites'] ?? []);
+        foreach ($this->sites() as $site) {
+            $site->update(['growthOn' => in_array((int) $site->id, $on, true)]);
+        }
+
+        return $this->ok('Saved.', ['set' => $s->growth()]);
+    }
+
+    public function publish(Request $request)
+    {
+        $c = $this->mine($request->id);
+        if (!$c) {
+            return $this->fail('That article is not known. Reload the page.', 404);
+        }
+        try {
+            $msg = GrowthPlacer::publish($c, mb_substr('DS AXIS content growth (' . (Auth::user()->name ?? 'admin') . ')', 0, 80));
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage());
+        }
+        Plans::forget($this->uid());
+
+        return $this->ok($msg, ['content' => $this->brief($c->fresh())]);
+    }
+
+    public function undo(Request $request)
+    {
+        $c = $this->mine($request->id);
+        $change = $c && $c->changeId ? SeoPageChange::active()->forUser($this->uid())->find($c->changeId) : null;
+        if (!$change) {
+            return $this->fail('DS AXIS did not publish this article, so there is nothing to undo here.');
+        }
+        try {
+            DB::transaction(fn () => DesktopApp::undoPage($change, mb_substr('DS AXIS content growth (' . (Auth::user()->name ?? 'admin') . ')', 0, 80)));
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage());
+        }
+        Plans::forget($this->uid());
+
+        return $this->ok($c->format === 'tg' ? 'Taken down: it is a draft in TouristGuide.ph > Blog now.' : 'Taken down: it is a draft in anee.io > Website pages now.', ['content' => $this->brief($c->fresh())]);
+    }
+
+    public function skip(Request $request)
+    {
+        $c = $this->mine($request->id);
+        if (!$c || !in_array($c->status, [SeoContent::IDEA, SeoContent::WRITTEN, SeoContent::FAILED, SeoContent::UNDONE], true)) {
+            return $this->fail('Only an idea or an article that is not on the website can be skipped.');
+        }
+        $c->update(['status' => SeoContent::SKIPPED]);
+        SeoGrowthKeyword::where('contentId', $c->id)->update(['status' => SeoGrowthKeyword::OFF, 'why' => 'You skipped its article.']);
+
+        return $this->ok('Skipped. Its keyword is not suggested again.', ['content' => $this->brief($c->fresh())]);
+    }
+
+    public function rewrite(Request $request)
+    {
+        $c = $this->mine($request->id);
+        if (!$c) {
+            return $this->fail('That article is not known. Reload the page.', 404);
+        }
+        $note = mb_substr(trim((string) $request->note), 0, 800) ?: null;
+        try {
+            Growth::rewrite($c, $note);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage());
+        }
+
+        return $this->ok('It is written again in the next minutes.', ['content' => $this->brief($c->fresh())]);
+    }
+
+    /** An idea written now, before the week's others. */
+    public function write(Request $request)
+    {
+        $c = $this->mine($request->id);
+        if (!$c || $c->status !== SeoContent::IDEA) {
+            return $this->fail('Only an idea can be written.');
+        }
+        $site = $this->site($c->siteId);
+        $run = Growth::start($site, 'now');
+        if ($run->wasRecentlyCreated) {
+            $run->forceFill(['step' => 'write', 'status' => SeoGrowthRun::RUNNING, 'startedAt' => Carbon::now()])->save();
+            foreach (['research', 'questions', 'plan'] as $k) {
+                $run->mark($k, 'skipped', 'Writing one idea you picked.');
+            }
+        }
+        $c->update(['status' => SeoContent::WRITING, 'runId' => $run->id, 'tries' => 0, 'error' => null]);
+
+        return $this->ok('It is written in the next minutes.', ['content' => $this->brief($c->fresh())]);
+    }
+
+    private function mine($id): ?SeoContent
+    {
+        $c = SeoContent::active()->forUser($this->uid())->find((int) $id);
+
+        return $c && $this->site($c->siteId) ? $c : null;
+    }
+}

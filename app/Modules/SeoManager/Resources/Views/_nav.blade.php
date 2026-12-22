@@ -6,6 +6,7 @@
         'seo.plans' => ['Action plan', 'bx-task'],
         'seo.keywords' => ['Keywords', 'bx-key'],
         'seo.research' => ['Ubersuggest', 'bx-bulb'],
+        'seo.growth' => ['Content growth', 'bx-trending-up'],
         'seo.reports' => ['Reports', 'bx-line-chart'],
         'seo.goals' => ['Goals', 'bx-target-lock'],
         'seo.settings' => ['Settings', 'bx-cog'],

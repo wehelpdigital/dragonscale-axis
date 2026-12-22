@@ -19,6 +19,7 @@ class SeoManagerServiceProvider extends ServiceProvider
         \App\Modules\SeoManager\Console\Commands\SeoWorkCommand::class,
         \App\Modules\SeoManager\Console\Commands\SeoDailyCommand::class,
         \App\Modules\SeoManager\Console\Commands\SeoAnalyzeCommand::class,
+        \App\Modules\SeoManager\Console\Commands\SeoGrowCommand::class,
     ];
 
     public function register()
@@ -33,6 +34,7 @@ class SeoManagerServiceProvider extends ServiceProvider
 
         Route::middleware('web')->group(function () {
             $this->loadRoutesFrom(__DIR__ . '/Routes/web.php');
+            $this->loadRoutesFrom(__DIR__ . '/Routes/growth.php');
         });
         Route::prefix('api')->middleware('api')->group(function () {
             $this->loadRoutesFrom(__DIR__ . '/Routes/api.php');

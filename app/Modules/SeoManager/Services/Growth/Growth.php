@@ -1,0 +1,314 @@
+<?php
+
+namespace App\Modules\SeoManager\Services\Growth;
+
+use App\Modules\SeoManager\Models\SeoContent;
+use App\Modules\SeoManager\Models\SeoGrowthRun;
+use App\Modules\SeoManager\Models\SeoPageChange;
+use App\Modules\SeoManager\Models\SeoPlanItem;
+use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\SeoAi;
+use App\Modules\SeoManager\Services\UbConnect;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
+
+/**
+ * Content growth (2026-12-23). Once a week (Settings: the day and time, Manila), for every website whose
+ * growth is on, a run goes through its steps a minute at a time (seo:grow): keyword research in rounds
+ * (GrowthResearch), what people ask (GrowthQuestions), article ideas (GrowthPlanner), the articles written
+ * (AneeWriter for anee.io, ArticleWriter for the others), and one batch of "New article" things in the
+ * action plan (GrowthPlacer). Ideas not written this week wait for the next weeks, and every keyword
+ * judged is kept, so each week starts where the last one ended: the site grows week by week.
+ */
+final class Growth
+{
+    const WHO = 'DS AXIS content growth';
+    const BY = 'growth';         // seo_plan_items.writtenBy
+    const TRIES = 3;             // a step that fails this often stops the run
+
+    private static ?bool $ready = null;
+
+    public static function ready(): bool
+    {
+        return self::$ready ??= Schema::hasTable('seo_growth_runs') && Schema::hasTable('seo_contents') && Schema::hasColumn('seo_settings', 'growth');
+    }
+
+    public static function forget(): void
+    {
+        self::$ready = null;
+    }
+
+    /** The Monday of this week (Manila). */
+    public static function week(?Carbon $at = null): string
+    {
+        return ($at ?: Carbon::now('Asia/Manila'))->copy()->timezone('Asia/Manila')->startOfWeek(Carbon::MONDAY)->toDateString();
+    }
+
+    /** When this week's run is due (Manila), from the settings. */
+    public static function dueAt(array $set): Carbon
+    {
+        [$h, $m] = array_map('intval', explode(':', $set['time']));
+
+        return Carbon::parse(self::week(), 'Asia/Manila')->addDays($set['day'] - 1)->setTime($h, $m);
+    }
+
+    /** seo:grow: start the runs that are due, take each open run a step further, publish what is ready. */
+    public static function work(int $seconds = 50): int
+    {
+        if (!self::ready()) {
+            return 0;
+        }
+        $start = microtime(true);
+        self::schedule();
+        $n = 0;
+        foreach (SeoGrowthRun::active()->whereIn('status', [SeoGrowthRun::QUEUED, SeoGrowthRun::RUNNING])->orderBy('id')->get() as $run) {
+            if (microtime(true) - $start > $seconds) {
+                break;
+            }
+            self::tick($run);
+            $n++;
+        }
+        $n += GrowthPlacer::publishReady();
+
+        return $n;
+    }
+
+    /** A run for every site whose week has come and that has none this week. */
+    public static function schedule(): int
+    {
+        $n = 0;
+        foreach (SeoSetting::active()->get() as $s) {
+            $set = $s->growth();
+            if (!$set['on'] || !$set['articles'] || Carbon::now('Asia/Manila')->lt(self::dueAt($set))) {
+                continue;
+            }
+            foreach (SeoSite::active()->forUser($s->usersId)->where('growthOn', true)->get() as $site) {
+                if (!SeoGrowthRun::active()->where('siteId', $site->id)->whereDate('week', self::week())->exists()) {
+                    self::start($site, 'auto');
+                    $n++;
+                }
+            }
+        }
+
+        return $n;
+    }
+
+    /** A new run ("Grow now", or the week's). One open run per site. */
+    public static function start(SeoSite $site, string $trigger = 'now'): SeoGrowthRun
+    {
+        $open = SeoGrowthRun::active()->where('siteId', $site->id)->whereIn('status', [SeoGrowthRun::QUEUED, SeoGrowthRun::RUNNING])->first();
+        if ($open) {
+            return $open;
+        }
+        $run = SeoGrowthRun::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'week' => self::week(), 'trigger' => $trigger, 'status' => SeoGrowthRun::QUEUED,
+            'step' => 'research', 'log' => [], 'delete_status' => 'active']);
+        foreach (SeoGrowthRun::STEPS as $k => $label) {
+            $steps[$k] = ['label' => $label, 'state' => 'waiting', 'note' => null];
+        }
+        $run->forceFill(['steps' => $steps])->save();
+
+        return $run;
+    }
+
+    /** One step of a run. */
+    public static function tick(SeoGrowthRun $run): void
+    {
+        $site = SeoSite::active()->find($run->siteId);
+        if (!$site) {
+            $run->update(['status' => SeoGrowthRun::FAILED, 'error' => 'The website is not in SEO Manager any more.', 'finishedAt' => Carbon::now()]);
+
+            return;
+        }
+        $settings = SeoSetting::for((int) $run->usersId);
+        $set = $settings->growth();
+        $ai = new SeoAi($settings);
+        try {
+            if (!$ai->ready()) {
+                throw new RuntimeException('Add your Claude API key in SEO Manager > Settings: Claude thinks of the keywords and writes the articles.');
+            }
+            if ($run->status === SeoGrowthRun::QUEUED) {
+                $run->forceFill(['status' => SeoGrowthRun::RUNNING, 'startedAt' => Carbon::now()])->save();
+            }
+            self::step($run, $site, $set, $ai);
+            if (($run->log['fails'] ?? 0) && $run->status !== SeoGrowthRun::FAILED) {
+                $log = $run->log;
+                unset($log['fails']);
+                $run->forceFill(['log' => $log])->save();
+            }
+        } catch (\Throwable $e) {
+            $log = $run->log ?: [];
+            $log['fails'] = (int) ($log['fails'] ?? 0) + 1;
+            $msg = mb_substr($e->getMessage(), 0, 600);
+            // what only the admin can put right stops the run at once; anything else is tried again a few times
+            if (str_contains($msg, 'Settings') || $log['fails'] >= self::TRIES) {
+                if (!str_contains($msg, 'Settings')) {
+                    report($e);
+                }
+                $run->forceFill(['log' => $log, 'status' => SeoGrowthRun::FAILED, 'error' => $msg, 'finishedAt' => Carbon::now()])->save();
+                $run->mark($run->step === 'done' ? 'place' : $run->step, 'failed', $msg);
+            } else {
+                $run->forceFill(['log' => $log])->save();
+                $run->mark($run->step === 'done' ? 'place' : $run->step, 'running', 'Trying again in a minute: ' . $msg);
+            }
+        }
+    }
+
+    private static function step(SeoGrowthRun $run, SeoSite $site, array $set, SeoAi $ai): void
+    {
+        $format = GrowthContext::format($site);
+        switch ($run->step) {
+            case 'research':
+                $ub = UbConnect::for((int) $run->usersId);
+                if (!$ub->connected()) {
+                    throw new RuntimeException('Connect Ubersuggest in SEO Manager > Settings: the keyword research asks its keyword ideas.');
+                }
+                $run->mark('research', 'running');
+                if ((new GrowthResearch($run, $site, $set, $ai, $ub))->round()) {
+                    $run->forceFill(['step' => 'questions'])->save();
+                }
+
+                return;
+            case 'questions':
+                $run->mark('questions', 'running');
+                $ub = UbConnect::for((int) $run->usersId);
+                (new GrowthQuestions($run, $site, $ai, $ub->connected() ? $ub : null))->collect();
+                $run->forceFill(['step' => 'plan'])->save();
+
+                return;
+            case 'plan':
+                $run->mark('plan', 'running');
+                [, $picked] = (new GrowthPlanner($run, $site, $set, $ai, $format))->plan();
+                $run->forceFill(['step' => $picked ? 'write' : 'place'])->save();
+                if (!$picked) {
+                    $run->mark('write', 'skipped', 'Nothing to write this week.');
+                }
+
+                return;
+            case 'write':
+                $c = SeoContent::active()->where('runId', $run->id)->where('status', SeoContent::WRITING)->orderBy('id')->first();
+                if (!$c) {
+                    $written = SeoContent::where('runId', $run->id)->whereIn('status', [SeoContent::WRITTEN, SeoContent::PUBLISHED, SeoContent::PLACED])->count();
+                    $run->forceFill(['step' => 'place', 'written' => $written])->save();
+                    $run->mark('write', 'done', $written . ' article' . ($written === 1 ? '' : 's') . ' written.');
+
+                    return;
+                }
+                $run->mark('write', 'running', 'Writing "' . ($c->title ?: $c->focusKeyword) . '"' . (($c->job['notes'] ?? null) ? ' (the research is done)' : '') . '.');
+                self::write($c, $site, $ai);
+
+                return;
+            case 'place':
+                if (SeoContent::active()->where('runId', $run->id)->where('status', SeoContent::WRITING)->exists()) {
+                    $run->forceFill(['step' => 'write'])->save();   // an idea picked to be written meanwhile
+
+                    return;
+                }
+                $n = GrowthPlacer::place($run, $site);
+                $run->mark('place', $n ? 'done' : 'skipped', $n ? $n . ' new thing' . ($n === 1 ? '' : 's') . ' in the action plan.' : 'Nothing new for the action plan.');
+                $run->forceFill(['step' => 'done', 'status' => SeoGrowthRun::DONE, 'finishedAt' => Carbon::now()])->save();
+
+                return;
+        }
+        $run->forceFill(['status' => SeoGrowthRun::DONE, 'finishedAt' => Carbon::now()])->save();
+    }
+
+    /** One writing step of one article; a failure is counted on the article, not on the run. */
+    public static function write(SeoContent $c, SeoSite $site, SeoAi $ai): void
+    {
+        try {
+            if ($c->format === 'anee' && ($c->job['writer'] ?? 'anee') === 'anee' && AneeWriter::linked()) {
+                (new AneeWriter($site))->step($c);
+            } else {
+                (new ArticleWriter($site, $ai))->step($c);
+            }
+        } catch (\Throwable $e) {
+            $tries = (int) $c->tries + 1;
+            $c->update(['tries' => $tries, 'error' => mb_substr($e->getMessage(), 0, 1000)] + ($tries >= self::TRIES ? ['status' => SeoContent::FAILED] : []));
+            if ($tries < self::TRIES) {
+                report($e);
+            }
+        }
+    }
+
+    /** "Write again": the article from the start, with the admin's note for the writer. */
+    public static function rewrite(SeoContent $c, ?string $note = null): void
+    {
+        if (in_array($c->status, [SeoContent::PUBLISHED, SeoContent::PLACED], true)) {
+            throw new RuntimeException('It is on the website. Undo it first.');
+        }
+        $angle = trim((string) $c->angle);
+        if ($note) {
+            $angle = trim($angle . "\nThe owner asks: " . mb_substr(trim($note), 0, 800));
+        }
+        $c->update(['status' => SeoContent::WRITING, 'job' => null, 'page' => null, 'checks' => null, 'score' => null, 'tries' => 0, 'error' => null, 'angle' => mb_substr($angle, 0, 3000)]);
+        $run = SeoGrowthRun::active()->find($c->runId);
+        if ($run && !$run->open()) {
+            $run->forceFill(['status' => SeoGrowthRun::RUNNING, 'step' => 'write', 'finishedAt' => null, 'error' => null])->save();
+            $run->mark('write', 'running', 'Writing "' . ($c->title ?: $c->focusKeyword) . '" again.');
+        }
+    }
+
+    // ------------------------------------------------------------------ the desktop app and the action plan
+
+    /** The things DS AXIS publishes itself (anee.io, TouristGuide.ph): the desktop app leaves them. */
+    public static function held(Collection $items): array
+    {
+        if (!self::ready() || $items->isEmpty()) {
+            return [];
+        }
+
+        return SeoContent::active()->whereIn('itemId', $items->pluck('id'))->whereIn('format', ['anee', 'tg'])->pluck('itemId')->map(fn ($x) => (int) $x)->all();
+    }
+
+    /** The article the desktop app puts in a site's code, for its thing. */
+    public static function package(SeoPlanItem $i): ?array
+    {
+        if (!self::ready()) {
+            return null;
+        }
+        $c = SeoContent::active()->where('itemId', $i->id)->where('format', 'article')->whereIn('status', [SeoContent::WRITTEN, SeoContent::PLACED])->first();
+        if (!$c || empty($c->page['html'])) {
+            return null;
+        }
+        $a = $c->page['article'] ?? [];
+
+        return [
+            'path' => $c->page['path'] ?? null, 'url' => $c->page['url'] ?? null, 'title' => $a['title'] ?? $c->title, 'metaTitle' => $a['metaTitle'] ?? null,
+            'metaDescription' => $a['metaDescription'] ?? null, 'focusKeyword' => $c->focusKeyword, 'excerpt' => $a['excerpt'] ?? null, 'html' => $c->page['html'],
+            'jsonld' => $c->page['jsonld'] ?? [], 'head' => $c->page['head'] ?? null, 'category' => $a['category'] ?? null, 'tags' => $a['tags'] ?? [],
+            'pictures' => array_map(fn ($im) => ['shows' => $im['shows'] ?? '', 'alt' => $im['alt'] ?? '', 'title' => $im['title'] ?? '', 'caption' => $im['caption'] ?? '',
+                'afterSection' => ($a['sections'][$im['after'] ?? 0]['heading'] ?? null)], $a['images'] ?? []),
+        ];
+    }
+
+    /** The desktop app put a thing's article on the website. */
+    public static function placed(SeoPlanItem $i): void
+    {
+        if (self::ready()) {
+            SeoContent::active()->where('itemId', $i->id)->where('format', 'article')->where('status', SeoContent::WRITTEN)
+                ->update(['status' => SeoContent::PLACED, 'target' => $i->resultUrl ? mb_substr($i->resultUrl, 0, 500) : null, 'publishedAt' => Carbon::now()]);
+        }
+    }
+
+    /** A published article was taken down (Undo): it stays a draft on the website. */
+    public static function undone(SeoPageChange $c): void
+    {
+        if (self::ready()) {
+            SeoContent::active()->where('changeId', $c->id)->update(['status' => SeoContent::UNDONE]);   // not published again by itself: Write again makes a new one
+        }
+    }
+
+    /** [itemId => {id, status, format, score}] for the action plan page. */
+    public static function forItems(Collection $items): array
+    {
+        if (!self::ready() || $items->isEmpty()) {
+            return [];
+        }
+
+        return SeoContent::active()->whereIn('itemId', $items->pluck('id'))->get(['id', 'itemId', 'status', 'format', 'score'])
+            ->mapWithKeys(fn ($c) => [(int) $c->itemId => ['id' => $c->id, 'status' => $c->status, 'format' => $c->format, 'score' => $c->score]])->all();
+    }
+}

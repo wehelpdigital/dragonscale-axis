@@ -103,6 +103,7 @@ class Kernel extends ConsoleKernel
         // the morning check of every site whose owner has "Check every day" on.
         $schedule->command('seo:work')->everyMinute()->withoutOverlapping(30)->runInBackground();
         $schedule->command('seo:daily')->dailyAt('05:30')->withoutOverlapping(120)->runInBackground();
+        $schedule->command('seo:grow')->everyMinute()->withoutOverlapping(60)->runInBackground(); // content growth: the weekly keyword research and articles, a step a minute
     }
 
     /**

@@ -371,7 +371,7 @@
         data: @json(route('seo.plans.data')), start: @json(route('seo.plans.start')), finish: @json(route('seo.plans.finish')), item: @json(route('seo.plans.item')),
         check: @json(route('seo.plans.check')), batch: @json(route('seo.plans.batch')), csv: @json(route('seo.plans.export')), zip: @json(route('seo.plans.zip')), reports: @json(route('seo.reports')),
         problems: @json(route('seo.issues.export')), changes: @json(route('seo.fixes.data')), page: @json(route('seo.plans.page')), own: @json(route('seo.plans.own')),
-        account: @json(route('seo.plans.account')),
+        account: @json(route('seo.plans.account')), growth: @json(route('seo.growth')),
     };
     const ISSUE = {
         approve: @json(route('seo.issues.approve')), done: @json(route('seo.issues.done')), dismiss: @json(route('seo.issues.dismiss')),
@@ -481,7 +481,7 @@
             '<i class="bx bx-chevron-down ap-group-arrow" aria-hidden="true"></i><span class="ap-panel-text"><span class="ap-panel-name">' + esc(b.name) +
             (done ? '<span class="badge bg-success"><i class="bx bx-check" aria-hidden="true"></i> Done</span>' : (b.startedAt ? '<span class="badge bg-info text-white">Started</span>' : '<span class="badge bg-light text-dark">Not started</span>')) +
             (b.notSeen ? '<span class="badge bg-danger">' + b.notSeen + ' not on the website</span>' : '') + '</span>' +
-            '<span class="ap-group-hint">' + (b.own ? 'made by you, ' : b.analysis ? 'analyzed ' : 'found by the checks, ') + esc(day(b.madeAt)) + (done ? ', marked done ' + esc(day(b.doneAt)) : '') + (b.done ? ' · ' + b.confirmed + ' seen on the website' : '') + '</span></span>' +
+            '<span class="ap-group-hint">' + (b.growth ? 'content growth, ' : b.own ? 'made by you, ' : b.analysis ? 'analyzed ' : 'found by the checks, ') + esc(day(b.madeAt)) + (done ? ', marked done ' + esc(day(b.doneAt)) : '') + (b.done ? ' · ' + b.confirmed + ' seen on the website' : '') + '</span></span>' +
             '<span class="ap-group-side"><span class="ap-group-count">' + b.done + ' of ' + b.total + ' done' + (b.skipped ? ', ' + b.skipped + ' skipped' : '') + '</span>' +
             '<span class="ap-bar d-block"><span style="width:' + Math.round((b.done + b.skipped) / (b.total || 1) * 100) + '%"></span></span></span></button></h5>' +
             '<div class="ap-panel-acts">' + (APP && !done ? readySwitch(b) : '') + (b.total ? '<button type="button" class="btn btn-sm btn-light" data-zip title="A .zip file with one CSV per task group"><i class="bx bx-download me-1" aria-hidden="true"></i>Download ZIP<span class="visually-hidden"> of ' + esc(b.name) + ', one CSV per task group</span></button>' : '') +
@@ -544,7 +544,8 @@
                 : '<button type="button" class="btn btn-sm btn-success" id="apBatchDone"' + (b.done ? '' : ' disabled title="Mark at least one thing done first"') + '><i class="bx bx-check-double me-1" aria-hidden="true"></i>Mark the batch done</button>') + '</div></div>' +
             (APP && !done && b.ready ? '<div class="ap-hint"><i class="bx bx-bot" aria-hidden="true"></i><div>' + readyText(b) + '</div></div>' : '') +
             (b.own && !done ? '<div class="ap-hint"><i class="bx bx-user" aria-hidden="true"></i><div>This batch is yours: an analysis does not change it, and the checks put nothing in it.</div></div>' : '') +
-            (b.analysis || b.own || done || (st.D.plan && st.D.plan.busy) ? '' : '<div class="ap-hint"><i class="bx bx-info-circle" aria-hidden="true"></i><div>This batch has what the checks of the pages found. Press ' + (st.D.last ? 'Analyze again' : 'Analyze everything') + ' to read it together with all the other data, for the full plan.</div></div>') +
+            (b.growth && !done ? '<div class="ap-hint"><i class="bx bx-trending-up" aria-hidden="true"></i><div>DS AXIS wrote these new articles from this week\'s keyword research. anee.io and TouristGuide.ph articles go on the website when this batch is Ready to be fixed, or when you press Publish on <a class="text-primary" href="' + esc(R.growth) + '">Content growth</a>; for other websites the desktop app puts them in the site\'s code.</div></div>' : '') +
+            (b.analysis || b.own || b.growth || done || (st.D.plan && st.D.plan.busy) ? '' : '<div class="ap-hint"><i class="bx bx-info-circle" aria-hidden="true"></i><div>This batch has what the checks of the pages found. Press ' + (st.D.last ? 'Analyze again' : 'Analyze everything') + ' to read it together with all the other data, for the full plan.</div></div>') +
             (b.total > 5 || st.q || st.siteId || here.length > 1 ? '<div class="ap-find"><input type="search" class="form-control form-control-sm" id="apQ" placeholder="Search this batch: words, a page, a keyword" aria-label="Search this batch" maxlength="100" value="' + esc(st.q) + '">' +
                 (here.length > 1 || st.siteId ? '<select class="form-select form-select-sm" id="apSite" aria-label="Website"><option value="">All its websites</option>' +
                     here.map((x) => '<option value="' + x.id + '"' + (x.id === st.siteId ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '') + '</div>' : ''));
@@ -648,6 +649,7 @@
             '<div class="ap-meta"><span class="text-secondary">' + n + '</span><span class="badge ' + imp[0] + '"><i class="bx ' + imp[1] + ' me-1" aria-hidden="true"></i>' + imp[2] + '</span><span class="badge bg-light text-dark">' + esc(EFFORT[i.effort] || EFFORT.medium) + '</span><span class="badge bg-light text-dark">' + esc(AREA[i.area] || i.area) + '</span>' +
             (auto ? '<span class="badge bg-success-subtle text-success"><i class="bx bx-check-shield me-1" aria-hidden="true"></i>DS AXIS can change it</span>' : '') +
             (i.own ? '<span class="badge bg-info text-white"><i class="bx bx-user me-1" aria-hidden="true"></i>Yours</span>' : '') +
+            (i.growth ? '<span class="badge bg-light text-dark"><i class="bx bx-trending-up me-1" aria-hidden="true"></i>New article' + (i.growth.score !== null && i.growth.score !== undefined ? ', ' + esc(i.growth.score) + '/100' : '') + (i.growth.status === 'published' || i.growth.status === 'placed' ? ', on the website' : (i.growth.status === 'undone' ? ', taken down' : '')) + '</span>' : '') +
             (i.addedAt && !i.own && b && b.analysis ? '<span class="badge bg-light text-dark" title="Found after the analysis"><i class="bx bx-plus me-1" aria-hidden="true"></i>Added ' + esc(day(i.addedAt)) + '</span>' : '') +
             (many && i.site ? '<span class="badge bg-light text-dark"><i class="bx bx-globe me-1" aria-hidden="true"></i>' + esc(i.site) + '</span>' : '') +
             (i.status === 'done' ? '<span class="badge bg-success"><i class="bx bx-check me-1" aria-hidden="true"></i>Marked done</span>' : (i.status === 'skipped' ? '<span class="badge bg-secondary">Skipped</span>' : (left ? '<span class="badge bg-secondary">Not done</span>' : ''))) + '</div>' +
@@ -666,6 +668,7 @@
                 '<button type="button" class="btn btn-sm btn-light" data-more="what" aria-expanded="' + !!st.more['w' + i.id] + '"><i class="bx bx-detail me-1" aria-hidden="true"></i>' + (st.more['w' + i.id] ? 'Hide what to do' : 'What to do') + '</button>' : '') +
             (issues.length && others ? '<button type="button" class="btn btn-sm btn-light" data-more="issues" aria-expanded="' + !!st.open[i.id] + '"><i class="bx bx-error-circle me-1" aria-hidden="true"></i>' + (st.open[i.id] ? 'Hide the ' : '') + s(issues.length, 'problem') + (st.open[i.id] ? '' : ' it covers') + '</button>' : '') +
             (i.aiNote || i.status === 'skipped' ? '' : '<button type="button" class="btn btn-sm btn-light" data-act="note"><i class="bx bx-message-square-edit me-1" aria-hidden="true"></i>Add a note for the AI</button>') +
+            (i.growth ? '<a class="btn btn-sm btn-light" href="' + esc(R.growth + '?siteId=' + i.siteId + '&content=' + i.growth.id) + '"><i class="bx bx-book-reader me-1" aria-hidden="true"></i>Read the article</a>' : '') +
             '<button type="button" class="btn btn-sm btn-light" data-act="brief"><i class="bx bx-copy me-1" aria-hidden="true"></i>Copy for an AI</button>' +
             (todo && i.own && OWN ? '<button type="button" class="btn btn-sm btn-light" data-act="edit"><i class="bx bx-pencil me-1" aria-hidden="true"></i>Edit</button><button type="button" class="btn btn-sm btn-light" data-act="remove"><i class="bx bx-trash text-danger me-1" aria-hidden="true"></i>Remove</button>' : '') +
             (todo && !i.own ? '<button type="button" class="btn btn-sm btn-light" data-act="skip"><i class="bx bx-hide me-1" aria-hidden="true"></i>Skip</button>' : '') +
