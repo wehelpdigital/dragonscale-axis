@@ -586,7 +586,7 @@ class StudioGroupCampaignTest extends StudioTestCase
         $this->assertSame([['2026-11-24', 2, 0, 0], ['2026-11-25', 1, 6, 4]], array_map(fn ($d) => [$d['date'], $d['shared'], $d['reactions'], $d['comments']], $r['days']));
         $this->assertSame([[$g1->id, 4, 3, 1, 1], [$g2->id, 2, 1, 0, 2]], array_map(fn ($g) => [$g['id'], $g['reactions'], $g['comments'], $g['reshares'], $g['shared']], $r['groups']));
         $this->assertSame([[$t1->id, 8], [$t2->id, 3]], array_map(fn ($p) => [$p['id'], $p['reactions'] + $p['comments'] + $p['reshares']], $r['posts']));
-        $this->assertSame('1.11.0', $r['agent']);
+        $this->assertSame('1.11.1', $r['agent']);
         $queue = collect($data->json('data.current.queue'));
         $this->assertSame([true, false, true], [$queue->firstWhere('id', $a->id)['canRead'], $queue->firstWhere('id', $a->id)['readAsked'], $queue->firstWhere('id', $b->id)['readAsked']]);
 

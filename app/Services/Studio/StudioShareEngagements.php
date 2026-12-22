@@ -22,8 +22,11 @@ use Illuminate\Support\Facades\Schema;
  */
 class StudioShareEngagements
 {
-    /** The Sharer extension version that reads the comments and the people. */
-    public const AGENT = '1.11.0';
+    /**
+     * The Sharer extension version that reads the comments and the people (1.11.0), of the post
+     * itself only (1.11.1, 2026-12-23: 1.11.0 could keep another post's comments).
+     */
+    public const AGENT = '1.11.1';
 
     public const COMMENTS_MAX = 100;
 

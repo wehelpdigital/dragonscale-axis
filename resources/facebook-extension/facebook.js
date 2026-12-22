@@ -26,6 +26,11 @@
  *                the names in Facebook's "who reacted" / "who shared" lists. To see them it
  *                presses "View more comments", a long comment's "See more", and the post's
  *                own reaction and share counts (each list is closed again).
+ *                (1.11.1, 2026-12-23) Only the post itself is read: found by the words that
+ *                were shared (task.match) or a link to its own address, else the first post on
+ *                its own page. Facebook shows no numbers under a post nobody reacted to or
+ *                commented on: with its Like / Comment buttons seen that is 0, never the
+ *                numbers of another post on the page. Not found: nothing is read.
  *  group_search  Facebook's group search results: each group's address, name, public or
  *                private, members, posts a week, joined / asked already (scrolls for more).
  *  group_join    a group's page: the requirements read again, "Join group", a rules
@@ -74,7 +79,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 14;
+  const V = 15;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -1801,15 +1806,17 @@
     return Array.from(people.values());
   }
 
-  /** The comments, the kinds of reactions and who reacted / shared, each on its own. */
-  async function readWho(post, root, counts, step) {
+  /**
+   * The comments, the kinds of reactions and who reacted / shared, each on its own. (1.11.1) Only
+   * in the post (`scope`) and its comments (`where`): 1.11.0 read the whole page when the post
+   * had no comments open, and kept other posts' comments.
+   */
+  async function readWho(scope, where, counts, step) {
     const out = { commentList: [] };
-    const scope = post || root;
     try {
       const kinds = readKinds(scope);
       if (kinds) out.reactionKinds = kinds;
     } catch (e) { /* the numbers are enough */ }
-    const where = post && post.querySelector('[role="article"]') ? post : root;
     if (counts.comments === null || counts.comments > 0) {
       try {
         await openComments(where, step);
@@ -1848,6 +1855,83 @@
 
   // ---- post_metrics ----
 
+  // (1.11.1, 2026-12-23) The user: "it says i have 102 commments and 154 reactions but i don't have
+  // it when i checked in the group it shared". Facebook shows no numbers at all under a post nobody
+  // reacted to or commented on; 1.11.0 then read the rest of the page (the group's other posts, the
+  // side column) and took the first numbers there, and their comments. Now only the post is read.
+  const LIKE_BUTTON = /^(like|remove like|change like reaction|react|gusto|i-like|alisin ang gusto|mag-react)(\s*,.*)?$/i;
+  const COMMENT_BUTTON = /^(comment|leave a comment|write a comment|magkomento|mag-komento|komento|mag-iwan ng komento)(\s*,.*)?$/i;
+  const isPostButton = (el) => LIKE_BUTTON.test(ariaOf(el)) || LIKE_BUTTON.test(textOf(el)) || COMMENT_BUTTON.test(ariaOf(el)) || COMMENT_BUTTON.test(textOf(el));
+  /** A post's own Like / Comment buttons in a scope (a comment's are inside the comment). */
+  const ownButtons = (scope) => clickables(scope).filter((el) => !nestedIn(el, scope) && isPostButton(el));
+  /** Every post's Like / Comment buttons in a scope (not a comment's). */
+  const postButtonsIn = (scope) => clickables(scope).filter((el) => {
+    const art = el.closest('[role="article"]');
+    return !(art && isCommentArticle(art)) && isPostButton(el);
+  });
+
+  /** Up from the post's words to the first block that has its own Like / Comment buttons. */
+  function blockWithButtons(el, root) {
+    for (let cur = el, i = 0; cur && i < 30; cur = cur.parentElement, i++) {
+      if (ownButtons(cur).length) return cur;
+      if (cur === root) break;
+    }
+    return null;
+  }
+
+  /** The post's whole block, its comments too: up from `block` while no other post's buttons come in. */
+  function wholePost(block, root) {
+    if (block.matches('[role="article"]')) return block;
+    const mine = new Set(postButtonsIn(block));
+    const all = postButtonsIn(root);
+    let cur = block;
+    while (cur !== root && cur.parentElement && cur.parentElement !== root && root.contains(cur.parentElement)) {
+      const p = cur.parentElement;
+      if (all.some((b) => !mine.has(b) && p.contains(b))) break;
+      cur = p;
+    }
+    return cur;
+  }
+
+  /** The address asked for is the page open now (its post id is in it). */
+  const onItsPage = (keys) => keys.some((k) => safeDecode(location.href).includes(k));
+
+  /**
+   * The post whose numbers are asked for: {post, root, how}, or null. In a dialog showing it, else
+   * on the page: the post with the words that were shared or a link to its own address; else, on
+   * its own page, the first post there.
+   */
+  function metricsPost(task) {
+    const want = matchKeyOf(task.match);
+    const strong = want.length >= 8;
+    const keys = postKeys(task.url);
+    const main = mainEl();
+    for (const r of dialogs().reverse().concat([main])) {
+      let tops = Array.from(r.querySelectorAll('[role="article"]')).filter((a) => visible(a) && !a.parentElement.closest('[role="article"]') && !isCommentArticle(a));
+      if (!tops.length) tops = Array.from(r.querySelectorAll('[aria-posinset]')).filter((a) => visible(a) && !a.parentElement.closest('[aria-posinset]'));
+      const hit = tops.find((a) => (strong && key(a.innerText || a.textContent).includes(want)) || linksTo(a, keys));
+      if (hit) return { post: hit, root: r, how: strong && key(hit.innerText || hit.textContent).includes(want) ? 'words' : 'address' };
+      if (strong) {
+        const words = deepestWith(r, want);
+        const inComment = words && words.closest('[role="article"]') && isCommentArticle(words.closest('[role="article"]'));
+        if (words && !words.closest('[contenteditable="true"]') && !inComment) {
+          const block = blockWithButtons(words, r);
+          if (block) return { post: block, root: r, how: 'words' };
+        }
+      }
+      if (r === main && onItsPage(keys)) {
+        if (tops.length) return { post: tops[0], root: r, how: 'first' };
+        const likes = postButtonsIn(r).filter((b) => LIKE_BUTTON.test(ariaOf(b)) || LIKE_BUTTON.test(textOf(b)));
+        if (likes.length) {
+          let unit = likes[0];
+          while (unit.parentElement && unit.parentElement !== r && !likes.some((o) => o !== likes[0] && unit.parentElement.contains(o))) unit = unit.parentElement;
+          return { post: unit, root: r, how: 'first' };
+        }
+      }
+    }
+    return null;
+  }
+
   async function postMetrics(task, steps) {
     const step = (t) => steps.push(t);
     gate();
@@ -1857,36 +1941,34 @@
     await lookAround(2, 4);
     await backToTop();
 
-    let post = null;
-    let root = mainEl();
-    const read = () => {
-      const main = mainEl();
-      const scopes = [];
-      post = null;
-      root = main;
-      for (const r of dialogs().reverse().concat([main])) {
-        const art = Array.from(r.querySelectorAll('[role="article"]')).find((a) => visible(a) && !a.parentElement.closest('[role="article"]') && !isCommentArticle(a));
-        if (art) { scopes.push(art); post = art; root = r; break; }
-      }
-      scopes.push(main, ...document.querySelectorAll('[role="complementary"]'));
-      for (const s of scopes) {
-        const counts = readCounts(s);
-        if (Object.values(counts).some((v) => v !== null)) return counts;
-      }
-      return null;
-    };
-    let counts = read();
-    if (!counts) {
+    const none = (c) => Object.values(c).every((v) => v === null);
+    let found = metricsPost(task);
+    let counts = found ? readCounts(found.post) : null;
+    if (!found || none(counts)) {
+      // Facebook may still be drawing the post or its numbers
       await pause(1500, 3000);
-      counts = read();
+      found = metricsPost(task) || found;
+      counts = found && found.post.isConnected ? readCounts(found.post) : null;
     }
-    counts = counts || { reactions: null, comments: null, shares: null, views: null };
+    if (!found || !found.post.isConnected) {
+      throw new FbError('not_on_page', onItsPage(postKeys(task.url))
+        ? 'The post was not found on its page, so its numbers were not read (nothing from other posts is taken).'
+        : 'Facebook did not open the post (the address shows something else), so its numbers were not read.');
+    }
+    const post = found.post;
+    step(found.how === 'words' ? 'Found the post by its words' : found.how === 'address' ? 'Found the post by its address' : 'Took the first post on its page');
+    // no number by the post's own buttons: Facebook shows none when it is 0
+    if (ownButtons(post).length) {
+      ['reactions', 'comments', 'shares'].forEach((k) => { if (counts[k] === null) counts[k] = 0; });
+    } else if (none(counts)) {
+      throw new FbError('not_on_page', 'The post’s Like and Comment buttons did not show, so its numbers were not read.');
+    }
     step('Read: ' + Object.entries(counts).map(([k, v]) => k + ' ' + (v === null ? '—' : v)).join(', '));
     // (1.11.0) who is behind them; the numbers above stay whatever happens here
     let who = {};
     if (task.who !== false) {
       try {
-        who = await readWho(post, root, counts, step);
+        who = await readWho(post, wholePost(post, found.root), counts, step);
       } catch (e) {
         step('Could not read who: ' + String((e && e.message) || e).slice(0, 120));
       }

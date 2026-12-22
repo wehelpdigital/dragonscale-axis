@@ -8,6 +8,7 @@ use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
 use App\Models\StudioProfileShare;
 use App\Models\StudioSetting;
+use App\Models\StudioShareEngagement;
 use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
 use App\Services\Studio\StudioGroupShares;
@@ -340,8 +341,12 @@ class StudioGroupSharesTest extends StudioTestCase
             'match' => 'Ano sa tingin ninyo dito, mga ka-farmer? Libreng tips every', 'postUrl' => $t->externalUrl], $this->nextTask());
         $this->report('gc-' . $pending->id, true, ['state' => 'pending', 'permalink' => null])->assertOk();
         $this->travel(6)->minutes();
-        $this->assertSame(['id' => 'pm-g' . $read->id, 'type' => 'post_metrics', 'url' => $read->permalink, 'kind' => 'group'], $this->nextTask());
+        // numbers are read by extension 1.11.1 or newer (older ones could take another post's)
+        $this->version = StudioGroupShares::READS_AGENT;
+        $this->assertSame(['id' => 'pm-g' . $read->id, 'type' => 'post_metrics', 'url' => $read->permalink, 'kind' => 'group',
+            'match' => 'Mga ka-farmer, baka makatulong ito sa inyo.'], $this->nextTask());
         $this->report('pm-g' . $read->id, true, ['reactions' => 4, 'comments' => 1, 'shares' => 0, 'views' => null])->assertOk();
+        $this->version = '1.1.0';
 
         // 4. an hour after the profile share: the group share, before a check that is also due
         $this->travelTo($this->at('2026-11-25 11:01:00'));
@@ -554,6 +559,7 @@ class StudioGroupSharesTest extends StudioTestCase
 
     public function test_numbers_are_read_on_the_metrics_days_for_group_and_profile_shares(): void
     {
+        $this->version = StudioGroupShares::READS_AGENT;
         $this->paired(['metricsDays' => '1,3,7']);
         $t = $this->livePost(30);
         $share = $this->shareFor($this->group(), $t, ['status' => 'published', 'startedAt' => now('Asia/Manila'), 'sharedAt' => now('Asia/Manila'),
@@ -562,7 +568,8 @@ class StudioGroupSharesTest extends StudioTestCase
         $this->assertNull($this->nextTask(), 'not before day 1');
 
         $this->travelTo($published->copy()->addDay()->addMinute());
-        $this->assertSame(['id' => 'pm-g' . $share->id, 'type' => 'post_metrics', 'url' => 'https://www.facebook.com/groups/5/posts/6/', 'kind' => 'group'], $this->nextTask());
+        $this->assertSame(['id' => 'pm-g' . $share->id, 'type' => 'post_metrics', 'url' => 'https://www.facebook.com/groups/5/posts/6/', 'kind' => 'group',
+            'match' => 'Mga ka-farmer, baka makatulong ito sa inyo.'], $this->nextTask());
         $this->report('pm-g' . $share->id, true, ['reactions' => 12, 'comments' => 3, 'shares' => null, 'views' => '1500'])->assertOk();
         $share->refresh();
         $this->assertSame(['reactions' => 12, 'comments' => 3, 'shares' => null, 'views' => 1500], array_intersect_key($share->metrics['day']['1'], array_flip(['reactions', 'comments', 'shares', 'views'])));
@@ -583,7 +590,7 @@ class StudioGroupSharesTest extends StudioTestCase
             'postUrl' => $t->externalUrl, 'caption' => 'Proud.', 'status' => 'shared', 'sharedAt' => now('Asia/Manila')->subDays(2), 'permalink' => 'https://www.facebook.com/ana/posts/9',
             'nextMetricsAt' => now('Asia/Manila')->subMinute(), 'delete_status' => 'active']);
         $this->travel(6)->minutes();
-        $this->assertSame(['id' => 'pm-p' . $profile->id, 'type' => 'post_metrics', 'url' => 'https://www.facebook.com/ana/posts/9', 'kind' => 'profile'], $this->nextTask());
+        $this->assertSame(['id' => 'pm-p' . $profile->id, 'type' => 'post_metrics', 'url' => 'https://www.facebook.com/ana/posts/9', 'kind' => 'profile', 'match' => 'Proud.'], $this->nextTask());
         $this->report('pm-p' . $profile->id, true, ['reactions' => 40, 'comments' => 8, 'shares' => 1, 'views' => null])->assertOk();
         $profile->refresh();
         $this->assertSame(40, $profile->metrics['reactions']);
@@ -595,6 +602,75 @@ class StudioGroupSharesTest extends StudioTestCase
         $this->assertSame('pm-p' . $profile->id, $this->nextTask()['id']);
         $this->report('pm-p' . $profile->id, false, [], ['code' => 'not_found', 'message' => 'The post is gone.'])->assertOk();
         $this->assertNull($profile->fresh()->nextMetricsAt);
+    }
+
+    /**
+     * 2026-12-23, the user: "it says i have 102 commments and 154 reactions but i don't have it when i
+     * checked in the group it shared". Extension 1.11.0 and older could read another post's numbers
+     * (a post with none shows no numbers): they get no numbers to read and are told to update, and
+     * the numbers read so far are put aside and read again (the campaign's shares first).
+     */
+    public function test_numbers_are_read_only_by_1_11_1_and_the_old_ones_are_read_again(): void
+    {
+        $this->version = '1.11.0';
+        $this->paired(['metricsDays' => '1,3,7']);
+        $t = $this->livePost(30);
+        $g = $this->group();
+        $share = $this->shareFor($g, $t, ['status' => 'published', 'sharedAt' => now('Asia/Manila')->subDays(2), 'publishedAt' => now('Asia/Manila')->subDays(2),
+            'permalink' => 'https://www.facebook.com/groups/5/posts/600000001/', 'nextMetricsAt' => now('Asia/Manila')->subMinute()]);
+        $res = $this->api('POST', '/next')->assertOk();
+        $this->assertNull($res->json('data.task'), 'no numbers for 1.11.0');
+        $this->assertStringContainsString(StudioGroupShares::READS_AGENT, (string) $res->json('data.message'));
+        $this->version = StudioGroupShares::READS_AGENT;
+        $this->assertSame('pm-g' . $share->id, $this->nextTask()['id']);
+        $this->report('pm-g' . $share->id, true, ['reactions' => 0, 'comments' => 0, 'shares' => 0, 'views' => null])->assertOk();
+        $this->assertSame([0, 0], [$share->fresh()->metrics['reactions'], $share->fresh()->metrics['comments']]);
+
+        // what 1.11.0 read before (another post's numbers and comments) is put aside and read again
+        $wrong = ['reactions' => 154, 'comments' => 102, 'shares' => 3, 'views' => null, 'readAt' => '2026-11-24 10:00:00', 'day' => ['1' => ['reactions' => 154, 'comments' => 102]]];
+        $campaign = $this->shareFor($g, $t, ['status' => 'published', 'sharedAt' => now('Asia/Manila')->subDays(9), 'publishedAt' => now('Asia/Manila')->subDays(9),
+            'permalink' => 'https://www.facebook.com/groups/5/posts/600000002/', 'metrics' => $wrong, 'metricsReads' => 3, 'nextMetricsAt' => null]);
+        $regular = $this->shareFor($g, $t, ['status' => 'published', 'sharedAt' => now('Asia/Manila')->subDays(9), 'publishedAt' => now('Asia/Manila')->subDays(9),
+            'permalink' => 'https://www.facebook.com/groups/5/posts/600000003/', 'metrics' => $wrong, 'metricsReads' => 3, 'nextMetricsAt' => null]);
+        $gone = $this->shareFor($g, $t, ['status' => 'published', 'sharedAt' => now('Asia/Manila')->subDays(9), 'publishedAt' => now('Asia/Manila')->subDays(9),
+            'permalink' => 'https://www.facebook.com/groups/5/posts/600000004/', 'metrics' => $wrong, 'metricsReads' => 3, 'nextMetricsAt' => null, 'removedAt' => now('Asia/Manila')->subDays(5)]);
+        $profile = StudioProfileShare::create(['usersId' => $this->admin()->id, 'postId' => $t->postId, 'targetId' => $t->id, 'brandId' => $this->brand()->id,
+            'postUrl' => $t->externalUrl, 'caption' => 'Proud.', 'status' => 'shared', 'sharedAt' => now('Asia/Manila')->subDays(9), 'permalink' => 'https://www.facebook.com/ana/posts/9',
+            'metrics' => $wrong, 'metricsReads' => 3, 'nextMetricsAt' => null, 'delete_status' => 'active']);
+        \Illuminate\Support\Facades\DB::table('studio_group_shares')->where('id', $campaign->id)->update(['campaignId' => 77]);
+        $keptOther = StudioShareEngagement::create(['usersId' => $this->admin()->id, 'shareType' => 'group', 'shareId' => $regular->id, 'kind' => 'comment', 'itemKey' => 'c1',
+            'name' => 'Someone Else', 'text' => 'A comment under another post', 'firstSeenAt' => now('Asia/Manila'), 'lastSeenAt' => now('Asia/Manila'), 'delete_status' => 'active']);
+
+        $migration = require database_path('migrations/2026_12_23_700000_studio_share_numbers_read_again.php');
+        $migration->up();
+        $migration->up(); // twice changes nothing more
+
+        foreach ([$campaign, $regular, $profile] as $row) {
+            $row->refresh();
+            $this->assertArrayNotHasKey('reactions', $row->metrics);
+            $this->assertSame(154, $row->metrics['before']['reactions']);
+            $this->assertSame(0, $row->metricsReads);
+            $this->assertNotNull($row->nextMetricsAt);
+        }
+        $this->assertTrue($campaign->nextMetricsAt->lt($regular->nextMetricsAt), 'the campaign\'s shares are read first');
+        $this->assertTrue($regular->nextMetricsAt->lt($profile->nextMetricsAt), 'then the other group shares, then the profile');
+        $this->assertNull($gone->fresh()->nextMetricsAt, 'a share that is gone is not read again');
+        $this->assertSame('deleted', $keptOther->fresh()->delete_status);
+
+        // read again by 1.11.1: the real numbers (counted for the latest day that has come) and comments
+        $this->travel(6)->minutes();
+        $first = $campaign;
+        $this->assertSame('pm-g' . $first->id, $this->nextTask()['id']);
+        $this->report('pm-g' . $first->id, true, ['reactions' => 2, 'comments' => 1, 'shares' => 0, 'views' => null,
+            'commentList' => [['id' => '9001', 'name' => 'Ana Cruz', 'text' => 'Salamat po!']]])->assertOk();
+        $first->refresh();
+        $this->assertSame([2, 1, 3, null], [$first->metrics['reactions'], $first->metrics['comments'], $first->metricsReads, $first->nextMetricsAt]);
+        $this->assertSame([7], array_keys($first->metrics['day']));
+
+        // down() puts the old numbers back where nothing new was read
+        $migration->down();
+        $this->assertSame(154, $profile->fresh()->metrics['reactions']);
+        $this->assertSame(2, $first->fresh()->metrics['reactions']);
     }
 
     public function test_an_extension_older_than_1_1_0_gets_no_group_steps_and_is_told_to_update(): void

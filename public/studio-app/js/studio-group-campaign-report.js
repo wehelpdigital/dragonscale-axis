@@ -133,7 +133,10 @@
         const t = r.totals;
         const notes = [];
         if (agent && agent.version && newer(r.agent, agent.version)) {
-            notes.push(['warning', 'bx-error', 'The comments and who reacted are read by the Sharer extension ' + r.agent + ' (your Chrome has ' + agent.version + '). Download it again in Studio > Settings, unzip it over the old folder and press its reload arrow in chrome://extensions. Your key stays.']);
+            notes.push(['warning', 'bx-error', 'The numbers, the comments and who reacted are read by the Sharer extension ' + r.agent + ' (your Chrome has ' + agent.version + '). Download it again in Studio > Settings, unzip it over the old folder and press its reload arrow in chrome://extensions. Your key stays.']);
+        }
+        if (t.rereading) {
+            notes.push(['info', 'bx-revision', plural(t.rereading, 'share is', 'shares are') + ' being read again. The Sharer extension before 1.11.1 could take another post\'s numbers and comments when a post had none yet (nobody had reacted or commented), so those numbers were put aside. Up to 12 are read a day, inside your sharing hours.']);
         }
         if (t.notRead) {
             notes.push(['info', 'bx-comment-error', plural(t.notRead, 'share') + ' counted comments before their words could be read. "Read again" reads them' + (t.canRead ? '' : ' once the shares can be read') + '.']);
@@ -349,7 +352,7 @@
     }
 
     function numbersLine(s) {
-        if (!s.measured) return '<div class="small text-secondary">No numbers read yet' + (s.readAsked ? ' (waiting to be read)' : '') + '.</div>';
+        if (!s.measured) return '<div class="small text-secondary">No numbers read yet' + (s.rereading ? ' (being read again: the old numbers could be another post\'s)' : s.readAsked ? ' (waiting to be read)' : '') + '.</div>';
         const k = kindsText(s.kinds);
         return '<div class="gc-who-nums small text-dark">'
             + '<span><i class="bx bx-like"></i> ' + plural(s.reactions || 0, 'reaction') + (k ? ' <span class="text-secondary">(' + esc(k) + ')</span>' : '') + '</span>'

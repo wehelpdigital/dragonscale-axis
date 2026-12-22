@@ -692,6 +692,8 @@ class StudioGroupCampaigns
             'notRead' => $measured->filter(fn ($x) => self::num($x, 'comments') > $keptOf($x, 'comment') && empty($x->metrics['detailsAt']))->count(),
             'canRead' => $live->filter(fn ($x) => $x->permalink && ! $x->removedAt)->count(),
             'asked' => $live->filter(fn ($x) => ! empty($x->metrics['asked']))->count(),
+            // 2026-12-23: numbers put aside to be read again by extension 1.11.1 (the older ones could take another post's)
+            'rereading' => $live->filter(fn ($x) => ! empty($x->metrics['reread']) && ! self::measured($x) && $x->permalink && ! $x->removedAt)->count(),
         ];
 
         // each day: from the first share (or the start) to today (or the end), the last REPORT_DAYS at most
@@ -847,6 +849,7 @@ class StudioGroupCampaigns
                 'readAt' => ! empty($m['readAt']) ? Carbon::parse($m['readAt'])->format('M j, g:i A') : null,
                 'detailsRead' => ! empty($m['detailsAt']),
                 'readAsked' => ! empty($m['asked']),
+                'rereading' => ! empty($m['reread']) && ! self::measured($x),
                 'canRead' => (bool) $x->permalink && ! $x->removedAt,
                 'removed' => (bool) $x->removedAt,
                 'kept' => ['comment' => (int) ($counts[$x->id]['comment'] ?? 0), 'reaction' => (int) ($counts[$x->id]['reaction'] ?? 0), 'share' => (int) ($counts[$x->id]['share'] ?? 0)],

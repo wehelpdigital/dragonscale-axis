@@ -15,6 +15,8 @@
  *   group_check   your group post: published, waiting for the admins, or declined
  *   post_metrics  a post's reactions, comments, shares and views, and (1.11.0) who is
  *                 behind them: the comments' words, who reacted, who shared
+ *                 (1.11.1: only the post itself, found by its words or address; no
+ *                 numbers by its buttons is 0, never another post's numbers)
  *   group_search  Facebook's group search for some words: the groups it shows (1.2.0)
  *   group_join    a group's page: Join, and the group's questions answered with
  *                 the words DS AXIS's AI writes for them (POST /answers) (1.2.0)

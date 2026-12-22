@@ -812,6 +812,16 @@ class StudioGroupShares
      */
     public const NATIVE_AGENT = '1.3.0';
 
+    /**
+     * 2026-12-23: the extension version whose numbers can be trusted (post_metrics). The user: "it
+     * says i have 102 commments and 154 reactions but i don't have it when i checked in the group
+     * it shared". Facebook shows no numbers under a post nobody reacted to or commented on, and
+     * 1.11.0 and older then read the rest of the page (the group's other posts) and kept their
+     * numbers and comments. 1.11.1 reads only the post (found by its words, task.match) and counts
+     * no number as 0. Older ones are not given numbers to read.
+     */
+    public const READS_AGENT = '1.11.1';
+
     public static function agentCanGroups(StudioShareSetting $s): bool
     {
         return version_compare((string) ($s->agentVersion ?: '0'), self::MIN_AGENT, '>=');
@@ -1303,6 +1313,10 @@ class StudioGroupShares
         if ($row->nextMetricsAt->gt($now)) {
             return self::waitUntil($row->nextMetricsAt, $now, 'Next numbers read at ' . $row->nextMetricsAt->format('M j, g:i A') . '.');
         }
+        if (version_compare((string) ($s->agentVersion ?: '0'), self::READS_AGENT, '<')) {
+            return ['task' => null, 'wait' => 900, 'held' => true,
+                'message' => 'Download the extension again (Studio > Settings) and reload it: version ' . self::READS_AGENT . ' is needed to read the posts\' numbers (older ones could take another post\'s numbers).'];
+        }
         if (! $s->inWindow($now)) {
             return self::waitForHours($s, $now, 'Reading the numbers waits for your sharing hours.');
         }
@@ -1314,7 +1328,9 @@ class StudioGroupShares
         $kind = $row instanceof StudioGroupShare ? 'group' : 'profile';
 
         return [
-            'task' => ['id' => 'pm-' . ($kind === 'group' ? 'g' : 'p') . $row->id, 'type' => 'post_metrics', 'url' => (string) $row->permalink, 'kind' => $kind],
+            // (2026-12-23) match: the words that were shared, so only that post is read
+            'task' => ['id' => 'pm-' . ($kind === 'group' ? 'g' : 'p') . $row->id, 'type' => 'post_metrics', 'url' => (string) $row->permalink, 'kind' => $kind,
+                'match' => self::matchOf($kind === 'group' ? $row->text : $row->caption)],
             'wait' => 60,
             'message' => 'Reading the numbers of a ' . ($kind === 'group' ? 'group post' : 'post on your profile'),
         ];
