@@ -159,7 +159,7 @@ class MeetlyPagesTest extends MeetlyTestCase
         $this->assertEquals([949, 9490], [$site['plans']['pro']['price'], $site['plans']['pro']['yearlyPrice']]);
         $this->assertFalse($site['plans']['starter']['active']);
         $this->assertEquals(['enabled' => true, 'hours' => 3, 'price' => 200, 'validDays' => 120, 'maxPacks' => 50], $site['hourPack']);
-        $this->assertEquals([35, 100, 0], array_column($site['storagePacks'], 'price'));
+        $this->assertEquals([35, 100, 0, 129, 322], array_column($site['storagePacks'], 'price'));
         $this->postCheckout(['type' => 'plan', 'plan' => 'starter', 'months' => 1])->assertStatus(422);
         $this->postCheckout()->assertOk()->assertJsonPath('data.amount', fn ($a) => (float) $a === 949.0);
 

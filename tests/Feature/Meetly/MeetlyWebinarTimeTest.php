@@ -25,7 +25,7 @@ class MeetlyWebinarTimeTest extends MeetlyTestCase
         $this->assertFalse($shipped['plans']['pro']['active']);
         $this->assertFalse($shipped['plans']['business']['active']);
         $this->assertSame([2, 150, 365], [$shipped['hour_pack']['hours'], $shipped['hour_pack']['price'], $shipped['hour_pack']['validDays']]);
-        $this->assertSame([30, 100, 200], array_column($shipped['storage_packs']['packs'], 'price'));
+        $this->assertSame([7, 26, 65, 129, 322], array_column($shipped['storage_packs']['packs'], 'price'));
         $this->assertArrayNotHasKey('credits', $shipped);
     }
 
@@ -60,7 +60,7 @@ class MeetlyWebinarTimeTest extends MeetlyTestCase
         $data = $this->postCheckout(['type' => 'storage', 'pack' => '20gb'])->assertOk()->json('data');
         $this->assertSame(['type' => 'storage', 'pack' => '20gb', 'mb' => 20480, 'validDays' => 30], $data['item']);
         $this->assertSame('Meetly extra storage — 20 GB for 30 days', $data['title']);
-        $this->assertEquals(100, $data['amount']);
+        $this->assertEquals(26, $data['amount']);
 
         $this->postCheckout(['type' => 'storage', 'pack' => '1tb'])->assertStatus(422)->assertJsonPath('message', 'That storage pack is not on sale just now.');
         MeetlySettings::saveStoragePrices(['20gb' => 0]);
@@ -97,7 +97,7 @@ class MeetlyWebinarTimeTest extends MeetlyTestCase
     public function test_paid_storage_is_logged_with_its_size(): void
     {
         $token = $this->checkoutToken(['type' => 'storage', 'pack' => '5gb']);
-        $this->reading = $this->goodReading(30.0);
+        $this->reading = $this->goodReading(7.0);
 
         $this->payGcash($token)->assertOk()->assertJsonPath('data.status', 'paid');
 

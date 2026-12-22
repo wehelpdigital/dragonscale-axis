@@ -39,7 +39,7 @@ class MeetlySiteAndClientsTest extends MeetlyTestCase
         $this->assertEquals(['key' => 'business', 'name' => 'Business', 'price' => 2499, 'yearlyPrice' => 24990, 'maxParticipants' => 100, 'maxMeetingMinutes' => 720,
             'monthlyMinutes' => 0, 'storageMb' => 204800, 'transcriptionMinutes' => 1500, 'aiClips' => true, 'watermark' => false, 'active' => true], $data['plans']['business']);
         $this->assertEquals(['enabled' => true, 'hours' => 2, 'price' => 150, 'validDays' => 365, 'maxPacks' => 50], $data['hourPack']);
-        $this->assertEquals([['5gb', 5120, 30], ['20gb', 20480, 100], ['50gb', 51200, 200]], array_map(fn ($p) => [$p['key'], $p['mb'], $p['price']], $data['storagePacks']));
+        $this->assertEquals([['5gb', 5120, 7], ['20gb', 20480, 26], ['50gb', 51200, 65], ['100gb', 102400, 129], ['250gb', 256000, 322]], array_map(fn ($p) => [$p['key'], $p['mb'], $p['price']], $data['storagePacks']));
         $this->assertArrayNotHasKey('credits', $data);
         $this->assertSame(['enabled' => true, 'accountName' => self::GCASH_NAME, 'accountNumber' => self::GCASH_NUMBER, 'qrUrl' => null, 'note' => null], $data['gcash']);
         $this->assertSame(['enabled' => false, 'mode' => 'sandbox'], $data['paypal']);
@@ -61,7 +61,7 @@ class MeetlySiteAndClientsTest extends MeetlyTestCase
         $this->assertEquals(8990, $data['plans']['pro']['yearlyPrice']);
         $this->assertFalse($data['plans']['business']['active']);
         $this->assertEquals([180, 2], [$data['hourPack']['price'], $data['hourPack']['hours']]);
-        $this->assertEquals([30, 120, 200], array_column($data['storagePacks'], 'price'));
+        $this->assertEquals([7, 120, 65, 129, 322], array_column($data['storagePacks'], 'price'));
         $this->assertFalse($data['gcash']['enabled']);
         $this->assertTrue($data['paypal']['enabled']);   // switched on, with MEETLY_PAYPAL_* set
         $this->assertNull($data['supportEmail']);
