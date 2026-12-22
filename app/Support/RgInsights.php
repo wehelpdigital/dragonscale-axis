@@ -25,7 +25,20 @@ final class RgInsights
 
     public static function liveUrl(): string
     {
-        return rtrim((string) config('services.resort_guru.insights_live_url', 'https://touristguide.ph'), '/');
+        $u = self::absolute((string) config('services.resort_guru.insights_live_url', ''));
+        return $u !== '' ? $u : 'https://touristguide.ph';
+    }
+
+    /**
+     * An address with its scheme and host, no slash at the end: "touristguide.ph" becomes
+     * https://touristguide.ph; an empty or broken one gives ''.
+     */
+    private static function absolute(string $u): string
+    {
+        $u = rtrim(trim($u), '/');
+        if ($u === '') return '';
+        if (!preg_match('~^https?://~i', $u)) $u = 'https://' . ltrim($u, '/');
+        return filter_var($u, FILTER_VALIDATE_URL) && parse_url($u, PHP_URL_HOST) ? $u : '';
     }
 
     private static function isDevHost(string $url): bool
@@ -49,8 +62,9 @@ final class RgInsights
     {
         $src = self::source();
         if ($src === 'live') return self::liveUrl();
-        $u = self::localUrl();
-        if (app()->environment('production') && self::isDevHost($u)) $u = self::liveUrl();
+        // an empty frontend address (RG_FRONTEND_URL or the Frontend URL setting left blank) reads the live site
+        $u = self::absolute(self::localUrl());
+        if ($u === '' || (app()->environment('production') && self::isDevHost($u))) $u = self::liveUrl();
         return $u;
     }
 

@@ -68,6 +68,30 @@ class RgClientsTest extends TouristGuideTestCase
         $this->assertSame(['q' => 'a', 'role' => 'business', 'page' => '1', 'per' => '25'], $q);
     }
 
+    public function test_a_blank_or_bare_site_address_still_reaches_the_live_site(): void
+    {
+        // production had no frontend address at all (RG_FRONTEND_URL and the Frontend URL setting empty):
+        // the request went to "/axis/api/accounts" with no host
+        config(['services.resort_guru.insights_url' => null]);
+        \App\Support\RgFrontend::flushCache();
+        $this->assertSame('', \App\Support\RgFrontend::url());
+        Http::fake([self::SITE . '/axis/api/accounts*' => Http::response([
+            'ok' => true, 'accounts' => [$this->account(['businesses' => 0, 'published' => 0])],
+            'counts' => ['all' => 1, 'traveler' => 1, 'business' => 0, 'admin' => 0], 'total' => 1, 'page' => 1, 'per' => 25, 'pages' => 1,
+        ])]);
+        $this->actingAs($this->admin())->get(route('resort-guru-owners.index'))
+            ->assertOk()->assertSee('Nena Santos')->assertDontSee('could not be read');
+        $this->assertSame(self::SITE, \App\Support\RgInsights::url());
+
+        // a host without https:// gets it, a slash at the end goes
+        config(['services.resort_guru.insights_url' => 'touristguide.example.test/']);
+        $this->assertSame(self::SITE, \App\Support\RgInsights::url());
+        // no live address either: the real site
+        config(['services.resort_guru.insights_url' => '', 'services.resort_guru.insights_live_url' => '']);
+        $this->assertSame('https://touristguide.ph', \App\Support\RgInsights::url());
+        \App\Support\RgFrontend::flushCache();
+    }
+
     public function test_the_list_says_why_the_site_could_not_be_read(): void
     {
         Http::fake([self::SITE . '/*' => Http::response(['ok' => false, 'message' => 'Unauthorized'], 401)]);

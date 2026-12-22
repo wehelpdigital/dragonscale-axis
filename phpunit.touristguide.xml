@@ -37,6 +37,7 @@
         <server name="RG_DB_USERNAME" value="nobody" force="true"/>
         <server name="RG_DB_PASSWORD" value="none" force="true"/>
         <server name="RG_DB_SSL_CA" value="" force="true"/>
+        <server name="RG_FRONTEND_URL" value="" force="true"/>
         <server name="RG_INSIGHTS_URL" value="https://touristguide.example.test" force="true"/>
         <server name="RG_INSIGHTS_LIVE_URL" value="https://touristguide.example.test" force="true"/>
         <server name="RG_INSIGHTS_KEY" value="test-insights-key" force="true"/>
