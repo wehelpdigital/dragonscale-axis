@@ -7,6 +7,7 @@ use App\Modules\SeoManager\Models\SeoPage;
 use App\Modules\SeoManager\Models\SeoRun;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Behavior\SiteBehavior;
 use App\Support\RgInsights;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -17,9 +18,10 @@ use RuntimeException;
  * sales, forms) and a list of what to change to get more of them.
  *
  * The numbers come from GA4 (the last 28 days, ending yesterday, against the 28 days before),
- * TouristGuide.ph's own visitor behaviour reports (funnel, rage clicks, searches with no
- * results, scroll; App\Support\RgInsights) and the site's last check (searches whose visitors
- * leave). From those, rules() writes a list on its own; ai() asks Claude for a better one, only
+ * the site's visitor behaviour reports (clicks on sign-up / contact buttons against the forms sent,
+ * rage clicks, searches with no results, scroll; Services\Behavior\SiteBehavior: TouristGuide.ph's
+ * own, every other site's from DS AXIS's recording) and the site's last check (searches whose
+ * visitors leave). From those, rules() writes a list on its own; ai() asks Claude for a better one, only
  * when the admin presses the button, and keeps it 12 hours. No numbers are ever made up: every
  * "why" quotes the data.
  */
@@ -334,11 +336,12 @@ class GoalAdvisor
         return $out;
     }
 
-    /* ------------------------------------------------- TouristGuide.ph behaviour */
+    /* ------------------------------------------------- visitor behaviour (SEO Manager > Visitor behavior) */
 
     private function behaviour(): array
     {
-        if ($this->site->businessKey !== self::TG) {
+        // TouristGuide.ph records itself; another site once DS AXIS's recording is on its pages
+        if (!SiteBehavior::isTouristGuide($this->site) && !SiteBehavior::seenAt($this->site)) {
             return ['applies' => false, 'available' => false];
         }
         $tz = 'Asia/Manila';
@@ -348,7 +351,7 @@ class GoalAdvisor
 
         $get = function (string $report, array $extra = []) use ($params, &$out) {
             try {
-                $res = RgInsights::get($report, $params + $extra, 300);
+                $res = SiteBehavior::get($this->site, $report, $params + $extra, 300);
             } catch (\Throwable $e) {
                 $res = ['ok' => false, 'error' => $e->getMessage()];
             }
@@ -396,7 +399,8 @@ class GoalAdvisor
     private function behaviourLink(string $name, ?string $path = null): ?string
     {
         try {
-            return route('resort-guru-behavior.' . $name, array_filter(['path' => $path, 'range' => (string) self::DAYS]));
+            return route($name === 'index' ? 'seo.behavior' : 'seo.behavior.' . $name,
+                array_filter(['siteId' => $this->site->id, 'path' => $path, 'range' => (string) self::DAYS]));
         } catch (\Throwable $e) {
             return null;
         }
@@ -564,13 +568,15 @@ class GoalAdvisor
             }
         }
 
-        // 7. TouristGuide.ph's own behaviour reports
+        // 7. the site's visitor behaviour reports
         if (!empty($bh['available'])) {
             $ev = collect($bh['events'])->keyBy('name');
             foreach ([['sign_up_click', 'sign_up_submit', 'Shorten the sign-up form', 'Sign-ups',
                 'Ask only for what is needed to start (an email, or sign in with Google), say what they get for signing up next to the form, and show any mistake next to its field.'],
                 ['list_business_click', 'inquiry_submit', 'Make listing a business easier', 'Business inquiries',
                     'Keep the inquiry form short (name, business, contact), say what happens next and how soon, and keep the form on the same page as the button.'],
+                ['contact_click', 'contact_submit', 'Make it easier to reach you', 'Messages and calls',
+                    'Put the contact form or the phone number where the button is, keep the form to name, contact and message, and say how soon you answer.'],
                 ['plan_trip_click', 'trip_created', 'Help more people finish planning a trip', 'Trips created',
                     'Let people make a trip in one step with a sensible start (their place already filled in), and show what they get before asking for anything.']] as [$click, $done, $title, $goal, $change]) {
                 $c = (int) ($ev[$click]['n'] ?? 0);

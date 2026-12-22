@@ -885,25 +885,24 @@ Route::get('/resort-guru-inquiries-show', [App\Http\Controllers\resortGuruAdmin\
 Route::post('/resort-guru-inquiries-update', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'update'])->name('resort-guru-inquiries.update')->middleware('auth');
 Route::delete('/resort-guru-inquiries-delete', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'destroy'])->name('resort-guru-inquiries.destroy')->middleware('auth');
 
-// TouristGuidePh visitor behavior (read from the public site's /bh/api, App\Support\RgInsights).
-// One-part addresses only, with what changes in the query (/resort-guru-behavior-page?path=/x), never
-// /resort-guru-behavior/page or a trailing slash: nested addresses break the pages' layout.
+// TouristGuidePh visitor behavior moved to SEO Manager > Visitor behavior on 2026-12-23 (/seo-behavior*, for every
+// website, App\Modules\SeoManager\Routes\behavior.php). The old addresses send to the same tab there (302, query
+// kept, the admin's TouristGuide.ph site picked); their names stay so old links still build.
 Route::middleware('auth')->name('resort-guru-behavior.')->group(function () {
-    $c = App\Http\Controllers\resortGuruAdmin\RgBehaviorController::class;
-    Route::get('/resort-guru-behavior', [$c, 'overview'])->name('index');
-    Route::get('/resort-guru-behavior-pages', [$c, 'pages'])->name('pages');
-    Route::get('/resort-guru-behavior-page', [$c, 'page'])->name('page');
-    Route::get('/resort-guru-behavior-heatmap', [$c, 'heatmap'])->name('heatmap');
-    Route::get('/resort-guru-behavior-heatmap-data', [$c, 'heatmapData'])->name('heatmap-data');
-    Route::get('/resort-guru-behavior-journeys', [$c, 'journeys'])->name('journeys');
-    Route::get('/resort-guru-behavior-visits', [$c, 'visits'])->name('visits');
-    Route::get('/resort-guru-behavior-visit', [$c, 'visit'])->name('visit');
-    Route::get('/resort-guru-behavior-actions', [$c, 'actions'])->name('actions');
-    Route::get('/resort-guru-behavior-live', [$c, 'live'])->name('live');
-    Route::get('/resort-guru-behavior-live-data', [$c, 'liveData'])->name('live-data');
-    Route::get('/resort-guru-behavior-search', [$c, 'search'])->name('search');
-    Route::get('/resort-guru-behavior-setup', [$c, 'setup'])->name('setup');
-    Route::post('/resort-guru-behavior-source', [$c, 'source'])->name('source');
+    $c = App\Modules\SeoManager\Http\Controllers\BehaviorController::class;
+    Route::get('/resort-guru-behavior', [$c, 'fromTouristGuide'])->name('index');
+    Route::get('/resort-guru-behavior-pages', [$c, 'fromTouristGuide'])->name('pages');
+    Route::get('/resort-guru-behavior-page', [$c, 'fromTouristGuide'])->name('page');
+    Route::get('/resort-guru-behavior-heatmap', [$c, 'fromTouristGuide'])->name('heatmap');
+    Route::get('/resort-guru-behavior-heatmap-data', [$c, 'fromTouristGuide'])->name('heatmap-data');
+    Route::get('/resort-guru-behavior-journeys', [$c, 'fromTouristGuide'])->name('journeys');
+    Route::get('/resort-guru-behavior-visits', [$c, 'fromTouristGuide'])->name('visits');
+    Route::get('/resort-guru-behavior-visit', [$c, 'fromTouristGuide'])->name('visit');
+    Route::get('/resort-guru-behavior-actions', [$c, 'fromTouristGuide'])->name('actions');
+    Route::get('/resort-guru-behavior-live', [$c, 'fromTouristGuide'])->name('live');
+    Route::get('/resort-guru-behavior-live-data', [$c, 'fromTouristGuide'])->name('live-data');
+    Route::get('/resort-guru-behavior-search', [$c, 'fromTouristGuide'])->name('search');
+    Route::get('/resort-guru-behavior-setup', [$c, 'fromTouristGuide'])->name('setup');
 });
 
 // Blog

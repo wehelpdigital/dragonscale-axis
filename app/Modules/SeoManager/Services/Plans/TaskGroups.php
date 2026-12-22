@@ -38,6 +38,7 @@ final class TaskGroups
 
     const CHECK = [
         'new_page' => 'new', 'link_from' => 'links', 'gsc_connected' => 'setup', 'ga_connected' => 'setup', 'ub_connected' => 'setup', 'has_keywords' => 'setup', 'psi_key' => 'setup',
+        'bh_recording' => 'technical',   // one line in the site's layout: the desktop app does it
     ];
 
     const AREA = ['technical' => 'technical', 'content' => 'pages', 'links' => 'links', 'schema' => 'looks', 'social' => 'looks', 'search' => 'titles', 'visitors' => 'goals', 'keywords' => 'pages', 'goals' => 'goals'];

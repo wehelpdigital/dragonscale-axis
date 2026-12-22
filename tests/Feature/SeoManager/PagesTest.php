@@ -10,7 +10,9 @@ use ZipArchive;
 /** Every SEO Manager page opens, signed in only, and none uses a browser dialog. */
 class PagesTest extends SeoTestCase
 {
-    private const PAGES = ['/seo-manager', '/seo-sites', '/seo-plans', '/seo-keywords', '/seo-research', '/seo-reports', '/seo-reports?tab=impact', '/seo-reports?tab=batches', '/seo-goals', '/seo-growth', '/seo-settings'];
+    private const PAGES = ['/seo-manager', '/seo-sites', '/seo-plans', '/seo-keywords', '/seo-research', '/seo-reports', '/seo-reports?tab=impact', '/seo-reports?tab=batches', '/seo-goals', '/seo-growth', '/seo-settings',
+        '/seo-behavior', '/seo-behavior-pages', '/seo-behavior-page?path=%2F', '/seo-behavior-heatmap', '/seo-behavior-journeys', '/seo-behavior-visits', '/seo-behavior-visit?id=1',
+        '/seo-behavior-actions', '/seo-behavior-live', '/seo-behavior-search', '/seo-behavior-setup'];
 
     public function test_guests_are_sent_to_sign_in(): void
     {

@@ -1,4 +1,4 @@
-{{-- One KPI card. $label, $value, optional $sub, $delta ([text, colour] from RgInsights::delta), $help --}}
+{{-- One KPI card. $label, $value, optional $sub, $delta ([text, colour] from SiteBehavior::delta), $help --}}
 <div class="card bh-kpi h-100 mb-0">
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-start gap-2">

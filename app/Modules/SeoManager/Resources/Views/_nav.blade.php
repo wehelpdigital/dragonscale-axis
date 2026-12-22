@@ -9,6 +9,7 @@
         'seo.growth' => ['Content growth', 'bx-trending-up'],
         'seo.reports' => ['Reports', 'bx-line-chart'],
         'seo.goals' => ['Goals', 'bx-target-lock'],
+        'seo.behavior' => ['Visitor behavior', 'bx-mouse'],
         'seo.settings' => ['Settings', 'bx-cog'],
     ];
 @endphp

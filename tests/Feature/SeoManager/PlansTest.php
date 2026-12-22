@@ -150,7 +150,12 @@ class PlansTest extends SeoTestCase
         $in = fn (string $g) => $items->where('taskGroup', $g)->values();
         $this->assertStringContainsString('Connect Search Console', $in('setup')[0]->title);
         $this->assertStringContainsString('/hidden', $in('technical')[0]->title);
-        $this->assertCount(2, $in('technical'));
+        $this->assertCount(3, $in('technical'));
+        // the site does not record its visitors yet: one line in its layout, for the desktop app, checked by itself
+        $rec = $items->first(fn ($i) => ($i->checkRule['type'] ?? '') === 'bh_recording');
+        $this->assertSame(['technical', 'Put DS AXIS\'s visitor recording on ' . $site->name], [$rec->taskGroup, $rec->title]);
+        $this->assertStringContainsString('/seo-app/dsbh.js?v=', $rec->what);
+        $this->assertStringContainsString('data-k="' . $site->fresh()->bhKey . '"', $rec->what);
         $this->assertCount(2, $in('titles'), 'twelve pages are two jobs: ten pages at a time');
         $gap = $items->first(fn ($i) => ($i->checkRule['type'] ?? '') === 'new_page');
         $this->assertSame(['corn farming', 'new'], [$gap->checkRule['value'], $gap->taskGroup]);

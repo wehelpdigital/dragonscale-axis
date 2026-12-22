@@ -1,14 +1,18 @@
 @extends('layouts.master')
 
-@section('title') Visitor behavior: visits @endsection
+@section('title') Visitor behavior: visits · SEO Manager @endsection
+
+@section('css')
+@include('seo::_css')
+@endsection
 
 @section('content')
-@include('resortGuruAdmin.behavior._head')
+<div class="seo-page" id="seoBehavior">
+@include('seo::behavior._head')
 
 @php
-    $I = \App\Support\RgInsights::class;
+    $I = \App\Modules\SeoManager\Services\Behavior\SiteBehavior::class;
     $d = $res['data'] ?? null;
-    $keep = array_filter(['range' => request('range'), 'from' => request('from'), 'to' => request('to')]);
     $devIcon = ['mobile' => 'bx-mobile', 'tablet' => 'bx-tab', 'desktop' => 'bx-desktop'];
 @endphp
 
@@ -56,7 +60,7 @@
             <div class="col-md-2 d-flex gap-2 align-items-center">
                 <div class="form-check mb-0"><input class="form-check-input" type="checkbox" name="returning" value="1" id="bhRet" @checked(request('returning'))><label class="form-check-label small" for="bhRet">Returning</label></div>
                 <button class="btn btn-sm btn-primary">Show</button>
-                <a href="{{ route('resort-guru-behavior.visits', $keep) }}" class="btn btn-sm btn-light">Reset</a>
+                <a href="{{ route('seo.behavior.visits', $keep) }}" class="btn btn-sm btn-light">Reset</a>
             </div>
         </form>
 
@@ -70,19 +74,19 @@
                     @php $started = \Carbon\Carbon::parse($s['started_at'], 'UTC')->setTimezone('Asia/Manila'); @endphp
                     <tr>
                         <td class="text-nowrap">{{ $started->format('M j, g:i A') }}<div class="bh-muted">{{ $started->diffForHumans() }}</div></td>
-                        <td class="text-nowrap"><span class="badge {{ $s['is_new'] ? 'bg-info' : 'bg-success' }}">{{ $s['is_new'] ? 'New' : 'Returning' }}</span>@if($s['member'])<span class="badge bg-warning ms-1">Member</span>@endif<div class="bh-muted">#{{ $s['vid'] }}{{ $s['country'] ? ' · ' . $s['country'] : '' }}</div></td>
+                        <td class="text-nowrap"><span class="badge {{ $s['is_new'] ? 'bg-info text-white' : 'bg-success' }}">{{ $s['is_new'] ? 'New' : 'Returning' }}</span>@if($s['member'])<span class="badge bg-warning text-dark ms-1">Member</span>@endif<div class="bh-muted">#{{ $s['vid'] }}{{ $s['country'] ? ' · ' . $s['country'] : '' }}</div></td>
                         <td>{{ $s['source_name'] ? ucfirst($s['source_name']) : ($I::SOURCE_LABELS[$s['source']] ?? $s['source']) }}<div class="bh-muted">{{ $s['utm_campaign'] ?: ($I::SOURCE_LABELS[$s['source']] ?? '') }}</div></td>
                         <td class="text-nowrap"><i class="bx {{ $devIcon[$s['device']] ?? 'bx-devices' }}"></i> {{ $s['os'] }}<div class="bh-muted">{{ $s['browser'] }}</div></td>
                         <td style="max-width:380px">
-                            @foreach($s['paths'] as $i => $p)@if($i)<i class="bx bx-chevron-right text-muted"></i>@endif<span class="bh-chip bh-path">{{ $p }}</span>@endforeach
+                            @foreach($s['paths'] as $i => $p)@if($i)<i class="bx bx-chevron-right text-secondary"></i>@endif<span class="bh-chip bh-path">{{ $p }}</span>@endforeach
                             @if($s['views'] > count($s['paths']))<span class="bh-muted">+{{ $s['views'] - count($s['paths']) }} more</span>@endif
                         </td>
                         <td class="text-end">{{ $I::dur($s['engaged_s']) }}</td>
                         <td class="text-end">{{ $s['events'] }}</td>
-                        <td class="text-end"><a href="{{ route('resort-guru-behavior.visit', $keep + ['id' => $s['id']]) }}" class="btn btn-sm btn-light">Replay</a></td>
+                        <td class="text-end"><a href="{{ route('seo.behavior.visit', $keep + ['id' => $s['id']]) }}" class="btn btn-sm btn-light">Replay</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="text-muted">No visits match.</td></tr>
+                    <tr><td colspan="8" class="text-secondary">No visits match.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -99,4 +103,9 @@
     </div>
 </div>
 @endif
+</div>
+@endsection
+
+@section('script')
+@include('seo::_js')
 @endsection

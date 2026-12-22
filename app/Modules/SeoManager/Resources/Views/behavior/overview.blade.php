@@ -1,47 +1,52 @@
 @extends('layouts.master')
 
-@section('title') Visitor behavior @endsection
+@section('title') Visitor behavior · SEO Manager @endsection
+
+@section('css')
+@include('seo::_css')
+@endsection
 
 @section('content')
-@include('resortGuruAdmin.behavior._head')
+<div class="seo-page" id="seoBehavior">
+@include('seo::behavior._head')
 
 @php
-    $I = \App\Support\RgInsights::class;
+    $I = \App\Modules\SeoManager\Services\Behavior\SiteBehavior::class;
     $d = $res['data'] ?? null;
     $score = fn ($s) => $s >= 70 ? '#34c38f' : ($s >= 45 ? '#f1b44c' : '#f46a6a');
-    $q = fn ($extra = []) => array_filter(['range' => request('range'), 'from' => request('from'), 'to' => request('to')]) + $extra;
+    $q = fn ($extra = []) => $keep + $extra;
 @endphp
 
 @if($d)
     @php $k = $d['kpis']; $p = $d['previous']; @endphp
     <div class="row g-3 mb-3">
         <div class="col-6 col-md-4 col-xl">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Visitors', 'value' => number_format($k['visitors']), 'delta' => $I::delta($k['visitors'], $p['visitors']),
+            @include('seo::behavior._kpi', ['label' => 'Visitors', 'value' => number_format($k['visitors']), 'delta' => $I::delta($k['visitors'], $p['visitors']),
                 'sub' => number_format($k['new_visitors']) . ' new · ' . number_format($k['returning_visitors']) . ' returning', 'help' => 'Different browsers. A visitor is a random id kept in the browser, so one person on a phone and a laptop counts twice.'])
         </div>
         <div class="col-6 col-md-4 col-xl">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Visits', 'value' => number_format($k['sessions']), 'delta' => $I::delta($k['sessions'], $p['sessions']),
+            @include('seo::behavior._kpi', ['label' => 'Visits', 'value' => number_format($k['sessions']), 'delta' => $I::delta($k['sessions'], $p['sessions']),
                 'sub' => $k['pages_per_session'] . ' pages a visit', 'help' => 'A visit ends after 30 minutes without activity.'])
         </div>
         <div class="col-6 col-md-4 col-xl">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Page views', 'value' => number_format($k['views']), 'delta' => $I::delta($k['views'], $p['views']),
+            @include('seo::behavior._kpi', ['label' => 'Page views', 'value' => number_format($k['views']), 'delta' => $I::delta($k['views'], $p['views']),
                 'sub' => $k['engaged_hours'] . ' hours of reading in all'])
         </div>
         <div class="col-6 col-md-4 col-xl">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Time on a page', 'value' => $I::dur($k['avg_view_s']), 'delta' => $I::delta($k['avg_view_s'], $p['avg_view_s']),
+            @include('seo::behavior._kpi', ['label' => 'Time on a page', 'value' => $I::dur($k['avg_view_s']), 'delta' => $I::delta($k['avg_view_s'], $p['avg_view_s']),
                 'sub' => $I::dur($k['avg_session_s']) . ' a visit', 'help' => 'Engaged time: the tab was in front and the visitor scrolled, moved, typed or tapped in the last 30 seconds (or a video was playing).'])
         </div>
         <div class="col-6 col-md-4 col-xl">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Scroll depth', 'value' => round($k['avg_scroll']) . '%', 'delta' => $I::delta($k['avg_scroll'], $p['avg_scroll']),
+            @include('seo::behavior._kpi', ['label' => 'Scroll depth', 'value' => round($k['avg_scroll']) . '%', 'delta' => $I::delta($k['avg_scroll'], $p['avg_scroll']),
                 'sub' => $k['read_rate'] . '% of views were read', 'help' => 'How far down the page people got, on average. Read = 30+ seconds and half the page or more.'])
         </div>
         <div class="col-6 col-md-4 col-xl">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Bounce rate', 'value' => $k['bounce_rate'] . '%', 'delta' => $I::delta($k['bounce_rate'], $p['bounce_rate'], true),
+            @include('seo::behavior._kpi', ['label' => 'Bounce rate', 'value' => $k['bounce_rate'] . '%', 'delta' => $I::delta($k['bounce_rate'], $p['bounce_rate'], true),
                 'sub' => 'one page, under 10 seconds', 'help' => 'Visits of one page with under 10 engaged seconds. Lower is better.'])
         </div>
         <div class="col-6 col-md-4 col-xl">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Interest', 'value' => $k['interest'] . ' / 100', 'delta' => $I::delta($k['interest'], $p['interest']),
-                'sub' => '<a href="' . route('resort-guru-behavior.live') . '"><span class="badge bg-success">' . number_format($d['live']) . ' on the site now</span></a>', 'help' => 'Interest score: engaged time (45%, full marks at 60 s), scroll depth (35%) and read rate (20%).'])
+            @include('seo::behavior._kpi', ['label' => 'Interest', 'value' => $k['interest'] . ' / 100', 'delta' => $I::delta($k['interest'], $p['interest']),
+                'sub' => '<a href="' . e(route('seo.behavior.live', $keep)) . '"><span class="badge bg-success">' . number_format($d['live']) . ' on the site now</span></a>', 'help' => 'Interest score: engaged time (45%, full marks at 60 s), scroll depth (35%) and read rate (20%).'])
         </div>
     </div>
 
@@ -67,7 +72,7 @@
             <div class="card h-100 mb-0"><div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h5 class="card-title mb-0">Most viewed pages</h5>
-                    <a href="{{ route('resort-guru-behavior.pages', $q()) }}" class="btn btn-sm btn-light">All pages</a>
+                    <a href="{{ route('seo.behavior.pages', $q()) }}" class="btn btn-sm btn-light">All pages</a>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-sm bh-table mb-0">
@@ -76,17 +81,17 @@
                         @forelse($d['top_pages'] as $r)
                             <tr>
                                 <td style="max-width:340px">
-                                    <a href="{{ route('resort-guru-behavior.page', $q(['path' => $r['path']])) }}" class="bh-title d-block text-truncate">{{ $r['title'] ?: $r['path'] }}</a>
+                                    <a href="{{ route('seo.behavior.page', $q(['path' => $r['path']])) }}" class="bh-title d-block text-truncate">{{ $r['title'] ?: $r['path'] }}</a>
                                     <div class="bh-path text-truncate">{{ $r['path'] }}</div>
                                 </td>
                                 <td class="text-end">{{ number_format($r['views']) }}</td>
                                 <td class="text-end">{{ $I::dur($r['avg_s']) }}</td>
                                 <td><div class="d-flex align-items-center gap-2"><div class="bh-bar flex-grow-1"><span style="width:{{ $r['avg_scroll'] }}%"></span></div><span class="bh-muted">{{ round($r['avg_scroll']) }}%</span></div></td>
                                 <td class="text-center"><span class="bh-score" style="background:{{ $score($r['interest']) }}">{{ $r['interest'] }}</span></td>
-                                <td class="text-end"><a href="{{ route('resort-guru-behavior.heatmap', $q(['path' => $r['path']])) }}" class="btn btn-sm btn-light" title="Heatmap"><i class="bx bx-target-lock"></i></a></td>
+                                <td class="text-end"><a href="{{ route('seo.behavior.heatmap', $q(['path' => $r['path']])) }}" class="btn btn-sm btn-light" title="Heatmap"><i class="bx bx-target-lock"></i></a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="text-muted">No page views in these dates yet.</td></tr>
+                            <tr><td colspan="6" class="text-secondary">No page views in these dates yet.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -102,7 +107,7 @@
                         <tbody>
                         @forelse(array_slice($d['sources'], 0, 12) as $s)
                             <tr>
-                                <td><a href="{{ route('resort-guru-behavior.visits', $q(['source' => $s['source']])) }}">{{ $s['name'] ? ucfirst($s['name']) : ($I::SOURCE_LABELS[$s['source']] ?? ucfirst($s['source'])) }}</a>
+                                <td><a href="{{ route('seo.behavior.visits', $q(['source' => $s['source']])) }}">{{ $s['name'] ? ucfirst($s['name']) : ($I::SOURCE_LABELS[$s['source']] ?? ucfirst($s['source'])) }}</a>
                                     <div class="bh-muted">{{ $I::SOURCE_LABELS[$s['source']] ?? $s['source'] }}</div></td>
                                 <td class="text-end">{{ number_format($s['sessions']) }} <span class="bh-muted">{{ $s['share'] }}%</span></td>
                                 <td class="text-end">{{ $I::dur($s['avg_s']) }}</td>
@@ -110,7 +115,7 @@
                                 <td class="text-end">{{ $s['bounce'] }}%</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="text-muted">No visits yet.</td></tr>
+                            <tr><td colspan="5" class="text-secondary">No visits yet.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -163,7 +168,7 @@
                         </div>
                     @endforeach
                 </div>
-                <p class="bh-help mt-2 mb-0">Countries come from the hosting edge (Cloudflare) and show only on the live site.</p>
+                <p class="bh-help mt-2 mb-0">Countries come from the hosting edge (Cloudflare){{ $isTg ? ' and show only on the live site' : '' }}.</p>
             </div></div>
         </div>
     </div>
@@ -177,13 +182,13 @@
                     <tbody>
                     @forelse($d['page_types'] as $t)
                         <tr>
-                            <td><a href="{{ route('resort-guru-behavior.pages', $q(['type' => $t['type']])) }}">{{ $I::TYPE_LABELS[$t['type']] ?? $t['type'] }}</a></td>
+                            <td><a href="{{ route('seo.behavior.pages', $q(['type' => $t['type']])) }}">{{ $I::typeLabel($t['type'], $isTg) }}</a></td>
                             <td class="text-end">{{ number_format($t['views']) }}</td>
                             <td class="text-end">{{ $I::dur($t['avg_s']) }}</td>
                             <td class="text-center"><span class="bh-score" style="background:{{ $score($t['interest']) }}">{{ $t['interest'] }}</span></td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="text-muted">No data yet.</td></tr>
+                        <tr><td colspan="4" class="text-secondary">No data yet.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -197,12 +202,12 @@
                     <tbody>
                     @forelse($d['landing'] as $l)
                         <tr>
-                            <td style="max-width:220px"><a class="bh-path d-block text-truncate" href="{{ route('resort-guru-behavior.page', $q(['path' => $l['path']])) }}">{{ $l['path'] }}</a></td>
+                            <td style="max-width:220px"><a class="bh-path d-block text-truncate" href="{{ route('seo.behavior.page', $q(['path' => $l['path']])) }}">{{ $l['path'] }}</a></td>
                             <td class="text-end">{{ number_format($l['sessions']) }}</td>
                             <td class="text-end">{{ $l['bounce'] }}%</td>
                         </tr>
                     @empty
-                        <tr><td colspan="3" class="text-muted">No visits yet.</td></tr>
+                        <tr><td colspan="3" class="text-secondary">No visits yet.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -212,19 +217,19 @@
             <div class="card h-100 mb-0"><div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h5 class="card-title mb-0">What they did</h5>
-                    <a href="{{ route('resort-guru-behavior.actions', $q()) }}" class="btn btn-sm btn-light">All actions</a>
+                    <a href="{{ route('seo.behavior.actions', $q()) }}" class="btn btn-sm btn-light">All actions</a>
                 </div>
                 <table class="table table-sm bh-table mb-0">
                     <thead class="table-light"><tr><th>Action</th><th class="text-end">Times</th><th class="text-end">Visits</th></tr></thead>
                     <tbody>
                     @forelse($d['events'] as $e)
                         <tr>
-                            <td>{{ $I::EVENT_LABELS[$e['name']] ?? $e['name'] }}</td>
+                            <td>{{ $I::eventLabel($e['name']) }}</td>
                             <td class="text-end">{{ number_format($e['n']) }}</td>
-                            <td class="text-end"><a href="{{ route('resort-guru-behavior.visits', $q(['event' => $e['name']])) }}">{{ number_format($e['sessions']) }}</a></td>
+                            <td class="text-end"><a href="{{ route('seo.behavior.visits', $q(['event' => $e['name']])) }}">{{ number_format($e['sessions']) }}</a></td>
                         </tr>
                     @empty
-                        <tr><td colspan="3" class="text-muted">No actions yet.</td></tr>
+                        <tr><td colspan="3" class="text-secondary">No actions yet.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -232,9 +237,11 @@
         </div>
     </div>
 @endif
+</div>
 @endsection
 
 @section('script')
+@include('seo::_js')
 @if($d ?? null)
 <script src="{{ URL::asset('build/libs/apexcharts/apexcharts.min.js') }}"></script>
 <script>
@@ -261,7 +268,7 @@
         tooltip: { shared: true }
     }).render();
 
-    var ch = @json($d['channels']), labels = @json(\App\Support\RgInsights::SOURCE_LABELS);
+    var ch = @json($d['channels']), labels = @json(\App\Modules\SeoManager\Services\Behavior\SiteBehavior::SOURCE_LABELS);
     new ApexCharts(document.getElementById('bhChannels'), {
         chart: { type: 'donut', height: 280, fontFamily: 'inherit' },
         series: ch.map(function (r) { return r.sessions; }),

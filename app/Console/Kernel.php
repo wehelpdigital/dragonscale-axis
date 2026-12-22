@@ -104,6 +104,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('seo:work')->everyMinute()->withoutOverlapping(30)->runInBackground();
         $schedule->command('seo:daily')->dailyAt('05:30')->withoutOverlapping(120)->runInBackground();
         $schedule->command('seo:grow')->everyMinute()->withoutOverlapping(60)->runInBackground(); // content growth: the weekly keyword research and articles, a step a minute
+        $schedule->command('seo:bh-prune')->dailyAt('03:40')->withoutOverlapping(60)->runInBackground(); // visitor behaviour: clicks 120 days, the rest 400
     }
 
     /**

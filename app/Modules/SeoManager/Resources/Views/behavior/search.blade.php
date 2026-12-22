@@ -1,13 +1,18 @@
 @extends('layouts.master')
 
-@section('title') Visitor behavior: Search Console @endsection
+@section('title') Visitor behavior: Search Console · SEO Manager @endsection
+
+@section('css')
+@include('seo::_css')
+@endsection
 
 @section('content')
-@include('resortGuruAdmin.behavior._head')
+<div class="seo-page" id="seoBehavior">
+@include('seo::behavior._head')
 
 @php
-    $I = \App\Support\RgInsights::class;
-    $q = fn ($extra = []) => array_filter(['range' => request('range'), 'from' => request('from'), 'to' => request('to')]) + $extra;
+    $I = \App\Modules\SeoManager\Services\Behavior\SiteBehavior::class;
+    $q = fn ($extra = []) => $keep + $extra;
     $pathOf = function ($url) {
         $p = (string) (parse_url((string) $url, PHP_URL_PATH) ?: '/');
         return $p === '' ? '/' : $p;
@@ -26,9 +31,9 @@
                 <li>Verify the site in Google Search Console and send it the sitemap.</li>
                 <li>Make a Google Cloud service account, turn on the Search Console API and download its JSON key.</li>
                 <li>Add the service account's email as a user of the property (Restricted is enough).</li>
-                <li>Put the key in this admin's <code>RG_GSC_CREDENTIALS</code>.</li>
+                <li>Save the key in SEO Manager > Settings (the same key reads every website).</li>
             </ol>
-            <a href="{{ route('resort-guru-behavior.setup', $q()) }}#gsc" class="btn btn-primary btn-sm">Step-by-step setup</a>
+            <a href="{{ route('seo.settings') }}" class="btn btn-primary btn-sm">Open SEO Manager settings</a>
             <a href="https://search.google.com/search-console" target="_blank" rel="noopener" class="btn btn-light btn-sm">Open Search Console</a>
         </div>
     </div>
@@ -39,12 +44,12 @@
     <div class="card">
         <div class="card-body">
             <h5 class="card-title">No Search Console property for {{ parse_url($siteUrl, PHP_URL_HOST) }}</h5>
-            <p>The service account <code>{{ $email }}</code> works, but it cannot read a property for this site. In Search Console open the property, go to Settings > Users and permissions and add that email (Restricted is enough). Or set <code>RG_GSC_PROPERTY</code> to the property name.</p>
-            @if(!empty($sites))
-                <p class="mb-1">It can read these properties now:</p>
-                <ul class="mb-0">@foreach($sites as $site => $level)<li><code>{{ $site }}</code> <span class="bh-muted">{{ $level }}</span></li>@endforeach</ul>
+            <p class="text-dark">The service account <code>{{ $email }}</code> works, but it cannot read a property for this site. In Search Console open the property, go to Settings > Users and permissions and add that email (Restricted is enough). Or type the property's name on the website in <a href="{{ route('seo.sites') }}">SEO Manager > Sites</a>.</p>
+            @if(!empty($gscSites))
+                <p class="mb-1 text-dark">It can read these properties now:</p>
+                <ul class="mb-0">@foreach($gscSites as $gscProp => $gscLevel)<li><code>{{ $gscProp }}</code> <span class="bh-muted">{{ \App\Modules\SeoManager\Services\Google::LEVELS[$gscLevel] ?? $gscLevel }}</span></li>@endforeach</ul>
             @else
-                <p class="text-muted mb-0">It cannot read any property yet.</p>
+                <p class="text-secondary mb-0">It cannot read any property yet.</p>
             @endif
         </div>
     </div>
@@ -53,19 +58,19 @@
 
     <div class="row g-3 mb-3">
         <div class="col-6 col-xl-3">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Clicks from Google', 'value' => number_format($totals['clicks'] ?? 0),
+            @include('seo::behavior._kpi', ['label' => 'Clicks from Google', 'value' => number_format($totals['clicks'] ?? 0),
                 'delta' => $prevTotals ? $I::delta($totals['clicks'] ?? 0, $prevTotals['clicks'] ?? 0) : null])
         </div>
         <div class="col-6 col-xl-3">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Times shown on Google', 'value' => number_format($totals['impressions'] ?? 0),
+            @include('seo::behavior._kpi', ['label' => 'Times shown on Google', 'value' => number_format($totals['impressions'] ?? 0),
                 'delta' => $prevTotals ? $I::delta($totals['impressions'] ?? 0, $prevTotals['impressions'] ?? 0) : null, 'help' => 'Impressions: how often a link to the site appeared in results people saw.'])
         </div>
         <div class="col-6 col-xl-3">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Click rate', 'value' => $hasData ? $ctr($totals['ctr'] ?? 0) : '0%',
+            @include('seo::behavior._kpi', ['label' => 'Click rate', 'value' => $hasData ? $ctr($totals['ctr'] ?? 0) : '0%',
                 'delta' => $prevTotals ? $I::delta(($totals['ctr'] ?? 0) * 100, ($prevTotals['ctr'] ?? 0) * 100) : null, 'help' => 'Clicks divided by impressions.'])
         </div>
         <div class="col-6 col-xl-3">
-            @include('resortGuruAdmin.behavior._kpi', ['label' => 'Average position', 'value' => $hasData ? $pos($totals['position'] ?? 0) : 'none',
+            @include('seo::behavior._kpi', ['label' => 'Average position', 'value' => $hasData ? $pos($totals['position'] ?? 0) : 'none',
                 'delta' => $prevTotals ? $I::delta($totals['position'] ?? 0, $prevTotals['position'] ?? 0, true) : null, 'help' => 'Where the site appears in the results, on average. 1 is the top; page one ends around 10. Lower is better.'])
         </div>
     </div>
@@ -95,7 +100,7 @@
                             @forelse($queries as $r)
                                 <tr><td>{{ $r['keys'][0] }}</td><td class="text-end">{{ number_format($r['clicks']) }}</td><td class="text-end">{{ number_format($r['impressions']) }}</td><td class="text-end">{{ $ctr($r['ctr']) }}</td><td class="text-end">{{ $pos($r['position']) }}</td></tr>
                             @empty
-                                <tr><td colspan="5" class="text-muted">No searches in these dates yet. A new property fills in over a few days.</td></tr>
+                                <tr><td colspan="5" class="text-secondary">No searches in these dates yet. A new property fills in over a few days.</td></tr>
                             @endforelse
                             </tbody>
                         </table>
@@ -113,9 +118,9 @@
                             <thead class="table-light"><tr><th>Search</th><th class="text-end">Shown</th><th class="text-end">Position</th></tr></thead>
                             <tbody>
                             @forelse($near as $r)
-                                <tr><td>{{ $r['keys'][0] }}</td><td class="text-end">{{ number_format($r['impressions']) }}</td><td class="text-end"><span class="badge bg-warning-subtle text-warning badge-soft-warning" style="font-size:.75rem">{{ $pos($r['position']) }}</span></td></tr>
+                                <tr><td>{{ $r['keys'][0] }}</td><td class="text-end">{{ number_format($r['impressions']) }}</td><td class="text-end"><span class="badge bg-warning text-dark" style="font-size:.75rem">{{ $pos($r['position']) }}</span></td></tr>
                             @empty
-                                <tr><td colspan="3" class="text-muted">None in these dates.</td></tr>
+                                <tr><td colspan="3" class="text-secondary">None in these dates.</td></tr>
                             @endforelse
                             </tbody>
                         </table>
@@ -138,11 +143,11 @@
                             @forelse($pagesRows as $r)
                                 @php $p = $pathOf($r['keys'][0]); @endphp
                                 <tr>
-                                    <td><a href="{{ route('resort-guru-behavior.page', $q(['path' => $p])) }}" class="bh-path">{{ $p }}</a></td>
+                                    <td><a href="{{ route('seo.behavior.page', $q(['path' => $p])) }}" class="bh-path">{{ $p }}</a></td>
                                     <td class="text-end">{{ number_format($r['clicks']) }}</td><td class="text-end">{{ number_format($r['impressions']) }}</td><td class="text-end">{{ $ctr($r['ctr']) }}</td><td class="text-end">{{ $pos($r['position']) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="text-muted">No pages yet.</td></tr>
+                                <tr><td colspan="5" class="text-secondary">No pages yet.</td></tr>
                             @endforelse
                             </tbody>
                         </table>
@@ -158,7 +163,7 @@
                         @forelse($devices as $r)
                             <tr><td>{{ ucfirst(strtolower($r['keys'][0])) }}</td><td class="text-end">{{ number_format($r['clicks']) }} clicks</td><td class="text-end bh-muted">{{ $pos($r['position']) }}</td></tr>
                         @empty
-                            <tr><td class="text-muted">None yet.</td></tr>
+                            <tr><td class="text-secondary">None yet.</td></tr>
                         @endforelse
                     </table>
                 </div>
@@ -170,7 +175,7 @@
                         @forelse($countries as $r)
                             <tr><td>{{ strtoupper($r['keys'][0]) }}</td><td class="text-end">{{ number_format($r['clicks']) }} clicks</td><td class="text-end bh-muted">{{ number_format($r['impressions']) }} shown</td></tr>
                         @empty
-                            <tr><td class="text-muted">None yet.</td></tr>
+                            <tr><td class="text-secondary">None yet.</td></tr>
                         @endforelse
                     </table>
                 </div>
@@ -178,9 +183,11 @@
         </div>
     </div>
 @endif
+</div>
 @endsection
 
 @section('script')
+@include('seo::_js')
 @if($configured && empty($error) && !empty($property))
 <script src="{{ URL::asset('build/libs/apexcharts/apexcharts.min.js') }}"></script>
 <script>

@@ -1,15 +1,19 @@
 @extends('layouts.master')
 
-@section('title') Visitor behavior: pages @endsection
+@section('title') Visitor behavior: pages · SEO Manager @endsection
+
+@section('css')
+@include('seo::_css')
+@endsection
 
 @section('content')
-@include('resortGuruAdmin.behavior._head')
+<div class="seo-page" id="seoBehavior">
+@include('seo::behavior._head')
 
 @php
-    $I = \App\Support\RgInsights::class;
+    $I = \App\Modules\SeoManager\Services\Behavior\SiteBehavior::class;
     $d = $res['data'] ?? null;
     $score = fn ($s) => $s >= 70 ? '#34c38f' : ($s >= 45 ? '#f1b44c' : '#f46a6a');
-    $keep = array_filter(['range' => request('range'), 'from' => request('from'), 'to' => request('to')]);
     $sortLink = function (string $col, string $label) use ($d) {
         $cur = $d['sort'] ?? 'views'; $dir = $d['dir'] ?? 'desc';
         $next = ($cur === $col && $dir === 'desc') ? 'asc' : 'desc';
@@ -33,7 +37,7 @@
                 <select name="type" class="form-select form-select-sm">
                     <option value="">All pages</option>
                     @foreach($d['types'] as $t)
-                        <option value="{{ $t }}" @selected(request('type') === $t)>{{ $I::TYPE_LABELS[$t] ?? $t }}</option>
+                        <option value="{{ $t }}" @selected(request('type') === $t)>{{ $I::typeLabel($t, $isTg) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -47,7 +51,7 @@
             </div>
             <div class="col-md-3 d-flex gap-2">
                 <button class="btn btn-sm btn-primary">Show</button>
-                <a href="{{ route('resort-guru-behavior.pages', $keep) }}" class="btn btn-sm btn-light">Reset</a>
+                <a href="{{ route('seo.behavior.pages', $keep) }}" class="btn btn-sm btn-light">Reset</a>
             </div>
         </form>
 
@@ -78,8 +82,8 @@
                 @forelse($d['rows'] as $r)
                     <tr>
                         <td style="max-width:360px">
-                            <a href="{{ route('resort-guru-behavior.page', $keep + ['path' => $r['path']]) }}" class="bh-title d-block text-truncate">{{ $r['title'] ?: $r['path'] }}</a>
-                            <div class="d-flex gap-2 align-items-center"><span class="bh-path text-truncate">{{ $r['path'] }}</span>@if($r['type'])<span class="bh-chip">{{ $I::TYPE_LABELS[$r['type']] ?? $r['type'] }}</span>@endif</div>
+                            <a href="{{ route('seo.behavior.page', $keep + ['path' => $r['path']]) }}" class="bh-title d-block text-truncate">{{ $r['title'] ?: $r['path'] }}</a>
+                            <div class="d-flex gap-2 align-items-center"><span class="bh-path text-truncate">{{ $r['path'] }}</span>@if($r['type'])<span class="bh-chip">{{ $I::typeLabel($r['type'], $isTg) }}</span>@endif</div>
                         </td>
                         <td class="text-end">{{ number_format($r['views']) }}</td>
                         <td class="text-end">{{ number_format($r['visitors']) }}</td>
@@ -91,12 +95,12 @@
                         <td class="text-end">{{ $r['clicks_per_view'] }}</td>
                         <td class="text-center"><span class="bh-score" style="background:{{ $score($r['interest']) }}">{{ $r['interest'] }}</span></td>
                         <td class="text-end text-nowrap">
-                            <a href="{{ route('resort-guru-behavior.heatmap', $keep + ['path' => $r['path']]) }}" class="btn btn-sm btn-light" title="Heatmap"><i class="bx bx-target-lock"></i></a>
+                            <a href="{{ route('seo.behavior.heatmap', $keep + ['path' => $r['path']]) }}" class="btn btn-sm btn-light" title="Heatmap"><i class="bx bx-target-lock"></i></a>
                             <a href="{{ $siteUrl . $r['path'] }}" target="_blank" rel="noopener" class="btn btn-sm btn-light" title="Open the page"><i class="bx bx-link-external"></i></a>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="11" class="text-muted">No pages match.</td></tr>
+                    <tr><td colspan="11" class="text-secondary">No pages match.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -113,4 +117,9 @@
     </div>
 </div>
 @endif
+</div>
+@endsection
+
+@section('script')
+@include('seo::_js')
 @endsection

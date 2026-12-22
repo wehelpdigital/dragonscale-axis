@@ -11,6 +11,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Models\SeoUbItem;
 use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Behavior\SiteBehavior;
 use App\Modules\SeoManager\Services\Checks\DeepChecks;
 use App\Modules\SeoManager\Services\Checks\SiteProbe;
 use App\Modules\SeoManager\Services\Crawler;
@@ -217,6 +218,9 @@ final class PlanChecks
                 return SeoSetting::for((int) $item->usersId)->ub() ? self::is(SeoPlanItem::OK, 'Ubersuggest is connected.') : self::is(SeoPlanItem::MISSING, 'Ubersuggest is not connected yet (Settings).');
             case 'psi_key':
                 return PageSpeed::works(SeoSetting::for((int) $item->usersId)) ? self::is(SeoPlanItem::OK, 'Google tests the speed on phones.') : self::is(SeoPlanItem::MISSING, 'Google does not let us test the speed yet: Settings > Speed on phones says why.');
+            case 'bh_recording':
+                return SiteBehavior::recording($site) ? self::is(SeoPlanItem::OK, 'DS AXIS records the visits of this site (SEO Manager > Visitor behavior).')
+                    : self::is(SeoPlanItem::MISSING, 'No visit was recorded in the last 7 days: the line is not on the pages yet, or the site had no visitors.');
             case 'has_keywords':
                 $n = SeoKeyword::active()->where('siteId', $site->id)->count();
 

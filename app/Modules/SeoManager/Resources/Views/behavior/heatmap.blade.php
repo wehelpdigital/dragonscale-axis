@@ -1,12 +1,16 @@
 @extends('layouts.master')
 
-@section('title') Visitor behavior: heatmaps @endsection
+@section('title') Visitor behavior: heatmaps · SEO Manager @endsection
+
+@section('css')
+@include('seo::_css')
+@endsection
 
 @section('content')
-@include('resortGuruAdmin.behavior._head')
+<div class="seo-page" id="seoBehavior">
+@include('seo::behavior._head')
 
 @php
-    $keep = array_filter(['range' => request('range'), 'from' => request('from'), 'to' => request('to')]);
     $pathRows = $paths['data']['rows'] ?? [];
     $devices = ['desktop' => ['Desktop', 'bx-desktop'], 'tablet' => ['Tablet', 'bx-tab'], 'mobile' => ['Phone', 'bx-mobile']];
     $modes = ['clicks' => ['Clicks', 'bx-pointer', 'Where people clicked or tapped. Red is where most clicks landed; white rings are rage clicks.'],
@@ -39,7 +43,7 @@
                     </form>
                     <div class="btn-group btn-group-sm" role="group" aria-label="Device">
                         @foreach($devices as $k => [$label, $icon])
-                            <a href="{{ route('resort-guru-behavior.heatmap', $keep + ['path' => $path, 'device' => $k, 'mode' => $mode]) }}" class="btn {{ $device === $k ? 'btn-dark' : 'btn-outline-dark' }}" data-bh-dev="{{ $k }}"><i class="bx {{ $icon }} me-1"></i>{{ $label }} <span class="badge bg-light text-dark ms-1" data-bh-devn="{{ $k }}">…</span></a>
+                            <a href="{{ route('seo.behavior.heatmap', $keep + ['path' => $path, 'device' => $k, 'mode' => $mode]) }}" class="btn {{ $device === $k ? 'btn-dark' : 'btn-outline-dark' }}" data-bh-dev="{{ $k }}"><i class="bx {{ $icon }} me-1"></i>{{ $label }} <span class="badge bg-light text-dark ms-1" data-bh-devn="{{ $k }}">…</span></a>
                         @endforeach
                     </div>
                     <div class="btn-group btn-group-sm" role="group" aria-label="Heatmap">
@@ -77,30 +81,35 @@
         <div class="card mb-3" data-bh-panel="clicks">
             <div class="card-body">
                 <h5 class="card-title mb-2">Most clicked</h5>
-                <ul class="list-unstyled bh-side-list mb-0" data-bh-elements><li class="text-muted">…</li></ul>
+                <ul class="list-unstyled bh-side-list mb-0" data-bh-elements><li class="text-secondary">…</li></ul>
             </div>
         </div>
         <div class="card mb-3" data-bh-panel="attention">
             <div class="card-body">
                 <h5 class="card-title mb-2">Sections read</h5>
-                <ul class="list-unstyled bh-side-list mb-0" data-bh-sections><li class="text-muted">…</li></ul>
+                <ul class="list-unstyled bh-side-list mb-0" data-bh-sections><li class="text-secondary">…</li></ul>
             </div>
         </div>
         <div class="card mb-0" data-bh-panel="scroll">
             <div class="card-body">
                 <h5 class="card-title mb-2">Scroll reach</h5>
-                <ul class="list-unstyled bh-side-list mb-0" data-bh-reach><li class="text-muted">…</li></ul>
+                <ul class="list-unstyled bh-side-list mb-0" data-bh-reach><li class="text-secondary">…</li></ul>
             </div>
         </div>
     </div>
 </div>
+</div>
 @endsection
 
 @section('script')
+@include('seo::_js')
 <script>
 (function () {
     var SITE = @json($siteUrl), PATH = @json($path), DEVICE = @json($device), MODE = @json($mode);
-    var DATA_URL = @json(route('resort-guru-behavior.heatmap-data')), RANGE = @json(['from' => $rg['from'], 'to' => $rg['to']]);
+    var DATA_URL = @json(route('seo.behavior.heatmap-data')), RANGE = @json(['from' => $rg['from'], 'to' => $rg['to']]), SITE_ID = @json($site->id);
+    // TouristGuide.ph draws with its own rg-bh-heat.js (?_hm=1, messages keyed rgbh); every other site with DS AXIS's dsbh-heat.js (?_dsbh_hm=1, keyed dsbh)
+    var TG = @json((bool) $isTg), KEY = TG ? 'rgbh' : 'dsbh', PARAM = TG ? '_hm' : '_dsbh_hm', SETUP_URL = @json(route('seo.behavior.setup', $keep));
+    var framed = null;
     var HELP = @json(array_map(fn ($m) => $m[2], $modes));
     var DEV = { desktop: [1440, 900], tablet: [820, 1180], mobile: [390, 844] }[DEVICE];
     var origin = new URL(SITE).origin;
@@ -123,25 +132,36 @@
     window.addEventListener('resize', layout);
 
     var u = new URL(SITE + PATH);
-    u.searchParams.set('_hm', '1');
+    u.searchParams.set(PARAM, '1');
     frame.src = u.toString();
     var timeout = setTimeout(function () {
         if (ready) return;
+        framed = false;
         msg.hidden = false;
-        msg.innerHTML = '<div><strong>The page did not open in the heatmap view.</strong><br>The site needs the latest TouristGuidePh code, and it must allow this admin (' + esc(location.origin) + ') to show it in a frame: set RG_ADMIN_ORIGINS=' + esc(location.origin) + ' on the site, or point its RG_MOTHER_INQUIRY_URL at this admin.</div>';
+        msg.innerHTML = TG
+            ? '<div><strong>The page did not open in the heatmap view.</strong><br>The site needs the latest TouristGuidePh code, and it must allow this admin (' + esc(location.origin) + ') to show it in a frame: set RG_ADMIN_ORIGINS=' + esc(location.origin) + ' on the site, or point its RG_MOTHER_INQUIRY_URL at this admin.<br>The lists on the right still show what was clicked and how far people scrolled.</div>'
+            : '<div><strong>The page did not open in the heatmap view.</strong><br>Either the website does not let other sites show it in a frame (its X-Frame-Options or Content-Security-Policy header: allow ' + esc(location.origin) + '), or the DS AXIS snippet is not on this page yet (<a href="' + esc(SETUP_URL) + '">Tracking setup</a>).<br>The lists on the right still show what was clicked and how far people scrolled.</div>';
+        panels();
     }, 15000);
 
     function send() {
         if (!ready || !data) return;
+        if (!data.views) {
+            msg.hidden = false;
+            msg.textContent = 'No views of this page on this device in these dates yet, so there is nothing to draw.';
+            return;
+        }
         msg.hidden = true;
-        frame.contentWindow.postMessage({ rgbh: 'data', mode: MODE, device: DEVICE, points: data.points, scroll: data.scroll, fold: data.fold, sections: data.sections }, origin);
+        var m = { mode: MODE, device: DEVICE, points: data.points, scroll: data.scroll, fold: data.fold, sections: data.sections };
+        m[KEY] = 'data';
+        frame.contentWindow.postMessage(m, origin);
     }
     window.addEventListener('message', function (e) {
-        if (e.source !== frame.contentWindow || e.origin !== origin || !e.data || e.data.rgbh !== 'ready') return;
-        ready = true; clearTimeout(timeout); send();
+        if (e.source !== frame.contentWindow || e.origin !== origin || !e.data || e.data[KEY] !== 'ready') return;
+        ready = true; framed = true; clearTimeout(timeout); send();
     });
 
-    var q = new URLSearchParams({ path: PATH, device: DEVICE, from: RANGE.from, to: RANGE.to });
+    var q = new URLSearchParams({ siteId: SITE_ID, path: PATH, device: DEVICE, from: RANGE.from, to: RANGE.to });
     fetch(DATA_URL + '?' + q.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
         .then(function (res) {
@@ -160,21 +180,22 @@
         document.querySelector('[data-bh-fold]').textContent = data.fold ? 'Average screen: ' + data.fold + ' px tall. Page: ' + (data.doc_h || '?') + ' px.' : '';
         var el = document.querySelector('[data-bh-elements]');
         el.innerHTML = (data.elements.rows || []).slice(0, 15).map(function (r) {
-            return '<li class="d-flex justify-content-between gap-2"><span class="text-truncate" title="' + esc(r.href || '') + '">' + (r.rage ? '<span class="badge bg-danger me-1">rage ' + r.rage + '</span>' : '') + esc(r.text || r.href || '(no text)') + '</span><span class="text-nowrap">' + r.n + ' <span class="bh-muted">' + r.share + '%</span></span></li>';
-        }).join('') || '<li class="text-muted">No clicks on this device yet.</li>';
+            return '<li class="d-flex justify-content-between gap-2"><span class="text-truncate" title="' + esc(r.href || '') + '">' + (r.rage ? '<span class="badge bg-danger me-1">rage ' + (+r.rage || 0) + '</span>' : '') + esc(r.text || r.href || '(no text)') + '</span><span class="text-nowrap">' + (+r.n || 0) + ' <span class="bh-muted">' + (+r.share || 0) + '%</span></span></li>';
+        }).join('') || '<li class="text-secondary">No clicks on this device yet.</li>';
         var rows = (data.sections && data.sections.rows) || [], max = Math.max.apply(null, rows.map(function (r) { return r.avg_s; }).concat([1]));
         document.querySelector('[data-bh-sections]').innerHTML = rows.map(function (r) {
-            return '<li><div class="d-flex justify-content-between gap-2"><span class="text-truncate">' + esc(r.label) + '</span><span class="text-nowrap">' + r.avg_s + 's</span></div><div class="bh-bar bh-bar--warm mt-1"><span style="width:' + Math.round(r.avg_s / max * 100) + '%"></span></div><div class="bh-muted">' + r.reach + '% reached it</div></li>';
-        }).join('') || '<li class="text-muted">No reading data yet.</li>';
+            return '<li><div class="d-flex justify-content-between gap-2"><span class="text-truncate">' + esc(r.label) + '</span><span class="text-nowrap">' + (+r.avg_s || 0) + 's</span></div><div class="bh-bar bh-bar--warm mt-1"><span style="width:' + (Math.round((+r.avg_s || 0) / max * 100) || 0) + '%"></span></div><div class="bh-muted">' + (+r.reach || 0) + '% reached it</div></li>';
+        }).join('') || '<li class="text-secondary">No reading data yet.</li>';
         var reach = data.scroll || [];
         document.querySelector('[data-bh-reach]').innerHTML = [10, 25, 50, 75, 90, 100].map(function (p) {
-            return '<li class="d-flex justify-content-between"><span>' + p + '% down the page</span><span class="fw-semibold">' + (reach[p] || 0) + '% of views</span></li>';
+            return '<li class="d-flex justify-content-between"><span>' + p + '% down the page</span><span class="fw-semibold">' + (+reach[p] || 0) + '% of views</span></li>';
         }).join('');
         panels();
     }
 
     function panels() {
-        document.querySelectorAll('[data-bh-panel]').forEach(function (p) { p.style.display = p.getAttribute('data-bh-panel') === MODE ? '' : 'none'; });
+        // without the page in the frame every list shows (the most clicked, the sections read, the scroll reach)
+        document.querySelectorAll('[data-bh-panel]').forEach(function (p) { p.style.display = framed === false || p.getAttribute('data-bh-panel') === MODE ? '' : 'none'; });
         document.querySelector('[data-bh-modehelp]').textContent = HELP[MODE] + ' Scroll inside the page to see all of it. Links do not open here.';
     }
     panels();
@@ -185,7 +206,7 @@
             document.querySelectorAll('[data-bh-mode]').forEach(function (x) { var on = x === b; x.classList.toggle('btn-primary', on); x.classList.toggle('btn-outline-primary', !on); });
             document.querySelectorAll('[data-bh-dev]').forEach(function (a) { var h = new URL(a.href); h.searchParams.set('mode', MODE); a.href = h.toString(); });
             var cur = new URL(location.href); cur.searchParams.set('mode', MODE); history.replaceState(null, '', cur.toString());
-            if (ready) frame.contentWindow.postMessage({ rgbh: 'mode', mode: MODE }, origin);
+            if (ready) { var m = { mode: MODE }; m[KEY] = 'mode'; frame.contentWindow.postMessage(m, origin); }
             panels();
         });
     });

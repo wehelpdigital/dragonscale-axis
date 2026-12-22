@@ -1,15 +1,19 @@
 @extends('layouts.master')
 
-@section('title') Visitor behavior: {{ $path }} @endsection
+@section('title') Visitor behavior: {{ $path }} · SEO Manager @endsection
+
+@section('css')
+@include('seo::_css')
+@endsection
 
 @section('content')
-@include('resortGuruAdmin.behavior._head')
+<div class="seo-page" id="seoBehavior">
+@include('seo::behavior._head')
 
 @php
-    $I = \App\Support\RgInsights::class;
+    $I = \App\Modules\SeoManager\Services\Behavior\SiteBehavior::class;
     $d = $res['data'] ?? null;
     $score = fn ($s) => $s >= 70 ? '#34c38f' : ($s >= 45 ? '#f1b44c' : '#f46a6a');
-    $keep = array_filter(['range' => request('range'), 'from' => request('from'), 'to' => request('to')]);
 @endphp
 
 @if($d)
@@ -17,13 +21,13 @@
     <div class="card mb-3">
         <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div class="min-w-0">
-                <a href="{{ route('resort-guru-behavior.pages', $keep) }}" class="bh-muted"><i class="bx bx-arrow-back"></i> All pages</a>
+                <a href="{{ route('seo.behavior.pages', $keep) }}" class="bh-muted"><i class="bx bx-arrow-back"></i> All pages</a>
                 <h4 class="mb-1 mt-1">{{ $d['title'] ?: $path }}</h4>
-                <div class="d-flex gap-2 align-items-center flex-wrap"><span class="bh-path">{{ $path }}</span>@if($d['type'])<span class="bh-chip">{{ $I::TYPE_LABELS[$d['type']] ?? $d['type'] }}</span>@endif</div>
+                <div class="d-flex gap-2 align-items-center flex-wrap"><span class="bh-path">{{ $path }}</span>@if($d['type'])<span class="bh-chip">{{ $I::typeLabel($d['type'], $isTg) }}</span>@endif</div>
             </div>
             <div class="d-flex gap-2 flex-wrap">
-                <a href="{{ route('resort-guru-behavior.heatmap', $keep + ['path' => $path]) }}" class="btn btn-primary"><i class="bx bx-target-lock me-1"></i>Heatmaps</a>
-                <a href="{{ route('resort-guru-behavior.visits', $keep + ['path' => $path]) }}" class="btn btn-light"><i class="bx bx-walk me-1"></i>Visits that saw it</a>
+                <a href="{{ route('seo.behavior.heatmap', $keep + ['path' => $path]) }}" class="btn btn-primary"><i class="bx bx-target-lock me-1"></i>Heatmaps</a>
+                <a href="{{ route('seo.behavior.visits', $keep + ['path' => $path]) }}" class="btn btn-light"><i class="bx bx-walk me-1"></i>Visits that saw it</a>
                 <a href="{{ $siteUrl . $path }}" target="_blank" rel="noopener" class="btn btn-light"><i class="bx bx-link-external me-1"></i>Open the page</a>
             </div>
         </div>
@@ -39,7 +43,7 @@
             ['Clicks a view', $k['clicks_per_view'], $k['avg_load_ms'] ? 'loads in ' . number_format($k['avg_load_ms'] / 1000, 1) . ' s' : '', null],
             ['Interest', $k['interest'] . ' / 100', '<span class="bh-score" style="background:' . $score($k['interest']) . '">' . ($k['interest'] >= 70 ? 'High' : ($k['interest'] >= 45 ? 'Fair' : 'Low')) . '</span>', 'Engaged time (45%, full marks at 60 s), scroll depth (35%) and read rate (20%).'],
         ] as [$label, $value, $sub, $help])
-            <div class="col-6 col-md-4 col-xl">@include('resortGuruAdmin.behavior._kpi', compact('label', 'value', 'sub', 'help'))</div>
+            <div class="col-6 col-md-4 col-xl">@include('seo::behavior._kpi', compact('label', 'value', 'sub', 'help'))</div>
         @endforeach
     </div>
 
@@ -76,7 +80,7 @@
                                 <td class="text-end">{{ round($s['reach']) }}%</td>
                             </tr>
                         @empty
-                            <tr><td colspan="3" class="text-muted">No reading data for this page yet.</td></tr>
+                            <tr><td colspan="3" class="text-secondary">No reading data for this page yet.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -102,7 +106,7 @@
                                 <td class="text-end">@if($c['rage'])<span class="badge bg-danger">{{ $c['rage'] }}</span>@endif</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="text-muted">No clicks yet.</td></tr>
+                            <tr><td colspan="4" class="text-secondary">No clicks yet.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -119,11 +123,11 @@
                 <ul class="list-unstyled mb-3">
                     @forelse($d['prev'] as $p)
                         <li class="d-flex justify-content-between gap-2 py-1 border-bottom">
-                            @if($p['path'])<a class="bh-path text-truncate" href="{{ route('resort-guru-behavior.page', $keep + ['path' => $p['path']]) }}">{{ $p['path'] }}</a>@else<span class="text-muted">Started the visit here</span>@endif
+                            @if($p['path'])<a class="bh-path text-truncate" href="{{ route('seo.behavior.page', $keep + ['path' => $p['path']]) }}">{{ $p['path'] }}</a>@else<span class="text-secondary">Started the visit here</span>@endif
                             <span>{{ number_format($p['n']) }}</span>
                         </li>
                     @empty
-                        <li class="text-muted">No data yet.</li>
+                        <li class="text-secondary">No data yet.</li>
                     @endforelse
                 </ul>
                 <div class="bh-kpi__label mb-1">Visits that started here, by source</div>
@@ -131,7 +135,7 @@
                     @forelse($d['sources'] as $s)
                         <li class="d-flex justify-content-between py-1 border-bottom"><span>{{ $s['source_name'] ? ucfirst($s['source_name']) : ($I::SOURCE_LABELS[$s['source']] ?? $s['source']) }} <span class="bh-muted">{{ $I::SOURCE_LABELS[$s['source']] ?? '' }}</span></span><span>{{ number_format($s['n']) }}</span></li>
                     @empty
-                        <li class="text-muted">No visits started here yet.</li>
+                        <li class="text-secondary">No visits started here yet.</li>
                     @endforelse
                 </ul>
             </div></div>
@@ -141,9 +145,9 @@
                 <h5 class="card-title mb-2">Went next</h5>
                 <ul class="list-unstyled mb-0">
                     @forelse($d['next'] as $n)
-                        <li class="d-flex justify-content-between gap-2 py-1 border-bottom"><a class="bh-path text-truncate" href="{{ route('resort-guru-behavior.page', $keep + ['path' => $n['path']]) }}">{{ $n['path'] }}</a><span>{{ number_format($n['n']) }}</span></li>
+                        <li class="d-flex justify-content-between gap-2 py-1 border-bottom"><a class="bh-path text-truncate" href="{{ route('seo.behavior.page', $keep + ['path' => $n['path']]) }}">{{ $n['path'] }}</a><span>{{ number_format($n['n']) }}</span></li>
                     @empty
-                        <li class="text-muted">Nobody went on from here yet.</li>
+                        <li class="text-secondary">Nobody went on from here yet.</li>
                     @endforelse
                 </ul>
                 <p class="bh-help mt-2 mb-0">{{ $k['exit_rate'] }}% of views ended the visit on this page.</p>
@@ -163,9 +167,9 @@
                 <h5 class="card-title mb-2 mt-3">Actions on this page</h5>
                 <ul class="list-unstyled mb-0">
                     @forelse($d['events'] as $e)
-                        <li class="d-flex justify-content-between gap-2 py-1 border-bottom"><span class="text-truncate">{{ $I::EVENT_LABELS[$e['name']] ?? $e['name'] }}@if($e['label'])<span class="bh-muted">: {{ $e['label'] }}</span>@endif</span><span>{{ number_format($e['n']) }}</span></li>
+                        <li class="d-flex justify-content-between gap-2 py-1 border-bottom"><span class="text-truncate">{{ $I::eventLabel($e['name']) }}@if($e['label'])<span class="bh-muted">: {{ $e['label'] }}</span>@endif</span><span>{{ number_format($e['n']) }}</span></li>
                     @empty
-                        <li class="text-muted">No actions yet.</li>
+                        <li class="text-secondary">No actions yet.</li>
                     @endforelse
                 </ul>
             </div></div>
@@ -176,7 +180,7 @@
         <div class="card-body">
             <h5 class="card-title mb-1"><i class="bx bxl-google me-1"></i>Google searches that led here</h5>
             @if(!$gsc)
-                <p class="bh-help mb-0">Connect Search Console to see the searches that show this page on Google. <a href="{{ route('resort-guru-behavior.setup') }}#gsc">How</a>.</p>
+                <p class="bh-help mb-0">Connect Search Console to see the searches that show this page on Google: add the Google service account in <a href="{{ route('seo.settings') }}">SEO Manager > Settings</a>.</p>
             @elseif(!empty($gsc['error']))
                 <div class="alert alert-warning mb-0">{{ $gsc['error'] }}</div>
             @else
@@ -187,7 +191,7 @@
                     @forelse($gsc['rows'] as $g)
                         <tr><td>{{ $g['keys'][0] }}</td><td class="text-end">{{ number_format($g['clicks']) }}</td><td class="text-end">{{ number_format($g['impressions']) }}</td><td class="text-end">{{ round($g['ctr'] * 100, 1) }}%</td><td class="text-end">{{ round($g['position'], 1) }}</td></tr>
                     @empty
-                        <tr><td colspan="5" class="text-muted">Google has not shown this page for any search in these dates.</td></tr>
+                        <tr><td colspan="5" class="text-secondary">Google has not shown this page for any search in these dates.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -195,9 +199,11 @@
         </div>
     </div>
 @endif
+</div>
 @endsection
 
 @section('script')
+@include('seo::_js')
 @if($d ?? null)
 <script src="{{ URL::asset('build/libs/apexcharts/apexcharts.min.js') }}"></script>
 <script>

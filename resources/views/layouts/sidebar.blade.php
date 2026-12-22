@@ -197,12 +197,6 @@
                                 <span key="t-rg-dashboard">Dashboard</span>
                             </a>
                         </li>
-                        <li class="{{ request()->is('resort-guru-behavior*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('resort-guru-behavior.index') }}" class="waves-effect {{ request()->is('resort-guru-behavior*') ? 'active' : '' }}">
-                                <i class="bx bx-line-chart"></i>
-                                <span key="t-rg-behavior">Visitor Behavior</span>
-                            </a>
-                        </li>
                         <li class="{{ request()->is('resort-guru-keywords*') ? 'mm-active' : '' }}">
                             <a href="{{ route('resort-guru-keywords.index') }}" class="waves-effect {{ request()->is('resort-guru-keywords*') ? 'active' : '' }}">
                                 <i class="bx bx-key"></i>
@@ -893,6 +887,12 @@
                             <a href="{{ route('seo.goals') }}" class="waves-effect {{ request()->is('seo-goals*') ? 'active' : '' }}">
                                 <i class="bx bx-target-lock"></i>
                                 <span key="t-seo-goals">Goals</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('seo-behavior*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.behavior') }}" class="waves-effect {{ request()->is('seo-behavior*') ? 'active' : '' }}">
+                                <i class="bx bx-mouse"></i>
+                                <span key="t-seo-behavior">Visitor behavior</span>
                             </a>
                         </li>
                         <li class="{{ request()->is('seo-settings*') ? 'mm-active' : '' }}">

@@ -11,6 +11,7 @@ use App\Modules\SeoManager\Models\SeoRun;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Behavior\SiteBehavior;
 use App\Modules\SeoManager\Services\GoalAdvisor;
 use App\Modules\SeoManager\Services\PageSpeed;
 use App\Modules\SeoManager\Support\SeoExport;
@@ -288,6 +289,13 @@ final class PlanDrafts
         if ($d['keywords']->isEmpty()) {
             $add('Track the main searches for ' . $site->name, 'keywords', 'On SEO Manager > Keywords add the 10-20 searches this site should be found for (or tick them on the Ubersuggest page).',
                 'No keyword is tracked yet, so there is no position to follow.', 'medium', 'has_keywords', ['keywords']);
+        }
+        // SEO Manager > Visitor behavior: TouristGuide.ph records itself, every other site through one line in its layout
+        if (Schema::hasColumn('seo_sites', 'bhKey') && !SiteBehavior::isTouristGuide($site) && !SiteBehavior::seenAt($site) && ($line = SiteBehavior::snippet($site)) && str_contains($line, 'data-k="dsbh')) {
+            $add('Put DS AXIS\'s visitor recording on ' . $site->name, 'visitors',
+                'Add this one line to the <head> of every page (in the site\'s main layout, just before </head>), exactly as it is, and deploy: ' . $line
+                . ' It records visits, clicks and how far people scroll, without cookies. SEO Manager > Visitor behavior shows them, and the next analyses read them. Once a visit is recorded, this is marked done by itself.',
+                'Without it nobody sees where visitors click, how far they read or where they give up, so the advice on sign-ups and sales is a guess.', 'medium', 'bh_recording', ['behaviour']);
         }
         if ($accountJobs) {
             $s = $d['settings'];

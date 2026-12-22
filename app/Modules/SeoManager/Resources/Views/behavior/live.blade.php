@@ -1,9 +1,14 @@
 @extends('layouts.master')
 
-@section('title') Visitor behavior: live @endsection
+@section('title') Visitor behavior: live · SEO Manager @endsection
+
+@section('css')
+@include('seo::_css')
+@endsection
 
 @section('content')
-@include('resortGuruAdmin.behavior._head', ['noRange' => true])
+<div class="seo-page" id="seoBehavior">
+@include('seo::behavior._head', ['noRange' => true])
 
 @php $d = $res['data'] ?? null; @endphp
 
@@ -42,17 +47,20 @@
     </div>
     <style>@keyframes bhPulse { 0% { box-shadow: 0 0 0 0 rgba(52,195,143,.6); } 70% { box-shadow: 0 0 0 8px rgba(52,195,143,0); } 100% { box-shadow: 0 0 0 0 rgba(52,195,143,0); } }</style>
 @endif
+</div>
 @endsection
 
 @section('script')
+@include('seo::_js')
 @if($d ?? null)
 <script src="{{ URL::asset('build/libs/apexcharts/apexcharts.min.js') }}"></script>
 <script>
 (function () {
-    var dataUrl = @json(route('resort-guru-behavior.live-data'));
-    var visitUrl = @json(route('resort-guru-behavior.visit'));
-    var pageUrl = @json(route('resort-guru-behavior.page'));
-    var srcLabels = @json(\App\Support\RgInsights::SOURCE_LABELS);
+    var dataUrl = @json(route('seo.behavior.live-data', $keep));
+    var visitUrl = @json(route('seo.behavior.visit', $keep));
+    var pageUrl = @json(route('seo.behavior.page', $keep));
+    function withQ(u, k, v) { return u + (u.indexOf('?') > -1 ? '&' : '?') + k + '=' + encodeURIComponent(v); }
+    var srcLabels = @json(\App\Modules\SeoManager\Services\Behavior\SiteBehavior::SOURCE_LABELS);
     var icons = { mobile: 'bx-mobile', tablet: 'bx-tab', desktop: 'bx-desktop' };
     var first = @json($d);
 
@@ -83,16 +91,16 @@
         var rows = d.active.map(function (s) {
             var from = s.source_name ? s.source_name.charAt(0).toUpperCase() + s.source_name.slice(1) : (srcLabels[s.source] || s.source);
             return '<tr>'
-                + '<td><a href="' + pageUrl + '?path=' + encodeURIComponent(s.path) + '" class="bh-title">' + esc(s.title || s.path) + '</a><div class="bh-path">' + esc(s.path) + '</div></td>'
+                + '<td><a href="' + esc(withQ(pageUrl, 'path', s.path)) + '" class="bh-title">' + esc(s.title || s.path) + '</a><div class="bh-path">' + esc(s.path) + '</div></td>'
                 + '<td>' + esc(from) + '<div class="bh-muted">' + (s.is_new ? 'first visit' : 'returning') + (s.country ? ' · ' + esc(s.country) : '') + '</div></td>'
                 + '<td><i class="bx ' + (icons[s.device] || 'bx-devices') + '"></i> ' + esc(s.device) + '</td>'
                 + '<td class="text-end">' + (+s.views || 0) + '</td>'
                 + '<td class="text-end">' + dur(s.engaged_s) + '</td>'
                 + '<td class="text-end text-nowrap">' + ago(s.last_at) + '</td>'
-                + '<td class="text-end"><a href="' + visitUrl + '?id=' + (+s.id) + '" class="btn btn-sm btn-light">Replay</a></td>'
+                + '<td class="text-end"><a href="' + esc(withQ(visitUrl, 'id', +s.id)) + '" class="btn btn-sm btn-light">Replay</a></td>'
                 + '</tr>';
         });
-        document.getElementById('bhLiveRows').innerHTML = rows.join('') || '<tr><td colspan="7" class="text-muted">Nobody right now.</td></tr>';
+        document.getElementById('bhLiveRows').innerHTML = rows.join('') || '<tr><td colspan="7" class="text-secondary">Nobody right now.</td></tr>';
     }
     render(first);
 

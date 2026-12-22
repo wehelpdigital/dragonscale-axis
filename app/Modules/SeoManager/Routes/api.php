@@ -40,3 +40,16 @@ Route::middleware([SeoAppToken::class, 'throttle:240,1,seo-app'])
         Route::post('/pushed', [DesktopController::class, 'pushed'])->name('pushed');
         Route::post('/finish', [DesktopController::class, 'finish'])->name('finish');
     });
+
+/*
+| Visitor behaviour (2026-12-23): public/seo-app/dsbh.js on our websites (every SEO Manager site
+| but TouristGuide.ph, which records its own) posts each page view here. ?k = the site's public
+| key (seo_sites.bhKey). No token, no session, no cookies; always 204. Its own counter, generous
+| for many phones behind one mobile network address. CORS: Http\Middleware\BehaviorCors.
+*/
+Route::middleware('throttle:1200,1,seo-bh')
+    ->withoutMiddleware('throttle:api')
+    ->prefix('seo-bh/v1')->name('seo-bh-api.')->group(function () {
+        Route::post('/c', [\App\Modules\SeoManager\Http\Controllers\Api\BehaviorCollectController::class, 'collect'])->name('collect');
+        Route::options('/c', [\App\Modules\SeoManager\Http\Controllers\Api\BehaviorCollectController::class, 'options'])->name('options');
+    });

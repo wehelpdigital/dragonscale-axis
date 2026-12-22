@@ -1,14 +1,18 @@
 @extends('layouts.master')
 
-@section('title') Visitor behavior: journeys @endsection
+@section('title') Visitor behavior: journeys · SEO Manager @endsection
+
+@section('css')
+@include('seo::_css')
+@endsection
 
 @section('content')
-@include('resortGuruAdmin.behavior._head')
+<div class="seo-page" id="seoBehavior">
+@include('seo::behavior._head')
 
 @php
     $d = $res['data'] ?? null;
-    $keep = array_filter(['range' => request('range'), 'from' => request('from'), 'to' => request('to')]);
-    $link = fn ($p) => '<a class="bh-path" href="' . e(route('resort-guru-behavior.page', $keep + ['path' => $p])) . '">' . e($p) . '</a>';
+    $link = fn ($p) => '<a class="bh-path" href="' . e(route('seo.behavior.page', $keep + ['path' => $p])) . '">' . e($p) . '</a>';
 @endphp
 
 @if($d)
@@ -23,8 +27,8 @@
                     <div class="d-flex justify-content-between align-items-center gap-2">
                         <div class="d-flex flex-wrap align-items-center gap-1">
                             @foreach($j['steps'] as $i => $s)
-                                @if($i)<i class="bx bx-right-arrow-alt text-muted"></i>@endif
-                                <a href="{{ route('resort-guru-behavior.page', $keep + ['path' => $s]) }}" class="bh-chip bh-path" style="background:#eef1ff">{{ $s }}</a>
+                                @if($i)<i class="bx bx-right-arrow-alt text-secondary"></i>@endif
+                                <a href="{{ route('seo.behavior.page', $keep + ['path' => $s]) }}" class="bh-chip bh-path" style="background:#eef1ff">{{ $s }}</a>
                             @endforeach
                         </div>
                         <span class="fw-semibold text-nowrap">{{ number_format($j['n']) }}</span>
@@ -32,7 +36,7 @@
                     <div class="bh-bar mt-1"><span style="width:{{ round($j['n'] / $maxJ * 100) }}%"></span></div>
                 </div>
             @empty
-                <p class="text-muted mb-0">No visits in these dates yet.</p>
+                <p class="text-secondary mb-0">No visits in these dates yet.</p>
             @endforelse
         </div></div>
     </div>
@@ -47,12 +51,12 @@
                     @forelse($d['transitions'] as $t)
                         <tr>
                             <td style="max-width:170px" class="text-truncate">{!! $link($t['a']) !!}</td>
-                            <td><i class="bx bx-right-arrow-alt text-muted"></i></td>
+                            <td><i class="bx bx-right-arrow-alt text-secondary"></i></td>
                             <td style="max-width:170px" class="text-truncate">{!! $link($t['b']) !!}</td>
                             <td class="text-end">{{ number_format($t['n']) }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="text-muted">Nobody went past the first page yet.</td></tr>
+                        <tr><td colspan="4" class="text-secondary">Nobody went past the first page yet.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -74,11 +78,11 @@
                         <td style="max-width:260px" class="text-truncate">{!! $link($l['path']) !!}</td>
                         <td class="text-end">{{ number_format($l['sessions']) }}</td>
                         <td class="text-end">{{ $l['pages'] }}</td>
-                        <td class="text-end">{{ \App\Support\RgInsights::dur($l['avg_s']) }}</td>
+                        <td class="text-end">{{ \App\Modules\SeoManager\Services\Behavior\SiteBehavior::dur($l['avg_s']) }}</td>
                         <td class="text-end">{{ $l['bounce'] }}%</td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="text-muted">No visits yet.</td></tr>
+                    <tr><td colspan="5" class="text-secondary">No visits yet.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -87,7 +91,7 @@
     <div class="col-xl-6">
         <div class="card h-100 mb-0"><div class="card-body">
             <h5 class="card-title mb-1">Where visits end</h5>
-            <p class="bh-help mb-2">Exit rate: the share of the page's views that were the last of the visit. A high rate on a page meant to lead on (a guide, the planner) is worth a look.</p>
+            <p class="bh-help mb-2">Exit rate: the share of the page's views that were the last of the visit. A high rate on a page meant to lead on ({{ $isTg ? 'a guide, the planner' : 'a guide, a sign-up or contact page' }}) is worth a look.</p>
             <table class="table table-sm bh-table mb-0">
                 <thead class="table-light"><tr><th>Last page</th><th class="text-end">Exits</th><th class="text-end">Views</th><th class="text-end">Exit rate</th></tr></thead>
                 <tbody>
@@ -99,7 +103,7 @@
                         <td class="text-end">{{ $x['rate'] }}%</td>
                     </tr>
                 @empty
-                    <tr><td colspan="4" class="text-muted">No visits yet.</td></tr>
+                    <tr><td colspan="4" class="text-secondary">No visits yet.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -107,4 +111,9 @@
     </div>
 </div>
 @endif
+</div>
+@endsection
+
+@section('script')
+@include('seo::_js')
 @endsection
