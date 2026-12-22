@@ -582,9 +582,10 @@
             '<small role="status" class="ap-writing">' + writingNow(i.id) + '</small></div>' +
             '<button type="button" class="btn btn-sm btn-light" data-act="note"><i class="bx bx-pencil me-1" aria-hidden="true"></i>Edit<span class="visually-hidden"> your note for the AI</span></button></div>';
     }
-    /* The page texts the desktop app wrote for it, with what changed and Undo. */
+    /* The page texts the desktop app wrote for it, with what changed and Undo. An address without
+       https:// (anee.io's setting had none until 2026-12-22) would open inside DS AXIS: it gets one. */
     function wroteBox(i) {
-        const L = i.pages || [];
+        const L = (i.pages || []).map((p) => Object.assign({}, p, { url: /^https?:\/\//i.test(p.url || '') || /^\//.test(p.url || '') ? p.url : 'https://' + p.url }));
         if (!L.length) { return ''; }
         return '<div class="ap-wrote"><strong class="text-dark" style="font-size:13px">' + (L.length === 1 ? 'The page' : 'The ' + L.length + ' pages') + ' the desktop app wrote</strong><ul class="list-unstyled mb-0 mt-1">' + L.map((p) =>
             '<li><a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(Seo.path(p.url)) + '<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>' +

@@ -20,7 +20,16 @@ return [
     */
     'ai_key_secret' => env('ANISYSTEM_AI_KEY_SECRET'),
 
-    'url' => env('ANISYSTEM_URL', 'http://anisystem.test'),
+    /*
+    | anee.io's address. A setting without http(s):// ("anee.io", as the server
+    | had on 2026-12-22) gets https:// in front: as it was, every link built from
+    | it opened inside DS AXIS (a 404), e.g. the pages the SEO desktop app wrote.
+    */
+    'url' => (static function () {
+        $u = rtrim(trim((string) env('ANISYSTEM_URL', 'http://anisystem.test')), '/');
+
+        return $u === '' || preg_match('#^https?://#i', $u) ? $u : 'https://' . ltrim($u, '/');
+    })(),
 
     /*
     | Where files THIS app keeps for AniSystem are served from.

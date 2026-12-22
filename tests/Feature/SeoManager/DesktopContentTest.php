@@ -262,6 +262,62 @@ class DesktopContentTest extends SeoTestCase
         }
     }
 
+    /** Seen live on 2026-12-22: "The page the desktop app wrote anee.io/blog/rice-pest" opened inside DS AXIS, a 404 (ANISYSTEM_URL was "anee.io"). */
+    public function test_the_address_of_a_written_page_opens_on_anee_io_and_old_ones_are_mended(): void
+    {
+        $keep = [getenv('ANISYSTEM_URL'), $_SERVER['ANISYSTEM_URL'] ?? null, $_ENV['ANISYSTEM_URL'] ?? null];
+        $setting = function (string $set) {
+            putenv('ANISYSTEM_URL=' . $set);
+            $_SERVER['ANISYSTEM_URL'] = $_ENV['ANISYSTEM_URL'] = $set;
+
+            return (require base_path('config/anisystem.php'))['url'];
+        };
+        try {
+            foreach (['anee.io' => 'https://anee.io', 'anee.io/' => 'https://anee.io', ' https://anee.io/ ' => 'https://anee.io', '//anee.io' => 'https://anee.io',
+                'http://anisystem.test' => 'http://anisystem.test', 'HTTPS://anee.io' => 'HTTPS://anee.io', '' => ''] as $set => $want) {
+                $this->assertSame($want, $setting((string) $set), "ANISYSTEM_URL=$set");
+            }
+        } finally {
+            $keep[0] === false ? putenv('ANISYSTEM_URL') : putenv('ANISYSTEM_URL=' . $keep[0]);
+            foreach (['_SERVER' => $keep[1], '_ENV' => $keep[2]] as $g => $v) {
+                if ($v === null) {
+                    unset($GLOBALS[$g]['ANISYSTEM_URL']);
+                } else {
+                    $GLOBALS[$g]['ANISYSTEM_URL'] = $v;
+                }
+            }
+        }
+
+        $t = $this->thing(['taskGroup' => 'new', 'checkRule' => ['type' => 'new_page', 'value' => null]]);
+        $run = $this->api('start')->json('data.runId');
+        $page = ['section' => 'blog', 'slug' => 'rice-pest', 'lang' => 'en', 'category' => 'Palay', 'title' => 'Rice Pests', 'metaTitle' => 'Rice Pests', 'metaDescription' => 'The pests of rice.',
+            'focusKeyword' => 'rice pest', 'keywords' => ['rice pest'], 'excerpt' => 'The pests of rice and what to do.', 'heroImage' => null, 'blocks' => [['type' => 'text', 'text' => 'Rice bugs suck the grains.']]];
+        foreach (['https://anee.io', ''] as $n => $set) {
+            config(['anisystem.url' => $set]);
+            $r = $this->api('page', ['runId' => $run, 'siteId' => $this->anee->id, 'items' => [$t->id], 'file' => 'blog/rice-pest-' . $n . '.json', 'json' => json_encode(['slug' => 'rice-pest-' . $n, 'focusKeyword' => 'rice pest ' . $n] + $page)]);
+            $this->assertSame(200, $r->status(), json_encode($r->json()));
+            $this->assertSame('https://anee.io/blog/rice-pest-' . $n, $r->json('data.url'), "setting '$set'");
+            $this->assertSame('https://anee.io/blog/rice-pest-' . $n, SeoPageChange::find($r->json('data.changeId'))->url);
+        }
+        $this->api('result', ['runId' => $run, 'itemId' => $t->id, 'state' => 'fixed', 'note' => 'Written.', 'changes' => [$r->json('data.changeId')]])->assertOk();
+
+        // what was kept before: mended, and the thing is looked at again now
+        $c = SeoPageChange::find($r->json('data.changeId'));
+        $c->update(['url' => 'anee.io/blog/rice-pest-1']);
+        $path = SeoPageChange::where('id', '!=', $c->id)->first();
+        $path->update(['url' => '/blog/rice-pest-0']);
+        $t->refresh()->update(['resultUrl' => 'anee.io/blog/rice-pest-1', 'nextCheckAt' => now()->addDays(3)]);
+        $m = require base_path('app/Modules/SeoManager/Database/Migrations/2026_12_23_300000_seo_manager_absolute_page_addresses.php');
+        $m->up();
+        $this->assertSame('https://anee.io/blog/rice-pest-1', $c->refresh()->url);
+        $this->assertSame('/blog/rice-pest-0', $path->refresh()->url, 'a path is left as it is');
+        $this->assertSame('https://anee.io/blog/rice-pest-1', $t->refresh()->resultUrl);
+        $this->assertTrue($t->nextCheckAt->lte(now()), 'looked at again now');
+        $m->up();
+        $this->assertSame('https://anee.io/blog/rice-pest-1', $c->refresh()->url, 'twice changes nothing');
+        $m->down();
+    }
+
     public function test_half_a_page_may_not_go(): void
     {
         $many = array_map(fn ($n) => ['type' => 'text', 'text' => 'Paragraph ' . $n], range(1, 12));

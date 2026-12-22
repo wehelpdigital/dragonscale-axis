@@ -321,7 +321,8 @@ class AnisystemSitePagesController extends Controller
         // One answered question lives at /question/{slug}.
         $path = $section === 'questions' ? 'question' : $section;
 
-        return rtrim((string) config('anisystem.url'), '/') . '/' . $path . '/' . $slug;
+        // (config/anisystem.php puts https:// in front of a setting without it; none at all: the public address)
+        return (rtrim((string) config('anisystem.url'), '/') ?: 'https://anee.io') . '/' . $path . '/' . $slug;
     }
 
     /*
