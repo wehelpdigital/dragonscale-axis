@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\StudioShareSetting;
 use App\Models\User;
 use App\Services\FbFriends\FbFriends;
+use App\Services\FbMarketplace\FbMarketplace;
 use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioGroupFinder;
 use App\Services\Studio\StudioGroupShares;
@@ -26,6 +27,8 @@ use Illuminate\Http\Request;
  *   (both: StudioExtensionPosts::dueTask / report)
  *   {id: 'fs-|fl-|fa-|fc-|fx-|fm-<n>', type: 'friend_scan' | 'friend_look' | 'friend_add' | 'friend_check' | 'friend_cancel' | 'friend_self', url, ...}
  *   the friend finder (FbFriends, extension 1.8.0, 2026-12-17)
+ *   {id: 'mi-|mt-|ms-|ml-<n>', type: 'mp_inbox' | 'mp_thread' | 'mp_send' | 'mp_list', url, ...}
+ *   the Marketplace manager (FbMarketplace, extension 1.12.0, 2026-12-23)
  * While a group_join runs, the tab asks for the answers to the group's questions (POST /answers).
  * Every answer: {success, data} or {success: false, error: {code, message}}.
  */
@@ -56,6 +59,8 @@ class StudioShareAgentController extends Controller
             'joinEnabled' => StudioGroupFinder::installed() ? StudioGroupFinder::cfg($s)['enabled'] : false,
             // 2026-12-17 (optional): Facebook > Friend finder (extension 1.8.0)
             'friendsEnabled' => FbFriends::hasWork($s),
+            // 2026-12-23 (optional): Facebook > Marketplace manager (extension 1.12.0)
+            'marketplaceEnabled' => FbMarketplace::hasWork($s),
         ]]);
     }
 

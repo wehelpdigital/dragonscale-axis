@@ -931,6 +931,26 @@ Migrations `2026_12_17_970000_create_fb_friend_finder` and `2026_12_18_200000_fb
 - **Two divisions (2026-12-20, migration `2026_12_20_500000_fb_friend_finder_influencers_and_friends`)**. `fbf_settings` adds needPro (true), minPostsWeek decimal 4,1 (1), activeWeeks (8), fofMinFollowers (5000), fofMinFriends (3000), fofNeedPro (false), fofMinPostsWeek (0), fofScoreMin (70), listsPerDay (2), myFriendsReadAt; minFollowers now defaults to 15000 and cancelAfterDays to 15. `fbf_batches` adds source groups|friends, topics json, needPro / minPostsWeek / minFriends (null = the Settings'). `fbf_scans` adds kind group|friend|mine and friendId; groupId nullable. `fbf_people` adds friendId, mutualFriends, hint, postsWeek, weeksPosted, lastPostAt, topics json, skipCode (relation|pro|reach|posts|unread|score|admin|missing|self, or `forced` on a queued person), adoptedFrom. The same migration put people not asked yet under the new rules: under 15,000 followers → skipped, the rest of the waiting ones → read again.
 - `fbf_friends` (2026-12-20, model `FbfFriend`): the admin's own friends whose lists can be read: usersId, fbKey (unique with usersId), profileUrl, name, about, personId / score (when the finder made the friend), listState null|open|hidden|missing, listReadAt, listPeople, seenAt, delete_status.
 
+### 2.5k Facebook > Marketplace manager (`fbm_*`, 2026-12-23)
+
+Migration `2026_12_23_820000_create_fb_marketplace_tables` (guarded, camelCase, `delete_status` on all but settings / log; models `FbmListing`, `FbmThread`, `FbmMessage`, `FbmFlow`, `FbmSetting`, `FbmLog`; all scoped by `usersId`):
+- `fbm_listings`: title ≤150, price decimal 15,2, category ≤80, condition ≤30 (`FbmListing::CONDITIONS` key), description, location ≤120, photos json [{path, mime, name, sizeBytes}] (≤10), aiNotes, flowId nullable, status ≤20 draft|queued|posting|listed|needs_you|sold|removed|failed, listingUrl ≤500, fbListingId ≤40, queuedAt, stepAt, listedAt, soldAt, tries tinyint, lastError ≤500; index (usersId, delete_status, status), (usersId, fbListingId).
+- `fbm_threads`: threadKey ≤60 (unique with usersId), threadUrl, buyerName, role selling|buying, listingId, listingTitle, snippet ≤300, lastMessageAt, unread, needsRead, readAt, stepAt, readTries, status open|needs_you|ignored|closed, handoffReason ≤300, label ≤60; flow: flowId, runStatus active|waiting|done|stopped, stepId ≤40, stepSince, nextAt, tries, outcome ≤200, context json, trail json; index (usersId, status), (runStatus, nextAt).
+- `fbm_messages`: threadId, direction in|out, body, fingerprint char 40, status ≤12 read|review|queued|sending|sent|unsure|failed|cancelled, author flow|admin|facebook, stepId, dueAt, stepAt, sentAt, tries, error ≤500; index (threadId, id), (usersId, status, dueAt), (threadId, fingerprint).
+- `fbm_flows`: name ≤160, graph longText (FlowTree JSON v1), isOn, isDefault. `fbm_settings`: usersId unique, values json (`FbMarketplace::DEFAULTS`), inboxReadAt, pausedUntil, pauseReason ≤500. `fbm_log`: kind ≤20, message ≤500, threadId, listingId.
+
+### 2.5l Email flows (`mailflow_*`, 2026-12-23)
+
+Migration `2026_12_23_800000_create_mailflow_tables` (guarded; models `MailFlow`, `MailFlowContact`, `MailFlowRun`, `MailFlowSend`, `MailFlowEvent`, `MailFlowSetting`); every row carries `audience` (touristguide | salpakan), so another business is a new audience, not new tables:
+- `mailflow_flows`: usersId, audience, name, trigger, graph longText, isOn, startedAt, lastEnrollAt, delete_status.
+- `mailflow_contacts`: audience, email, name, sourceType / sourceId (where they came from), data json (the {tokens}), label, unsubscribedAt, bouncedAt, lastEmailAt, delete_status.
+- `mailflow_runs`: flowId, contactId, audience, cycleKey (one run per idle spell / event), status, stepId, stepSince, nextAt, tries, enteredAt, endedAt, outcome, context json, trail json, delete_status.
+- `mailflow_sends`: runId, flowId, contactId, audience, stepId, toEmail, subject, html, status, error, via, messageId, token char (open / click / unsubscribe links), sentAt, openedAt, clickedAt, opens, clicks, delete_status.
+- `mailflow_events`: audience, type, uuid (once per event, e.g. `rg:<uuid>` from TouristGuide.ph), email, payload json, receivedAt, handledAt, note.
+- `mailflow_settings`: audience, values json.
+
+Migration `2026_12_23_810000_salpakan_generals_name` renames the game's e-commerce store (and the store name on its orders / refunds) from "Salpakan Tactics!" to "Salpakan Generals" (down() renames back).
+
 ### 2.5j SEO Manager (`seo_*`, 2026-12-18)
 
 One migration, `app/Modules/SeoManager/Database/Migrations/2026_12_18_000001_create_seo_manager_tables.php` (each table guarded with `hasTable`). camelCase columns; `delete_status` on settings / sites / keywords / issues; models in `App\Modules\SeoManager\Models` extend BaseModel. Day columns are plain `Y-m-d` strings in the models (no `date` cast: SQLite would store `00:00:00` and break `updateOrCreate` by day).

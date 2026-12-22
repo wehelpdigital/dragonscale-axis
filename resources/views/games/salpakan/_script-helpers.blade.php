@@ -1,4 +1,4 @@
-{{-- Included inside each Games > Salpakan Tactics! page's script: toastr, escaping, badges, busy buttons. --}}
+{{-- Included inside each Games > Salpakan Generals page's script: toastr, escaping, badges, busy buttons. --}}
     toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4000, escapeHtml: true };
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

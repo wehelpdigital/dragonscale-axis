@@ -49,14 +49,14 @@ class SalpakanEcomOrdersTest extends GamesTestCase
 
         $item = EcomOrderItem::where('orderId', $ecom->id)->sole();
         $this->assertSame('Lava Pit', $item->productName);
-        $this->assertSame('Salpakan Tactics!', $item->productStore);
+        $this->assertSame('Salpakan Generals', $item->productStore);
         $this->assertSame('access', $item->productType);
         $this->assertSame('Item', $item->variantName);
         $this->assertSame('item_tier_3', $item->variantSku);
         $this->assertSame('174.00', $item->unitPrice);
         $this->assertSame(1, $item->quantity);
 
-        $store = EcomProductStore::where('storeName', 'Salpakan Tactics!')->sole();
+        $store = EcomProductStore::where('storeName', 'Salpakan Generals')->sole();
         $this->assertSame(1, $store->isActive);
         $this->assertSame(1, $store->deleteStatus);
         $this->assertSame(1, EcomOrderAuditLog::where('orderId', $ecom->id)->where('actionType', 'order_created')->count());
@@ -116,7 +116,7 @@ class SalpakanEcomOrdersTest extends GamesTestCase
         $this->assertSame('processed', $refund->status);
         $this->assertSame('full', $refund->refundType);
         $this->assertSame('174.00', $refund->approvedAmount);
-        $this->assertSame('Salpakan Tactics!', $refund->storeName);
+        $this->assertSame('Salpakan Generals', $refund->storeName);
         $this->assertSame(1, EcomRefundItem::where('refundRequestId', $refund->id)->count());
         $this->assertSame(1, EcomOrderAuditLog::where('orderId', $ecom->id)->where('actionType', 'refund_processed')->count());
 

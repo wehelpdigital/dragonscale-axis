@@ -1,0 +1,223 @@
+@extends('layouts.master')
+
+@section('title') Inbox · Marketplace manager @endsection
+
+@section('css')
+@include('facebook.marketplace._styles')
+@endsection
+
+@section('content')
+    @component('components.breadcrumb')
+        @slot('li_1') Facebook @endslot
+        @slot('title') Marketplace manager · Inbox @endslot
+    @endcomponent
+
+    <div class="fbm">
+        @include('facebook.marketplace._top')
+
+        @if ($installed)
+            <div class="fbm-inbox">
+                <div class="card mb-0">
+                    <div class="card-body p-2">
+                        <div class="fbm-chips p-1 mb-2" id="fbmShow" role="group" aria-label="Show">
+                            <button type="button" class="fbm-chip is-on" data-show="open">Open</button>
+                            <button type="button" class="fbm-chip" data-show="needs_you">Needs you<span class="n" data-count="needs_you"></span></button>
+                            <button type="button" class="fbm-chip" data-show="review">To approve<span class="n" data-count="review"></span></button>
+                            <button type="button" class="fbm-chip" data-show="in_flow">In a flow<span class="n" data-count="in_flow"></span></button>
+                            <button type="button" class="fbm-chip" data-show="closed">Done</button>
+                            <button type="button" class="fbm-chip" data-show="ignored">Ignored</button>
+                            <button type="button" class="fbm-chip" data-show="all">All</button>
+                        </div>
+                        <input type="search" class="form-control form-control-sm mb-2" id="fbmSearch" placeholder="Search buyers, items, words" aria-label="Search the chats">
+                        <div class="fbm-list" id="fbmList"></div>
+                        <div class="d-flex justify-content-between align-items-center pt-2 small text-secondary" id="fbmPager"></div>
+                    </div>
+                </div>
+
+                <div class="card mb-0">
+                    <div class="card-body" id="fbmChat">
+                        <div class="fbm-empty"><i class="bx bx-chat"></i><p class="text-dark mt-2 mb-1">Pick a chat.</p><small class="text-secondary">The extension reads your Marketplace inbox while the manager is on (Overview). Each chat shows here with what the flow did.</small></div>
+                    </div>
+                </div>
+            </div>
+        @endif
+    </div>
+@endsection
+
+@section('script')
+<script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
+@if ($installed)
+<script>
+$(document).ready(function () {
+@include('facebook.marketplace._helpers')
+    const LISTINGS = @json($listings->map(fn ($l) => ['id' => $l->id, 'title' => $l->title])->values());
+    const params = new URLSearchParams(location.search);
+    let show = params.get('show') || 'open';
+    let page = 1;
+    let openId = parseInt(params.get('id') || '0', 10) || null;
+    let chat = null;
+    const RUN = { active: 'In the flow', waiting: 'Waiting for the buyer', done: 'The flow ended', stopped: 'Out of the flow' };
+    const STATUS_BADGE = { open: 'bg-primary', needs_you: 'bg-danger', closed: 'bg-secondary', ignored: 'bg-light text-dark' };
+
+    function row(t) {
+        const badges = [];
+        if (t.status === 'needs_you') { badges.push('<span class="badge bg-danger">Needs you</span>'); }
+        if (t.review) { badges.push('<span class="badge bg-warning text-dark">' + t.review + ' to approve</span>'); }
+        if (t.queued) { badges.push('<span class="badge bg-info text-white">' + t.queued + ' going</span>'); }
+        if (t.label) { badges.push('<span class="badge bg-light text-dark">' + esc(t.label) + '</span>'); }
+        if (t.status === 'ignored') { badges.push('<span class="badge bg-light text-dark">Ignored</span>'); }
+        const flow = t.step ? (t.run === 'waiting' ? 'Waiting: ' : 'At: ') + t.step : t.outcome ? t.outcome : '';
+        return '<button type="button" class="fbm-chat-row' + (t.unread ? ' is-unread' : '') + (t.id === openId ? ' is-open' : '') + '" data-id="' + t.id + '">'
+            + '<div class="d-flex gap-2"><span class="fbm-avatar">' + esc(initials(t.buyer)) + '</span><div class="flex-grow-1 min-w-0" style="min-width:0">'
+            + '<div class="d-flex justify-content-between gap-2"><span class="who">' + esc(t.buyer) + '</span><small class="text-secondary text-nowrap">' + esc(t.at || '') + '</small></div>'
+            + (t.about ? '<div class="line text-dark">' + esc(t.about) + '</div>' : '')
+            + '<div class="line">' + esc(t.why || t.snippet || '') + '</div>'
+            + (flow ? '<div class="line"><i class="bx bx-git-repo-forked"></i> ' + esc(flow) + '</div>' : '')
+            + (badges.length ? '<div class="d-flex flex-wrap gap-1 mt-1">' + badges.join('') + '</div>' : '') + '</div></div></button>';
+    }
+
+    function loadList() {
+        $('#fbmList').addClass('fbm-loading');
+        $.get(U.inboxData, { show: show, q: $('#fbmSearch').val(), page: page }).done(function (res) {
+            const d = res.data;
+            Object.keys(d.counts).forEach((k) => $('[data-count="' + k + '"]').text(d.counts[k] ? d.counts[k] : ''));
+            $('#fbmList').html(d.threads.length ? d.threads.map(row).join('') : emptyBox('bx-chat', 'No chats here.', show === 'open' ? 'Chats show once the extension has read your Marketplace inbox.' : ''));
+            $('#fbmPager').html(d.pages > 1 ? '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page - 1) + '"' + (d.page <= 1 ? ' disabled' : '') + '>Newer</button>'
+                + '<span>Page ' + d.page + ' of ' + d.pages + ' · ' + num(d.total) + ' chats</span>'
+                + '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page + 1) + '"' + (d.page >= d.pages ? ' disabled' : '') + '>Older</button>'
+                : (d.total ? '<span>' + num(d.total) + ' chat' + (d.total === 1 ? '' : 's') + '</span>' : ''));
+        }).fail((xhr) => fail(xhr, 'Could not load the chats.')).always(() => $('#fbmList').removeClass('fbm-loading'));
+    }
+
+    function bubble(m) {
+        const cls = m.dir === 'in' ? 'in' : 'out' + ({ queued: ' is-waiting', sending: ' is-waiting', review: ' is-review', failed: ' is-bad', unsure: ' is-bad', cancelled: ' is-cancelled' }[m.status] || '');
+        const who = m.dir === 'in' ? '' : ({ flow: 'The flow', admin: 'You (here)', facebook: 'You (on Facebook)' }[m.author] || '');
+        const state = { queued: 'Goes' + (m.due ? ' at ' + m.due : ' soon'), sending: 'Sending now', review: 'Waits for your approval', failed: 'Not sent', unsure: 'May have gone (the chat is read again)', cancelled: 'Not sent', sent: 'Sent' }[m.status] || '';
+        let meta = [m.dir === 'in' ? esc(chat.buyer) : esc(who), m.dir === 'in' || m.status === 'sent' ? esc(m.at) : esc(state)].filter(Boolean).join(' · ');
+        if (m.error) { meta += ' · <span class="text-danger">' + esc(m.error) + '</span>'; }
+        const acts = [];
+        if (m.status === 'review') {
+            acts.push('<button type="button" class="btn btn-sm btn-warning text-dark" data-msg="approve" data-mid="' + m.id + '"><i class="bx bx-check me-1"></i>Approve</button>');
+            acts.push('<button type="button" class="btn btn-sm btn-light" data-msg="edit" data-mid="' + m.id + '"><i class="bx bx-edit me-1"></i>Edit and send</button>');
+        }
+        if (['queued', 'review'].includes(m.status)) { acts.push('<button type="button" class="btn btn-sm btn-light" data-msg="cancel" data-mid="' + m.id + '">Do not send</button>'); }
+        if (m.status === 'failed') { acts.push('<button type="button" class="btn btn-sm btn-light" data-msg="retry" data-mid="' + m.id + '"><i class="bx bx-revision me-1"></i>Try again</button>'); }
+        return '<div class="fbm-msg ' + cls + '">' + esc(m.text) + '</div><div class="fbm-msg-meta ' + (m.dir === 'in' ? 'in' : 'out') + '">' + meta
+            + (acts.length ? '<div class="d-flex flex-wrap gap-1 justify-content-end mt-1">' + acts.join('') + '</div>' : '') + '</div>';
+    }
+
+    function renderChat(d) {
+        chat = d;
+        const flowLine = d.run && RUN[d.run] ? '<i class="bx bx-git-repo-forked"></i> ' + esc(RUN[d.run]) + (d.flow ? ': "' + esc(d.flow.name) + '"' : '') + (d.step ? ' · ' + esc(d.step) : '') + (d.next ? ' · next ' + esc(d.next) : '')
+            + (['done', 'stopped'].includes(d.run) && d.outcome ? ' · ' + esc(d.outcome) : '')
+            : '<i class="bx bx-git-repo-forked"></i> In no flow' + (d.wouldFlow ? ' (their next message goes to "' + esc(d.wouldFlow) + '")' : ' (no flow on takes it)');
+        const listingOpts = '<option value="">No listing of mine</option>' + LISTINGS.map((l) => '<option value="' + l.id + '"' + (l.id === d.listingId ? ' selected' : '') + '>' + esc(l.title) + '</option>').join('');
+        const flowOpts = d.flowsOn.map((f) => '<li><button type="button" class="dropdown-item" data-act="start" data-flow="' + f.id + '">Put in "' + esc(f.name) + '"</button></li>').join('');
+        const menu = [
+            d.status === 'needs_you' || ['done', 'stopped'].includes(d.run) ? '<li><button type="button" class="dropdown-item" data-act="handback"><i class="bx bx-undo me-1"></i>Back to the flow (from their next message)</button></li>' : '',
+            flowOpts ? '<li><h6 class="dropdown-header">Answer now with a flow</h6></li>' + flowOpts : '',
+            ['active', 'waiting'].includes(d.run) ? '<li><button type="button" class="dropdown-item" data-act="stop"><i class="bx bx-stop-circle me-1"></i>Take out of the flow</button></li>' : '',
+            '<li><hr class="dropdown-divider"></li>',
+            '<li><button type="button" class="dropdown-item" data-act="read"><i class="bx bx-refresh me-1"></i>Read the chat again</button></li>',
+            '<li><button type="button" class="dropdown-item" data-act="label"><i class="bx bx-purchase-tag me-1"></i>Label…</button></li>',
+            d.status !== 'closed' ? '<li><button type="button" class="dropdown-item" data-act="close"><i class="bx bx-check me-1"></i>Done</button></li>' : '<li><button type="button" class="dropdown-item" data-act="reopen">Open again</button></li>',
+            d.status !== 'ignored' ? '<li><button type="button" class="dropdown-item text-danger" data-act="ignore"><i class="bx bx-block me-1"></i>Ignore (no flow answers it)</button></li>' : '<li><button type="button" class="dropdown-item" data-act="reopen">Stop ignoring</button></li>'
+        ].join('');
+        $('#fbmChat').html(
+            '<div class="d-flex flex-wrap gap-2 align-items-start justify-content-between border-bottom pb-2 mb-2">'
+            + '<div class="d-flex gap-2 align-items-center"><span class="fbm-avatar">' + esc(initials(d.buyer)) + '</span><div>'
+            + '<div class="text-dark fw-semibold">' + esc(d.buyer) + ' <span class="badge ' + (STATUS_BADGE[d.status] || 'bg-secondary') + ' align-middle">' + esc(d.statusText) + '</span>' + (d.label ? ' <span class="badge bg-light text-dark align-middle">' + esc(d.label) + '</span>' : '') + '</div>'
+            + '<div class="small text-secondary">' + (d.listing ? esc(d.listing.title) + ' · ' + esc(d.listing.price) + ' · ' + esc(d.listing.status) : esc(d.about || 'No listing of yours found for this chat')) + '</div></div></div>'
+            + '<div class="d-flex gap-2">' + (d.url ? '<a class="btn btn-sm btn-light" href="' + esc(d.url) + '" target="_blank" rel="noopener"><i class="bx bx-link-external me-1"></i>Facebook</a>' : '')
+            + '<div class="dropdown"><button class="btn btn-sm btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Chat</button><ul class="dropdown-menu dropdown-menu-end">' + menu + '</ul></div></div></div>'
+            + (d.status === 'needs_you' ? '<div class="alert alert-danger py-2 text-dark mb-2"><i class="bx bx-user-voice me-1"></i><strong>Needs you:</strong> ' + esc(d.why || 'handed to you') + '</div>' : '')
+            + '<div class="small text-secondary mb-2">' + flowLine + (d.readAt ? ' · read ' + esc(d.readAt) : '') + (d.needsRead ? ' · <span class="text-primary">read again at the next step</span>' : '') + '</div>'
+            + '<div class="fbm-msgs" id="fbmMsgs">' + (d.messages.length ? d.messages.map(bubble).join('') : emptyBox('bx-message-dots', 'No messages read yet.', 'They come at the next read of this chat.')) + '</div>'
+            + '<form class="mt-2" id="fbmReplyForm"><label for="fbmReply" class="visually-hidden">Your reply</label><div class="d-flex gap-2 align-items-end">'
+            + '<textarea class="form-control" id="fbmReply" rows="2" maxlength="1000" placeholder="Write a reply: the extension sends it in this chat (the flow then leaves the chat to you)"></textarea>'
+            + '<button type="submit" class="btn btn-primary" id="fbmSend"><i class="bx bx-send"></i><span class="visually-hidden">Send</span></button></div></form>'
+            + '<div class="row g-2 mt-2 align-items-end"><div class="col-md-7"><label for="fbmListing" class="form-label small text-dark mb-1">This chat is about</label><select class="form-select form-select-sm" id="fbmListing">' + listingOpts + '</select></div></div>'
+            + '<details class="mt-3"><summary class="text-dark small fw-semibold">What the flow did (' + d.trail.length + ')</summary><div class="fbm-trail mt-2">'
+            + (d.trail.length ? d.trail.map((e) => '<div>' + esc(e.text) + '<span>' + esc(e.at) + (e.step ? ' · ' + esc(e.step) : '') + '</span></div>').join('') : '<p class="small text-secondary mb-0">Nothing yet.</p>') + '</div></details>'
+        );
+        const box = document.getElementById('fbmMsgs');
+        if (box) { box.scrollTop = box.scrollHeight; }
+    }
+
+    function openChat(id, quiet) {
+        openId = id;
+        $('.fbm-chat-row').removeClass('is-open').filter('[data-id="' + id + '"]').addClass('is-open');
+        if (!quiet) { $('#fbmChat').addClass('fbm-loading'); }
+        $.get(U.thread, { id: id }).done((res) => {
+            const typed = $('#fbmReply').val();
+            renderChat(res.data);
+            if (quiet && typed) { $('#fbmReply').val(typed); }
+        }).fail((xhr) => fail(xhr, 'Could not open the chat.')).always(() => $('#fbmChat').removeClass('fbm-loading'));
+        const p = new URLSearchParams(location.search);
+        p.set('id', id);
+        history.replaceState(null, '', location.pathname + '?' + p.toString());
+    }
+
+    function act(action, extra, $btn) {
+        if ($btn) { busy($btn, true, ''); }
+        return post(U.threadAction, Object.assign({ id: chat.id, action: action }, extra || {})).done(function (res) {
+            toastr.success(res.message, '', { timeOut: 7000 });
+            renderChat(res.data);
+            loadList();
+        }).fail((xhr) => fail(xhr, 'Could not do that.')).always(() => { if ($btn && $btn.closest('body').length) { busy($btn, false); } });
+    }
+
+    $('#fbmList').on('click', '.fbm-chat-row', function () { openChat(parseInt($(this).data('id'), 10)); });
+    $('#fbmPager').on('click', '[data-page]', function () { page = parseInt($(this).data('page'), 10) || 1; loadList(); });
+    $('#fbmShow').on('click', '[data-show]', function () {
+        show = String($(this).data('show'));
+        page = 1;
+        $('#fbmShow .fbm-chip').removeClass('is-on');
+        $(this).addClass('is-on');
+        loadList();
+    });
+    $('#fbmShow .fbm-chip').removeClass('is-on').filter('[data-show="' + show + '"]').addClass('is-on');
+    let searchTimer = null;
+    $('#fbmSearch').on('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(() => { page = 1; loadList(); }, 350); });
+
+    $('#fbmChat').on('submit', '#fbmReplyForm', function (e) {
+        e.preventDefault();
+        const text = $('#fbmReply').val().trim();
+        if (!text) { toastr.warning('Type the message first.'); return; }
+        act('reply', { text: text }, $('#fbmSend'));
+    }).on('click', '[data-msg]', function () {
+        const what = $(this).data('msg');
+        const mid = $(this).data('mid');
+        const m = chat.messages.find((x) => x.id === mid);
+        if (what === 'edit') {
+            fbmConfirm({ title: 'Edit the reply, then send it', text: 'It goes in the chat with ' + chat.buyer + ' at the extension\'s next step.', okText: 'Send',
+                input: { label: 'The reply', value: m ? m.text : '' } }).then((text) => { if (text !== null && text.trim()) { act('approve', { messageId: mid, text: text.trim() }); } });
+            return;
+        }
+        act(what, { messageId: mid }, $(this));
+    }).on('click', '[data-act]', function () {
+        const a = $(this).data('act');
+        if (a === 'label') {
+            fbmConfirm({ title: 'Label this chat', text: 'A word or two you can find it by (empty to take it off).', okText: 'Save', input: { label: 'Label', value: chat.label || '', placeholder: 'e.g. Paid' } })
+                .then((v) => { if (v !== null) { act('label', { label: v }); } });
+            return;
+        }
+        if (a === 'ignore') {
+            fbmConfirm({ title: 'Ignore this chat?', text: 'No flow answers ' + chat.buyer + ', even when they write again. You can stop ignoring it later.', okText: 'Ignore', danger: true })
+                .then((ok) => { if (ok) { act('ignore'); } });
+            return;
+        }
+        act(a, a === 'start' ? { flowId: $(this).data('flow') } : {});
+    }).on('change', '#fbmListing', function () { act('listing', { listingId: $(this).val() }); });
+
+    loadList();
+    if (openId) { openChat(openId); }
+    setInterval(function () {
+        if (document.hidden || $('.modal.show').length) { return; }
+        loadList();
+        if (openId && !$('#fbmReply').is(':focus')) { openChat(openId, true); }
+    }, 45000);
+});
+</script>
+@endif
+@endsection

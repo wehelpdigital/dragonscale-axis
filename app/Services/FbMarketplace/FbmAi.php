@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Services\FbMarketplace;
+
+use App\Models\FbmListing;
+use App\Models\FbmThread;
+use App\Services\MailFlows\MailFlowAi;
+use App\Services\Studio\StudioText;
+use RuntimeException;
+
+/**
+ * Marketplace manager: what the AI does in a reply flow (Studio's AI key, StudioText):
+ *  - reply():  answers the buyer's newest messages as the seller would, from the listing, the
+ *              seller's notes (Settings) and the step's instruction; says when it cannot answer
+ *              from what it knows (the flow then hands the chat over instead of guessing)
+ *  - decide(): reads the chat and picks one of the step's choices
+ */
+class FbmAi
+{
+    public static function available(): bool
+    {
+        return MailFlowAi::available();
+    }
+
+    /** The chat as lines for the AI: "Buyer: ..." / "You: ...", oldest first. */
+    public static function transcript(array $messages): string
+    {
+        $lines = [];
+        foreach (array_slice($messages, -24) as $m) {
+            $lines[] = ($m['direction'] === 'in' ? 'Buyer' : 'You (the seller)') . ': ' . mb_substr(preg_replace('/\s+/', ' ', (string) $m['body']), 0, 600);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /** What the AI may say about the item. */
+    public static function facts(?FbmListing $l, FbmThread $t): string
+    {
+        if (! $l) {
+            return 'The item: ' . ($t->listingTitle ?: 'not known (the chat does not say which listing).');
+        }
+        $bits = [
+            'Item: ' . $l->title,
+            'Price: ' . $l->priceText(),
+            $l->condition ? 'Condition: ' . (FbmListing::CONDITIONS[$l->condition] ?? $l->condition) : null,
+            $l->category ? 'Category: ' . $l->category : null,
+            $l->location ? 'Location: ' . $l->location : null,
+            in_array($l->status, ['sold'], true) ? 'IT IS ALREADY SOLD.' : null,
+            trim((string) $l->description) !== '' ? "Description:\n" . mb_substr(trim((string) $l->description), 0, 2500) : null,
+            trim((string) $l->aiNotes) !== '' ? "Seller's notes for answering buyers (prices, meet-ups, stock):\n" . mb_substr(trim((string) $l->aiNotes), 0, 2000) : null,
+        ];
+
+        return implode("\n", array_filter($bits));
+    }
+
+    /**
+     * The seller's reply to the buyer's newest messages.
+     * @return array{text: string, unsure: bool, why: string}
+     */
+    public static function reply(FbmThread $t, ?FbmListing $l, array $messages, string $instruction, array $settings): array
+    {
+        $about = trim((string) ($settings['about'] ?? ''));
+        $system = 'You are the seller on Facebook Marketplace, answering a buyer in the Marketplace chat. You write ONE chat message as the seller. '
+            . 'Like a real Filipino seller: friendly, short (1 to 3 sentences, at most 300 characters), no greeting card language, no emojis unless the buyer uses them. '
+            . 'Answer in the language the buyer uses (English, Filipino or Taglish). '
+            . 'Use ONLY the facts given about the item and the seller. Never invent a price, a discount, stock, a meet-up place, a delivery option or a time that is not given. '
+            . 'If the buyer asks something the facts do not answer, or wants something only the seller can decide (a lower price than the notes allow, a reservation, a time that is not given), '
+            . 'do not guess: set "unsure" to true and write a short holding reply (e.g. that you will check and get back to them). '
+            . 'Never share a phone number, address or payment account that is not in the facts. '
+            . 'Answer ONLY with JSON: {"text": "...", "unsure": false, "why": "a few words on why unsure, or empty"}.';
+        $user = self::facts($l, $t) . "\n\n"
+            . ($about !== '' ? "About the seller (meet-ups, payment, delivery, hours):\n" . mb_substr($about, 0, 2500) . "\n\n" : '')
+            . 'The buyer: ' . ($t->buyerName ?: 'not known') . "\n\n"
+            . "The chat so far (oldest first):\n" . self::transcript($messages) . "\n\n"
+            . 'How to answer this time: ' . (trim($instruction) !== '' ? trim($instruction) : 'Answer their newest message helpfully.') . "\n\n"
+            . 'Write the seller\'s next message now.';
+        $answer = StudioText::complete($system, $user, 600, 0.5, [], 45, 'low');
+        $json = MailFlowAi::object($answer);
+        $text = trim((string) ($json['text'] ?? ''));
+        if ($text === '') {
+            throw new RuntimeException('The AI did not write a reply.');
+        }
+
+        return ['text' => mb_substr($text, 0, FbmGraph::MAX_MESSAGE), 'unsure' => ! empty($json['unsure']), 'why' => mb_substr(trim((string) ($json['why'] ?? '')), 0, 200)];
+    }
+
+    /**
+     * Which path the chat goes down: one of the step's choices, or "other".
+     * @param array $choices [{key, label, description}]
+     * @return array{key: string, why: string}
+     */
+    public static function decide(FbmThread $t, ?FbmListing $l, array $messages, array $choices, string $instruction): array
+    {
+        $list = [];
+        foreach ($choices as $c) {
+            $list[] = '- ' . $c['key'] . ': ' . $c['label'] . ($c['description'] !== '' ? ' (' . $c['description'] . ')' : '');
+        }
+        $list[] = '- other: anything that fits none of the above';
+        $system = 'You sort Facebook Marketplace chats for a seller. Read the chat and pick the ONE choice that fits the buyer\'s newest messages best. '
+            . 'Answer ONLY with JSON: {"choice": "<key>", "why": "a few words"}.';
+        $user = self::facts($l, $t) . "\n\nThe chat (oldest first):\n" . self::transcript($messages) . "\n\nChoices:\n" . implode("\n", $list)
+            . (trim($instruction) !== '' ? "\n\nAlso: " . trim($instruction) : '');
+        $answer = StudioText::complete($system, $user, 200, 0.0, [], 30, 'low');
+        $json = MailFlowAi::object($answer);
+        $key = strtolower(trim((string) ($json['choice'] ?? '')));
+        $keys = array_column($choices, 'key');
+
+        return ['key' => in_array($key, $keys, true) ? $key : 'other', 'why' => mb_substr(trim((string) ($json['why'] ?? '')), 0, 200)];
+    }
+
+    /**
+     * A listing's title and description from what the admin typed about the item (Listings >
+     * "Write it with AI"). Only what is given: no invented specs, brands or guarantees.
+     * @return array{title: string, description: string}
+     */
+    public static function writeListing(array $in): array
+    {
+        $bits = array_filter([
+            trim((string) ($in['title'] ?? '')) !== '' ? 'What it is: ' . trim((string) $in['title']) : null,
+            trim((string) ($in['price'] ?? '')) !== '' ? 'Price: PHP ' . trim((string) $in['price']) : null,
+            trim((string) ($in['condition'] ?? '')) !== '' ? 'Condition: ' . (FbmListing::CONDITIONS[$in['condition']] ?? $in['condition']) : null,
+            trim((string) ($in['category'] ?? '')) !== '' ? 'Category: ' . trim((string) $in['category']) : null,
+            trim((string) ($in['location'] ?? '')) !== '' ? 'Where: ' . trim((string) $in['location']) : null,
+            trim((string) ($in['description'] ?? '')) !== '' ? "What the seller wrote so far:\n" . mb_substr(trim((string) $in['description']), 0, 3000) : null,
+            trim((string) ($in['notes'] ?? '')) !== '' ? "The seller's notes (meet-ups, payment; do not put a lowest price in the listing):\n" . mb_substr(trim((string) $in['notes']), 0, 1500) : null,
+        ]);
+        if ($bits === []) {
+            throw new RuntimeException('Type what the item is first.');
+        }
+        $system = 'You write Facebook Marketplace listings for a seller in the Philippines. '
+            . 'A title buyers search for (at most 80 characters: what it is, the brand or size only when given). '
+            . 'A description of 3 to 8 short lines: what it is, its condition, what comes with it, then how to get it (meet-up or delivery, only when given). '
+            . 'Plain words, Taglish is fine when the seller wrote in Filipino. Use ONLY what is given: never invent a brand, a size, specs, a warranty or a reason for selling. '
+            . 'No hashtags, no ALL CAPS, at most one emoji. Never write a phone number. '
+            . 'Answer ONLY with JSON: {"title": "...", "description": "..."}.';
+        $json = MailFlowAi::object(StudioText::complete($system, implode("\n", $bits), 700, 0.6, [], 45, 'low'));
+        $title = trim((string) ($json['title'] ?? ''));
+        $description = trim((string) ($json['description'] ?? ''));
+        if ($title === '' && $description === '') {
+            throw new RuntimeException('The AI did not write the listing.');
+        }
+
+        return ['title' => mb_substr($title, 0, 100), 'description' => mb_substr($description, 0, 5000)];
+    }
+}

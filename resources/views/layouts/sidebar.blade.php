@@ -226,6 +226,15 @@
                                 @if($rgNewInquiries)<span class="badge rounded-pill bg-danger float-end">{{ $rgNewInquiries }}</span>@endif
                             </a>
                         </li>
+                        @if (Route::has('resort-guru-email-flows'))
+                        {{-- Email flows (2026-12-23): emails that go out by themselves to inquiries, travelers and business owners --}}
+                        <li class="{{ request()->is('resort-guru-email*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('resort-guru-email-flows') }}" class="waves-effect {{ request()->is('resort-guru-email*') ? 'active' : '' }}">
+                                <i class="bx bx-mail-send"></i>
+                                <span key="t-rg-email-flows">Email flows</span>
+                            </a>
+                        </li>
+                        @endif
                         <li class="{{ request()->is('resort-guru-owners*') ? 'mm-active' : '' }}">
                             <a href="{{ route('resort-guru-owners.index') }}" class="waves-effect {{ request()->is('resort-guru-owners*') ? 'active' : '' }}">
                                 <i class="bx bx-user"></i>
@@ -305,7 +314,7 @@
                     </ul>
                 </li>
 
-                <!-- Games Navigation: one sub-menu per game (Salpakan Tactics! first) -->
+                <!-- Games Navigation: one sub-menu per game (Salpakan Generals first; it was Salpakan Tactics! until 2026-12-23) -->
                 @php
                     // A player's own page belongs under Players.
                     $gsPlayersPage = request()->is('games-salpakan-players*');
@@ -319,7 +328,7 @@
                         <li class="{{ request()->is('games-salpakan*') ? 'mm-active' : '' }}">
                             <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('games-salpakan*') ? 'mm-active' : '' }}">
                                 <i class="bx bx-crown"></i>
-                                <span key="t-games-salpakan">Salpakan Tactics!</span>
+                                <span key="t-games-salpakan">Salpakan Generals</span>
                             </a>
                             <ul class="sub-menu {{ request()->is('games-salpakan*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('games-salpakan*') ? 'true' : 'false' }}">
                                 <li class="{{ $gsPlayersPage ? 'mm-active' : '' }}">
@@ -358,6 +367,15 @@
                                         <span key="t-games-salpakan-support">Support</span>
                                     </a>
                                 </li>
+                                @if (Route::has('games-salpakan-email-flows'))
+                                {{-- Email flows (2026-12-23): new players, players who stopped playing, buyers, newsletters --}}
+                                <li class="{{ request()->is('games-salpakan-email*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('games-salpakan-email-flows') }}" class="waves-effect {{ request()->is('games-salpakan-email*') ? 'active' : '' }}">
+                                        <i class="bx bx-mail-send"></i>
+                                        <span key="t-games-salpakan-email">Email flows</span>
+                                    </a>
+                                </li>
+                                @endif
                                 <li class="{{ request()->is('games-salpakan-settings*') ? 'mm-active' : '' }}">
                                     <a href="{{ route('games-salpakan-settings.index') }}" class="waves-effect {{ request()->is('games-salpakan-settings*') ? 'active' : '' }}">
                                         <i class="bx bx-cog"></i>
@@ -599,60 +617,133 @@
                 @endif
 
                 <!-- Facebook (2026-12-17): John Tugare's Facebook growth, apart from Studio but run through it (the Sharer extension,
-                     the Studio's companies and groups): the friend finder, the groups he is in, the group campaign -->
+                     the Studio's companies and groups). 2026-12-23: in three parts: Group manager (the groups he is in, the group
+                     campaign), Friend finder, and Marketplace manager (his Marketplace listings and its inbox, answered by flows) -->
                 @php
-                    $fbOpen = request()->is('fb-friends*', 'studio-group*');
+                    $fbOpen = request()->is('fb-friends*', 'studio-group*', 'fb-marketplace*');
+                    $fbGroupsOpen = request()->is('studio-group*');
+                    $fbFriendsOpen = request()->is('fb-friends*');
+                    $fbMarketOpen = request()->is('fb-marketplace*');
+                    $fbMarketWaiting = 0;
+                    try {
+                        $fbMarketWaiting = class_exists(\App\Services\FbMarketplace\FbMarketplace::class) ? \App\Services\FbMarketplace\FbMarketplace::needsYouCount((int) auth()->id()) : 0;
+                    } catch (\Throwable $e) {
+                        $fbMarketWaiting = 0;
+                    }
                 @endphp
                 <li class="{{ $fbOpen ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ $fbOpen ? 'mm-active' : '' }}">
                         <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/facebook.svg') }}" alt=""></i>
                         <span key="t-facebook">Facebook</span>
+                        @if ($fbMarketWaiting > 0)
+                        <span class="badge rounded-pill bg-danger float-end" title="Marketplace chats waiting for you">{{ $fbMarketWaiting }}</span>
+                        @endif
                     </a>
                     <ul class="sub-menu {{ $fbOpen ? 'mm-show' : '' }}" aria-expanded="{{ $fbOpen ? 'true' : 'false' }}">
+                        @if (Route::has('studio-groups.index') || Route::has('studio-group-campaign.index'))
+                        {{-- Group manager: the groups he is in, and the group campaign (one company's Page posts shared more often into a few groups) --}}
+                        <li class="{{ $fbGroupsOpen ? 'mm-active' : '' }}">
+                            <a href="javascript: void(0);" class="has-arrow waves-effect {{ $fbGroupsOpen ? 'mm-active' : '' }}">
+                                <i class="bx bx-group"></i>
+                                <span key="t-fb-group-manager">Group manager</span>
+                            </a>
+                            <ul class="sub-menu {{ $fbGroupsOpen ? 'mm-show' : '' }}" aria-expanded="{{ $fbGroupsOpen ? 'true' : 'false' }}">
+                                @if (Route::has('studio-groups.index'))
+                                <li class="{{ request()->is('studio-groups*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('studio-groups.index') }}" class="waves-effect {{ request()->is('studio-groups*') ? 'active' : '' }}">
+                                        <i class="bx bx-list-ul"></i>
+                                        <span key="t-studio-groups">Groups</span>
+                                    </a>
+                                </li>
+                                @endif
+                                @if (Route::has('studio-group-campaign.index'))
+                                <li class="{{ request()->is('studio-group-campaign*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('studio-group-campaign.index') }}" class="waves-effect {{ request()->is('studio-group-campaign*') ? 'active' : '' }}">
+                                        <i class="bx bx-target-lock"></i>
+                                        <span key="t-studio-group-campaign">Group campaign</span>
+                                    </a>
+                                </li>
+                                @endif
+                            </ul>
+                        </li>
+                        @endif
                         @if (Route::has('fb-friends.index'))
-                        {{-- 2026-12-17: the friend finder (John Tugare's profile befriends active, high-follower people in his groups, per industry) --}}
-                        <li class="{{ request()->is('fb-friends') ? 'mm-active' : '' }}">
-                            <a href="{{ route('fb-friends.index') }}" class="waves-effect {{ request()->is('fb-friends') ? 'active' : '' }}">
+                        {{-- Friend finder (2026-12-17): John Tugare's profile befriends active, high-follower people, in batches --}}
+                        <li class="{{ $fbFriendsOpen ? 'mm-active' : '' }}">
+                            <a href="javascript: void(0);" class="has-arrow waves-effect {{ $fbFriendsOpen ? 'mm-active' : '' }}">
                                 <i class="bx bx-user-plus"></i>
-                                <span key="t-fb-friends">Friend finder</span>
+                                <span key="t-fb-friend-finder">Friend finder</span>
                             </a>
-                        </li>
-                        <li class="{{ request()->is('fb-friends-people*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('fb-friends.people') }}" class="waves-effect {{ request()->is('fb-friends-people*') ? 'active' : '' }}">
-                                <i class="bx bx-group"></i>
-                                <span key="t-fb-friends-people">People</span>
-                            </a>
+                            <ul class="sub-menu {{ $fbFriendsOpen ? 'mm-show' : '' }}" aria-expanded="{{ $fbFriendsOpen ? 'true' : 'false' }}">
+                                <li class="{{ request()->is('fb-friends') || request()->is('fb-friends-batch*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-friends.index') }}" class="waves-effect {{ request()->is('fb-friends') || request()->is('fb-friends-batch*') ? 'active' : '' }}">
+                                        <i class="bx bx-layer"></i>
+                                        <span key="t-fb-friends">Batches</span>
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('fb-friends-people*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-friends.people') }}" class="waves-effect {{ request()->is('fb-friends-people*') ? 'active' : '' }}">
+                                        <i class="bx bx-group"></i>
+                                        <span key="t-fb-friends-people">People</span>
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('fb-friends-reports*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-friends.reports') }}" class="waves-effect {{ request()->is('fb-friends-reports*') ? 'active' : '' }}">
+                                        <i class="bx bx-bar-chart-alt-2"></i>
+                                        <span key="t-fb-friends-reports">Reports</span>
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('fb-friends-settings*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-friends.settings') }}" class="waves-effect {{ request()->is('fb-friends-settings*') ? 'active' : '' }}">
+                                        <i class="bx bx-cog"></i>
+                                        <span key="t-fb-friends-settings">Settings</span>
+                                    </a>
+                                </li>
+                            </ul>
                         </li>
                         @endif
-                        @if (Route::has('studio-groups.index'))
-                        <li class="{{ request()->is('studio-groups*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-groups.index') }}" class="waves-effect {{ request()->is('studio-groups*') ? 'active' : '' }}">
-                                <i class="bx bx-group"></i>
-                                <span key="t-studio-groups">Groups</span>
+                        @if (Route::has('fb-marketplace.index'))
+                        {{-- Marketplace manager (2026-12-23): his Marketplace listings, and its inbox answered by flows with the AI --}}
+                        <li class="{{ $fbMarketOpen ? 'mm-active' : '' }}">
+                            <a href="javascript: void(0);" class="has-arrow waves-effect {{ $fbMarketOpen ? 'mm-active' : '' }}">
+                                <i class="bx bx-store"></i>
+                                <span key="t-fb-marketplace">Marketplace manager</span>
                             </a>
-                        </li>
-                        @endif
-                        @if (Route::has('studio-group-campaign.index'))
-                        {{-- 2026-12-16: one company's Page posts shared more often into a few groups (the regular group sharing is off meanwhile) --}}
-                        <li class="{{ request()->is('studio-group-campaign*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-group-campaign.index') }}" class="waves-effect {{ request()->is('studio-group-campaign*') ? 'active' : '' }}">
-                                <i class="bx bx-target-lock"></i>
-                                <span key="t-studio-group-campaign">Group campaign</span>
-                            </a>
-                        </li>
-                        @endif
-                        @if (Route::has('fb-friends.index'))
-                        <li class="{{ request()->is('fb-friends-reports*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('fb-friends.reports') }}" class="waves-effect {{ request()->is('fb-friends-reports*') ? 'active' : '' }}">
-                                <i class="bx bx-bar-chart-alt-2"></i>
-                                <span key="t-fb-friends-reports">Reports</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->is('fb-friends-settings*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('fb-friends.settings') }}" class="waves-effect {{ request()->is('fb-friends-settings*') ? 'active' : '' }}">
-                                <i class="bx bx-cog"></i>
-                                <span key="t-fb-friends-settings">Settings</span>
-                            </a>
+                            <ul class="sub-menu {{ $fbMarketOpen ? 'mm-show' : '' }}" aria-expanded="{{ $fbMarketOpen ? 'true' : 'false' }}">
+                                <li class="{{ request()->is('fb-marketplace') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-marketplace.index') }}" class="waves-effect {{ request()->is('fb-marketplace') ? 'active' : '' }}">
+                                        <i class="bx bx-home-alt"></i>
+                                        <span key="t-fb-marketplace-home">Overview</span>
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('fb-marketplace-listing*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-marketplace.listings') }}" class="waves-effect {{ request()->is('fb-marketplace-listing*') ? 'active' : '' }}">
+                                        <i class="bx bx-purchase-tag-alt"></i>
+                                        <span key="t-fb-marketplace-listings">Listings</span>
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('fb-marketplace-inbox*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-marketplace.inbox') }}" class="waves-effect {{ request()->is('fb-marketplace-inbox*') ? 'active' : '' }}">
+                                        <i class="bx bx-chat"></i>
+                                        <span key="t-fb-marketplace-inbox">Inbox</span>
+                                        @if ($fbMarketWaiting > 0)
+                                        <span class="badge rounded-pill bg-danger float-end">{{ $fbMarketWaiting }}</span>
+                                        @endif
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('fb-marketplace-flow*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-marketplace.flows') }}" class="waves-effect {{ request()->is('fb-marketplace-flow*') ? 'active' : '' }}">
+                                        <i class="bx bx-git-branch"></i>
+                                        <span key="t-fb-marketplace-flows">Reply flows</span>
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('fb-marketplace-settings*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-marketplace.settings') }}" class="waves-effect {{ request()->is('fb-marketplace-settings*') ? 'active' : '' }}">
+                                        <i class="bx bx-cog"></i>
+                                        <span key="t-fb-marketplace-settings">Settings</span>
+                                    </a>
+                                </li>
+                            </ul>
                         </li>
                         @endif
                     </ul>

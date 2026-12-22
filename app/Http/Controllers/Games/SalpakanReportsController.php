@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Games > Salpakan Tactics! > Reports: sales (revenue by day/week/month, by
+ * Games > Salpakan Generals > Reports: sales (revenue by day/week/month, by
  * store, by item category, top items), usage (sign-ups, daily/weekly/monthly
  * active players, matches, platforms) and location (players and revenue by
  * country, then region and city). Charts are ApexCharts, like the E-commerce

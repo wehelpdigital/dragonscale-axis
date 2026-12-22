@@ -49,7 +49,7 @@ class SalpakanPagesTest extends GamesTestCase
         $player = GamePlayer::where('remotePlayerId', 12)->firstOrFail();
 
         $this->actingAs($admin)->get(route('games-salpakan-players.index'))
-            ->assertOk()->assertSee('Players')->assertSee('Salpakan Tactics!')->assertSee('Games')
+            ->assertOk()->assertSee('Players')->assertSee('Salpakan Generals')->assertSee('Games')
             ->assertSee(route('games-salpakan-settings.index'), false);           // the sidebar's Games menu
         $this->actingAs($admin)->get(route('games-salpakan-players.show', ['id' => $player->id]))
             ->assertOk()->assertSee('KapitanTikbalang')->assertSee('kapitan@example.com')->assertSee('Lava Pit')->assertSee('gsPlayerChart', false);

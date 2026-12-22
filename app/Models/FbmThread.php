@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Models;
+
+/** Facebook > Marketplace manager: one Marketplace chat with a buyer, and where it is in its reply flow. */
+class FbmThread extends BaseModel
+{
+    protected $table = 'fbm_threads';
+
+    public const STATUSES = ['open' => 'Open', 'needs_you' => 'Needs you', 'closed' => 'Closed', 'ignored' => 'Ignored'];
+
+    protected $fillable = ['usersId', 'threadKey', 'threadUrl', 'buyerName', 'role', 'listingId', 'listingTitle', 'snippet', 'lastMessageAt',
+        'unread', 'needsRead', 'readAt', 'stepAt', 'readTries', 'status', 'handoffReason', 'label', 'flowId', 'runStatus', 'stepId',
+        'stepSince', 'nextAt', 'tries', 'outcome', 'context', 'trail', 'delete_status'];
+
+    protected $casts = [
+        'usersId' => 'integer',
+        'listingId' => 'integer',
+        'flowId' => 'integer',
+        'unread' => 'boolean',
+        'needsRead' => 'boolean',
+        'readTries' => 'integer',
+        'tries' => 'integer',
+        'lastMessageAt' => 'datetime',
+        'readAt' => 'datetime',
+        'stepAt' => 'datetime',
+        'stepSince' => 'datetime',
+        'nextAt' => 'datetime',
+        'context' => 'array',
+        'trail' => 'array',
+    ];
+
+    public function scopeActive($query)
+    {
+        return $query->where('delete_status', 'active');
+    }
+
+    public function scopeForUser($query, $userId)
+    {
+        return $query->where('usersId', $userId);
+    }
+
+    public function listing()
+    {
+        return $this->belongsTo(FbmListing::class, 'listingId');
+    }
+
+    public function messages()
+    {
+        return $this->hasMany(FbmMessage::class, 'threadId');
+    }
+
+    /** Adds a line to the chat's flow timeline (the last 60 are kept). */
+    public function note(string $text, ?string $stepId = null): void
+    {
+        $trail = (array) ($this->trail ?? []);
+        $trail[] = ['at' => now()->format('Y-m-d H:i:s'), 'step' => $stepId, 'text' => mb_substr($text, 0, 300)];
+        $this->trail = array_slice($trail, -60);
+    }
+
+    public function firstName(): string
+    {
+        $n = trim((string) $this->buyerName);
+
+        return $n !== '' ? (preg_split('/\s+/', $n)[0] ?? $n) : '';
+    }
+}

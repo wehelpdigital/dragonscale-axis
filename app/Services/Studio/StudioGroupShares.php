@@ -12,6 +12,7 @@ use App\Models\StudioProfileShare;
 use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
 use App\Services\FbFriends\FbFriends;
+use App\Services\FbMarketplace\FbMarketplace;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -909,18 +910,29 @@ class StudioGroupShares
             return self::handed($s, $asked, $now);
         }
 
+        // 2026-12-23: Facebook > Marketplace manager (extension 1.12.0+). A buyer waits for the answer, so its
+        // steps (a reply that is due, a chat to read, the inbox every few minutes, a listing) go before the
+        // planned shares; FbMarketplace keeps its own hours, daily numbers and a minute after any other step
+        $market = FbMarketplace::installed() ? FbMarketplace::nextTask($s, $now) : ['task' => null, 'wait' => 900, 'message' => null];
+        if ($market['task']) {
+            return self::handed($s, $market, $now);
+        }
+
         $profile = ($groups ? self::profileHold($s, $now) : null) ?? StudioProfileShares::dueTask($s, $now);
         if ($profile['task']) {
             return self::handed($s, $profile, $now);
         }
         if (! $groups) {
-            $why = ! empty($posts['held']) ? $posts : $profile;
+            $why = ! empty($posts['held']) ? $posts : (! empty($market['held']) || ($profile['message'] === null && $market['message'] !== null) ? $market : $profile);
 
             return ['task' => null, 'wait' => (int) $why['wait'], 'message' => $why['message']];
         }
         $waits = [$profile];
         if ($posts['message'] !== null) {
             $waits[] = $posts;
+        }
+        if ($market['message'] !== null) {
+            $waits[] = $market;
         }
         // Group steps need extension 1.1.0+: an older one fails them as "bad_task".
         if (! self::agentCanGroups($s) && StudioFbGroup::active()->forUser($s->usersId)->where('status', 'active')->exists()) {
@@ -1349,7 +1361,8 @@ class StudioGroupShares
         $id = (string) $taskId;
 
         return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj|pp|rp)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id)
-            || FbFriends::ownsTaskId($id); // fs-/fl-/fa-/fc-/fx-/fm-N: the friend finder (2026-12-17)
+            || FbFriends::ownsTaskId($id) // fs-/fl-/fa-/fc-/fx-/fm-N: the friend finder (2026-12-17)
+            || FbMarketplace::ownsTaskId($id); // ms-/mt-/mi-/ml-N: the Marketplace manager (2026-12-23)
     }
 
     /**
@@ -1371,6 +1384,18 @@ class StudioGroupShares
         }
         if (StudioExtensionPosts::ownsTaskId($id)) {
             return StudioExtensionPosts::report($s, $id, $ok, $error, $result);
+        }
+        // 2026-12-23: the Marketplace manager (its own tables: it works without Facebook Groups)
+        if (FbMarketplace::ownsTaskId($id)) {
+            $code = mb_substr((string) ($error['code'] ?? ''), 0, 40);
+            $said = trim(mb_substr((string) ($error['message'] ?? ''), 0, 400));
+            if (in_array($code, ['logged_out', 'challenge'], true)) {
+                $s->forceFill(['agentState' => $code, 'agentMessage' => mb_substr($said, 0, 255)])->save();
+            } elseif ($ok) {
+                $s->forceFill(['agentState' => 'ok', 'agentMessage' => null])->save();
+            }
+
+            return FbMarketplace::report($s, $id, $ok, $code, $said, $result);
         }
         if (! self::installed()) {
             return null;

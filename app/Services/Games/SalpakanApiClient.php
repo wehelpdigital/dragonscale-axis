@@ -6,7 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
 /**
- * The Salpakan Tactics! game server's AXIS API (/api/axis/v1).
+ * The Salpakan Generals game server's AXIS API (/api/axis/v1).
  *
  * Every call sends "Authorization: Bearer {SALPAKAN_SYNC_TOKEN}" and asks for
  * JSON. Lists come a page at a time: {"data": [...], "meta": {"page", "per_page",

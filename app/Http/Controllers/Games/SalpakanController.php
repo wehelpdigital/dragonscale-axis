@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
- * What the Games > Salpakan Tactics! pages share: the game key, the filters
+ * What the Games > Salpakan Generals pages share: the game key, the filters
  * the Players, Inactive and Sales pages apply, dates, and CSV output.
  *
  * Every page is read-only over the synced games_* tables (games:sync writes

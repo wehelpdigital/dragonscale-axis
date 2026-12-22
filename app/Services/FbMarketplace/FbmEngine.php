@@ -1,0 +1,404 @@
+<?php
+
+namespace App\Services\FbMarketplace;
+
+use App\Models\FbmFlow;
+use App\Models\FbmListing;
+use App\Models\FbmMessage;
+use App\Models\FbmThread;
+use App\Services\MailFlows\MailFlowAi;
+use Carbon\Carbon;
+
+/**
+ * Marketplace manager: the reply flows, moved on by `fb:marketplace` every minute and at once
+ * when a chat is read. A chat is in at most one flow at a time (fbm_threads.runStatus):
+ *
+ *   active   it moves on at nextAt (a reply was written, a wait waits, ...)
+ *   waiting  at "Wait for a reply": a new message from the buyer moves it on at once
+ *   done     the flow ended (End, Hand over to me, the end of a path)
+ *   stopped  the admin answered on Facebook, took it out, or the flow was deleted
+ *
+ * A buyer who writes after the flow is done starts it again (a new round).
+ */
+class FbmEngine
+{
+    public const HOPS = 20;
+
+    private array $graphs = [];
+
+    // ==================== what the chat reads start ====================
+
+    /** The buyer wrote something new: the flow answers it (starting one if the chat is in none). */
+    public static function buyerWrote(FbmThread $t, Carbon $now): void
+    {
+        if (in_array($t->status, ['ignored', 'needs_you'], true)) {
+            return; // ignored chats stay quiet; a chat handed over is the admin's
+        }
+        if ($t->status === 'closed') {
+            $t->status = 'open';
+        }
+        // a reply the flow wrote is still waiting to go: it answers older words, so it is written again
+        if (in_array($t->runStatus, ['active', 'waiting'], true)) {
+            $pending = FbmMessage::active()->where('threadId', $t->id)->where('author', 'flow')->where('status', 'queued')->orderBy('id')->get();
+            $flow = $pending->isNotEmpty() && $t->flowId ? FbmFlow::active()->find($t->flowId) : null;
+            $step = $pending->isNotEmpty() ? (string) $pending->first()->stepId : '';
+            if ($flow && $step !== '' && FbmGraph::from($flow->graph)->has($step)) {
+                FbmMessage::whereIn('id', $pending->pluck('id'))->update(['status' => 'cancelled', 'error' => 'Not sent: the buyer wrote again first, so it was written again.']);
+                self::rewind($t, $step, $now);
+                (new self())->advance($t, $now);
+
+                return;
+            }
+        }
+        if ($t->runStatus === 'waiting') {
+            $t->runStatus = 'active';
+            $t->nextAt = $now;
+            // (the step it waits at counts it even when the read came in the same second it started waiting)
+            $t->context = array_merge((array) ($t->context ?? []), ['answered' => (string) $t->stepId]);
+            $t->note('The buyer answered.', $t->stepId);
+            $t->save();
+            (new self())->advance($t, $now);
+
+            return;
+        }
+        if ($t->runStatus === 'active') {
+            $t->note('The buyer wrote again.', $t->stepId);
+            $t->save();
+
+            return;
+        }
+        self::start($t, $now);
+    }
+
+    /** Someone answered on Facebook itself (not through DS AXIS): the flow leaves the chat to them. */
+    public static function adminWrote(FbmThread $t, Carbon $now): void
+    {
+        if (in_array($t->runStatus, ['active', 'waiting'], true)) {
+            $t->runStatus = 'stopped';
+            $t->nextAt = null;
+            $t->outcome = 'You answered on Facebook';
+            $t->note('You answered on Facebook: the flow leaves this chat to you.', $t->stepId);
+            $t->save();
+            FbmMessage::active()->where('threadId', $t->id)->whereIn('status', ['queued', 'review'])->where('author', 'flow')
+                ->update(['status' => 'cancelled', 'error' => 'Not sent: you answered on Facebook.']);
+        }
+    }
+
+    /** Puts the chat at the top of its flow. False when no switched-on flow takes it. */
+    public static function start(FbmThread $t, Carbon $now, ?FbmFlow $flow = null): bool
+    {
+        $flow = $flow ?? FbMarketplace::flowFor($t);
+        if (! $flow) {
+            if (! $t->runStatus) {
+                $t->note('No switched-on reply flow answers this chat.');
+                $t->save();
+            }
+
+            return false;
+        }
+        $first = FbmGraph::from($flow->graph)->firstAfterStart();
+        if (! $first) {
+            return false;
+        }
+        $ctx = (array) ($t->context ?? []);
+        $ctx['round'] = (int) ($ctx['round'] ?? 0) + 1;
+        unset($ctx['before']);
+        $t->forceFill(['flowId' => $flow->id, 'runStatus' => 'active', 'stepId' => $first, 'stepSince' => $now, 'nextAt' => $now, 'tries' => 0,
+            'outcome' => null, 'context' => $ctx]);
+        $t->note('Went into the flow "' . $flow->name . '"', $first);
+        $t->save();
+        FbMarketplace::log((int) $t->usersId, 'flow', ($t->buyerName ?: 'A buyer') . ' went into "' . $flow->name . '".', (int) $t->id, $t->listingId ? (int) $t->listingId : null);
+        (new self())->advance($t, $now);
+
+        return true;
+    }
+
+    /** A queued reply could not go (the buyer wrote again first): back to the step that wrote it. */
+    public static function rewind(FbmThread $t, string $stepId, Carbon $now): void
+    {
+        $t->forceFill(['runStatus' => 'active', 'stepId' => $stepId, 'stepSince' => $now, 'nextAt' => $now]);
+        $t->note('The buyer wrote again before the answer went: it is written again.', $stepId);
+        $t->save();
+    }
+
+    /** The chat goes to the admin (Inbox > Needs you); the flow stops. */
+    public static function handoff(FbmThread $t, string $reason, Carbon $now): void
+    {
+        $t->forceFill(['status' => 'needs_you', 'handoffReason' => mb_substr($reason, 0, 300), 'runStatus' => $t->runStatus ? 'done' : null,
+            'nextAt' => null, 'outcome' => 'Handed to you']);
+        $t->note('Handed to you: ' . $reason, $t->stepId);
+        $t->save();
+        FbMarketplace::forgetCount((int) $t->usersId);
+        FbMarketplace::log((int) $t->usersId, 'handoff', 'The chat with ' . ($t->buyerName ?: 'a buyer') . ' needs you: ' . $reason, (int) $t->id, $t->listingId ? (int) $t->listingId : null);
+    }
+
+    // ==================== every minute ====================
+
+    public function run(?Carbon $now = null): array
+    {
+        $now = $now ?? FbMarketplace::now();
+        $out = ['moved' => 0];
+        if (! FbMarketplace::installed()) {
+            return $out;
+        }
+        $due = FbmThread::active()->whereIn('runStatus', ['active', 'waiting'])->whereNotNull('nextAt')->where('nextAt', '<=', $now)
+            ->orderBy('nextAt')->limit(200)->get();
+        foreach ($due as $t) {
+            try {
+                $this->advance($t, $now);
+                $out['moved']++;
+            } catch (\Throwable $e) {
+                report($e);
+                $t->tries = min(255, $t->tries + 1);
+                $t->nextAt = $now->copy()->addMinutes(15);
+                $t->note('Something went wrong here: ' . mb_substr($e->getMessage(), 0, 200), $t->stepId);
+                $t->save();
+            }
+        }
+
+        return $out;
+    }
+
+    private function graph(FbmFlow $f): FbmGraph
+    {
+        return $this->graphs[$f->id] ??= FbmGraph::from($f->graph);
+    }
+
+    /** Moves one chat as far as it can go now. */
+    public function advance(FbmThread $t, Carbon $now): void
+    {
+        $flow = $t->flowId ? FbmFlow::active()->find($t->flowId) : null;
+        if (! $flow) {
+            $this->finish($t, 'stopped', 'The flow was deleted.');
+
+            return;
+        }
+        if (! $flow->isOn) {
+            $t->nextAt = $now->copy()->addMinutes(30);
+            $t->save();
+
+            return;
+        }
+        if (in_array($t->status, ['needs_you', 'ignored'], true)) {
+            $this->finish($t, 'stopped', $t->status === 'ignored' ? 'You set the chat to be ignored.' : 'The chat was handed to you.');
+
+            return;
+        }
+        $graph = $this->graph($flow);
+        $listing = $t->listingId ? FbmListing::find($t->listingId) : null;
+        $c = FbMarketplace::settings((int) $t->usersId);
+
+        for ($hop = 0; $hop < self::HOPS; $hop++) {
+            $node = $graph->node($t->stepId);
+            if (! $node) {
+                $this->finish($t, 'done', 'The step it was at was taken out of the flow.');
+
+                return;
+            }
+            $d = (array) $node['data'];
+            switch ($node['kind']) {
+                case 'reply':
+                case 'send':
+                    $r = $this->sendStep($t, $node, $listing, $c, $now);
+                    if ($r === 'wait' || $r === 'handoff') {
+                        return;
+                    }
+                    $this->move($t, $graph->next($node['id']), $now);
+                    break;
+                case 'decide':
+                    $messages = $this->messages($t);
+                    if (! array_filter($messages, fn ($m) => $m['direction'] === 'in')) {
+                        $t->note('Decision: nothing from the buyer to read yet ("Anything else").', $node['id']);
+                        $this->move($t, $graph->branchFirst($node['id'], 'other'), $now);
+                        break;
+                    }
+                    if (! FbmAi::available()) {
+                        $t->nextAt = $now->copy()->addHours(1);
+                        $t->note('Waiting: the AI decides here, and no AI key is set (Studio > Settings).', $node['id']);
+                        $t->save();
+
+                        return;
+                    }
+                    try {
+                        $pick = FbmAi::decide($t, $listing, $messages, (array) $d['branches'], (string) $d['instruction']);
+                    } catch (\Throwable $e) {
+                        $t->tries = min(255, $t->tries + 1);
+                        if ($t->tries < 3) {
+                            $t->nextAt = $now->copy()->addMinutes(10);
+                            $t->note('The AI could not decide (' . mb_substr($e->getMessage(), 0, 120) . '); tried again soon.', $node['id']);
+                            $t->save();
+
+                            return;
+                        }
+                        $pick = ['key' => 'other', 'why' => 'the AI could not decide'];
+                    }
+                    $labels = $graph->branchLabels($node['id']);
+                    $t->note('Decision: ' . ($labels[$pick['key']] ?? $pick['key']) . ($pick['why'] !== '' ? ' (' . $pick['why'] . ')' : ''), $node['id']);
+                    $this->move($t, $graph->branchFirst($node['id'], $pick['key']), $now);
+                    break;
+                case 'wait_reply':
+                    $since = $t->stepSince ?? $now;
+                    $answered = (($t->context['answered'] ?? null) === $node['id'])
+                        || FbmMessage::active()->where('threadId', $t->id)->where('direction', 'in')->where('created_at', '>', $since)->exists();
+                    if ($answered) {
+                        $t->note('They replied.', $node['id']);
+                        $this->move($t, $graph->branchFirst($node['id'], 'replied'), $now);
+                        break;
+                    }
+                    $deadline = $since->copy()->addMinutes(FbmGraph::minutesOf((int) $d['amount'], (string) $d['unit']));
+                    if ($deadline->gt($now)) {
+                        $t->runStatus = 'waiting';
+                        $t->nextAt = $deadline;
+                        $t->save();
+
+                        return;
+                    }
+                    $t->runStatus = 'active';
+                    $t->note('No reply after ' . FbmGraph::duration((int) $d['amount'], (string) $d['unit']) . '.', $node['id']);
+                    $this->move($t, $graph->branchFirst($node['id'], 'no_reply'), $now);
+                    break;
+                case 'wait':
+                    $until = ($t->stepSince ?? $now)->copy()->addMinutes(FbmGraph::minutesOf((int) $d['amount'], (string) $d['unit']));
+                    if ($until->gt($now)) {
+                        $t->nextAt = $until;
+                        $t->save();
+
+                        return;
+                    }
+                    $this->move($t, $graph->next($node['id']), $now);
+                    break;
+                case 'mark':
+                    $t->label = mb_substr((string) $d['label'], 0, 60);
+                    $t->note('Labelled "' . $t->label . '"', $node['id']);
+                    $this->move($t, $graph->next($node['id']), $now);
+                    break;
+                case 'handoff':
+                    self::handoff($t, $d['reason'] !== '' ? $d['reason'] : 'The flow hands this chat to you.', $now);
+
+                    return;
+                case 'end':
+                    $this->finish($t, 'done', $d['outcome'] !== '' ? $d['outcome'] : 'Finished');
+
+                    return;
+                case 'goto':
+                    $this->move($t, (string) $d['target'], $now);
+                    break;
+                default:
+                    $this->move($t, $graph->next($node['id']), $now);
+            }
+            if (! in_array($t->runStatus, ['active', 'waiting'], true)) {
+                return;
+            }
+        }
+        $t->nextAt = $now->copy()->addMinutes(5);
+        $t->save();
+    }
+
+    /** The chat's messages for the AI (oldest first), what was sent and read only. */
+    private function messages(FbmThread $t): array
+    {
+        return FbmMessage::active()->where('threadId', $t->id)->whereIn('status', ['read', 'sent'])->orderByDesc('id')->limit(30)->get(['direction', 'body'])
+            ->reverse()->map(fn ($m) => ['direction' => $m->direction, 'body' => $m->body])->values()->all();
+    }
+
+    /** A reply or message queued for the extension. 'sent' (queued), 'wait' (nextAt set) or 'handoff'. */
+    private function sendStep(FbmThread $t, array $node, ?FbmListing $l, array $c, Carbon $now): string
+    {
+        $d = (array) $node['data'];
+        $review = false;
+        if ($node['kind'] === 'send') {
+            $text = self::fill((string) $d['text'], $t, $l, $c);
+        } else {
+            if (! FbmAi::available()) {
+                $t->nextAt = $now->copy()->addHours(1);
+                $t->note('Waiting: the AI writes this reply, and no AI key is set (Studio > Settings).', $node['id']);
+                $t->save();
+
+                return 'wait';
+            }
+            try {
+                $r = FbmAi::reply($t, $l, $this->messages($t), (string) $d['instruction'], $c);
+            } catch (\Throwable $e) {
+                $t->tries = min(255, $t->tries + 1);
+                if ($t->tries < 3) {
+                    $t->nextAt = $now->copy()->addMinutes(10);
+                    $t->note('The AI could not write the reply (' . mb_substr($e->getMessage(), 0, 120) . '); tried again soon.', $node['id']);
+                    $t->save();
+
+                    return 'wait';
+                }
+                self::handoff($t, 'The AI could not write a reply.', $now);
+
+                return 'handoff';
+            }
+            if ($r['unsure'] && ! empty($d['handoffUnsure'])) {
+                // the holding answer goes for the admin to approve, and the chat is theirs
+                $this->queue($t, $r['text'], $node['id'], 'review', $c, $now);
+                self::handoff($t, 'The AI could not answer from what it knows' . ($r['why'] !== '' ? ': ' . $r['why'] : '') . '. A holding reply waits for you to approve.', $now);
+
+                return 'handoff';
+            }
+            $text = $r['text'];
+            $review = ($d['approval'] ?? 'auto') === 'approve';
+        }
+        if (trim($text) === '') {
+            $t->note('Nothing to send (the message is empty).', $node['id']);
+
+            return 'sent';
+        }
+        $this->queue($t, $text, $node['id'], $review ? 'review' : 'queued', $c, $now);
+        $t->note(($review ? 'Waiting for your approval: "' : 'Queued: "') . mb_substr($text, 0, 120) . '"', $node['id']);
+        if ($review) {
+            FbMarketplace::forgetCount((int) $t->usersId);
+        }
+
+        return 'sent';
+    }
+
+    private function queue(FbmThread $t, string $text, string $stepId, string $status, array $c, Carbon $now): FbmMessage
+    {
+        $delay = random_int((int) $c['replyMin'] * 60, max((int) $c['replyMin'] * 60, (int) $c['replyMax'] * 60));
+
+        $body = mb_substr($text, 0, FbmGraph::MAX_MESSAGE);
+
+        return FbmMessage::create([
+            'usersId' => $t->usersId, 'threadId' => $t->id, 'direction' => 'out', 'body' => $body,
+            'fingerprint' => FbMarketplace::fingerprint('out', $body), 'status' => $status, 'author' => 'flow', 'stepId' => $stepId,
+            'dueAt' => $now->copy()->addSeconds($delay), 'delete_status' => 'active',
+        ]);
+    }
+
+    /** "{buyer_first_name|there}" and the listing's words in a written message. */
+    public static function fill(string $text, FbmThread $t, ?FbmListing $l, array $c): string
+    {
+        $v = [
+            'buyer_name' => (string) $t->buyerName,
+            'buyer_first_name' => $t->firstName(),
+            'title' => $l ? $l->title : (string) $t->listingTitle,
+            'price' => $l ? $l->priceText() : '',
+            'location' => $l ? (string) ($l->location ?: $c['location']) : (string) $c['location'],
+            'link' => $l ? (string) $l->listingUrl : '',
+        ];
+
+        return \App\Services\MailFlows\MailFlowSender::fill($text, $v);
+    }
+
+    private function move(FbmThread $t, ?string $stepId, Carbon $now): void
+    {
+        if ($stepId === null || $stepId === '') {
+            $this->finish($t, 'done', 'Reached the end of the flow');
+
+            return;
+        }
+        $ctx = (array) ($t->context ?? []);
+        unset($ctx['answered']);
+        $t->forceFill(['stepId' => $stepId, 'stepSince' => $now, 'nextAt' => $now, 'tries' => 0, 'runStatus' => 'active', 'context' => $ctx])->save();
+    }
+
+    private function finish(FbmThread $t, string $status, string $outcome): void
+    {
+        $t->forceFill(['runStatus' => $status, 'outcome' => mb_substr($outcome, 0, 200), 'nextAt' => null]);
+        $t->note($outcome, $t->stepId);
+        $t->save();
+    }
+}

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 /**
- * Games > Salpakan Tactics! > Usage history (who played on which day, from
+ * Games > Salpakan Generals > Usage history (who played on which day, from
  * games_player_activity) and Inactive players (who has not played for 7, 14,
  * 30 or 60+ days, with their emails, to write to later; CSV export).
  */

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Games > Salpakan Tactics! > Settings.
+ * Games > Salpakan Generals > Settings.
  *
  * Analytics codes: saved straight to the game server (PUT /analytics), which
  * is the only place they live; the page shows what the game last confirmed

@@ -1,4 +1,4 @@
-{{-- The Games > Salpakan Tactics! pages' shared styles. $tables: the page has DataTables. --}}
+{{-- The Games > Salpakan Generals pages' shared styles. $tables: the page has DataTables. --}}
 @if (! empty($tables))
 <link href="{{ URL::asset('build/libs/datatables.net-bs4/css/dataTables.bootstrap4.min.css') }}" rel="stylesheet" type="text/css" />
 <link href="{{ URL::asset('build/libs/datatables.net-responsive-bs4/css/responsive.bootstrap4.min.css') }}" rel="stylesheet" type="text/css" />

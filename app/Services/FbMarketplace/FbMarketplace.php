@@ -1,0 +1,841 @@
+<?php
+
+namespace App\Services\FbMarketplace;
+
+use App\Models\FbmFlow;
+use App\Models\FbmListing;
+use App\Models\FbmLog;
+use App\Models\FbmMessage;
+use App\Models\FbmSetting;
+use App\Models\FbmThread;
+use App\Models\StudioShareSetting;
+use App\Services\Studio\StudioGroupShares;
+use App\Services\Studio\StudioStorage;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
+
+/**
+ * Facebook > Marketplace manager (2026-12-23): John Tugare's Facebook Marketplace through the
+ * "DS AXIS Facebook Sharer" extension (1.12.0) in his signed-in Chrome. Its steps, handed out
+ * by StudioGroupShares::pick() with the Sharer's other work:
+ *
+ *   ms-<messageId>  mp_send    a reply in a Marketplace chat (it first reads the chat: when the
+ *                              buyer wrote again meanwhile it sends nothing and says so)
+ *   mt-<threadId>   mp_thread  one chat read: its messages, the buyer, the listing
+ *   mi-<userId>     mp_inbox   the Marketplace inbox read: which chats have something new
+ *   ml-<listingId>  mp_list    a listing put on Marketplace (photos, title, price, category,
+ *                              condition, words, where), published or left for the admin
+ *
+ * What the chats say goes into reply flows (FbmGraph, run by FbmEngine every minute).
+ */
+class FbMarketplace
+{
+    public const MIN_AGENT = '1.12.0';
+
+    /** A step handed out and never reported is given back after this. */
+    public const STEP_MINUTES = 12;
+
+    public const MAX_TRIES = 3;
+
+    /** Why a reply was not sent when the buyer wrote again before it went (mp_send's "stale"). */
+    public const STALE = 'Not sent: the buyer wrote again before it went.';
+
+    /** The inbox address the extension reads (selling). */
+    public const INBOX_URL = 'https://www.facebook.com/marketplace/inbox/';
+
+    public const CREATE_URL = 'https://www.facebook.com/marketplace/create/item';
+
+    public const DEFAULTS = [
+        // the extension reads the Marketplace inbox and the flows answer (listings go whenever one is queued)
+        'enabled' => false,
+        // hours the inbox is read and messages go (Manila)
+        'dayStart' => 7,
+        'dayEnd' => 22,
+        // minutes between two inbox reads
+        'inboxEvery' => 10,
+        // a reply goes this many minutes after it is written (like a person), at random in between
+        'replyMin' => 1,
+        'replyMax' => 4,
+        'repliesPerDay' => 80,
+        'listingsPerDay' => 5,
+        // minutes between two listings
+        'listingGap' => 20,
+        // auto: Publish is pressed; review: the form is filled in and left open for the admin to press Publish
+        'publish' => 'auto',
+        // where the items are (a listing's own place wins)
+        'location' => '',
+        // what the AI knows about the seller: meet-ups, payment, delivery, when they answer
+        'about' => '',
+    ];
+
+    private static ?bool $installed = null;
+
+    public static function installed(): bool
+    {
+        if (self::$installed !== null) {
+            return self::$installed;
+        }
+        try {
+            return self::$installed = Schema::hasTable('fbm_listings') && Schema::hasTable('fbm_threads') && Schema::hasTable('fbm_messages')
+                && Schema::hasTable('fbm_flows') && Schema::hasTable('fbm_settings') && Schema::hasTable('fbm_log');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /** Tests: forget what was looked up. */
+    public static function forget(): void
+    {
+        self::$installed = null;
+    }
+
+    public static function now(): Carbon
+    {
+        return Carbon::now('Asia/Manila');
+    }
+
+    // ==================== settings ====================
+
+    public static function row(int $uid): FbmSetting
+    {
+        return FbmSetting::firstOrCreate(['usersId' => $uid], ['values' => self::DEFAULTS]);
+    }
+
+    public static function settings(int $uid): array
+    {
+        $row = self::installed() ? FbmSetting::where('usersId', $uid)->first() : null;
+        $v = array_merge(self::DEFAULTS, array_intersect_key((array) ($row->values ?? []), self::DEFAULTS));
+        $v['enabled'] = (bool) $v['enabled'];
+        $v['dayStart'] = max(0, min(23, (int) $v['dayStart']));
+        $v['dayEnd'] = max($v['dayStart'] + 1, min(24, (int) $v['dayEnd']));
+        $v['inboxEvery'] = max(3, min(240, (int) $v['inboxEvery']));
+        $v['replyMin'] = max(0, min(120, (int) $v['replyMin']));
+        $v['replyMax'] = max($v['replyMin'], min(240, (int) $v['replyMax']));
+        $v['repliesPerDay'] = max(1, min(500, (int) $v['repliesPerDay']));
+        $v['listingsPerDay'] = max(1, min(50, (int) $v['listingsPerDay']));
+        $v['listingGap'] = max(5, min(600, (int) $v['listingGap']));
+        $v['publish'] = in_array($v['publish'], ['auto', 'review'], true) ? $v['publish'] : 'auto';
+
+        return $v;
+    }
+
+    public static function saveSettings(int $uid, array $values): array
+    {
+        $row = self::row($uid);
+        $row->values = array_merge(self::settings($uid), array_intersect_key($values, self::DEFAULTS));
+        $row->save();
+
+        return self::settings($uid);
+    }
+
+    public static function inHours(array $c, Carbon $now): bool
+    {
+        $h = $now->copy()->timezone('Asia/Manila')->hour;
+
+        return $h >= $c['dayStart'] && $h < $c['dayEnd'];
+    }
+
+    /** When the hours open next (now when they are open). */
+    public static function nextOpen(array $c, Carbon $now): Carbon
+    {
+        $local = $now->copy()->timezone('Asia/Manila');
+        if (self::inHours($c, $local)) {
+            return $local;
+        }
+        $open = $local->copy()->startOfDay()->addHours($c['dayStart']);
+
+        return $local->hour >= $c['dayEnd'] ? $open->addDay() : $open;
+    }
+
+    // ==================== small helpers ====================
+
+    public static function log(int $uid, string $kind, string $message, ?int $threadId = null, ?int $listingId = null): void
+    {
+        try {
+            FbmLog::create(['usersId' => $uid, 'kind' => mb_substr($kind, 0, 20), 'message' => mb_substr($message, 0, 500), 'threadId' => $threadId, 'listingId' => $listingId]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /** Chats handed to the admin (the sidebar's number). */
+    public static function needsYouCount(int $uid): int
+    {
+        if ($uid <= 0 || ! self::installed()) {
+            return 0;
+        }
+
+        return Cache::remember('fbm:needs:' . $uid, 60, fn () => FbmThread::active()->forUser($uid)->where('status', 'needs_you')->count()
+            + FbmMessage::active()->forUser($uid)->where('status', 'review')->count());
+    }
+
+    public static function forgetCount(int $uid): void
+    {
+        Cache::forget('fbm:needs:' . $uid);
+    }
+
+    /** Words as compared between reads: lower case, single spaces, no emoji differences. */
+    public static function normal(string $text): string
+    {
+        $t = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text)));
+
+        return trim(preg_replace('/[^\p{L}\p{N} .,!?\'"-]/u', '', $t));
+    }
+
+    public static function fingerprint(string $direction, string $text): string
+    {
+        return sha1($direction . '|' . self::normal($text));
+    }
+
+    /**
+     * The same words as Facebook shows them: letters and digits only, or (both 12 letters or
+     * more) one starting with the other's first 40 (Facebook may cut a long message, change a
+     * link or drop an emoji). marketplace.js compares the same way.
+     */
+    public static function sameWords(string $a, string $b): bool
+    {
+        $x = preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($a));
+        $y = preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($b));
+        if ($x === $y) {
+            return $x !== '';
+        }
+        if (mb_strlen($x) < 12 || mb_strlen($y) < 12) {
+            return false;
+        }
+
+        return str_starts_with($x, mb_substr($y, 0, 40)) || str_starts_with($y, mb_substr($x, 0, 40));
+    }
+
+    /** A listing photo for the extension or the admin's page (signed, for some hours). */
+    public static function photoUrl(FbmListing $l, int $i, int $hours = 6): string
+    {
+        return URL::temporarySignedRoute('fb-marketplace.photo', now()->addHours($hours), ['l' => $l->id, 'i' => $i]);
+    }
+
+    public static function agentCan(StudioShareSetting $ss): bool
+    {
+        return version_compare((string) ($ss->agentVersion ?: '0'), self::MIN_AGENT, '>=');
+    }
+
+    // ==================== the extension's steps ====================
+
+    /** There is something for the extension: the inbox is on, or a listing / a message waits. */
+    public static function hasWork(StudioShareSetting $ss): bool
+    {
+        if (! self::installed()) {
+            return false;
+        }
+        try {
+            $uid = (int) $ss->usersId;
+
+            return self::settings($uid)['enabled']
+                || FbmListing::active()->forUser($uid)->whereIn('status', ['queued', 'posting'])->exists()
+                || FbmMessage::active()->forUser($uid)->whereIn('status', ['queued', 'sending'])->exists();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /** Steps handed out and never reported: given back. */
+    public static function expireStale(int $uid, Carbon $now): void
+    {
+        $old = $now->copy()->subMinutes(self::STEP_MINUTES);
+        foreach (FbmMessage::active()->forUser($uid)->where('status', 'sending')->where('stepAt', '<', $old)->get() as $m) {
+            // it may have gone: the next read of the chat finds it (then it counts as sent)
+            $m->forceFill(['status' => 'unsure', 'stepAt' => null, 'error' => 'The extension started sending it and never said how it went. The chat is read again to see.'])->save();
+            FbmThread::where('id', $m->threadId)->update(['needsRead' => true]);
+        }
+        foreach (FbmListing::active()->forUser($uid)->where('status', 'posting')->where('stepAt', '<', $old)->get() as $l) {
+            $l->forceFill(['status' => 'needs_you', 'stepAt' => null,
+                'lastError' => 'The extension started listing it and never said how it went. Look at your Marketplace listings: if it is there, press "It is listed"; if not, press "List it again".'])->save();
+        }
+        FbmThread::active()->forUser($uid)->whereNotNull('stepAt')->where('stepAt', '<', $old)->update(['stepAt' => null]);
+        $row = FbmSetting::where('usersId', $uid)->first();
+        if ($row && isset($row->values['inboxStepAt']) && Carbon::parse($row->values['inboxStepAt'])->lt($old)) {
+            $v = (array) $row->values;
+            unset($v['inboxStepAt']);
+            $row->values = $v;
+            $row->save();
+        }
+    }
+
+    /** Is a Marketplace step going now (handed out, not reported, not stale)? */
+    public static function going(int $uid, Carbon $now): bool
+    {
+        $since = $now->copy()->subMinutes(self::STEP_MINUTES);
+        $row = FbmSetting::where('usersId', $uid)->first();
+
+        return FbmMessage::active()->forUser($uid)->where('status', 'sending')->where('stepAt', '>=', $since)->exists()
+            || FbmListing::active()->forUser($uid)->where('status', 'posting')->where('stepAt', '>=', $since)->exists()
+            || FbmThread::active()->forUser($uid)->whereNotNull('stepAt')->where('stepAt', '>=', $since)->exists()
+            || ($row && isset($row->values['inboxStepAt']) && Carbon::parse($row->values['inboxStepAt'])->gte($since));
+    }
+
+    private static function none(): array
+    {
+        return ['task' => null, 'wait' => 900, 'message' => null];
+    }
+
+    private static function held(int $seconds, string $message): array
+    {
+        return ['task' => null, 'wait' => max(60, min(900, $seconds)), 'message' => $message, 'held' => true];
+    }
+
+    /**
+     * The next Marketplace step: {task, wait, message, held?}. Order: a reply that is due > a
+     * chat to read > the inbox (every few minutes in the hours) > a listing to put up.
+     */
+    public static function nextTask(StudioShareSetting $ss, Carbon $now): array
+    {
+        if (! self::hasWork($ss)) {
+            return self::none();
+        }
+        if (! self::agentCan($ss)) {
+            return self::held(900, 'Download the extension again (Studio > Settings) and reload it: version ' . self::MIN_AGENT . ' is needed for the Marketplace manager.');
+        }
+        $uid = (int) $ss->usersId;
+        $c = self::settings($uid);
+        $row = self::row($uid);
+        if ($row->pausedUntil && $row->pausedUntil->gt($now)) {
+            return self::held((int) $now->diffInSeconds($row->pausedUntil), 'The Marketplace manager is paused until ' . $row->pausedUntil->copy()->timezone('Asia/Manila')->format('M j, g:i A')
+                . ($row->pauseReason ? ': ' . $row->pauseReason : '.'));
+        }
+        self::expireStale($uid, $now);
+        if (self::going($uid, $now)) {
+            return ['task' => null, 'wait' => 60, 'message' => 'A Marketplace step is still going.'];
+        }
+        if (! self::inHours($c, $now)) {
+            $open = self::nextOpen($c, $now);
+
+            return self::held((int) $now->diffInSeconds($open), 'The Marketplace manager works ' . $c['dayStart'] . ':00–' . $c['dayEnd'] . ':00 (Manila).');
+        }
+        // a short breath after any other step of the extension
+        $last = (int) Cache::get(StudioGroupShares::key($ss, 'last'), 0);
+        if ($last && $last > $now->getTimestamp() - 60) {
+            return ['task' => null, 'wait' => 60, 'message' => 'Next Marketplace step in a minute.'];
+        }
+
+        $waits = [];
+        foreach (['sendTask', 'threadTask', 'inboxTask', 'listingTask'] as $step) {
+            $r = self::$step($uid, $c, $row, $now);
+            if ($r['task']) {
+                return $r;
+            }
+            if ($r['message'] !== null) {
+                $waits[] = $r;
+            }
+        }
+        $best = null;
+        foreach ($waits as $w) {
+            if ($best === null || $w['wait'] < $best['wait']) {
+                $best = $w;
+            }
+        }
+
+        return $best ?? self::none();
+    }
+
+    private static function sendTask(int $uid, array $c, FbmSetting $row, Carbon $now): array
+    {
+        $sentToday = FbmMessage::active()->forUser($uid)->where('direction', 'out')->where('status', 'sent')->whereIn('author', ['flow', 'admin'])
+            ->where('sentAt', '>=', $now->copy()->timezone('Asia/Manila')->startOfDay())->count();
+        $due = FbmMessage::active()->forUser($uid)->where('status', 'queued')->where('dueAt', '<=', $now)->orderBy('dueAt')->orderBy('id')->limit(20)->get();
+        foreach ($due as $m) {
+            if ($m->author === 'flow' && $sentToday >= $c['repliesPerDay']) {
+                return self::held(900, 'Today\'s ' . $c['repliesPerDay'] . ' replies (Settings) are sent; the flows\' next ones go tomorrow.');
+            }
+            // a chat's messages go in order: never past an earlier one waiting for approval or going
+            if (FbmMessage::active()->where('threadId', $m->threadId)->where('id', '<', $m->id)->whereIn('status', ['review', 'queued', 'sending'])->exists()) {
+                continue;
+            }
+            $t = FbmThread::active()->forUser($uid)->find($m->threadId);
+            if (! $t || ! $t->threadUrl) {
+                $m->forceFill(['status' => 'failed', 'error' => 'The chat is gone.'])->save();
+                continue;
+            }
+            $lastIn = FbmMessage::active()->where('threadId', $t->id)->where('direction', 'in')->orderByDesc('id')->value('body');
+            // what the admin wrote goes as it is; and a chat whose reads keep disagreeing with the extension's (twice "the
+            // buyer wrote again" in 2 hours) gets its answer without that check, so a flaky read cannot loop
+            $stale = FbmMessage::active()->where('threadId', $t->id)->where('status', 'cancelled')->where('error', self::STALE)
+                ->where('updated_at', '>=', $now->copy()->subHours(2))->count();
+            $m->forceFill(['status' => 'sending', 'stepAt' => $now])->save();
+
+            return ['task' => [
+                'id' => 'ms-' . $m->id, 'type' => 'mp_send', 'url' => $t->threadUrl, 'text' => $m->body,
+                'lastIn' => $lastIn !== null ? mb_substr((string) $lastIn, 0, 600) : '', 'buyerName' => (string) $t->buyerName,
+                'force' => $m->author === 'admin' || $stale >= 2, 'again' => $m->tries > 0,
+            ], 'wait' => 60, 'message' => 'Answering ' . ($t->buyerName ?: 'a buyer') . ' on Marketplace'];
+        }
+        $next = FbmMessage::active()->forUser($uid)->where('status', 'queued')->min('dueAt');
+        if ($next) {
+            $at = Carbon::parse($next);
+
+            return ['task' => null, 'wait' => max(30, (int) $now->diffInSeconds($at, false)), 'message' => 'Next Marketplace reply at ' . $at->copy()->timezone('Asia/Manila')->format('g:i A') . '.'];
+        }
+
+        return ['task' => null, 'wait' => 900, 'message' => null];
+    }
+
+    private static function threadTask(int $uid, array $c, FbmSetting $row, Carbon $now): array
+    {
+        $t = FbmThread::active()->forUser($uid)->where('needsRead', true)->whereNull('stepAt')->where('readTries', '<', self::MAX_TRIES)
+            ->whereNotNull('threadUrl')->orderBy('lastMessageAt')->orderBy('id')->first();
+        if (! $t) {
+            return ['task' => null, 'wait' => 900, 'message' => null];
+        }
+        $t->forceFill(['stepAt' => $now])->save();
+
+        return ['task' => ['id' => 'mt-' . $t->id, 'type' => 'mp_thread', 'url' => $t->threadUrl, 'buyerName' => (string) $t->buyerName],
+            'wait' => 60, 'message' => 'Reading the Marketplace chat with ' . ($t->buyerName ?: 'a buyer')];
+    }
+
+    private static function inboxTask(int $uid, array $c, FbmSetting $row, Carbon $now): array
+    {
+        if (! $c['enabled']) {
+            return ['task' => null, 'wait' => 900, 'message' => null];
+        }
+        $at = $row->inboxReadAt ? $row->inboxReadAt->copy()->addMinutes($c['inboxEvery']) : null;
+        if ($at && $at->gt($now)) {
+            return ['task' => null, 'wait' => (int) $now->diffInSeconds($at), 'message' => 'Next Marketplace inbox read at ' . $at->copy()->timezone('Asia/Manila')->format('g:i A') . '.'];
+        }
+        $v = (array) $row->values;
+        $v['inboxStepAt'] = $now->toDateTimeString();
+        $row->values = $v;
+        $row->save();
+
+        return ['task' => ['id' => 'mi-' . $uid, 'type' => 'mp_inbox', 'url' => self::INBOX_URL, 'max' => 40],
+            'wait' => 60, 'message' => 'Reading the Marketplace inbox'];
+    }
+
+    private static function listingTask(int $uid, array $c, FbmSetting $row, Carbon $now): array
+    {
+        $l = FbmListing::active()->forUser($uid)->where('status', 'queued')->orderBy('queuedAt')->orderBy('id')->first();
+        if (! $l) {
+            return ['task' => null, 'wait' => 900, 'message' => null];
+        }
+        $today = FbmListing::active()->forUser($uid)->whereNotNull('listedAt')->where('listedAt', '>=', $now->copy()->timezone('Asia/Manila')->startOfDay())->count();
+        if ($today >= $c['listingsPerDay']) {
+            return self::held(900, 'Today\'s ' . $c['listingsPerDay'] . ' listings (Settings) are up; the next goes tomorrow.');
+        }
+        $lastAt = FbmListing::active()->forUser($uid)->max('listedAt');
+        if ($lastAt && Carbon::parse($lastAt)->addMinutes($c['listingGap'])->gt($now)) {
+            $at = Carbon::parse($lastAt)->addMinutes($c['listingGap']);
+
+            return ['task' => null, 'wait' => (int) $now->diffInSeconds($at), 'message' => 'Next Marketplace listing after ' . $at->copy()->timezone('Asia/Manila')->format('g:i A') . '.', 'held' => true];
+        }
+        $media = [];
+        foreach (array_values((array) $l->photos) as $i => $p) {
+            $media[] = ['mediaUrl' => self::photoUrl($l, $i), 'mediaKind' => 'image', 'mime' => (string) ($p['mime'] ?? 'image/jpeg'),
+                'fileName' => 'photo-' . ($i + 1) . '.' . (pathinfo((string) ($p['path'] ?? ''), PATHINFO_EXTENSION) ?: 'jpg'), 'sizeBytes' => (int) ($p['sizeBytes'] ?? 0)];
+        }
+        $l->forceFill(['status' => 'posting', 'stepAt' => $now])->save();
+
+        return ['task' => [
+            'id' => 'ml-' . $l->id, 'type' => 'mp_list', 'url' => self::CREATE_URL,
+            'title' => $l->title, 'price' => (string) (int) round((float) $l->price), 'category' => (string) $l->category,
+            'condition' => FbmListing::CONDITIONS[$l->condition] ?? '', 'description' => (string) $l->description,
+            'location' => (string) ($l->location ?: $c['location']), 'media' => $media, 'publish' => $c['publish'] === 'auto',
+        ], 'wait' => 60, 'message' => 'Listing "' . mb_substr($l->title, 0, 60) . '" on Marketplace'];
+    }
+
+    // ==================== reports ====================
+
+    public static function ownsTaskId(string $id): bool
+    {
+        return (bool) preg_match('/^(ms|mt|mi|ml)-\d{1,18}$/', $id);
+    }
+
+    /** How a Marketplace step went; the message to show, or null when DS AXIS no longer has it. */
+    public static function report(StudioShareSetting $ss, string $id, bool $ok, string $code, string $said, array $result): ?string
+    {
+        if (! self::installed() || ! preg_match('/^(ms|mt|mi|ml)-(\d+)$/', $id, $m)) {
+            return null;
+        }
+        $uid = (int) $ss->usersId;
+        $now = self::now();
+        if (! $ok && $code === 'fb_limit') {
+            $row = self::row($uid);
+            $row->forceFill(['pausedUntil' => $now->copy()->addHours(12), 'pauseReason' => 'Facebook said: ' . mb_substr($said, 0, 300)])->save();
+            self::log($uid, 'limit', 'Facebook showed a limit (' . mb_substr($said, 0, 200) . '). The Marketplace manager rests for 12 hours.');
+        }
+        self::forgetCount($uid);
+
+        return match ($m[1]) {
+            'ms' => ($msg = FbmMessage::active()->forUser($uid)->find((int) $m[2])) ? self::reportSend($uid, $msg, $ok, $code, $said, $result, $now) : null,
+            'mt' => ($t = FbmThread::active()->forUser($uid)->find((int) $m[2])) ? self::reportThread($uid, $t, $ok, $code, $said, $result, $now) : null,
+            'mi' => (int) $m[2] === $uid ? self::reportInbox($uid, $ok, $code, $said, $result, $now) : null,
+            default => ($l = FbmListing::active()->forUser($uid)->find((int) $m[2])) ? self::reportListing($uid, $l, $ok, $code, $said, $result, $now) : null,
+        };
+    }
+
+    private static function reportInbox(int $uid, bool $ok, string $code, string $said, array $result, Carbon $now): string
+    {
+        $row = self::row($uid);
+        $first = ! $row->inboxReadAt;
+        $v = (array) $row->values;
+        unset($v['inboxStepAt']);
+        $row->values = $v;
+        $row->inboxReadAt = $now;
+        $row->save();
+        if (! $ok) {
+            self::log($uid, 'error', 'The Marketplace inbox could not be read: ' . ($said ?: $code));
+
+            return 'The inbox could not be read: ' . ($said ?: $code);
+        }
+        $new = 0;
+        $changed = 0;
+        foreach (array_slice((array) ($result['threads'] ?? []), 0, 80) as $r) {
+            if (! is_array($r)) {
+                continue;
+            }
+            $key = preg_replace('/[^A-Za-z0-9_.:-]/', '', (string) ($r['key'] ?? ''));
+            $url = (string) ($r['url'] ?? '');
+            if ($key === '' || ! preg_match('#^https://(www\.|web\.|m\.)?(facebook|messenger)\.com/#i', $url)) {
+                continue;
+            }
+            $t = FbmThread::firstOrNew(['usersId' => $uid, 'threadKey' => mb_substr($key, 0, 60)]);
+            $snippet = mb_substr(trim((string) ($r['snippet'] ?? '')), 0, 300);
+            $unread = ! empty($r['unread']);
+            $isNew = ! $t->exists;
+            $t->threadUrl = mb_substr($url, 0, 500);
+            if (trim((string) ($r['name'] ?? '')) !== '') {
+                $t->buyerName = mb_substr(trim((string) $r['name']), 0, 160);
+            }
+            if (trim((string) ($r['title'] ?? '')) !== '') {
+                $t->listingTitle = mb_substr(trim((string) $r['title']), 0, 200);
+            }
+            if (in_array($r['role'] ?? '', ['selling', 'buying'], true)) {
+                $t->role = $r['role'];
+            }
+            $moved = $isNew ? ($unread || ! $first) : ($snippet !== '' && $snippet !== (string) $t->snippet) || ($unread && ! $t->unread);
+            $t->snippet = $snippet ?: $t->snippet;
+            $t->unread = $unread;
+            if ($isNew) {
+                $t->status = 'open';
+                $t->delete_status = 'active';
+                $t->listingId = self::matchListing($uid, (string) $t->listingTitle);
+                $new++;
+            }
+            if ($moved && ! self::snippetIsOurs($t, $snippet)) {
+                $t->needsRead = true;
+                $t->readTries = 0;
+                $t->lastMessageAt = $now;
+                $changed++;
+            } elseif ($isNew && $first) {
+                // the chats there were before the manager was switched on: kept, never answered unless the buyer writes again
+                $t->context = array_merge((array) ($t->context ?? []), ['before' => true]);
+            }
+            $t->save();
+        }
+        $msg = 'Inbox read: ' . count((array) ($result['threads'] ?? [])) . ' chat(s), ' . $new . ' new, ' . $changed . ' with something new.';
+        if ($new || $changed) {
+            self::log($uid, 'inbox', $msg);
+        }
+
+        return $msg;
+    }
+
+    /** The chat list's last line is what we sent (Facebook shows "You: ..."): nothing new from the buyer. */
+    private static function snippetIsOurs(FbmThread $t, string $snippet): bool
+    {
+        if (! preg_match('/^(you|ikaw)\s*:\s*(.+)$/iu', $snippet, $m)) {
+            return false;
+        }
+        $last = FbmMessage::active()->where('threadId', $t->id ?: 0)->where('direction', 'out')->orderByDesc('id')->value('body');
+
+        return $last !== null && str_starts_with(self::normal((string) $last), rtrim(self::normal($m[2]), '.… '));
+    }
+
+    /** Our listing a chat is about, by its title. */
+    public static function matchListing(int $uid, string $title): ?int
+    {
+        $want = self::normal($title);
+        if ($want === '') {
+            return null;
+        }
+        $best = null;
+        foreach (FbmListing::active()->forUser($uid)->whereIn('status', ['listed', 'sold', 'needs_you', 'posting'])->orderByDesc('id')->limit(300)->get(['id', 'title']) as $l) {
+            $have = self::normal($l->title);
+            if ($have === $want) {
+                return (int) $l->id;
+            }
+            if ($best === null && $have !== '' && (str_contains($want, $have) || str_contains($have, $want))) {
+                $best = (int) $l->id;
+            }
+        }
+
+        return $best;
+    }
+
+    private static function reportThread(int $uid, FbmThread $t, bool $ok, string $code, string $said, array $result, Carbon $now): string
+    {
+        $t->stepAt = null;
+        if (! $ok) {
+            $t->readTries = min(255, $t->readTries + 1);
+            if ($code === 'not_found' || $t->readTries >= self::MAX_TRIES) {
+                $t->needsRead = false;
+            }
+            $t->save();
+
+            return 'The chat could not be read: ' . ($said ?: $code);
+        }
+        $t->needsRead = false;
+        $t->readTries = 0;
+        $t->readAt = $now;
+        $t->unread = false;
+        foreach (['buyerName' => 160, 'listingTitle' => 200] as $f => $max) {
+            $in = $f === 'buyerName' ? ($result['name'] ?? '') : ($result['title'] ?? '');
+            if (trim((string) $in) !== '') {
+                $t->{$f} = mb_substr(trim((string) $in), 0, $max);
+            }
+        }
+        if (! $t->listingId && $t->listingTitle) {
+            $t->listingId = self::matchListing($uid, (string) $t->listingTitle);
+        }
+        $t->save();
+        $news = self::ingest($uid, $t, (array) ($result['messages'] ?? []), $now);
+
+        return 'Chat with ' . ($t->buyerName ?: 'a buyer') . ' read: ' . $news['in'] . ' new message(s) from them' . ($news['out'] ? ', ' . $news['out'] . ' of yours' : '') . '.';
+    }
+
+    /**
+     * The messages a read of the chat found, oldest first ([{from: them|me, text}]): the new ones
+     * are kept, our queued / unsure ones that are now there count as sent, and what changed moves
+     * the chat's flow (FbmEngine::buyerWrote, adminWrote). @return array{in: int, out: int}
+     */
+    public static function ingest(int $uid, FbmThread $t, array $read, Carbon $now): array
+    {
+        $list = [];
+        foreach (array_slice($read, -40) as $r) {
+            if (! is_array($r)) {
+                continue;
+            }
+            $text = trim(mb_substr((string) ($r['text'] ?? ''), 0, 4000));
+            if ($text === '' || ! in_array($r['from'] ?? '', ['them', 'me'], true)) {
+                continue;
+            }
+            $dir = $r['from'] === 'them' ? 'in' : 'out';
+            $list[] = ['direction' => $dir, 'body' => $text, 'fp' => self::fingerprint($dir, $text)];
+        }
+        // what we have, oldest first
+        $stored = array_reverse(FbmMessage::active()->where('threadId', $t->id)->whereIn('status', ['read', 'sent'])->orderByDesc('id')->limit(40)
+            ->pluck('fingerprint')->all());
+        [$from, $overlap] = self::newFrom($list, $stored);
+        $firstRead = $stored === [];
+        $known = array_flip($stored);
+        $new = ['in' => 0, 'out' => 0];
+        $buyerNew = false;
+        $adminNew = false;
+        foreach (array_slice($list, $from) as $m) {
+            if (! $overlap && isset($known[$m['fp']])) {
+                continue; // (the read did not reach what we have: only what we do not have yet is new)
+            }
+            if ($m['direction'] === 'out') {
+                // one of ours that went (sent, or unsure / sending and now seen)
+                $ours = FbmMessage::active()->where('threadId', $t->id)->where('direction', 'out')->where('fingerprint', $m['fp'])
+                    ->whereIn('status', ['sending', 'unsure', 'sent', 'failed'])->orderByDesc('id')->first();
+                if (! $ours) {
+                    // the same words shown a little differently (a cut, a link, an emoji): still ours, and its fingerprint becomes the read one
+                    $ours = FbmMessage::active()->where('threadId', $t->id)->where('direction', 'out')->whereIn('author', ['flow', 'admin'])
+                        ->whereIn('status', ['sending', 'unsure', 'sent', 'failed'])->where('updated_at', '>=', $now->copy()->subDays(3))
+                        ->orderByDesc('id')->limit(10)->get()->first(fn ($o) => self::sameWords((string) $o->body, $m['body']));
+                    if ($ours) {
+                        $ours->fingerprint = $m['fp'];
+                    }
+                }
+                if ($ours) {
+                    if ($ours->status !== 'sent') {
+                        $ours->forceFill(['status' => 'sent', 'sentAt' => $ours->sentAt ?? $now, 'error' => null]);
+                    }
+                    $ours->save();
+                    continue;
+                }
+                FbmMessage::create(['usersId' => $uid, 'threadId' => $t->id, 'direction' => 'out', 'body' => $m['body'], 'fingerprint' => $m['fp'],
+                    'status' => 'sent', 'author' => 'facebook', 'sentAt' => $now, 'delete_status' => 'active']);
+                $new['out']++;
+                if (! $firstRead) {
+                    $adminNew = true;
+                }
+                continue;
+            }
+            FbmMessage::create(['usersId' => $uid, 'threadId' => $t->id, 'direction' => 'in', 'body' => $m['body'], 'fingerprint' => $m['fp'],
+                'status' => 'read', 'sentAt' => $now, 'delete_status' => 'active']);
+            $new['in']++;
+            $buyerNew = true;
+        }
+        if ($new['in'] || $new['out']) {
+            $t->lastMessageAt = $now;
+            $t->save();
+        }
+        // on a first read only the buyer's messages after our last one are waiting for an answer
+        $lastIsTheirs = $list !== [] && end($list)['direction'] === 'in';
+        if ($adminNew) {
+            FbmEngine::adminWrote($t, $now);
+        } elseif ($buyerNew && $lastIsTheirs) {
+            FbmEngine::buyerWrote($t, $now);
+        }
+
+        return $new;
+    }
+
+    /**
+     * Where the new messages of a read start: after the place where the end of what we have
+     * (its last 3, else 2, else 1 messages in a row) is found, latest first, so a buyer who
+     * writes the same words again ("Available pa?") still counts. [index, found].
+     */
+    public static function newFrom(array $read, array $stored): array
+    {
+        if ($stored === []) {
+            return [0, false];
+        }
+        $fps = array_column($read, 'fp');
+        $s = count($stored);
+        for ($need = min(3, $s); $need >= 1; $need--) {
+            for ($j = count($fps) - 1; $j >= $need - 1; $j--) {
+                $hit = true;
+                for ($k = 0; $k < $need; $k++) {
+                    if ($fps[$j - $k] !== $stored[$s - 1 - $k]) {
+                        $hit = false;
+                        break;
+                    }
+                }
+                if ($hit) {
+                    return [$j + 1, true];
+                }
+            }
+        }
+
+        return [0, false];
+    }
+
+    private static function reportSend(int $uid, FbmMessage $m, bool $ok, string $code, string $said, array $result, Carbon $now): string
+    {
+        $t = FbmThread::active()->find($m->threadId);
+        $m->stepAt = null;
+        if ($ok && ($result['state'] ?? '') === 'stale') {
+            // the buyer wrote again meanwhile: nothing was sent; the flow answers the newer messages
+            $m->forceFill(['status' => 'cancelled', 'error' => self::STALE])->save();
+            if ($t) {
+                // back to the step that wrote it first (the flow's later messages that did not go are written again too),
+                // so the newer messages are not taken for an answer to words that never went
+                $flow = $m->author === 'flow' && $m->stepId && in_array($t->runStatus, ['active', 'waiting'], true) && $t->flowId ? FbmFlow::active()->find($t->flowId) : null;
+                $rewound = $flow && FbmGraph::from($flow->graph)->has((string) $m->stepId);
+                if ($rewound) {
+                    FbmMessage::active()->where('threadId', $t->id)->where('author', 'flow')->where('status', 'queued')->where('id', '>', $m->id)
+                        ->update(['status' => 'cancelled', 'error' => self::STALE]);
+                    FbmEngine::rewind($t, (string) $m->stepId, $now);
+                }
+                self::ingest($uid, $t, (array) ($result['messages'] ?? []), $now);
+                $t->refresh();
+                if ($rewound && $t->runStatus === 'active') {
+                    (new FbmEngine())->advance($t, $now);
+                }
+            }
+
+            return 'Not sent: the buyer wrote again first, so the answer is written again.';
+        }
+        if ($ok) {
+            $m->forceFill(['status' => 'sent', 'sentAt' => $now, 'error' => null])->save();
+            if ($t) {
+                $t->lastMessageAt = $now;
+                $t->unread = false;
+                $t->note('Sent: "' . mb_substr($m->body, 0, 120) . '"', $m->stepId);
+                $t->save();
+                if (! empty($result['messages'])) {
+                    self::ingest($uid, $t, (array) $result['messages'], $now);
+                }
+            }
+
+            return 'Sent to ' . ($t->buyerName ?? 'the buyer') . '.';
+        }
+        if ($code === 'unsure') {
+            $m->forceFill(['status' => 'unsure', 'error' => mb_substr($said ?: 'Send was pressed, then the step broke.', 0, 500)])->save();
+            if ($t) {
+                $t->forceFill(['needsRead' => true])->save();
+            }
+
+            return 'It may have gone: the chat is read again to see.';
+        }
+        $m->tries = min(255, $m->tries + 1);
+        $why = mb_substr($said ?: $code ?: 'It did not go.', 0, 500);
+        if ($m->tries >= self::MAX_TRIES || in_array($code, ['not_found', 'no_composer_blocked'], true)) {
+            $m->forceFill(['status' => 'failed', 'error' => $why])->save();
+            if ($t) {
+                FbmEngine::handoff($t, 'A message could not be sent: ' . $why, $now);
+            }
+
+            return 'Not sent (' . $why . '). The chat is handed to you.';
+        }
+        $m->forceFill(['status' => 'queued', 'dueAt' => $now->copy()->addMinutes(10 * $m->tries), 'error' => $why])->save();
+
+        return 'Not sent (' . $why . '); tried again in ' . (10 * $m->tries) . ' minutes.';
+    }
+
+    private static function reportListing(int $uid, FbmListing $l, bool $ok, string $code, string $said, array $result, Carbon $now): string
+    {
+        $l->stepAt = null;
+        $url = (string) ($result['listingUrl'] ?? '');
+        if ($url !== '' && preg_match('#^https://(www\.|web\.|m\.)?facebook\.com/marketplace/item/(\d+)#i', $url, $mm)) {
+            $l->listingUrl = mb_substr($url, 0, 500);
+            $l->fbListingId = $mm[2];
+        }
+        if ($ok && ($result['state'] ?? 'listed') === 'listed') {
+            $l->forceFill(['status' => 'listed', 'listedAt' => $now, 'lastError' => null, 'tries' => 0])->save();
+            self::log($uid, 'listing', 'Listed "' . $l->title . '" on Marketplace.', null, (int) $l->id);
+
+            return 'Listed "' . $l->title . '".';
+        }
+        if ($ok || $code === 'needs_you' || $code === 'unsure') {
+            $why = $ok ? 'The form is filled in, in the Facebook tab: look it over and press Publish there, then press "It is listed" here.'
+                : ($code === 'unsure' ? ($said ?: 'Publish was pressed, then the step broke.') . ' Look at your Marketplace listings, then press "It is listed" or "List it again".'
+                    : ($said ?: 'Finish it in the Facebook tab.'));
+            $l->forceFill(['status' => 'needs_you', 'lastError' => mb_substr($why, 0, 500)])->save();
+            self::log($uid, 'listing', '"' . $l->title . '" needs you: ' . $why, null, (int) $l->id);
+
+            return '"' . $l->title . '" needs you.';
+        }
+        $l->tries = min(255, $l->tries + 1);
+        $why = mb_substr($said ?: $code ?: 'It was not listed.', 0, 500);
+        $l->forceFill(['status' => $l->tries >= self::MAX_TRIES || $code === 'media_too_big' ? 'failed' : 'queued', 'lastError' => $why,
+            'queuedAt' => $now->copy()->addMinutes(15)])->save();
+        self::log($uid, 'error', '"' . $l->title . '" was not listed: ' . $why, null, (int) $l->id);
+
+        return 'Not listed: ' . $why;
+    }
+
+    // ==================== listing photos ====================
+
+    /** Stores an uploaded photo for a listing: [path, mime, name, sizeBytes]. */
+    public static function storePhoto(int $uid, \Illuminate\Http\UploadedFile $file): array
+    {
+        $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
+        $ext = in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? $ext : 'jpg';
+        $path = StudioStorage::newPath($uid, $ext, 'marketplace');
+        StudioStorage::putLocalFile($path, $file->getRealPath(), $file->getMimeType() ?: 'image/jpeg');
+
+        return ['path' => $path, 'mime' => $file->getMimeType() ?: 'image/jpeg', 'name' => mb_substr($file->getClientOriginalName(), 0, 120), 'sizeBytes' => (int) $file->getSize()];
+    }
+
+    // ==================== flows ====================
+
+    /** The reply flow for a chat: its listing's own (when on), else the default one (when on and it takes the chat). */
+    public static function flowFor(FbmThread $t): ?FbmFlow
+    {
+        $l = $t->listingId ? FbmListing::find($t->listingId) : null;
+        if ($l && $l->flowId) {
+            $f = FbmFlow::active()->forUser($t->usersId)->where('isOn', true)->find($l->flowId);
+            if ($f) {
+                return $f;
+            }
+        }
+        foreach (FbmFlow::active()->forUser($t->usersId)->where('isOn', true)->orderByDesc('isDefault')->orderBy('id')->get() as $f) {
+            if (FbmGraph::from($f->graph)->takes($t->listingId)) {
+                return $f;
+            }
+        }
+
+        return null;
+    }
+}

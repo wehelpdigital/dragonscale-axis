@@ -20,8 +20,9 @@ return [
 
     'salpakan' => [
 
-        // What the admin pages, /ecom-orders and the e-commerce store list call it.
-        'name' => 'Salpakan Tactics!',
+        // What the admin pages, /ecom-orders and the e-commerce store list call it (Salpakan Tactics!
+        // until 2026-12-23; 2026_12_23_810000_salpakan_generals_name renamed its e-commerce store).
+        'name' => 'Salpakan Generals',
 
         // The game server, and the token it expects in "Authorization: Bearer".
         'api_url' => rtrim((string) env('SALPAKAN_API_URL', 'https://games-of-the-generals-web-production-6zraos.laravel.cloud'), '/'),

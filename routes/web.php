@@ -1029,7 +1029,7 @@ Route::get('/rss/{token}.xml', [App\Http\Controllers\RssFeeds\RssOutputControlle
 Route::get('/rss-cron', [App\Http\Controllers\RssFeeds\RssOutputController::class, 'cron'])->name('rss.cron');
 
 // ==================== GAMES MODULE ====================
-// The games Dragon Scale publishes. Salpakan Tactics! (game key "salpakan"):
+// The games Dragon Scale publishes. Salpakan Generals (game key "salpakan"; Salpakan Tactics! until 2026-12-23):
 // its players, their play, its sales and its analytics codes, kept in step
 // with the game server by games:sync every 15 minutes. Single-level URLs, ids
 // after the question mark, like the rest of the admin.
@@ -1230,6 +1230,10 @@ require __DIR__ . '/studio-media-library.php';
 // Studio, 2026-12-16: Swipe file (posts saved from social sites with the "DS AXIS Swipe File" extension).
 require __DIR__ . '/studio-swipes.php';
 require __DIR__ . '/facebook-friends.php';
+// Facebook > Marketplace manager (2026-12-23): listings and the buyer inbox's flows, through the Sharer extension.
+require __DIR__ . '/facebook-marketplace.php';
+// Email flows (2026-12-23): TouristGuide.ph and Salpakan Generals (routes/mail-flows.php).
+require __DIR__ . '/mail-flows.php';
 
 // Meetly, 2026-12-07: the video-meeting SaaS's clients, plans, payments and support (routes/meetly.php).
 require __DIR__ . '/meetly.php';

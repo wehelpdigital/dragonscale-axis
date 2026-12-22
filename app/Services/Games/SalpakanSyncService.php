@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Keeps AXIS in step with the Salpakan Tactics! game server (games:sync, every
+ * Keeps AXIS in step with the Salpakan Generals game server (games:sync, every
  * 15 minutes, and "Sync now" on the Settings page).
  *
  * One run, in order:
@@ -60,7 +60,7 @@ class SalpakanSyncService
 
     public static function gameName(): string
     {
-        return (string) config('games.salpakan.name', 'Salpakan Tactics!');
+        return (string) config('games.salpakan.name', 'Salpakan Generals');
     }
 
     public function api(): SalpakanApiClient

@@ -41,5 +41,9 @@ class VerifyCsrfToken extends Middleware
         // names ValidateCsrfToken, which this class does not extend, so it never
         // took effect.
         'outreach-inbox-webhook',
+
+        // Email flows' public unsubscribe (TouristGuide.ph, Salpakan Generals): the same one-click
+        // POST from the mail providers; the email's random token is the only key.
+        'mail-unsubscribe',
     ];
 }

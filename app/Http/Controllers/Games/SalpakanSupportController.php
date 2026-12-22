@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Games > Salpakan Tactics! > Support: the requests players send from the game
+ * Games > Salpakan Generals > Support: the requests players send from the game
  * (Settings > Help & support, or the login screen when they can't sign in),
  * read and answered here.
  *

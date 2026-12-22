@@ -25,6 +25,9 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 // Tourist Guide PH frontend: "List your business" inquiries (shared key in X-RG-Inquiry-Key)
 Route::post('/resort-guru/inquiries', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'intake'])
     ->middleware('throttle:60,1')->name('api.resort-guru.inquiries');
+// ... and what happens on the site that its email flows start on: sign-ups, businesses going live (2026-12-23)
+Route::post('/resort-guru/events', [App\Http\Controllers\Api\RgEventsController::class, 'store'])
+    ->middleware('throttle:120,1')->name('api.resort-guru.events');
 
 // Ani-Senso Course Management API (with web middleware for session auth)
 Route::middleware('web')->prefix('anisenso')->group(function () {

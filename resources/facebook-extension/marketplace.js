@@ -1,0 +1,513 @@
+/*
+ * DS AXIS Facebook Sharer — the Marketplace manager's steps inside the Facebook tab (1.12.0,
+ * 2026-12-23). Injected after facebook.js, whose helpers it uses (__axisFacebook.kit): the
+ * same way of reading what Facebook shows (by its words, English and common Filipino), of
+ * waiting, typing and pressing like a person.
+ *
+ *  mp_inbox   the Marketplace inbox (Selling): each chat's address, the buyer, the item,
+ *             the last line and whether it is unread (scrolls a little for more). Nothing is
+ *             pressed but the "Selling" tab.
+ *  mp_thread  one chat: the buyer, the item and its messages, oldest first, each the buyer's
+ *             ("them") or yours ("me"), told apart by Facebook's hidden "You sent" words or
+ *             else by the side the bubble is on (centred lines are Facebook's own notes).
+ *  mp_send    a reply in a chat. The chat is read first: when the buyer's newest message is
+ *             not the one DS AXIS answered (task.lastIn), nothing is typed and the chat is
+ *             given back ("stale") so the flow answers what they wrote. Then the words, the
+ *             send button (or Enter), and the message looked for in the chat.
+ *  mp_list    a new item on Marketplace (marketplace/create/item): the photos (downloaded by
+ *             the worker from DS AXIS, handed over in pieces), title, price, category,
+ *             condition, description, where; Next; Publish (task.publish), or the form left
+ *             filled in for the admin to press Publish ("review").
+ *
+ * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
+ * DS AXIS stops the Marketplace manager for 12 hours.
+ */
+(() => {
+  const V = 1;
+  if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
+  const fb = globalThis.__axisFacebook;
+  if (!fb || !fb.kit) return;
+  const {
+    FbError, pause, randInt, waitFor, norm, key, letters, visible, shown, ariaOf, textOf, said, says, disabled, clickables, mainEl, dialogs,
+    deepest, press, humanPress, glide, gate, notices, caretAtEnd, clearBox, putWords, setValue, fillText, filesFromWorker, fileInput, setFiles,
+  } = fb.kit;
+
+  // ---- what Facebook's words say ----
+
+  const LIMIT = /(you can.t use this feature (right )?now|you.?re temporarily (blocked|restricted)|temporarily (blocked|restricted)|this feature is temporarily|we limit how often|you.?ve reached (the |your )?(limit|maximum)|reached the (daily )?limit|limited access to marketplace|your access to marketplace|you can.t (sell|buy|post|list|message) on marketplace|you can.t send messages|restricted from (selling|messaging|marketplace)|misusing this feature|pansamantalang na-?(block|limitahan)|hindi mo (pa )?magagamit ang feature na ito|naabot mo na ang limitasyon)/i;
+  const BLOCKED = /(you can.t (reply to|message|send messages to) (this|the) (conversation|person|account)|this person (isn.t|is not) available|can.t receive messages|this account can.t receive|no longer available on messenger|hindi (ka )?(maaaring|puwedeng) (sumagot|magpadala))/i;
+  const SELLING = /^(selling|nagbebenta|pagbebenta|benta|ibinebenta)$/i;
+  const SEND = /^(press enter to send|send|ipadala|pindutin ang enter para ipadala|send message)$/i;
+  const NEXT = /^(next|susunod|sunod)$/i;
+  const PUBLISH = /^(publish|i-?publish|ilathala|post|i-?post)$/i;
+  const MORE_DETAILS = /^(more details|higit pang (mga )?detalye|iba pang detalye)$/i;
+  const YOU_SENT = /^(you sent|you replied|you:|ikaw ay nagpadala|nagpadala ka|ipinadala mo)\b/i;
+  /** Facebook's own lines in a chat (never a message). */
+  const SYSTEM = /(started this chat|sinimulan ang (chat|usapan)|view (buyer|seller)('s)? profile|tingnan ang profile|you can now (message|chat)|marked (this|the) (item|listing) as|minarkahan|rate (the )?(buyer|seller)|i-?rate ang|sent a photo|nagpadala ng (larawan|litrato)|this message was (removed|unsent)|unsent a message|binawi|is typing|nagta-?type|^seen|^nakita|^delivered|^sent$|^naipadala$|^active now$|^aktibo ngayon$)/i;
+  const TIME_LINE = /^(\d+\s?(s|m|min|mins|h|hr|hrs|d|w|wk|y|yr|mo)s?|just now|now|ngayon|ngayon lang|yesterday|kahapon|\d{1,2}:\d{2}\s?(am|pm|n\.?u\.?|n\.?h\.?)?|(mon|tue|wed|thu|fri|sat|sun)[a-z]*|(lun|mar|miy|huw|biy|sab|lin)[a-z]*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(,\s*\d{4})?)$/i;
+  const DAY_LINE = /^(today|yesterday|ngayong araw|kahapon|(mon|tue|wed|thu|fri|sat|sun)[a-z]*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(,\s*\d{4})?)(\s+(at|nang|ng)\s+\d{1,2}:\d{2}\s?(am|pm)?)?$|^\d{1,2}:\d{2}\s?(am|pm)?$/i;
+  const THREAD = /\/(?:messages\/(?:e2ee\/)?t|marketplace\/t)\/([A-Za-z0-9._-]+)/;
+  const ITEM = /\/marketplace\/item\/(\d+)/;
+
+  const pageText = () => norm((document.body && document.body.innerText) || '').slice(0, 6000);
+  /**
+   * Facebook's own words about a limit: its notices and boxes, and on the listing form the page
+   * itself (it says so in the form). Never a chat's or the inbox's own words: a buyer may write
+   * "slow down" without Facebook limiting anything.
+   */
+  let formPage = false;
+  const limitTexts = () => notices().concat(dialogs()).map(textOf).concat(formPage ? [textOf(mainEl()).slice(0, 3000)] : []);
+  const limitShown = () => limitTexts().some((t) => LIMIT.test(t));
+
+  function checkLimit() {
+    const hit = limitTexts().find((t) => LIMIT.test(t));
+    if (hit) throw new FbError('fb_limit', 'Facebook says: ' + norm(hit).slice(0, 200));
+  }
+
+  async function ready(what) {
+    const ok = await waitFor(() => {
+      gate();
+      return document.querySelector('[role="main"]') && norm(textOf(mainEl())).length > 20;
+    }, 20000, 500);
+    if (!ok) {
+      gate();
+      throw new FbError('page_not_loaded', 'The ' + what + ' did not show anything to read.');
+    }
+    checkLimit();
+  }
+
+  // ---- the inbox ----
+
+  const threadLinks = (scope) => Array.from((scope || document).querySelectorAll('a[href*="/t/"]'))
+    .filter((a) => THREAD.test(String(a.getAttribute('href') || '')) && visible(a));
+
+  function threadUrl(a) {
+    let u;
+    try { u = new URL(a.getAttribute('href'), location.origin); } catch (e) { return null; }
+    const m = u.pathname.match(THREAD);
+    if (!m) return null;
+    return { key: m[1], url: 'https://www.facebook.com' + u.pathname.replace(/\/?$/, '/') };
+  }
+
+  /** The words of a chat row, line by line, without its time ("2h", "Yesterday"). */
+  function rowLines(a) {
+    return String(a.innerText || '').split(/\n+/).map(norm).filter((l) => l && !TIME_LINE.test(l) && l !== '·' && !/^(unread|hindi pa nababasa|active now|marketplace)$/i.test(l));
+  }
+
+  /** Is the row's last line in bold (Facebook's unread chats), or does it say "unread"? */
+  function rowUnread(a, last) {
+    if (/unread|hindi pa nababasa|bagong mensahe/i.test(ariaOf(a) + ' ' + Array.from(a.querySelectorAll('[aria-label]')).map(ariaOf).join(' '))) return true;
+    if (!last) return false;
+    const el = deepest(Array.from(a.querySelectorAll('span, div')).filter((x) => norm(x.innerText).startsWith(last.slice(0, 20))));
+    return el.some((x) => Number(getComputedStyle(x).fontWeight) >= 600);
+  }
+
+  function readRow(a, role) {
+    const t = threadUrl(a);
+    if (!t) return null;
+    const lines = rowLines(a);
+    if (!lines.length) return null;
+    let name = '';
+    let title = '';
+    let snippet = '';
+    const parts = lines[0].split(/\s+·\s+/);
+    if (parts.length >= 2) {
+      name = parts[0];
+      title = parts.slice(1).join(' · ');
+      snippet = lines.length > 1 ? lines[lines.length - 1] : '';
+    } else {
+      name = lines[0];
+      title = lines.length > 2 ? lines[1] : '';
+      snippet = lines.length > 1 ? lines[lines.length - 1] : '';
+    }
+    // "Is this still available? · 2h": the time at the end goes
+    snippet = snippet.replace(/\s+·\s+[^·]{1,16}$/, (m) => (TIME_LINE.test(norm(m.replace(/^\s+·\s+/, ''))) ? '' : m));
+    return { key: t.key, url: t.url, name: name.slice(0, 160), title: title.slice(0, 200), snippet: snippet.slice(0, 300), unread: rowUnread(a, snippet), role };
+  }
+
+  async function inbox(task, steps) {
+    await ready('Marketplace inbox');
+    let role = '';
+    const tab = clickables(mainEl()).find((el) => SELLING.test(said(el)));
+    if (tab) {
+      role = 'selling';
+      if (tab.getAttribute('aria-selected') !== 'true' && tab.getAttribute('aria-pressed') !== 'true' && tab.getAttribute('aria-current') !== 'page') {
+        await humanPress(tab);
+        await pause(1500, 3000);
+        steps.push('Opened "Selling"');
+      }
+    }
+    const scope = () => mainEl();
+    await waitFor(() => threadLinks(scope()).length > 0, 15000, 700);
+    checkLimit();
+    const max = Math.max(1, Math.min(80, Number(task.max) || 40));
+    const found = new Map();
+    const collect = () => {
+      for (const a of threadLinks(scope())) {
+        const r = readRow(a, role);
+        if (r && !found.has(r.key)) found.set(r.key, r);
+      }
+    };
+    collect();
+    // a few scrolls of the list for the chats further down
+    const list = threadLinks(scope())[0];
+    const scroller = list ? (function up(el) { while (el && el !== document.body) { if (el.scrollHeight > el.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return el; el = el.parentElement; } return null; })(list) : null;
+    for (let i = 0; i < 4 && found.size < max; i++) {
+      const before = found.size;
+      if (scroller) {
+        scroller.scrollTop += randInt(500, 900);
+        await pause(1200, 2400);
+      } else {
+        await glide(randInt(500, 900));
+        await pause(1200, 2400);
+      }
+      collect();
+      if (found.size === before) break;
+    }
+    steps.push('Read ' + found.size + ' chat(s)');
+    return { ok: true, result: { threads: Array.from(found.values()).slice(0, max), steps } };
+  }
+
+  // ---- one chat ----
+
+  /** The column with the chat's messages. */
+  function chatScope() {
+    return document.querySelector('[aria-label^="Messages in conversation" i], [aria-label^="Mga mensahe sa pag-uusap" i]')
+      || document.querySelector('[role="main"] [role="grid"]')
+      || mainEl();
+  }
+
+  /** The buyer's name and the item, from the chat's header ("Maria Santos · Rice thresher"). */
+  function header(task) {
+    const heads = Array.from(mainEl().querySelectorAll('h1, h2, [role="heading"]')).filter(visible).map(textOf)
+      .filter((t) => t && t.length < 200 && !/^(chats|marketplace|messages|mga chat|mga mensahe|inbox)$/i.test(t));
+    const top = heads[0] || '';
+    const parts = top.split(/\s+·\s+/);
+    return parts.length >= 2 ? { name: parts[0], title: parts.slice(1).join(' · ') } : { name: top || String(task.buyerName || ''), title: '' };
+  }
+
+  /** The text of a message row: its last outermost dir="auto" block, without Facebook's own lines. */
+  function bubbleOf(row) {
+    const blocks = Array.from(row.querySelectorAll('[dir="auto"]')).filter((el) => !el.parentElement || !el.parentElement.closest('[dir="auto"]'))
+      .filter((el) => norm(el.innerText).length > 0 && visible(el));
+    const real = blocks.filter((el) => {
+      const t = norm(el.innerText);
+      return !YOU_SENT.test(t) && !DAY_LINE.test(t) && !/^(.{1,80}) (sent|replied|nagpadala)$/i.test(t);
+    });
+    return real.length ? real[real.length - 1] : null;
+  }
+
+  /** them / me / null (Facebook's note): its hidden "You sent", else the side of the chat its bubble is on. */
+  function sideOf(row, bubble, box) {
+    const hidden = Array.from(row.querySelectorAll('span, h4, h5, div')).map((el) => norm(el.textContent)).filter((t) => t.length < 60);
+    if (hidden.some((t) => YOU_SENT.test(t))) return 'me';
+    if (hidden.some((t) => /^(.{1,80}) (sent|replied|nagpadala)$/i.test(t) && !YOU_SENT.test(t))) return 'them';
+    const r = bubble.getBoundingClientRect();
+    const c = box.getBoundingClientRect();
+    if (!r.width || !c.width) return null;
+    const mid = (r.left + r.right) / 2;
+    if (r.width > c.width * 0.8) return null;
+    if (mid < c.left + c.width * 0.45) return 'them';
+    if (mid > c.left + c.width * 0.55) return 'me';
+    return null;
+  }
+
+  function readChat(task) {
+    const box = chatScope();
+    const rows = Array.from(box.querySelectorAll('[role="row"]')).filter(visible);
+    const list = rows.length ? rows : deepest(Array.from(box.querySelectorAll('[dir="auto"]')).filter(visible)).map((el) => el.parentElement || el);
+    const messages = [];
+    for (const row of list) {
+      const b = bubbleOf(row);
+      if (!b) continue;
+      const text = String(b.innerText || '').replace(/\u00a0/g, ' ').trim();
+      if (!text || SYSTEM.test(norm(text)) || DAY_LINE.test(norm(text))) continue;
+      const from = sideOf(row, b, box);
+      if (!from) continue;
+      const last = messages[messages.length - 1];
+      if (last && last.from === from && last.text === text) continue;
+      messages.push({ from, text: text.slice(0, 4000) });
+    }
+    const h = header(task);
+    return { name: h.name.slice(0, 160), title: h.title.slice(0, 200), messages: messages.slice(-40) };
+  }
+
+  async function chatReady(task) {
+    await ready('Marketplace chat');
+    const ok = await waitFor(() => {
+      const box = chatScope();
+      return box.querySelector('[role="row"] [dir="auto"], [dir="auto"]') || composer() || BLOCKED.test(pageText());
+    }, 20000, 600);
+    if (!ok) throw new FbError('page_not_loaded', 'The chat did not show its messages.');
+    if (/this content isn.t available|this conversation (is|was) (no longer|not) available|hindi available/i.test(textOf(mainEl()).slice(0, 2000)) && !composer()) {
+      throw new FbError('not_found', 'Facebook says the chat is not available any more.');
+    }
+    await pause(1500, 3000);
+  }
+
+  async function thread(task, steps) {
+    await chatReady(task);
+    const r = readChat(task);
+    steps.push('Read ' + r.messages.length + ' message(s)');
+    return { ok: true, result: Object.assign(r, { steps }) };
+  }
+
+  // ---- a reply ----
+
+  function composer() {
+    const boxes = Array.from(mainEl().querySelectorAll('[contenteditable="true"][role="textbox"], [contenteditable="true"]')).filter(shown);
+    return boxes.find((el) => /message|mensahe|aa|write|sumulat/i.test(ariaOf(el) + ' ' + (el.getAttribute('aria-placeholder') || ''))) || boxes[boxes.length - 1] || null;
+  }
+
+  const sameWords = (a, b) => {
+    const x = letters(a);
+    const y = letters(b);
+    return x === y || (x.length >= 12 && y.length >= 12 && (x.startsWith(y.slice(0, 40)) || y.startsWith(x.slice(0, 40))));
+  };
+
+  async function send(task, steps) {
+    const text = String(task.text || '').trim();
+    if (!text) throw new FbError('bad_task', 'There are no words to send.');
+    await chatReady(task);
+    checkLimit();
+    const before = readChat(task);
+    const theirs = before.messages.filter((m) => m.from === 'them');
+    const lastIn = theirs.length ? theirs[theirs.length - 1].text : '';
+    // the buyer wrote again since DS AXIS read the chat: nothing is typed, the flow answers the newer words
+    if (!task.force && lastIn && !sameWords(lastIn, String(task.lastIn || ''))) {
+      steps.push('The buyer wrote again since the chat was read: nothing sent');
+      return { ok: true, result: Object.assign(before, { state: 'stale', steps }) };
+    }
+    // sent already by an earlier try that never reported
+    const mine = before.messages.filter((m) => m.from === 'me');
+    if (task.again && mine.length && sameWords(mine[mine.length - 1].text, text)) {
+      steps.push('It was in the chat already from an earlier try');
+      return { ok: true, result: Object.assign(before, { state: 'sent', already: true, steps }) };
+    }
+    const box = composer();
+    if (!box) {
+      if (BLOCKED.test(pageText())) throw new FbError('no_composer_blocked', 'Facebook does not let you write in this chat any more.');
+      throw new FbError('no_composer', 'The chat\'s message box did not show.');
+    }
+    await humanPress(box);
+    await pause(400, 900);
+    if (norm(box.innerText)) clearBox(box);
+    caretAtEnd(box);
+    if (!await putWords(box, text, text)) throw new FbError('needs_you', 'The words could not be typed into the chat\'s message box.');
+    steps.push('Typed the reply');
+    await pause(700, 1600);
+    const sendBtn = clickables(mainEl()).filter((el) => !disabled(el)).find((el) => SEND.test(ariaOf(el)) || SEND.test(textOf(el)));
+    try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
+    if (sendBtn) {
+      await humanPress(sendBtn);
+      steps.push('Pressed "' + (ariaOf(sendBtn) || textOf(sendBtn)).slice(0, 30) + '"');
+    } else {
+      const k = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true };
+      box.focus();
+      box.dispatchEvent(new KeyboardEvent('keydown', k));
+      box.dispatchEvent(new KeyboardEvent('keypress', k));
+      box.dispatchEvent(new KeyboardEvent('keyup', k));
+      steps.push('Pressed Enter');
+    }
+    const went = await waitFor(() => {
+      checkLimit();
+      if (letters(box.innerText).length > 0 && box.isConnected) return null;
+      const now = readChat(task).messages.filter((m) => m.from === 'me');
+      return now.length && sameWords(now[now.length - 1].text, text) ? true : null;
+    }, 15000, 700);
+    if (!went) {
+      if (limitShown()) throw new FbError('fb_limit', 'Facebook showed a limit after Send.');
+      throw new FbError('unsure', 'Send was pressed but the message did not show in the chat. DS AXIS reads the chat again to see.');
+    }
+    steps.push('The reply is in the chat');
+    await pause(1500, 3000);
+    return { ok: true, result: Object.assign(readChat(task), { state: 'sent', steps }) };
+  }
+
+  // ---- a new listing ----
+
+  const CONTROLS = 'input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea';
+
+  /** The words naming a box: its own label, the <label> around it, a label[for], aria-labelledby. */
+  function namesOf(el) {
+    const out = [ariaOf(el), el.getAttribute('placeholder') || ''];
+    const lab = el.closest('label');
+    if (lab) out.push(ariaOf(lab), norm(String(lab.innerText || '').split('\n')[0]));
+    if (el.id) {
+      const f = document.querySelector('label[for="' + CSS.escape(el.id) + '"]');
+      if (f) out.push(textOf(f));
+    }
+    const by = el.getAttribute('aria-labelledby');
+    if (by) by.split(/\s+/).forEach((id) => { const x = document.getElementById(id); if (x) out.push(textOf(x)); });
+    return out.map(norm).filter(Boolean);
+  }
+
+  function field(re) {
+    return Array.from(mainEl().querySelectorAll(CONTROLS)).filter(shown).find((el) => namesOf(el).some((n) => re.test(n))) || null;
+  }
+
+  /** A dropdown of the form (Category, Condition): Facebook's combobox, a label with a menu, or a button with the word. */
+  function dropdown(re) {
+    const all = Array.from(mainEl().querySelectorAll('[role="combobox"], label[aria-haspopup], [aria-haspopup="listbox"], [aria-haspopup="menu"], label[role="button"], [role="button"]')).filter(shown);
+    return all.find((el) => re.test(ariaOf(el))) || all.find((el) => re.test(norm(String(el.innerText || '').split('\n')[0]))) || null;
+  }
+
+  const optionsNow = () => Array.from(document.querySelectorAll('[role="listbox"] [role="option"], [role="menu"] [role="menuitemradio"], [role="menu"] [role="menuitem"], [role="dialog"] [role="option"], [role="option"]')).filter(shown);
+
+  async function choose(re, want, what, steps) {
+    if (!want) return false;
+    const dd = dropdown(re);
+    if (!dd) throw new FbError('needs_you', 'The ' + what + ' box did not show on Facebook\'s form. Pick it in the Facebook tab, then press Publish.');
+    if (key(textOf(dd)).includes(key(want))) {
+      steps.push(what + ' is "' + want + '" already');
+      return true;
+    }
+    await humanPress(dd);
+    await pause(700, 1400);
+    const wantKey = key(want);
+    const pickIn = () => {
+      const opts = optionsNow();
+      return opts.find((o) => key(firstLine(o)) === wantKey) || opts.find((o) => key(firstLine(o)).startsWith(wantKey)) || opts.find((o) => key(textOf(o)).includes(wantKey)) || null;
+    };
+    let opt = await waitFor(pickIn, 6000, 400);
+    // a long list (the categories): scroll it a little at a time
+    for (let i = 0; !opt && i < 12; i++) {
+      const list = document.querySelector('[role="listbox"], [role="menu"]');
+      if (!list) break;
+      list.scrollTop += 300;
+      await pause(300, 600);
+      opt = pickIn();
+    }
+    if (!opt) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      throw new FbError('needs_you', 'Facebook\'s ' + what + ' list has no "' + want + '". Pick it in the Facebook tab, then press Publish.');
+    }
+    await humanPress(opt);
+    await pause(600, 1200);
+    steps.push('Picked ' + what + ': ' + firstLine(opt).slice(0, 40));
+    return true;
+  }
+
+  const firstLine = (el) => norm(String(el.innerText || el.textContent || '').split('\n')[0]);
+
+  async function type(el, text, what, steps) {
+    if (!el) throw new FbError('needs_you', 'The ' + what + ' box did not show on Facebook\'s form. It is left open: finish it there.');
+    if (el.value) setValue(el, '');
+    if (!await fillText(el, text)) throw new FbError('needs_you', 'The ' + what + ' could not be typed into Facebook\'s form. It is left open: finish it there.');
+    steps.push('Typed the ' + what);
+    await pause(400, 1000);
+  }
+
+  function buttonSaying(re) {
+    return clickables(mainEl()).concat(dialogs().flatMap((d) => clickables(d))).find((el) => re.test(ariaOf(el)) || re.test(textOf(el))) || null;
+  }
+
+  function photosShown() {
+    return mainEl().querySelectorAll('img[src^="blob:"], img[src^="data:image"], img[src*="scontent"]').length;
+  }
+
+  async function list(task, steps) {
+    formPage = true;
+    await ready('Marketplace form');
+    const form = await waitFor(() => field(/^(title|pamagat)$/i), 20000, 600);
+    if (!form) {
+      checkLimit();
+      throw new FbError('page_not_loaded', 'Facebook\'s "Item for sale" form did not show.');
+    }
+    // the photos, all at once through the form's own file input
+    const files = await filesFromWorker(task);
+    const input = fileInput(mainEl()) || fileInput(document);
+    if (!input) throw new FbError('needs_you', 'The form\'s "Add photos" did not take files. It is left open: add the photos there.');
+    const base = photosShown();
+    setFiles(input, files);
+    steps.push('Added ' + files.length + ' photo(s)');
+    const took = await waitFor(() => photosShown() >= base + Math.min(files.length, 1), 30000, 800);
+    if (!took) steps.push('The photos did not show yet (Facebook may still be uploading them)');
+    await pause(1500, 3000);
+    checkLimit();
+
+    await type(field(/^(title|pamagat)$/i), String(task.title || '').slice(0, 100), 'title', steps);
+    await type(field(/^(price|presyo|halaga)$/i), String(task.price || '0'), 'price', steps);
+    await choose(/^(category|kategorya)$/i, String(task.category || ''), 'Category', steps);
+    await choose(/^(condition|kondisyon|kalagayan)$/i, String(task.condition || ''), 'Condition', steps);
+
+    let desc = field(/^(description|paglalarawan|deskripsyon)$/i);
+    if (!desc) {
+      const more = buttonSaying(MORE_DETAILS);
+      if (more) {
+        await humanPress(more);
+        await pause(800, 1500);
+        desc = field(/^(description|paglalarawan|deskripsyon)$/i);
+      }
+    }
+    if (String(task.description || '').trim()) await type(desc, String(task.description), 'description', steps);
+
+    const where = String(task.location || '').trim();
+    const loc = field(/^(location|lokasyon|lugar)$/i);
+    if (where && loc && !key(loc.value).includes(key(where.split(',')[0]))) {
+      await type(loc, where, 'location', steps);
+      const opt = await waitFor(() => optionsNow().find((o) => key(textOf(o)).includes(key(where.split(',')[0]))) || optionsNow()[0], 8000, 500);
+      if (opt) {
+        await humanPress(opt);
+        steps.push('Picked the place: ' + firstLine(opt).slice(0, 50));
+      } else {
+        steps.push('Facebook did not suggest a place for "' + where.slice(0, 40) + '" (its own place stays)');
+      }
+      await pause(600, 1200);
+    }
+    checkLimit();
+
+    // Next (where to list it), then Publish
+    let next = await waitFor(() => { const b = buttonSaying(NEXT); return b && !disabled(b) ? b : null; }, 6000, 600);
+    if (next) {
+      await humanPress(next);
+      steps.push('Pressed Next');
+      await pause(1500, 3000);
+    }
+    const publish = await waitFor(() => { const b = buttonSaying(PUBLISH); return b && !disabled(b) ? b : null; }, 15000, 800);
+    if (!publish) {
+      checkLimit();
+      throw new FbError('needs_you', 'Facebook\'s ' + (next ? 'Publish' : 'Next') + ' button did not turn on: something on the form is still missing. It is left open: finish it there.');
+    }
+    if (!task.publish) {
+      steps.push('Left for you to press Publish');
+      return { ok: true, result: { state: 'review', steps } };
+    }
+    try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
+    const from = location.pathname;
+    await humanPress(publish);
+    steps.push('Pressed Publish');
+    const done = await waitFor(() => {
+      if (limitShown()) return 'limit';
+      if (location.pathname !== from && !/\/marketplace\/create/i.test(location.pathname)) return 'moved';
+      if (notices().some((el) => /(published|is now (live|listed)|listing is (being )?reviewed|pending review|nailathala|na-?publish)/i.test(textOf(el)))) return 'said';
+      return null;
+    }, 30000, 800);
+    if (done === 'limit') throw new FbError('fb_limit', 'Facebook showed a limit after Publish.');
+    if (!done) throw new FbError('unsure', 'Publish was pressed but Facebook did not say it was listed. Look at your Marketplace listings.');
+    // its address, from the "Your listings" page Facebook opens
+    const want = letters(task.title).slice(0, 30);
+    const link = await waitFor(() => Array.from(document.querySelectorAll('a[href*="/marketplace/item/"]')).find((a) => letters(a.innerText).includes(want)) || null, 10000, 800);
+    const m = link ? String(link.href).match(ITEM) : null;
+    steps.push(m ? 'Found the new listing\'s address' : 'Facebook took it (its address did not show yet)');
+    return { ok: true, result: { state: 'listed', listingUrl: m ? 'https://www.facebook.com/marketplace/item/' + m[1] + '/' : null, steps } };
+  }
+
+  // ---- the step ----
+
+  const STEPS = { mp_inbox: inbox, mp_thread: thread, mp_send: send, mp_list: list };
+
+  async function run(task) {
+    const steps = [];
+    try {
+      const fn = task && STEPS[task.type];
+      if (!fn) throw new FbError('bad_task', 'Unknown step.');
+      return await fn(task, steps);
+    } catch (e) {
+      const code = e instanceof FbError ? e.code : 'extension_error';
+      return { ok: false, error: { code, message: String((e && e.message) || e) }, result: { steps } };
+    }
+  }
+
+  globalThis.__axisMarketplace = { v: V, run, readChat, readRow };
+})();

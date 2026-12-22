@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
  * data type keeps its own cursor, so a run that stops early (--seconds) or
  * fails part way carries on where it left off.
  *
- *   php artisan games:sync                       everything, Salpakan Tactics!
+ *   php artisan games:sync                       everything, Salpakan Generals
  *   php artisan games:sync --only=orders,ecom    just those steps
  */
 class GamesSyncCommand extends Command

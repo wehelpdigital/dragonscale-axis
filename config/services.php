@@ -89,4 +89,13 @@ return [
         'timeout' => 15,
     ],
 
+    /*
+     * Resend (https://resend.com), the email sending service: Email flows (TouristGuide.ph,
+     * Salpakan Generals) send through it when no company mailbox is set. Read from here, not
+     * with env() in the code, because production caches the config.
+     */
+    'resend' => [
+        'key' => env('RESEND_KEY') ?: env('RESEND_API_KEY'),
+    ],
+
 ];

@@ -71,6 +71,7 @@ class RgBusinessInquiriesController extends Controller
             if (!$existing->received_at) {
                 RgDb::table('rg_business_inquiries')->where('id', $existing->id)->update(['received_at' => now()]);
             }
+            self::startFlows($data, (int) $existing->id);
             return response()->json(['ok' => true, 'id' => $existing->id]);
         }
         $submitted = !empty($data['submitted_at']) ? \Carbon\Carbon::parse($data['submitted_at']) : now();
@@ -94,7 +95,23 @@ class RgBusinessInquiriesController extends Controller
             'created_at' => $submitted,
             'updated_at' => now(),
         ]);
+        self::startFlows($data, (int) $id);
         return response()->json(['ok' => true, 'id' => $id]);
+    }
+
+    /**
+     * TouristGuide.ph > Email flows (2026-12-23): an inquiry starts the switched-on flows whose
+     * trigger is "A business sends an inquiry" (once per inquiry; a repeat send starts nothing).
+     */
+    private static function startFlows(array $data, int $id): void
+    {
+        try {
+            \App\Services\MailFlows\MailFlows::event('touristguide', 'inquiry', (string) $data['email'], (string) $data['contact_name'],
+                \App\Services\MailFlows\MailFlowTriggers::inquiryData((object) $data) + ['inquiry_id' => (string) $id],
+                'inquiry-' . $data['uuid'], !empty($data['submitted_at']) ? \Carbon\Carbon::parse($data['submitted_at']) : now());
+        } catch (\Throwable $e) {
+            report($e); // the inquiry is kept either way; the site must get its {"ok": true}
+        }
     }
 
     public function index(Request $request)

@@ -59,6 +59,15 @@
  *   (1.9.1, 2026-12-18) every step's tab is kept awake (keepAwake): Chrome does not draw a tab
  *                 that was never on screen and loads no video in it, so Facebook's video and
  *                 share boxes never finished opening there.
+ *   (1.12.0, 2026-12-23) the Marketplace manager (marketplace.js, on top of facebook.js's helpers):
+ *     mp_inbox    the Marketplace inbox (Selling): each chat, its buyer, item, last line, unread
+ *     mp_thread   one chat's messages, the buyer's and yours
+ *     mp_send     a reply typed into a chat and sent; nothing is typed when the buyer wrote
+ *                 again since DS AXIS read the chat ("stale": the flow answers the newer words)
+ *     mp_list     a new Marketplace item: photos (downloaded here), title, price, category,
+ *                 condition, description, place, then Publish (or left for you to press it)
+ *     Facebook's limit messages stop the Marketplace manager for 12 hours (DS AXIS). Only a
+ *     listing's form is ever left open for you; the chats' tabs always close.
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -102,12 +111,19 @@ const TIMEOUTS = {
   friend_self: 2 * MINUTE,
   friend_mine: 7 * MINUTE,
   friend_list: 5 * MINUTE,
+  // the Marketplace manager (1.12.0): a listing uploads its photos and fills a long form
+  mp_inbox: 3 * MINUTE,
+  mp_thread: 2 * MINUTE,
+  mp_send: 3 * MINUTE,
+  mp_list: 8 * MINUTE,
 };
 /** The friend finder's steps (1.8.0): friends.js, and never a tab left open for the admin. */
 const FRIEND_STEPS = ['friend_scan', 'friend_look', 'friend_add', 'friend_check', 'friend_cancel', 'friend_self', 'friend_mine', 'friend_list'];
+/** The Marketplace manager's steps (1.12.0): marketplace.js. */
+const MARKET_STEPS = ['mp_inbox', 'mp_thread', 'mp_send', 'mp_list'];
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
-const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'friend_add', 'friend_cancel'];
-const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request' };
+const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'friend_add', 'friend_cancel', 'mp_send', 'mp_list'];
+const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request', mp_send: 'Send', mp_list: 'Publish' };
 const LOG_SIZE = 40;
 const FACEBOOK = /^https:\/\/(www|web|m)\.facebook\.com\//;
 const FACEBOOK_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\//;
@@ -147,6 +163,10 @@ const WHAT = {
   friend_self: 'Reading your own profile',
   friend_mine: 'Reading your friends list',
   friend_list: 'Reading a friend’s friends list',
+  mp_inbox: 'Reading your Marketplace inbox',
+  mp_thread: 'Reading a Marketplace chat',
+  mp_send: 'Answering a buyer on Marketplace',
+  mp_list: 'Listing an item on Marketplace',
 };
 
 // ---------------------------------------------------------------------------
@@ -342,14 +362,16 @@ async function runInTab(tabId, task) {
     await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: frameShim });
   } catch (e) { /* the step still runs */ }
   // Reddit's steps live in reddit.js (1.7.0: www.reddit.com), Facebook's in facebook.js,
-  // the friend finder's in friends.js on top of facebook.js's helpers (1.8.0)
+  // the friend finder's in friends.js on top of facebook.js's helpers (1.8.0),
+  // the Marketplace manager's in marketplace.js, also on top of them (1.12.0)
   const reddit = task.type === 'reddit_post';
   const friends = FRIEND_STEPS.includes(String(task.type));
-  await chrome.scripting.executeScript({ target: { tabId }, files: reddit ? ['reddit.js'] : friends ? ['facebook.js', 'friends.js'] : ['facebook.js'] });
+  const market = MARKET_STEPS.includes(String(task.type));
+  await chrome.scripting.executeScript({ target: { tabId }, files: reddit ? ['reddit.js'] : friends ? ['facebook.js', 'friends.js'] : market ? ['facebook.js', 'marketplace.js'] : ['facebook.js'] });
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: (t, r, f) => (r ? globalThis.__axisReddit : f ? globalThis.__axisFriends : globalThis.__axisFacebook).run(t),
-    args: [task, reddit, friends],
+    func: (t, r, f, m) => (r ? globalThis.__axisReddit : f ? globalThis.__axisFriends : m ? globalThis.__axisMarketplace : globalThis.__axisFacebook).run(t),
+    args: [task, reddit, friends, market],
   });
   return injection ? injection.result : null;
 }
@@ -417,6 +439,16 @@ function badTask(task) {
   }
   if (FRIEND_STEPS.includes(type)) {
     return FACEBOOK_URL.test(url) ? null : { code: 'bad_task', message: 'The profile address is not a Facebook one.' };
+  }
+  if (MARKET_STEPS.includes(type)) {
+    if (!FACEBOOK_URL.test(url)) return { code: 'bad_task', message: 'The Marketplace address is not a Facebook one.' };
+    if (type === 'mp_send' && !String(task.text || '').trim()) return { code: 'bad_task', message: 'There are no words to send.' };
+    if (type === 'mp_list') {
+      const list = mediaList(task);
+      if (!String(task.title || '').trim()) return { code: 'bad_task', message: 'The listing has no title.' };
+      if (!list.length || list.length > 10 || !list.every((m) => /^https?:\/\//i.test(String(m.mediaUrl || '')))) return { code: 'bad_task', message: 'The listing needs 1 to 10 photos to download.' };
+    }
+    return null;
   }
   if (type === 'group_search') {
     return FACEBOOK_URL.test(url) && String(task.term || '').trim() ? null : { code: 'bad_task', message: 'The search address is not a Facebook one.' };
@@ -570,6 +602,38 @@ async function runUntilMoved(tabId, task) {
   const out = await Promise.race([run, watch.then((w) => w || run)]);
   if (out.error) throw out.error;
   return out.moved ? null : out.answer;
+}
+
+/**
+ * mp_list: marketplace.js in the tab until it answers. After Publish Facebook may open another
+ * page (its "Your listings"); Chrome never settles a script whose page went away, so once Publish
+ * was pressed and the tab left the form, the step counts as listed (its address read later).
+ */
+async function listingStep(tabId, task) {
+  const id = String(task.id);
+  let settled = false;
+  const run = runStep(tabId, task).then((answer) => ({ answer }), (error) => ({ error }));
+  run.then(() => { settled = true; });
+  const watch = (async () => {
+    let movedAt = 0;
+    while (!settled) {
+      await sleep(1000);
+      if (settled) break;
+      const t = await chrome.tabs.get(tabId).catch(() => null);
+      if (!t) return pressed[id] ? { error: fail('unsure', 'Publish was pressed, then the Facebook tab was closed. Look at your Marketplace listings.') } : { error: fail('no_tab', 'The Facebook tab was closed.') };
+      const away = pressed[id] && !/\/marketplace\/create/i.test(String(t.url || ''));
+      if (!away) { movedAt = 0; continue; }
+      // the script may still be reading the new page (Facebook changes pages without reloading): a little time
+      if (!movedAt) movedAt = Date.now();
+      if (Date.now() - movedAt > 15000) {
+        return { answer: { ok: true, result: { state: 'listed', listingUrl: null, steps: ['Pressed Publish', 'Facebook opened ' + String(t.url || '').slice(0, 80)] } } };
+      }
+    }
+    return null;
+  })();
+  const out = await Promise.race([run, watch.then((w) => w || run)]);
+  if (out.error) throw out.error;
+  return out.answer;
 }
 
 /** reddit.js in the tab; once more if the page moved on before anything was pressed (a redirect), never after. */
@@ -836,11 +900,14 @@ async function runTask(task) {
         await chrome.storage.local.set({ postTask: { taskId: id, type, pressed: false, at: Date.now() } });
         if (type === 'profile_post' ? !task.textOnly : !['text', 'link'].includes(task.kind)) await download(task);
       }
+      // a Marketplace listing's photos (1.12.0); DS AXIS itself knows a listing that was left half-way
+      if (type === 'mp_list') await download(task);
       // a group share from the Page post itself (Share > Group) starts on the post
       const first = type === 'group_share' && task.mode === 'share' ? task.postUrl : task.url;
       await openTab(first, (t) => { tabId = t; rememberTab(t, task); }, reddit ? REDDIT : FACEBOOK);
       if (type === 'group_check') return await groupCheck(tabId, task, deadline);
       if (reddit) return await redditStep(tabId, task, deadline);
+      if (type === 'mp_list') return await listingStep(tabId, task);
       return await runStep(tabId, task);
     } catch (e) {
       const message = String((e && e.message) || e);
@@ -858,7 +925,8 @@ async function runTask(task) {
   const timedOut = !outcome;
   if (!outcome) {
     if (pressed[id]) {
-      const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', reddit_post: 'the subreddit on Reddit.', friend_add: 'their Facebook profile.', friend_cancel: 'their Facebook profile.' }[type] || 'the Facebook group.';
+      const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', reddit_post: 'the subreddit on Reddit.', friend_add: 'their Facebook profile.', friend_cancel: 'their Facebook profile.',
+        mp_send: 'the chat on Facebook (DS AXIS reads it again).', mp_list: 'your Marketplace listings.' }[type] || 'the Facebook group.';
       outcome = { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step ran out of time. Look at ' + lookAt } };
     } else if (SHARES.includes(type)) {
       outcome = { ok: false, error: { code: 'timeout_before_post', message: PRESS_WORD[type] ? 'The step took too long (' + PRESS_WORD[type] + ' was not pressed).' : 'The step took too long (nothing was posted).' } };
@@ -872,6 +940,11 @@ async function runTask(task) {
   if (type === 'group_join' ? code === 'needs_you' : ['needs_you', 'unsure', 'fb_refused'].includes(code)) keepOpen = true;
   // the friend finder's tabs always close: DS AXIS looks at the profile again later itself (1.8.0)
   if (FRIEND_STEPS.includes(type)) keepOpen = false;
+  // Marketplace (1.12.0): only a listing's form is left open (filled in for you to press Publish, or
+  // stuck on something only you can pick); a chat is read again by DS AXIS itself
+  if (MARKET_STEPS.includes(type)) {
+    keepOpen = type === 'mp_list' && ((outcome.ok && outcome.result && outcome.result.state === 'review') || code === 'needs_you' || (code === 'unsure' && !timedOut));
+  }
   const where = type === 'group_share' ? 'group' : 'profile';
   if (keepOpen && tabId) {
     await letSleep(tabId);
@@ -881,6 +954,10 @@ async function runTask(task) {
         : (outcome.error && outcome.error.message) || 'See DS AXIS.');
     } else if (type === 'group_join') {
       await notify(tabId, 'Facebook group join needs you', (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
+    } else if (type === 'mp_list') {
+      await notify(tabId, outcome.ok ? 'Marketplace listing ready for you' : code === 'unsure' ? 'Check your Marketplace listings' : 'Marketplace listing needs you', outcome.ok
+        ? 'The form is filled in, in the Facebook tab: look it over and press Publish.'
+        : (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
     } else if (reddit) {
       await notify(tabId, code === 'unsure' ? 'Check Reddit' : 'Reddit post needs you', (outcome.error && outcome.error.message) || 'Finish it in the Reddit tab.');
     } else if (type === 'profile_post') {
@@ -940,6 +1017,14 @@ function doneText(task, outcome, label) {
       return label + ' — ' + (r.hidden ? 'the list is hidden' : (r.people || []).length + ' people read');
     case 'friend_self':
       return label + ' — ' + (typeof r.followers === 'number' ? r.followers + ' followers' : 'read');
+    case 'mp_inbox':
+      return label + ' — ' + ((r.threads || []).length) + ' chat(s) read';
+    case 'mp_thread':
+      return label + ' — ' + ((r.messages || []).length) + ' message(s) read';
+    case 'mp_send':
+      return label + ' — ' + (r.state === 'stale' ? 'not sent: the buyer wrote again (DS AXIS answers the newer words)' : r.already ? 'it was in the chat already from an earlier try' : 'sent');
+    case 'mp_list':
+      return label + ' — ' + (r.state === 'review' ? 'filled in; the tab waits for you to press Publish' : 'listed');
     case 'post_metrics': {
       const parts = [['reactions', 'reactions'], ['comments', 'comments'], ['shares', 'shares'], ['views', 'views']]
         .filter(([k]) => typeof r[k] === 'number').map(([k, w]) => r[k] + ' ' + w);

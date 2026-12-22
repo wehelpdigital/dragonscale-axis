@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 use Yajra\DataTables\Facades\DataTables;
 
 /**
- * Games > Salpakan Tactics! > Players: everyone registered in the game, with
+ * Games > Salpakan Generals > Players: everyone registered in the game, with
  * filters, a CSV export, and one player's page (profile, play by day, orders).
  */
 class SalpakanPlayersController extends SalpakanController

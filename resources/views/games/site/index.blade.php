@@ -66,7 +66,7 @@
                         @empty
                             <div class="text-center text-secondary py-4">
                                 <i class="bx bx-joystick fs-1 d-block mb-2"></i>
-                                No games yet. Until one is added the website shows its built-in Salpakan Tactics! page.
+                                No games yet. Until one is added the website shows its built-in game page.
                             </div>
                         @endforelse
                     </div>

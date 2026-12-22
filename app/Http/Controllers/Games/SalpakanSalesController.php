@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 
 /**
- * Games > Salpakan Tactics! > Sales & orders: every real-money order (Google
+ * Games > Salpakan Generals > Sales & orders: every real-money order (Google
  * Play, Steam), its status (refunds included) and whether it is a store test
  * purchase, with totals for whatever the filters select and a CSV export.
  * Each order links to the /ecom-orders order it was logged as.

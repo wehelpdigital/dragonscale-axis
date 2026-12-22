@@ -42,7 +42,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('anisystem:mail-run --limit=50')->everyTenMinutes()->withoutOverlapping();
         // RSS Feeds: each source keeps its own interval; this only asks who is due.
         $schedule->command('rss:refresh')->everyFiveMinutes()->withoutOverlapping(10);
-        // Games: Salpakan Tactics! players, activity and orders from the game
+        // Games: Salpakan Generals players, activity and orders from the game
         // server, its sales into /ecom-orders, its players into Acumbamail. Each
         // step keeps its own cursor, so a run cut short at 12 minutes loses nothing.
         $schedule->command('games:sync salpakan --seconds=720 --by=scheduler')->everyFifteenMinutes()->withoutOverlapping(30);
@@ -95,6 +95,12 @@ class Kernel extends ConsoleKernel
         // steps it never reported on are given back (the Facebook steps themselves go through
         // the Sharer extension's own queue, StudioGroupShares::next).
         $schedule->command('studio:fb-friends')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
+        // Facebook > Marketplace manager: buyer messages read by the Sharer extension go through
+        // the inbox flows (AI replies, decisions, follow-ups), and steps never reported are given back.
+        $schedule->command('fb:marketplace')->everyMinute()->withoutOverlapping(10)->runInBackground();
+        // Email flows (TouristGuide.ph, Salpakan Generals): new people go into the switched-on flows
+        // and the emails that are due go out (App\Services\MailFlows\MailFlowEngine).
+        $schedule->command('mailflows:run')->everyMinute()->withoutOverlapping(10)->runInBackground();
         // Meetly: unpaid checkouts expire after 72 h, PayPal orders are followed up,
         // and events Meetly did not take are sent again (1 min, 5 min, 30 min, 2 h, 12 h).
         $schedule->command('meetly:run')->everyMinute()->withoutOverlapping(10);
