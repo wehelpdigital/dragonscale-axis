@@ -142,6 +142,144 @@ final class AneePages extends ContentStore
         return ['pages' => $out, 'gone' => $gone, 'next' => count($out) === $n ? (int) $rows->last()->id : null];
     }
 
+    // ------------------------------------------------------------------ fitting a new page DS AXIS wrote (2026-12-24)
+
+    /**
+     * A new page DS AXIS wrote (content growth), made to fit what anee.io keeps before it is saved, so it is
+     * not refused for what DS AXIS can put right itself (the live database, 2026-12-24: every waiting article
+     * was refused): each block only with the fields its kind has (Editor::clean, a heading keeps its id), no
+     * picture anee.io does not have (the main one too), a link that leads nowhere left as its words, an address
+     * that is taken another, an empty Google title / description / first paragraph filled from the others, and
+     * no text longer than fits. [the page, what was changed]
+     */
+    public function fit(array $p): array
+    {
+        $did = [];
+        $str = fn ($v) => is_scalar($v) ? trim((string) $v) : '';
+        $blocks = [];
+        foreach (is_array($p['blocks'] ?? null) ? array_values($p['blocks']) : [] as $b) {
+            $type = is_array($b) && is_string($b['type'] ?? null) ? $b['type'] : '';
+            $k = isset(Editor::BLOCKS[$type]) ? (Editor::clean([$b])[0] ?? null) : null;
+            if (!$k) {
+                $did['blocks'] = 'blocks kept to what anee.io takes';
+                continue;
+            }
+            if ($type === 'heading' && preg_match('/^[a-z0-9-]{1,80}$/', (string) ($b['id'] ?? ''))) {
+                $k['id'] = $b['id'];
+            }
+            if ($k != $b) {
+                $did['blocks'] = 'blocks kept to what anee.io takes';
+            }
+            if ($type === 'image' && !$this->pictureOk((string) $k['src'])) {
+                $did['pictures'] = 'pictures anee.io does not have left out';
+                continue;
+            }
+            $blocks[] = $k;
+        }
+        $hero = is_array($p['heroImage'] ?? null) ? $p['heroImage'] : null;
+        if ($hero && !$this->pictureOk($str($hero['src'] ?? ''))) {
+            $hero = null;
+            $did['pictures'] = 'pictures anee.io does not have left out';
+        }
+        $p['heroImage'] = $hero;
+        // links to pages that are not there: their words stay
+        $section = $str($p['section'] ?? '');
+        $slug = $str($p['slug'] ?? '');
+        $own = '/' . $section . '/' . $slug;
+        $dead = [];
+        foreach (self::linked(['excerpt' => (string) ($p['excerpt'] ?? ''), 'blocks' => $blocks]) as $u) {
+            [, $sec] = explode('/', $u);
+            if (isset(Editor::SECTIONS[$sec === 'question' ? 'questions' : $sec]) && $u !== $own && !$this->find($u) && !$this->opens($u)) {
+                $dead[] = $u;
+            }
+        }
+        if ($dead) {
+            $unlink = function ($v) use ($dead) {
+                return is_string($v) ? preg_replace_callback('#\[([^\]]+)\]\(([^)\s]+)\)#', function ($m) use ($dead) {
+                    $path = preg_replace('#/?(?:[\#?].*)?$#', '', $m[2]);
+
+                    return in_array($path, $dead, true) ? $m[1] : $m[0];
+                }, $v) : $v;
+            };
+            $p['excerpt'] = $unlink((string) ($p['excerpt'] ?? ''));
+            array_walk_recursive($blocks, function (&$v, $k) use ($unlink) {
+                $v = in_array($k, ['type', 'url', 'src', 'tone', 'style', 'id'], true) ? $v : $unlink($v);
+            });
+            $blocks = array_values(array_filter(array_map(function ($b) use ($dead) {
+                if (in_array($b['type'], ['links', 'sources'], true)) {
+                    $b['items'] = array_values(array_filter($b['items'], fn ($x) => !in_array(rtrim((string) preg_replace('#[\#?].*$#', '', $x['url']), '/'), $dead, true)));
+
+                    return $b['items'] ? $b : null;
+                }
+
+                return $b['type'] === 'cta' && in_array(rtrim((string) preg_replace('#[\#?].*$#', '', $b['url']), '/'), $dead, true) ? array_merge($b, ['url' => '/signup']) : $b;
+            }, $blocks)));
+            $did['links'] = 'links to pages that are not there left as words';
+        }
+        $p['blocks'] = $blocks;
+        // a free address
+        if ($section !== '' && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) && DB::table('as_site_pages')->where('section', $section)->where('slug', $slug)->exists()) {
+            $base = mb_substr($slug, 0, 110);
+            for ($i = 2; $i < 60 && DB::table('as_site_pages')->where('section', $section)->where('slug', $base . '-' . $i)->exists(); $i++) {
+            }
+            $p['slug'] = $base . '-' . $i;
+            $did['slug'] = 'a free address (/' . $section . '/' . $p['slug'] . ')';
+        }
+        // the words Google shows, never empty or too long
+        $plain = fn (string $t) => trim((string) preg_replace('/\s+/u', ' ', preg_replace('/\[([^\]]+)\]\([^)]*\)|[*_#>`]/u', '$1', $t)));
+        $first = '';
+        foreach ($blocks as $b) {
+            if ($b['type'] === 'text' && $b['text'] !== '') {
+                $first = $plain($b['text']);
+                break;
+            }
+        }
+        $fill = ['title' => [$str($p['title'] ?? ''), $str($p['metaTitle'] ?? '')], 'metaTitle' => [$str($p['metaTitle'] ?? ''), $str($p['title'] ?? '')],
+            'excerpt' => [$str($p['excerpt'] ?? ''), $str($p['metaDescription'] ?? ''), $first], 'metaDescription' => [$str($p['metaDescription'] ?? ''), $plain($str($p['excerpt'] ?? '')), $first]];
+        foreach ($fill as $f => $from) {
+            $v = (string) (array_values(array_filter($from, 'strlen'))[0] ?? '');
+            if ($v !== $str($p[$f] ?? '')) {
+                $did['words'] = 'an empty title, Google title, description or first paragraph filled in';
+            }
+            $p[$f] = $v;
+        }
+        foreach (self::MAX as $f => $max) {
+            if (mb_strlen($str($p[$f] ?? '')) > $max) {
+                $p[$f] = self::cutWords($str($p[$f]), $max);
+                $did['long'] = 'texts cut to what fits';
+            }
+        }
+
+        return [$p, array_values($did)];
+    }
+
+    /** At most $max characters, at the end of a word. */
+    public static function cutWords(string $t, int $max): string
+    {
+        if (mb_strlen($t) <= $max) {
+            return $t;
+        }
+        $cut = mb_substr($t, 0, $max);
+        $sp = mb_strrpos($cut, ' ');
+
+        return rtrim($sp !== false && $sp > $max * 0.6 ? mb_substr($cut, 0, $sp) : $cut, " ,;:-");
+    }
+
+    /**
+     * The live page that has this search as its own already (its focusKeyword), other than this one: a second
+     * page would compete with it on Google. [section, slug] or null.
+     */
+    public function owner(string $focusKeyword, string $section, string $slug): ?array
+    {
+        $k = mb_strtolower(trim($focusKeyword));
+        if ($k === '') {
+            return null;
+        }
+        $twin = $this->live()->whereRaw('LOWER(focusKeyword) = ?', [$k])->where(fn ($q) => $q->where('section', '!=', $section)->orWhere('slug', '!=', $slug))->first(['section', 'slug']);
+
+        return $twin ? [(string) $twin->section, (string) $twin->slug] : null;
+    }
+
     // ------------------------------------------------------------------ saving
 
     public function save(string $file, string $json, ?int $id, ?string $v, string $who, bool $dry = false): array
@@ -374,14 +512,7 @@ final class AneePages extends ContentStore
             return array_values(array_unique(array_filter($src, 'strlen')));
         };
         foreach (array_diff($of($p), $of($old)) as $src) {
-            if (in_array($src, $this->verified, true)) {
-                continue;
-            }
-            $own = preg_match('#^/images/[A-Za-z0-9/_.-]+\.(?:webp|jpe?g|png|gif|svg)$#', $src) && !str_contains($src, '..');
-            $like = '%' . addcslashes(str_replace('"', '', $src), '%_\\') . '%';
-            $ok = $own ? $this->opens($src)
-                : $this->live()->where(fn ($q) => $q->where('blocks', 'like', $like)->orWhere('heroImage', 'like', $like))->exists();
-            if (!$ok) {
+            if (!$this->pictureOk($src)) {
                 $bad[] = 'The picture ' . mb_substr($src, 0, 120) . ' is not on the website. Use only pictures that other pages here show, or none.';
             }
         }
@@ -390,6 +521,22 @@ final class AneePages extends ContentStore
                 $bad[] = 'A picture has no alt text.';
             }
         }
+    }
+
+    /** A picture anee.io has: one DS AXIS just saw load, one of its own files that opens, or one another live page shows. */
+    private function pictureOk(string $src): bool
+    {
+        if ($src === '') {
+            return false;
+        }
+        if (in_array($src, $this->verified, true)) {
+            return true;
+        }
+        $own = preg_match('#^/images/[A-Za-z0-9/_.-]+\.(?:webp|jpe?g|png|gif|svg)$#', $src) && !str_contains($src, '..');
+        $like = '%' . addcslashes(str_replace('"', '', $src), '%_\\') . '%';
+
+        return $own ? $this->opens($src)
+            : $this->live()->where(fn ($q) => $q->where('blocks', 'like', $like)->orWhere('heroImage', 'like', $like))->exists();
     }
 
     /** Does this path open on the live website? anee.io's public address first: ANISYSTEM_URL can be empty or a developer's copy. */

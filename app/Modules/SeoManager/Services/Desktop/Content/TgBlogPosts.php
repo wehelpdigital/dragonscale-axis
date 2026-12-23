@@ -150,8 +150,59 @@ final class TgBlogPosts extends ContentStore
     private static function version(array $p): string
     {
         ksort($p);
+        // (2026-12-24) wwww_json is a JSON column: MySQL keeps it its own way (a space after each ":" and ",", its keys
+        // in its own order), so it is compared as what it says. Every post DS AXIS added was refused as "did not read back".
+        if (isset($p['wwww_json']) && is_array($j = json_decode((string) $p['wwww_json'], true))) {
+            $p['wwww_json'] = json_encode(self::sorted($j), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
 
         return sha1((string) json_encode(array_map(fn ($v) => $v === null ? null : (string) $v, $p), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    private static function sorted(array $a): array
+    {
+        if (!array_is_list($a)) {
+            ksort($a);
+        }
+
+        return array_map(fn ($v) => is_array($v) ? self::sorted($v) : $v, $a);
+    }
+
+    /**
+     * A new post DS AXIS wrote, made to fit before it is saved (2026-12-24): an address that is taken
+     * another, an empty Google title / description / first paragraph filled from the others, texts cut
+     * to what fits. [the post, what was changed]
+     */
+    public function fit(array $p): array
+    {
+        $did = [];
+        $str = fn ($v) => is_scalar($v) ? trim((string) $v) : '';
+        $slug = $str($p['slug'] ?? '');
+        if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) && RgDb::table('rg_blog_posts')->where('slug', $slug)->exists()) {
+            $base = mb_substr($slug, 0, 180);
+            for ($i = 2; $i < 60 && RgDb::table('rg_blog_posts')->where('slug', $base . '-' . $i)->exists(); $i++) {
+            }
+            $p['slug'] = $base . '-' . $i;
+            $did[] = 'a free address (/blog/' . $p['slug'] . ')';
+        }
+        $text = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) ($p['content_html'] ?? ''))));
+        $fill = ['title' => [$str($p['title'] ?? ''), $str($p['meta_title'] ?? '')], 'meta_title' => [$str($p['meta_title'] ?? ''), $str($p['title'] ?? '')],
+            'excerpt' => [$str($p['excerpt'] ?? ''), $str($p['meta_description'] ?? ''), $text], 'meta_description' => [$str($p['meta_description'] ?? ''), $str($p['excerpt'] ?? ''), $text]];
+        foreach ($fill as $f => $from) {
+            $v = (string) (array_values(array_filter($from, 'strlen'))[0] ?? '');
+            if ($v !== $str($p[$f] ?? '')) {
+                $did['words'] = 'an empty title, Google title, description or first paragraph filled in';
+            }
+            $p[$f] = $v;
+        }
+        foreach (self::MAX as $f => $max) {
+            if ($f !== 'slug' && is_scalar($p[$f] ?? null) && mb_strlen(trim((string) $p[$f])) > $max) {
+                $p[$f] = AneePages::cutWords(trim((string) $p[$f]), $max);
+                $did['long'] = 'texts cut to what fits';
+            }
+        }
+
+        return [$p, array_values($did)];
     }
 
     public function undo(SeoPageChange $change, string $who): void

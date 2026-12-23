@@ -8,7 +8,9 @@ class FbmMessage extends BaseModel
     protected $table = 'fbm_messages';
 
     protected $fillable = ['usersId', 'threadId', 'direction', 'body', 'fingerprint', 'status', 'author', 'stepId', 'dueAt', 'stepAt',
-        'sentAt', 'tries', 'error', 'delete_status', 'imported'];
+        'sentAt', 'tries', 'error', 'delete_status', 'imported',
+        // 2026-12-24: when it was sent, as Facebook's line for it says (FbmChatLines)
+        'facebookAt'];
 
     protected $casts = [
         'usersId' => 'integer',
@@ -17,6 +19,7 @@ class FbmMessage extends BaseModel
         'dueAt' => 'datetime',
         'stepAt' => 'datetime',
         'sentAt' => 'datetime',
+        'facebookAt' => 'datetime',
         'imported' => 'boolean',
     ];
 

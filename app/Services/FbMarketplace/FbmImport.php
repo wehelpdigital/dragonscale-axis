@@ -3,6 +3,7 @@
 namespace App\Services\FbMarketplace;
 
 use App\Models\FbmListing;
+use App\Models\FbmMessage;
 use App\Models\FbmSetting;
 use App\Models\FbmThread;
 use App\Models\StudioShareSetting;
@@ -60,7 +61,18 @@ class FbmImport
     public const MIN_AGENT = '1.14.1';
 
     /** Facebook's own lines on a card of Your listings, never a listing's title (as marketplace.js's NOT_TITLE). */
-    public const NOT_TITLE = '/^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|listed on marketplace|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/iu';
+    public const NOT_TITLE = '/^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|(listed|posted|nai-?lista|ipinost)\b|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/iu';
+
+    /**
+     * A line that is never a listing's title: one of Facebook's own (NOT_TITLE), also behind a dot or a
+     * sign ("· Listed on 20/11/2025", 2026-12-24), or only a date.
+     */
+    public static function notTitle(string $title): bool
+    {
+        $t = trim((string) preg_replace('/^[^\p{L}\p{N}ⓘ]+/u', '', $title));
+
+        return $t === '' || preg_match(self::NOT_TITLE, $t) === 1 || preg_match('#^[\d\s/.,:-]+$#u', $t) === 1;
+    }
 
     public const MINE_URL = 'https://www.facebook.com/marketplace/you/selling';
 
@@ -324,7 +336,7 @@ class FbmImport
                 continue;
             }
             $title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($r['title'] ?? ''))), 0, 100);
-            if ($title === '' || preg_match(self::NOT_TITLE, $title)) {
+            if ($title === '' || self::notTitle($title)) {
                 continue;
             }
             $fbId = preg_match('/^\d{5,20}$/', (string) ($r['id'] ?? '')) ? (string) $r['id'] : null;
@@ -488,7 +500,7 @@ class FbmImport
             $title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($r['title'] ?? ''))), 0, 100);
             $want = FbMarketplace::normal($title);
             // only a title the page shows (never one the AI made up), and never one of Facebook's lines
-            if (mb_strlen($want) < 3 || preg_match(self::NOT_TITLE, $title) || ! str_contains($page, mb_substr($want, 0, 60)) || isset($done[$want])) {
+            if (mb_strlen($want) < 3 || self::notTitle($title) || ! str_contains($page, mb_substr($want, 0, 60)) || isset($done[$want])) {
                 continue;
             }
             $done[$want] = true;
@@ -967,6 +979,107 @@ class FbmImport
         FbMarketplace::log($uid, 'import', '"' . mb_substr((string) $l->title, 0, 80) . '" was taken out: ' . $why . '.', null, (int) $l->id);
     }
 
+    /**
+     * 2026-12-24 (the user: "not chats are get and not arranged in a good way"): what was read before Facebook's
+     * lines were understood, put right once (the migration 2026_12_24_100000):
+     *  - the account's way of writing a day, from what was read ("9 December 2026", "Listed on 20/11/2025");
+     *  - each chat's messages read again from what was kept (FbmChatLines: who wrote each one and when, without
+     *    Facebook's own lines), its time the last message's, whose that is, and whether it waits for you;
+     *  - an inbox row read one place up (the item where the buyer's name goes): the item, the buyer's name
+     *    and the last message where they belong;
+     *  - "listings" that were only Facebook's "· Listed on ..." line, taken out.
+     * A chat with a message a flow or you wrote is left as it is. @return array{chats: int, messages: int, listings: int, order: string}
+     */
+    public static function tidyChats(int $uid): array
+    {
+        $threads = FbmThread::where('usersId', $uid)->where('delete_status', 'active')->orderBy('id')->get();
+        $rowsOf = [];
+        $said = [];
+        foreach ($threads as $t) {
+            $rowsOf[$t->id] = FbmMessage::where('threadId', $t->id)->where('delete_status', 'active')->orderBy('id')->get();
+            foreach ($rowsOf[$t->id] as $m) {
+                $said[] = ['text' => (string) $m->body];
+            }
+        }
+        $listings = FbmListing::active()->forUser($uid)->orderBy('id')->get();
+        self::learnOrder($uid, self::orderFrom(array_merge(FbmChatLines::whens($said), $listings->pluck('title')->map(fn ($x) => (string) $x)->all(),
+            $threads->map(fn ($t) => (string) (((array) ($t->context ?? []))['when'] ?? ''))->all())));
+        $order = self::dateOrder($uid);
+        $out = 0;
+        foreach ($listings as $l) {
+            if (self::notTitle((string) $l->title)) {
+                self::takeOut($uid, $l, 'it was one of Facebook\'s own lines on Your listings, not a listing');
+                $out++;
+            }
+        }
+        $titles = FbMarketplace::titlesOf($uid);
+        $fixed = 0;
+        $made = 0;
+        foreach ($threads as $t) {
+            $t->refresh();
+            $rows = $rowsOf[$t->id];
+            $lines = [];
+            $ours = $rows->contains(fn ($m) => in_array($m->author, ['flow', 'admin'], true) || ! in_array($m->status, ['read', 'sent'], true));
+            if ($rows->isNotEmpty() && ! $ours) {
+                $now = $rows->max(fn ($m) => $m->created_at)?->copy()->timezone('Asia/Manila') ?? Carbon::now('Asia/Manila');
+                $lines = FbmChatLines::normalize($rows->map(fn ($m) => ['from' => $m->direction === 'in' ? 'them' : 'me', 'text' => (string) $m->body])->all(), $now, $order);
+                $same = count($lines) === $rows->count();
+                foreach ($lines as $i => $r) {
+                    $same = $same && $rows[$i]->body === $r['text'] && ($rows[$i]->direction === 'in') === ($r['from'] === 'them');
+                }
+                if (! $same) {
+                    $imported = $rows->contains(fn ($m) => (bool) $m->imported);
+                    FbmMessage::whereIn('id', $rows->pluck('id')->all())->update(['delete_status' => 'deleted']);
+                    foreach ($lines as $r) {
+                        $dir = $r['from'] === 'them' ? 'in' : 'out';
+                        FbmMessage::create(['usersId' => $uid, 'threadId' => $t->id, 'direction' => $dir, 'body' => $r['text'], 'fingerprint' => FbMarketplace::fingerprint($dir, $r['text']),
+                            'status' => $dir === 'in' ? 'read' : 'sent', 'author' => $dir === 'out' ? 'facebook' : null, 'imported' => $imported, 'sentAt' => $imported ? null : $now,
+                            'facebookAt' => $r['at'] && $r['at']->gt($now) ? $now->copy() : $r['at'], 'delete_status' => 'active']);
+                        $made++;
+                    }
+                }
+                if ($lines !== []) {
+                    $last = end($lines);
+                    $t->lastFrom = $last['from'] === 'them' ? 'them' : 'me';
+                    if ($last['at']) {
+                        $t->lastMessageAt = $last['at']->gt($now) ? $now->copy() : $last['at'];
+                    }
+                    if ($t->importedAt) {
+                        $t->unanswered = $t->lastFrom === 'them' && $t->status === 'open' && ! in_array($t->runStatus, ['active', 'waiting'], true);
+                    }
+                }
+            }
+            $buyer = FbmChatLines::buyerOf($lines);
+            // an inbox row read one place up: its first line, the item, was taken for the buyer's name
+            $open = trim((string) ((((array) ($t->context ?? []))['open'] ?? [])['name'] ?? ''));
+            $nameIsItem = FbMarketplace::titleLike($titles, (string) $t->buyerName);
+            $openIsItem = $open !== '' && FbMarketplace::titleLike($titles, $open);
+            if (($nameIsItem || $openIsItem) && ! FbMarketplace::titleLike($titles, (string) $t->listingTitle)) {
+                $snip = trim((string) $t->snippet);
+                if (trim((string) $t->listingTitle) !== '' && ($snip === '' || (mb_strlen($snip) <= 24 && self::when($snip, Carbon::now('Asia/Manila'), $order) !== null))) {
+                    $t->snippet = $t->listingTitle;
+                }
+                $t->listingTitle = $nameIsItem ? $t->buyerName : $open;
+                if ($nameIsItem) {
+                    $t->buyerName = $buyer !== '' ? mb_substr($buyer, 0, 160) : null;
+                }
+                $t->listingId = $t->listingId ?: FbMarketplace::matchListing($uid, (string) $t->listingTitle);
+            } elseif ($buyer !== '' && (trim((string) $t->buyerName) === '' || $nameIsItem)) {
+                $t->buyerName = mb_substr($buyer, 0, 160);
+            }
+            // a chat tied to one of your listings shows that listing's title when the words it had are not it
+            if ($t->listingId && ($l = FbmListing::active()->forUser($uid)->find($t->listingId)) && ! FbMarketplace::titleLike([FbMarketplace::normal((string) $l->title)], (string) $t->listingTitle)) {
+                $t->listingTitle = $l->title;
+            }
+            if ($t->isDirty()) {
+                $t->save();
+                $fixed++;
+            }
+        }
+
+        return ['chats' => $fixed, 'messages' => $made, 'listings' => $out, 'order' => $order];
+    }
+
     /** mx-<uid> went: the chats are read next (or, after a few tries, without the inbox). */
     public static function inboxRead(FbmSetting $row, bool $ok, string $why, int $seen = 0, int $new = 0): void
     {
@@ -1164,9 +1277,11 @@ class FbmImport
 
     /**
      * When a chat's last message was, from the inbox's time ("2h", "3d", "1w", "Yesterday",
-     * "Mon", "Dec 5", "12:30 PM"); null when it cannot tell.
+     * "Mon", "Dec 5", "12:30 PM"); null when it cannot tell. 2026-12-24: also "7 Dec", "7 Dec 2025"
+     * and day-first numbers ("12/12/2025" is 12 December where Facebook writes the day first:
+     * $order, the account's own way, FbmImport::dateOrder).
      */
-    public static function when(string $text, Carbon $now): ?Carbon
+    public static function when(string $text, Carbon $now, string $order = 'mdy'): ?Carbon
     {
         $s = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text)));
         $local = $now->copy()->timezone('Asia/Manila');
@@ -1190,15 +1305,6 @@ class FbmImport
                 default => $local->subYears($n),
             };
         }
-        if (in_array($s, ['yesterday', 'kahapon'], true)) {
-            return $local->subDay();
-        }
-        $days = ['sun' => 0, 'mon' => 1, 'tue' => 2, 'wed' => 3, 'thu' => 4, 'fri' => 5, 'sat' => 6, 'lin' => 0, 'lun' => 1, 'mar' => 2, 'miy' => 3, 'huw' => 4, 'biy' => 5, 'sab' => 6];
-        if (preg_match('/^([a-z]{3})[a-z]*$/', $s, $m) && isset($days[$m[1]])) {
-            $back = ($local->dayOfWeek - $days[$m[1]] + 7) % 7;
-
-            return $local->copy()->subDays($back === 0 ? 7 : $back)->setTime(12, 0);
-        }
         if (preg_match('/^(\d{1,2}):(\d{2})\s?(am|pm)?$/', $s, $m)) {
             $h = (int) $m[1] % 12 + (($m[3] ?? '') === 'pm' ? 12 : 0);
             if (($m[3] ?? '') === '') {
@@ -1208,37 +1314,18 @@ class FbmImport
 
             return $at->gt($local) ? $at->subDay() : $at;
         }
-        $months = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
-        if (preg_match('/^([a-z]{3})[a-z]*\.? (\d{1,2})(?:,? (\d{4}))?$/', $s, $m) && isset($months[$m[1]])) {
-            $year = isset($m[3]) ? (int) $m[3] : $local->year;
-            if (! checkdate($months[$m[1]], (int) $m[2], $year)) {
-                return null;
-            }
-            $at = Carbon::create($year, $months[$m[1]], (int) $m[2], 12, 0, 0, 'Asia/Manila');
+        $day = self::dayOf($s, $local, $order);
 
-            return ! isset($m[3]) && $at->gt($local) ? $at->subYear() : $at;
-        }
-        // "12/5", "12/5/25" (month / day / year)
-        if (preg_match('#^(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?$#', $s, $m)) {
-            $year = isset($m[3]) ? ((int) $m[3] < 100 ? 2000 + (int) $m[3] : (int) $m[3]) : $local->year;
-            if (! checkdate((int) $m[1], (int) $m[2], $year)) {
-                return null;
-            }
-            $at = Carbon::create($year, (int) $m[1], (int) $m[2], 12, 0, 0, 'Asia/Manila');
-
-            return ! isset($m[3]) && $at->gt($local) ? $at->subYear() : $at;
-        }
-
-        return null;
+        return $day?->setTime(12, 0);
     }
 
     /**
      * The latest time Facebook's words can mean (1.14.1): "2h" is at least two hours ago, "Yesterday" before
-     * today began, "Mon" / "Dec 5" before that day ended, "5m" / "12:30 PM" within the minute; null when unknown.
+     * today began, "Mon" / "Dec 5" / "7 Dec" before that day ended, "5m" / "12:30 PM" within the minute; null when unknown.
      */
-    public static function whenLatest(string $text, Carbon $now): ?Carbon
+    public static function whenLatest(string $text, Carbon $now, string $order = 'mdy'): ?Carbon
     {
-        $at = self::when($text, $now);
+        $at = self::when($text, $now, $order);
         if ($at === null) {
             return null;
         }
@@ -1246,12 +1333,145 @@ class FbmImport
         $local = $now->copy()->timezone('Asia/Manila');
         $latest = match (true) {
             in_array($s, ['yesterday', 'kahapon'], true) => $local->copy()->startOfDay(),
-            (bool) preg_match('/^[a-z]{3}[a-z]*$/', $s), (bool) preg_match('/^[a-z]{3}[a-z]*\.? \d{1,2}(,? \d{4})?$/', $s), (bool) preg_match('#^\d{1,2}/\d{1,2}#', $s) => $at->copy()->endOfDay(),
             (bool) preg_match('/^\d{1,3}\s?(s|sec|secs|m|min|mins)$/', $s), (bool) preg_match('/^\d{1,2}:\d{2}/', $s), in_array($s, ['now', 'just now', 'ngayon', 'ngayon lang'], true) => $at->copy()->addMinute(),
-            default => $at->copy(),   // "2h", "3d", "2w", "4mo", "1y": at least that long ago
+            (bool) preg_match('/^\d{1,3}\s?(h|hr|hrs|d|w|wk|wks|mo|mos|y|yr|yrs)$/', $s) => $at->copy(),   // "2h", "3d", "2w", "4mo", "1y": at least that long ago
+            default => $at->copy()->endOfDay(),   // a day: "Mon", "Dec 5", "7 Dec", "12/12/2025"
         };
 
         return $latest->gt($local) ? $local : $latest;
+    }
+
+    /**
+     * When a message was sent, from Facebook's line for it (2026-12-24, FbmChatLines): "9 December 2026, 04:27",
+     * "Wednesday 20:59", "Today at 10:00", "Yesterday 08:15", "20:59", "December 9, 2026 at 4:27 AM"; null when it cannot tell.
+     */
+    public static function messageTime(string $text, Carbon $now, string $order = 'mdy'): ?Carbon
+    {
+        $s = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text)));
+        $local = $now->copy()->timezone('Asia/Manila');
+        if ($s === '') {
+            return null;
+        }
+        if (! preg_match('/^(.*?)(?:,|\bat\b)?\s*(\d{1,2})[:.](\d{2})\s?(am|pm|a\.m\.|p\.m\.)?$/u', $s, $m)) {
+            return self::dayOf($s, $local, $order)?->setTime(12, 0);
+        }
+        $h = (int) $m[2];
+        $ap = str_replace('.', '', $m[4] ?? '');
+        if ($ap === 'pm' && $h < 12) {
+            $h += 12;
+        } elseif ($ap === 'am' && $h === 12) {
+            $h = 0;
+        }
+        if ($h > 23 || (int) $m[3] > 59) {
+            return null;
+        }
+        $date = trim((string) preg_replace('/(,|\bat)$/u', '', trim($m[1])));
+        $bare = $date === '' || in_array($date, ['today', 'ngayon'], true);
+        $day = $bare ? $local->copy()->startOfDay() : self::dayOf($date, $local, $order);
+        if ($day === null) {
+            return null;
+        }
+        $at = $day->copy()->setTime($h, (int) $m[3]);
+        if ($date === '' && $at->gt($local->copy()->addMinutes(5))) {
+            $at->subDay();   // "20:59" when it is not that late yet: yesterday's
+        }
+
+        return $at->gt($local->copy()->addMinutes(5)) ? null : $at;
+    }
+
+    /**
+     * The day words name, at its start: "Yesterday", "Wednesday" / "Wed" (the last one before today), "7 Dec",
+     * "9 December 2026", "Dec 7", "December 9, 2026", "12/12", "12/12/2025" ($order: dmy, else mdy, unless a
+     * number over 12 says which); a day with no year is this year's, or last year's when that is still to come.
+     */
+    public static function dayOf(string $text, Carbon $local, string $order = 'mdy'): ?Carbon
+    {
+        $s = trim((string) preg_replace('/\s+/u', ' ', mb_strtolower($text)), " ,.");
+        if (in_array($s, ['yesterday', 'kahapon'], true)) {
+            return $local->copy()->subDay()->startOfDay();
+        }
+        $days = ['sun' => 0, 'mon' => 1, 'tue' => 2, 'wed' => 3, 'thu' => 4, 'fri' => 5, 'sat' => 6, 'lin' => 0, 'lun' => 1, 'mar' => 2, 'miy' => 3, 'huw' => 4, 'biy' => 5, 'sab' => 6];
+        if (preg_match('/^([a-z]{3})[a-z]*$/', $s, $m) && isset($days[$m[1]])) {
+            $back = ($local->dayOfWeek - $days[$m[1]] + 7) % 7;
+
+            return $local->copy()->subDays($back === 0 ? 7 : $back)->startOfDay();
+        }
+        // "Wednesday, 9 December 2026": the date after the day's name
+        $s = (string) preg_replace('/^(sun|mon|tue|wed|thu|fri|sat)[a-z]*,? (?=\d|[a-z]{3})/', '', $s);
+        $months = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
+        $month = $d = $year = null;
+        if (preg_match('/^(\d{1,2}) ([a-z]{3})[a-z]*\.?(?:,? (\d{4}))?$/', $s, $m) && isset($months[$m[2]])) {
+            [$d, $month, $year] = [(int) $m[1], $months[$m[2]], isset($m[3]) ? (int) $m[3] : null];
+        } elseif (preg_match('/^([a-z]{3})[a-z]*\.? (\d{1,2})(?:,? (\d{4}))?$/', $s, $m) && isset($months[$m[1]])) {
+            [$d, $month, $year] = [(int) $m[2], $months[$m[1]], isset($m[3]) ? (int) $m[3] : null];
+        } elseif (preg_match('#^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$#', $s, $m)) {
+            [$a, $b] = [(int) $m[1], (int) $m[2]];
+            $dayFirst = $a > 12 ? true : ($b > 12 ? false : $order === 'dmy');
+            [$d, $month] = $dayFirst ? [$a, $b] : [$b, $a];
+            $year = isset($m[3]) ? ((int) $m[3] < 100 ? 2000 + (int) $m[3] : (int) $m[3]) : null;
+        } else {
+            return null;
+        }
+        $y = $year ?? $local->year;
+        if (! checkdate($month, $d, $y)) {
+            return null;
+        }
+        $at = Carbon::create($y, $month, $d, 0, 0, 0, 'Asia/Manila');
+
+        return $year === null && $at->gt($local) ? $at->subYear() : $at;
+    }
+
+    /**
+     * 2026-12-24: which way round the account's Facebook writes a day, from what it showed: a number over 12
+     * ("19/11/2025"), "7 Dec" / "9 December 2026" (day first) or "Dec 7" / "December 9" (month first); null when nothing says.
+     * @param  iterable<string>  $texts
+     */
+    public static function orderFrom(iterable $texts): ?string
+    {
+        foreach ($texts as $t) {
+            $s = mb_strtolower(trim((string) $t));
+            if (preg_match('#\b(\d{1,2})/(\d{1,2})(?:/\d{2,4})?\b#', $s, $m)) {
+                if ((int) $m[1] > 12 && (int) $m[2] <= 12) {
+                    return 'dmy';
+                }
+                if ((int) $m[2] > 12 && (int) $m[1] <= 12) {
+                    return 'mdy';
+                }
+            }
+            $mon = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?';
+            if (preg_match('/(^|[\s,])\d{1,2} ' . $mon . '(\s|,|$)/', $s)) {
+                return 'dmy';
+            }
+            if (preg_match('/(^|[\s,])' . $mon . ' \d{1,2}(\s|,|$)/', $s)) {
+                return 'mdy';
+            }
+        }
+
+        return null;
+    }
+
+    /** The account's way of writing a day (dmy / mdy), learned from its pages (orderFrom); month first until one says. */
+    public static function dateOrder(int $uid): string
+    {
+        $o = ((array) (FbMarketplace::row($uid)->values ?? []))['dateOrder'] ?? null;
+
+        return $o === 'dmy' ? 'dmy' : 'mdy';
+    }
+
+    /** Keeps what a page showed of the account's way of writing a day. */
+    public static function learnOrder(int $uid, ?string $order): void
+    {
+        if (! in_array($order, ['dmy', 'mdy'], true)) {
+            return;
+        }
+        $row = FbMarketplace::row($uid);
+        $v = (array) ($row->values ?? []);
+        if (($v['dateOrder'] ?? null) === $order) {
+            return;
+        }
+        $v['dateOrder'] = $order;
+        $row->values = $v;
+        $row->save();
     }
 
     // ==================== for the pages ====================

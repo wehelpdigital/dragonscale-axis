@@ -62,6 +62,14 @@
  *          and `top`: its first lines), what the read saw (`seen`), and when no message could be picked
  *          out of it, the chat's words (`text`) for the AI on DS AXIS to read; the listing card at the
  *          top of a chat is never taken for a message.
+ * 1.14.2 (2026-12-24): Facebook labels each message for screen readers ("Enter, Message sent 9 December
+ *          2026, 04:27 by Lito: Is this still available?"); 1.14.1 sent those lines as the messages,
+ *          all of them "yours", with Facebook's own lines among them. When a chat has them they are
+ *          its messages: who wrote each one ("by You" or the buyer: `by`), when (`at`, Facebook's words)
+ *          and its words only; Facebook's lines (the scam notice, its quick replies, "Sent 7h ago")
+ *          are left out. So a reply's check that the buyer did not write again, and that the reply
+ *          went, work again. A line behind a dot or a sign ("· Listed on 20/11/2025") is never a
+ *          listing's title.
  *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
@@ -101,7 +109,9 @@
   const CARD_WORDS = /^(mark as sold|mark as available|mark as in stock|mark out of stock|share|boost listing|boost|promote|renew( listing)?|edit( listing)?|more|see more|delete( listing)?|relist|list again|view listing|i-?share|i-?boost|i-?edit|i-?renew|tingnan|higit pa|mark as pending|mark as unavailable|list in more places|share listing|more options|manage listing|see (listing )?insights|boost listing|promote listing|clicks on listing|\d[\d,.]*\s*k?\s+(clicks?|views?|saves?|messages?|people)( on (your )?listing)?|listing (insights|performance))$/i;
   const LISTED = /^(listed|posted|nai-?lista|ipinost)\b/i;
   /** Facebook's own lines on a card of Your listings, never its title (1.13.4: "Tip: Renew your listing?"). */
-  const NOT_TITLE = /^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|listed on marketplace|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/i;
+  const NOT_TITLE = /^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|(listed|posted|nai-?lista|ipinost)\b|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/i;
+  // 1.14.2: also behind a dot or a sign ("· Listed on 20/11/2025")
+  const notTitle = (l) => NOT_TITLE.test(String(l || '').replace(/^[^\p{L}\p{N}ⓘ]+/u, ''));
   /** 1.13.2: a seller's own controls, on a card of "Your listings" or on the listing's page (never on someone else's listing). */
   const SELLER_BTN = /^(mark as (sold|available|pending|in stock|out of stock|unavailable)|mark (sold|available)|edit( listing)?|boost( listing)?|promote( listing)?|renew( listing)?|relist( this item)?|list again|delete( listing)?|(see )?(listing )?insights|manage listing|more options for .+|i-?edit( ang listing)?|i-?boost|i-?renew|i-?delete|burahin( ang listing)?|markahan(g)? .+)$/i;
   /** The words only your own card says: when and where you listed it, its clicks and views. */
@@ -620,6 +630,29 @@
     return null;
   }
 
+  /** 1.14.2: Facebook's screen-reader line for one message, and the lines in a chat that are Facebook's own. */
+  const SPOKEN = /^(?:enter\s*,\s*)?message sent\s+(.+?)\s+by\s+(.+?):\s*([\s\S]*)$/i;
+  const YOU_NAME = /^(you|ikaw|ikaw mismo|ako)$/i;
+  const FB_LINE = /^(one rich content attachment attached|to help identify and reduce scams|beware of (common )?scams|.{1,120}\bis waiting for your response\b|you marked (the|this|your) listing as\b|.{1,120}\bmarked (the|this) listing as\b|.{1,120} (started|created) this chat\b)/i;
+
+  /** 1.14.2: when the chat has Facebook's screen-reader lines, they are its messages: {from, text, at, by}; else as read. */
+  function spokenOnly(messages) {
+    const said = messages.map((m) => String(m.text || '').match(SPOKEN));
+    if (!said.some(Boolean)) return messages;
+    const out = [];
+    for (const s of said) {
+      if (!s) continue;
+      const text = s[3].trim();
+      if (!text || FB_LINE.test(text)) continue;
+      const you = YOU_NAME.test(s[2].trim());
+      const m = { from: you ? 'me' : 'them', text: text.slice(0, 4000), at: s[1].trim().slice(0, 60), by: you ? 'You' : s[2].trim().slice(0, 160) };
+      const last = out[out.length - 1];
+      if (last && last.from === m.from && last.text === m.text && last.at === m.at) continue;
+      out.push(m);
+    }
+    return out;
+  }
+
   /** The messages in these rows (or blocks of words), oldest first. */
   function messagesIn(list, box) {
     const messages = [];
@@ -628,7 +661,9 @@
       if (!b) continue;
       const text = String(b.innerText || '').replace(/\u00a0/g, ' ').trim();
       if (!text || SYSTEM.test(norm(text)) || DAY_LINE.test(norm(text))) continue;
-      const from = sideOf(row, b, box);
+      // (1.14.2: Facebook's line for the message says who wrote it)
+      const spoken = text.match(SPOKEN);
+      const from = spoken ? (YOU_NAME.test(spoken[2].trim()) ? 'me' : 'them') : sideOf(row, b, box);
       if (!from) continue;
       const last = messages[messages.length - 1];
       if (last && last.from === from && last.text === text) continue;
@@ -671,6 +706,7 @@
     let messages = messagesIn(rows.length ? rows : blocks(), box);
     // 1.14.1: rows with no message picked out of them (Facebook's own rows around the chat): its blocks of words
     if (!messages.length && rows.length) messages = messagesIn(blocks(), box);
+    messages = spokenOnly(messages);
     const h = header(task);
     const area = chatArea();
     const out = {
@@ -1102,7 +1138,7 @@
     const note = lines.find((l) => /(doesn.t follow|commerce polic|not approved|declined|rejected|hindi naaprubahan)/i.test(l)) || '';
     if (note) status = note.slice(0, 60);
     if (!status) status = buttons.some((b) => AVAIL_BTN.test(b)) ? 'Sold' : buttons.some((b) => SOLD_BTN.test(b)) ? 'Active' : '';
-    let title = lines.find((l) => l !== price && !NOT_TITLE.test(l) && !MINE_STATUS.test(l) && !CARD_WORDS.test(l) && !LISTED.test(l) && !OWN_LINE.test(l) && !TIME_LINE.test(l) && !PRICE.test(l)
+    let title = lines.find((l) => l !== price && !notTitle(l) && !MINE_STATUS.test(l) && !CARD_WORDS.test(l) && !LISTED.test(l) && !OWN_LINE.test(l) && !TIME_LINE.test(l) && !PRICE.test(l)
       && !/^[\d\s,.·]+$/.test(l) && l.length >= 2 && l !== note && !buttons.includes(l) && !MINE_STATUS.test(l.split(/\s+·\s+/)[0])) || '';
     const imgs = Array.from(card.querySelectorAll('img')).filter(isPhoto).sort((x, y) => (y.width * y.height) - (x.width * x.height));
     // a card whose words are only its price and buttons: the photo's own description

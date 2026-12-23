@@ -20,6 +20,7 @@ use App\Modules\SeoManager\Services\Plans\PlanOwn;
 use App\Modules\SeoManager\Services\Plans\Plans;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -224,21 +225,38 @@ final class GrowthPlacer
         }
         $site = SeoSite::find($c->siteId);
         $item = $c->itemId ? SeoPlanItem::active()->find($c->itemId) : null;
+        // 2026-12-24: anee.io has a page for this search already: a second one would compete with it on Google
+        if ($c->format === 'anee' && is_array($a = $c->page['anee'] ?? null)
+            && ($twin = (new AneePages())->owner((string) ($a['focusKeyword'] ?? ''), (string) ($a['section'] ?? ''), (string) ($a['slug'] ?? ''))) !== null) {
+            return self::already($c, $item, $twin);
+        }
+        $fixed = [];
         try {
-            $r = DB::transaction(function () use ($c, $site, $item, $who) {
+            $r = DB::transaction(function () use ($c, $site, $item, $who, &$fixed) {
+                // (2026-12-24) made to fit what the website keeps first (fit): what DS AXIS can put right never stops it
                 if ($c->format === 'anee') {
                     $store = new AneePages();
                     $page = $c->page['anee'] ?? null;
+                    if ($page) {
+                        [$page, $fixed] = $store->fit($page);
+                    }
                     $file = ($page['section'] ?? 'blog') . '/' . ($page['slug'] ?? '') . '.json';   // an answer page: questions/...
                 } else {
                     $store = new TgBlogPosts();
-                    $page = ($c->page['post'] ?? null) ? $c->page['post'] + ['authorId' => (int) $c->usersId] : null;
+                    $page = $c->page['post'] ?? null;
+                    if ($page) {
+                        [$page, $fixed] = $store->fit($page);
+                    }
                     $file = 'blog/' . ($page['slug'] ?? '') . '.json';
                 }
                 if (!$page) {
                     throw new RuntimeException('The article has nothing to publish. Write it again.');
                 }
-                $r = $store->save($file, json_encode($page, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), null, null, $who);
+                if ($fixed) {
+                    $c->update(['page' => array_merge((array) $c->page, [$c->format === 'anee' ? 'anee' : 'post' => $page]), 'slug' => mb_substr((string) ($page['slug'] ?? $c->slug), 0, 190)]);
+                }
+                $send = $c->format === 'tg' ? $page + ['authorId' => (int) $c->usersId] : $page;
+                $r = $store->save($file, json_encode($send, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), null, null, $who);
                 $change = SeoPageChange::create([
                     'usersId' => $c->usersId, 'siteId' => $c->siteId, 'runId' => null, 'itemIds' => $item ? [$item->id] : [], 'store' => $store->key(), 'pageId' => $r['id'],
                     'url' => mb_substr($r['url'], 0, 500), 'title' => mb_substr($r['title'], 0, 255), 'isNew' => true, 'before' => null, 'after' => $r['after'],
@@ -262,9 +280,45 @@ final class GrowthPlacer
             $site->update(['sitemapDueAt' => Carbon::now()->addMinutes($c->format === 'tg' ? 60 * 12 : 3), 'sitemapTries' => 0]);
         }
 
+        $put = $fixed ? ' (DS AXIS first put right: ' . implode('; ', $fixed) . ')' : '';
+
         return $c->format === 'tg'
-            ? 'Published as a TouristGuide.ph blog post. The live site shows it after its next database sync: ' . $r['url']
-            : 'Published on anee.io: ' . $r['url'];
+            ? 'Published as a TouristGuide.ph blog post' . $put . '. The live site shows it after its next database sync: ' . $r['url']
+            : 'Published on anee.io' . $put . ': ' . $r['url'];
+    }
+
+    /**
+     * 2026-12-24: the article is not put up, anee.io has a page for its search already (its focusKeyword): its thing
+     * in the action plan is skipped with where that page is, and its keyword is not suggested again.
+     */
+    private static function already(SeoContent $c, ?SeoPlanItem $item, array $twin): string
+    {
+        $url = rtrim(AneePages::LIVE, '/') . '/' . $twin[0] . '/' . $twin[1];
+        $why = 'anee.io has a page for "' . $c->focusKeyword . '" already (' . $url . '). A second page would compete with it on Google, so DS AXIS did not put this one up.';
+        $c->update(['status' => SeoContent::SKIPPED, 'error' => null, 'target' => mb_substr($url, 0, 500)]);
+        SeoGrowthKeyword::where('contentId', $c->id)->update(['status' => SeoGrowthKeyword::OFF, 'why' => mb_substr('anee.io has a page for it already: /' . $twin[0] . '/' . $twin[1], 0, 255)]);
+        if ($item && $item->status === SeoPlanItem::TODO) {
+            Plans::skip($item, $why);
+        }
+
+        return 'Not put up: ' . $why;
+    }
+
+    /**
+     * 2026-12-24: an article that still could not be published (after fit) is written again by itself with what
+     * the website said, at most twice; after that its reason stays on its thing in the action plan.
+     */
+    private static function writeAgain(SeoContent $c, string $why): bool
+    {
+        $key = 'seo:growth:again:' . $c->id;
+        $n = (int) Cache::get($key, 0);
+        if ($n >= 2) {
+            return false;
+        }
+        Cache::put($key, $n + 1, Carbon::now()->addDays(60));
+        Growth::rewrite($c, 'It could not be published as it was: ' . mb_substr($why, 0, 600) . ' Write it so the website takes it.');
+
+        return true;
     }
 
     /** seo:grow: the written articles of batches switched "Ready to be fixed". */
@@ -280,12 +334,19 @@ final class GrowthPlacer
                 self::publish($c);
                 $n++;
             } catch (\Throwable $e) {
-                // kept on the article (shown on its thing in the Action plan), so it is not tried again every minute: Publish or Write again
+                // kept on the article (shown on its thing in the Action plan), so it is not tried again every minute; (2026-12-24)
+                // written again by itself with what the website said, twice at most, then Publish or Write again
                 if (!$c->fresh()->error) {
                     $c->update(['error' => mb_substr($e->getMessage(), 0, 2000)]);
                 }
                 if (!$e instanceof RuntimeException) {
                     report($e);
+                } elseif (in_array($c->fresh()->status, [SeoContent::WRITTEN], true)) {
+                    try {
+                        self::writeAgain($c->fresh(), (string) $c->fresh()->error);
+                    } catch (\Throwable $x) {
+                        report($x);
+                    }
                 }
             }
         }

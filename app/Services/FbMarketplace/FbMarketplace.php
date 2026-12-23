@@ -713,8 +713,15 @@ class FbMarketplace
         $done = [];
         // the chats here a row may be without its address (or the other way round), looked through once
         $pool = FbmThread::active()->forUser($uid)->whereNotNull('buyerName')->where('buyerName', '!=', '')->orderByDesc('id')->limit(500)->get();
+        // (2026-12-24) which way round this Facebook writes a day ("12/12/2025", "7 Dec"), from the rows' own times
+        FbmImport::learnOrder($uid, FbmImport::orderFrom(array_map(fn ($r) => is_array($r) ? (string) ($r['when'] ?? '') : '', $list)));
+        $order = FbmImport::dateOrder($uid);
+        $titles = self::titlesOf($uid);
         $floor = null;
         foreach ($list as $r) {
+            if (! is_array($r)) {
+                continue;
+            }
             $key = mb_substr((string) preg_replace('/[^A-Za-z0-9_.:-]/', '', (string) ($r['key'] ?? '')), 0, 60);
             $url = (string) ($r['url'] ?? '');
             $linked = (bool) preg_match('#^https://(www\.|web\.|m\.)?(facebook|messenger)\.com/#i', $url);
@@ -726,12 +733,26 @@ class FbMarketplace
             }
             $done[$key] = true;
             // its time as the inbox shows it, and where it is in the inbox's order
-            $whenText = mb_substr((string) ($r['when'] ?? ''), 0, 40);
-            $ownAt = FbmImport::when($whenText, $now);
+            $whenText = mb_substr(trim((string) ($r['when'] ?? '')), 0, 40);
+            $name = trim((string) ($r['name'] ?? ''));
+            $title = trim((string) ($r['title'] ?? ''));
+            $snippet = mb_substr(trim((string) ($r['snippet'] ?? '')), 0, 300);
+            if ($name !== '' && self::titleLike($titles, $name) && ($title === '' || ! self::titleLike($titles, $title))) {
+                // (2026-12-24) a row without the buyer's name: its lines are one place up ("DC Solar Pump · Wala pa po · 7 Dec")
+                if ($whenText === '' && $snippet !== '' && mb_strlen($snippet) <= 24 && FbmImport::when($snippet, $now, $order) !== null) {
+                    $whenText = $snippet;
+                    $snippet = '';
+                }
+                if ($title !== '') {
+                    $snippet = $snippet !== '' ? $snippet : $title;
+                }
+                [$name, $title] = ['', $name];
+            }
+            $ownAt = FbmImport::when($whenText, $now, $order);
             if ($ownAt !== null && $ownAt->gt($now)) {
                 $ownAt = $now->copy();
             }
-            $latest = $ownAt !== null ? FbmImport::whenLatest($whenText, $now) : null;
+            $latest = $ownAt !== null ? FbmImport::whenLatest($whenText, $now, $order) : null;
             $at = $ownAt !== null ? $ownAt->copy() : null;
             if ($floor !== null && ($at === null || $at->gt($floor))) {
                 $at = $floor->copy()->subSecond();
@@ -741,13 +762,12 @@ class FbMarketplace
             }
             // (a quarter of an hour's room: a message that came while that read was going)
             $old = $latest !== null && $since !== null && $latest->lt($since->copy()->subMinutes(15));
-            $t = self::chatFor($uid, $key, (string) ($r['name'] ?? $openName), (string) ($r['title'] ?? ''), $linked, $pool);
+            $t = self::chatFor($uid, $key, $name !== '' ? $name : ($title === '' ? $openName : ''), $title, $linked, $pool);
             $isNew = ! $t->exists;
             if ($isNew) {
                 $pool->prepend($t);
             }
             $n['taken']++;
-            $snippet = mb_substr(trim((string) ($r['snippet'] ?? '')), 0, 300);
             $unread = ! empty($r['unread']);
             $ctx = (array) ($t->context ?? []);
             if ($linked) {
@@ -758,12 +778,14 @@ class FbMarketplace
             if ($source !== '') {
                 $ctx['source'] = $source;
             }
+            // (2026-12-24) the time as the row showed it, for a look later
+            $ctx['when'] = $whenText;
             $t->context = $ctx;
-            if (trim((string) ($r['name'] ?? '')) !== '') {
-                $t->buyerName = mb_substr(trim((string) $r['name']), 0, 160);
+            if ($name !== '') {
+                $t->buyerName = mb_substr($name, 0, 160);
             }
-            if (trim((string) ($r['title'] ?? '')) !== '') {
-                $t->listingTitle = mb_substr(trim((string) $r['title']), 0, 200);
+            if ($title !== '') {
+                $t->listingTitle = mb_substr($title, 0, 200);
             } elseif (trim((string) $t->listingTitle) === '' && ($l = self::listingNamed($uid, (string) ($r['alt'] ?? '')))) {
                 // (1.14.1: the row shows no item, but its picture is named after one of your listings)
                 $t->listingTitle = $l->title;
@@ -774,6 +796,9 @@ class FbMarketplace
                 $t->role = 'unsure';   // Messenger's Marketplace chats hold the ones you buy too
             }
             $moved = $isNew ? (! $old && ($unread || ! $first)) : ($snippet !== '' && $snippet !== (string) $t->snippet) || ($unread && ! $t->unread);
+            if ($unread && ($isNew || $moved)) {
+                $t->unseen = true;   // (2026-12-24: Inbox > Unread until you open it here)
+            }
             // (something new: when the inbox says, never before what we had)
             $movedAt = $ownAt !== null ? $ownAt->copy() : $now->copy();
             if ($t->lastMessageAt && $t->lastMessageAt->gt($movedAt)) {
@@ -846,7 +871,38 @@ class FbMarketplace
         }
         if ($t->lastMessageAt === null || ($latest !== null && $t->lastMessageAt->gt($latest->copy()->addMinutes(5)))) {
             $t->lastMessageAt = $at;
+
+            return;
         }
+        // (2026-12-24) a day read the wrong way round before ("11/12/2025" taken as 12 November): when none of
+        // the chat's messages gave its own time, the row's is the one
+        if ($t->exists && $t->lastMessageAt->lt($at->copy()->subDays(2))
+            && ! FbmMessage::where('threadId', $t->id)->where('delete_status', 'active')->whereNotNull('facebookAt')->exists()) {
+            $t->lastMessageAt = $at;
+        }
+    }
+
+    /** Your listings' titles as compared (titleLike), once per inbox read. */
+    public static function titlesOf(int $uid): array
+    {
+        return FbmListing::active()->forUser($uid)->orderByDesc('id')->limit(300)->pluck('title')
+            ->map(fn ($x) => self::normal((string) $x))->filter(fn ($x) => mb_strlen($x) >= 6)->values()->all();
+    }
+
+    /** A row's line that is one of your listings' titles (the same words, or one the start of the other, 20 letters or more). */
+    public static function titleLike(array $titles, string $line): bool
+    {
+        $want = self::normal($line);
+        if (mb_strlen($want) < 6) {
+            return false;
+        }
+        foreach ($titles as $have) {
+            if ($have === $want || (min(mb_strlen($have), mb_strlen($want)) >= 20 && (str_starts_with($have, $want) || str_starts_with($want, $have)))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** One of your listings by its Facebook id. */
@@ -1032,8 +1088,9 @@ class FbMarketplace
         $itemId = (string) ($item['id'] ?? '');
         if (($mine = self::listingByFbId($uid, $itemId)) !== null) {
             $t->listingId = $mine->id;
-            // (the chat's header names it as Facebook does; else your listing's title)
-            $t->listingTitle = trim((string) ($result['title'] ?? '')) !== '' ? $t->listingTitle : $mine->title;
+            // (the chat's header names it as Facebook does; else, or when the header's words are not that listing's (2026-12-24), your listing's title)
+            $t->listingTitle = trim((string) ($result['title'] ?? '')) !== '' && self::titleLike([self::normal((string) $mine->title)], (string) $t->listingTitle)
+                ? $t->listingTitle : $mine->title;
             self::sureRole($t);
         } elseif (trim((string) ($item['title'] ?? '')) !== '' && trim((string) $t->listingTitle) === '') {
             $t->listingTitle = mb_substr(trim((string) $item['title']), 0, 200);
@@ -1063,6 +1120,13 @@ class FbMarketplace
         self::sureRole($t);
         $t->save();
         $news = self::ingest($uid, $t, $messages, $now, $quiet);
+        // (2026-12-24) no buyer's name from the chat's top, or one of your listings' titles there: the name Facebook's lines give them
+        $buyer = trim((string) ($news['buyer'] ?? ''));
+        $had = trim((string) $t->buyerName);
+        if ($buyer !== '' && ($had === '' || self::titleLike(self::titlesOf($uid), $had) || self::normal($had) === self::normal((string) $t->listingTitle))) {
+            $t->buyerName = mb_substr($buyer, 0, 160);
+            $t->save();
+        }
         if ($ai) {
             return 'Chat with ' . ($t->buyerName ?: 'a buyer') . ' read, but no message could be picked out of it: the AI reads its words next.';
         }
@@ -1081,17 +1145,14 @@ class FbMarketplace
      */
     public static function ingest(int $uid, FbmThread $t, array $read, Carbon $now, bool $quiet = false): array
     {
+        // 2026-12-24: who wrote each one and when, from Facebook's own line for it; Facebook's lines left out (FbmChatLines)
+        FbmImport::learnOrder($uid, FbmImport::orderFrom(FbmChatLines::whens($read)));
+        $lines = FbmChatLines::normalize($read, $now, FbmImport::dateOrder($uid));
         $list = [];
-        foreach (array_slice($read, -40) as $r) {
-            if (! is_array($r)) {
-                continue;
-            }
-            $text = trim(mb_substr((string) ($r['text'] ?? ''), 0, 4000));
-            if ($text === '' || ! in_array($r['from'] ?? '', ['them', 'me'], true)) {
-                continue;
-            }
+        foreach (array_slice($lines, -40) as $r) {
             $dir = $r['from'] === 'them' ? 'in' : 'out';
-            $list[] = ['direction' => $dir, 'body' => $text, 'fp' => self::fingerprint($dir, $text)];
+            $at = $r['at'] && $r['at']->gt($now) ? $now->copy() : $r['at'];
+            $list[] = ['direction' => $dir, 'body' => $r['text'], 'fp' => self::fingerprint($dir, $r['text']), 'at' => $at];
         }
         // what we have, oldest first
         $stored = array_reverse(FbmMessage::active()->where('threadId', $t->id)->whereIn('status', ['read', 'sent'])->orderByDesc('id')->limit(40)
@@ -1127,7 +1188,7 @@ class FbMarketplace
                     continue;
                 }
                 FbmMessage::create(['usersId' => $uid, 'threadId' => $t->id, 'direction' => 'out', 'body' => $m['body'], 'fingerprint' => $m['fp'],
-                    'status' => 'sent', 'author' => 'facebook', 'sentAt' => $quiet ? null : $now, 'imported' => $quiet, 'delete_status' => 'active']);
+                    'status' => 'sent', 'author' => 'facebook', 'sentAt' => $quiet ? null : $now, 'imported' => $quiet, 'facebookAt' => $m['at'], 'delete_status' => 'active']);
                 $new['out']++;
                 if (! $firstRead) {
                     $adminNew = true;
@@ -1135,22 +1196,36 @@ class FbMarketplace
                 continue;
             }
             FbmMessage::create(['usersId' => $uid, 'threadId' => $t->id, 'direction' => 'in', 'body' => $m['body'], 'fingerprint' => $m['fp'],
-                'status' => 'read', 'sentAt' => $quiet ? null : $now, 'imported' => $quiet, 'delete_status' => 'active']);
+                'status' => 'read', 'sentAt' => $quiet ? null : $now, 'imported' => $quiet, 'facebookAt' => $m['at'], 'delete_status' => 'active']);
             $new['in']++;
             $buyerNew = true;
         }
         // on a first read only the buyer's messages after our last one are waiting for an answer
         $lastIsTheirs = $list !== [] && end($list)['direction'] === 'in';
+        // (2026-12-24) the chat's last message: whose it is, and its time as Facebook's line for it says
+        $lastAt = $list !== [] ? end($list)['at'] : null;
+        if ($list !== []) {
+            $t->lastFrom = $lastIsTheirs ? 'them' : 'me';
+        }
+        $new['buyer'] = FbmChatLines::buyerOf($lines);
         if ($quiet) {
-            // (its time stays the one the inbox showed: "2h", "Dec 5")
+            // (else its time stays the one the inbox showed: "2h", "Dec 5")
+            if ($lastAt) {
+                $t->lastMessageAt = $lastAt;
+            }
             $t->unanswered = $lastIsTheirs && $t->status === 'open' && ! in_array($t->runStatus, ['active', 'waiting'], true);
             $t->save();
 
             return $new;
         }
         if ($new['in'] || $new['out']) {
-            $t->lastMessageAt = $now;
+            $t->lastMessageAt = $lastAt ?? $now;
             $t->unanswered = false;
+            if ($buyerNew) {
+                $t->unseen = true;   // (Inbox > Unread until you open it here)
+            }
+            $t->save();
+        } elseif ($t->isDirty()) {
             $t->save();
         }
         if ($adminNew) {

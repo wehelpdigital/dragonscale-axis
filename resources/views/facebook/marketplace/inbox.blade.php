@@ -21,7 +21,6 @@
                     <div class="card-body p-2">
                         <div class="fbm-chips p-1 mb-2" id="fbmShow" role="group" aria-label="Show">
                             <button type="button" class="fbm-chip is-on" data-show="open">Open</button>
-                            <button type="button" class="fbm-chip" data-show="unanswered" title="Chats from before the manager that end with the buyer's message">Not answered<span class="n" data-count="unanswered"></span></button>
                             <button type="button" class="fbm-chip" data-show="needs_you">Needs you<span class="n" data-count="needs_you"></span></button>
                             <button type="button" class="fbm-chip" data-show="review">To approve<span class="n" data-count="review"></span></button>
                             <button type="button" class="fbm-chip" data-show="in_flow">In a flow<span class="n" data-count="in_flow"></span></button>
@@ -30,6 +29,19 @@
                             <button type="button" class="fbm-chip" data-show="all">All</button>
                         </div>
                         <input type="search" class="form-control form-control-sm mb-2" id="fbmSearch" placeholder="Search buyers, items, words" aria-label="Search the chats">
+                        <div class="fbm-filters mb-2">
+                            <div class="d-flex flex-wrap gap-1">
+                                <button type="button" class="fbm-toggle" id="fbmUnread" aria-pressed="false" title="Chats with a message from the buyer you have not opened here yet"><i class="bx bx-envelope" aria-hidden="true"></i>Unread<span class="n" data-count="unread"></span></button>
+                                <button type="button" class="fbm-toggle" id="fbmWrote" aria-pressed="false" title="Chats whose last message is the buyer's: they wait for an answer"><i class="bx bx-message-rounded-dots" aria-hidden="true"></i>Buyer wrote last<span class="n" data-count="wrote"></span></button>
+                            </div>
+                            <div class="d-flex gap-1 mt-1">
+                                <label for="fbmItem" class="visually-hidden">Item</label>
+                                <select class="form-select form-select-sm" id="fbmItem"><option value="">Every item</option></select>
+                                <label for="fbmSort" class="visually-hidden">Order</label>
+                                <select class="form-select form-select-sm fbm-sort" id="fbmSort"><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+                            </div>
+                        </div>
+                        <div id="fbmReading"></div>
                         <div id="fbmBulk"></div>
                         <div class="fbm-list" id="fbmList"></div>
                         <div class="d-flex justify-content-between align-items-center pt-2 small text-secondary" id="fbmPager"></div>
@@ -55,6 +67,9 @@ $(document).ready(function () {
     const LISTINGS = @json($listings->map(fn ($l) => ['id' => $l->id, 'title' => $l->title])->values());
     const params = new URLSearchParams(location.search);
     let show = params.get('show') || 'open';
+    // (2026-12-24) the filters on top of the chips: unread here, the buyer wrote last, one item, the order
+    const filt = { unread: params.get('unread') === '1', wrote: params.get('wrote') === '1' || show === 'unanswered', item: params.get('item') || '', sort: params.get('sort') === 'old' ? 'old' : 'new' };
+    if (show === 'unanswered') { show = 'open'; }
     let page = 1;
     let openId = parseInt(params.get('id') || '0', 10) || null;
     let chat = null;
@@ -68,30 +83,58 @@ $(document).ready(function () {
         if (t.queued) { badges.push('<span class="badge bg-info text-white">' + t.queued + ' going</span>'); }
         if (t.label) { badges.push('<span class="badge bg-light text-dark">' + esc(t.label) + '</span>'); }
         if (t.status === 'ignored') { badges.push('<span class="badge bg-light text-dark">Ignored</span>'); }
-        if (t.unanswered) { badges.push('<span class="badge bg-warning text-dark">Not answered</span>'); }
+        if (t.unanswered) { badges.push('<span class="badge bg-warning text-dark">Not answered</span>'); } else if (t.lastFrom === 'them' && ['open', 'needs_you'].includes(t.status) && !t.step) { badges.push('<span class="badge bg-light text-dark">Buyer wrote last</span>'); }
         if (t.reading) { badges.push('<span class="badge bg-info text-white">Being read</span>'); } else if (t.imported) { badges.push('<span class="badge bg-light text-dark">From before</span>'); }
         const flow = t.step ? (t.run === 'waiting' ? 'Waiting: ' : 'At: ') + t.step : t.outcome ? t.outcome : '';
-        return '<button type="button" class="fbm-chat-row' + (t.unread ? ' is-unread' : '') + (t.id === openId ? ' is-open' : '') + '" data-id="' + t.id + '">'
+        const line = t.why ? esc(t.why) : t.last ? esc(t.last) : t.snippet ? (t.fbLine ? '<i class="text-secondary">' + esc(t.snippet) + '</i>' : esc(t.snippet)) : '';
+        return '<button type="button" class="fbm-chat-row' + (t.unseen ? ' is-unread' : '') + (t.id === openId ? ' is-open' : '') + '" data-id="' + t.id + '">'
             + '<div class="d-flex gap-2"><span class="fbm-avatar">' + esc(initials(t.buyer)) + '</span><div class="flex-grow-1 min-w-0" style="min-width:0">'
             + '<div class="d-flex justify-content-between gap-2"><span class="who">' + esc(t.buyer) + '</span><small class="text-secondary text-nowrap"' + (t.atFull ? ' title="' + esc(t.atFull) + '"' : '') + '>' + esc(t.at || '') + '</small></div>'
             + (t.about ? '<div class="line text-dark">' + esc(t.about) + '</div>' : '')
-            + '<div class="line">' + esc(t.why || t.snippet || '') + '</div>'
+            + '<div class="line">' + line + '</div>'
             + (flow ? '<div class="line"><i class="bx bx-git-repo-forked"></i> ' + esc(flow) + '</div>' : '')
             + (badges.length ? '<div class="d-flex flex-wrap gap-1 mt-1">' + badges.join('') + '</div>' : '') + '</div></div></button>';
     }
 
+    /** The filters as they are now, in the page's address too (a reload keeps them). */
+    function filters() {
+        const p = new URLSearchParams(location.search);
+        p.set('show', show);
+        ['unread', 'wrote'].forEach((k) => { if (filt[k]) { p.set(k, '1'); } else { p.delete(k); } });
+        if (filt.item) { p.set('item', filt.item); } else { p.delete('item'); }
+        if (filt.sort === 'old') { p.set('sort', 'old'); } else { p.delete('sort'); }
+        history.replaceState(null, '', location.pathname + '?' + p.toString());
+        $('#fbmUnread').toggleClass('is-on', filt.unread).attr('aria-pressed', filt.unread ? 'true' : 'false');
+        $('#fbmWrote').toggleClass('is-on', filt.wrote).attr('aria-pressed', filt.wrote ? 'true' : 'false');
+        $('#fbmSort').val(filt.sort);
+        return { show: show, q: $('#fbmSearch').val(), page: page, unread: filt.unread ? 1 : 0, wrote: filt.wrote ? 1 : 0, item: filt.item, sort: filt.sort };
+    }
+
+    function itemOptions(d) {
+        const opts = ['<option value="">Every item</option>'].concat(d.items.map((i) => '<option value="' + i.id + '">' + esc(i.title) + ' (' + num(i.n) + ')</option>'));
+        if (d.noItem) { opts.push('<option value="none">No item known (' + num(d.noItem) + ')</option>'); }
+        if (filt.item && filt.item !== 'none' && !d.items.some((i) => String(i.id) === filt.item)) { opts.push('<option value="' + esc(filt.item) + '">That item (no chats)</option>'); }
+        $('#fbmItem').html(opts.join('')).val(filt.item);
+    }
+
     function loadList() {
         $('#fbmList').addClass('fbm-loading');
-        $.get(U.inboxData, { show: show, q: $('#fbmSearch').val(), page: page }).done(function (res) {
+        $.get(U.inboxData, filters()).done(function (res) {
             const d = res.data;
             Object.keys(d.counts).forEach((k) => $('[data-count="' + k + '"]').text(d.counts[k] ? d.counts[k] : ''));
-            $('#fbmBulk').html(show === 'unanswered' && d.total ? '<div class="fbm-note small mb-2"><i class="bx bx-info-circle me-1"></i>These chats were there before the manager and end with the buyer\'s message. Answer one here, or '
+            itemOptions(d);
+            const r = d.reading || {};
+            $('#fbmReading').html(r.left ? '<div class="fbm-note small mb-2"><i class="bx bx-loader-alt bx-spin me-1"></i>Reading your chats from Facebook: ' + num(Math.max(0, r.all - r.left)) + ' of ' + num(r.all)
+                + ' read, ' + num(r.left) + ' to go (about a minute each). Until a chat is read it shows the line your Facebook inbox showed.</div>' : '');
+            const fromBefore = filt.wrote && d.counts.unanswered;
+            $('#fbmBulk').html(fromBefore ? '<div class="fbm-note small mb-2"><i class="bx bx-info-circle me-1"></i>' + num(d.counts.unanswered) + ' of your chats were there before the manager and end with the buyer\'s message. Answer one here, or '
                 + '<button type="button" class="btn btn-sm btn-primary ms-1" id="fbmAnswerAll"><i class="bx bx-git-repo-forked me-1"></i>Let a flow answer them</button></div>' : '');
-            $('#fbmList').html(d.threads.length ? d.threads.map(row).join('') : emptyBox('bx-chat', 'No chats here.', show === 'open' ? 'Chats show once the extension has read your Marketplace inbox.'
-                : show === 'unanswered' ? 'Every chat from before has an answer, or none was brought in yet (Overview).' : ''));
-            $('#fbmPager').html(d.pages > 1 ? '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page - 1) + '"' + (d.page <= 1 ? ' disabled' : '') + '>Newer</button>'
+            const narrowed = filt.unread || filt.wrote || filt.item || $('#fbmSearch').val();
+            $('#fbmList').html(d.threads.length ? d.threads.map(row).join('') : emptyBox('bx-chat', 'No chats here.', narrowed ? 'No chat matches these filters. Take one off to see more.'
+                : show === 'open' ? 'Chats show once the extension has read your Marketplace inbox.' : ''));
+            $('#fbmPager').html(d.pages > 1 ? '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page - 1) + '"' + (d.page <= 1 ? ' disabled' : '') + '>Previous</button>'
                 + '<span>Page ' + d.page + ' of ' + d.pages + ' · ' + num(d.total) + ' chats</span>'
-                + '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page + 1) + '"' + (d.page >= d.pages ? ' disabled' : '') + '>Older</button>'
+                + '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page + 1) + '"' + (d.page >= d.pages ? ' disabled' : '') + '>Next</button>'
                 : (d.total ? '<span>' + num(d.total) + ' chat' + (d.total === 1 ? '' : 's') + '</span>' : ''));
         }).fail((xhr) => fail(xhr, 'Could not load the chats.')).always(() => $('#fbmList').removeClass('fbm-loading'));
     }
@@ -100,7 +143,9 @@ $(document).ready(function () {
         const cls = m.dir === 'in' ? 'in' : 'out' + ({ queued: ' is-waiting', sending: ' is-waiting', review: ' is-review', failed: ' is-bad', unsure: ' is-bad', cancelled: ' is-cancelled' }[m.status] || '');
         const who = m.dir === 'in' ? '' : ({ flow: 'The flow', admin: 'You (here)', facebook: 'You (on Facebook)' }[m.author] || '');
         const state = { queued: 'Goes' + (m.due ? ' at ' + m.due : ' soon'), sending: 'Sending now', review: 'Waits for your approval', failed: 'Not sent', unsure: 'May have gone (the chat is read again)', cancelled: 'Not sent', sent: 'Sent' }[m.status] || '';
-        let meta = [m.dir === 'in' ? esc(chat.buyer) : esc(who), m.imported ? 'before DS AXIS' : m.dir === 'in' || m.status === 'sent' ? esc(m.at) : esc(state)].filter(Boolean).join(' · ');
+        // (2026-12-24) the time Facebook gives each message; "before DS AXIS" only when it gave none
+        const when = m.dir === 'in' || m.status === 'sent' ? (m.at ? esc(m.at) : m.imported ? 'before DS AXIS' : '') : esc(state);
+        let meta = [m.dir === 'in' ? esc(chat.buyer) : esc(who), when].filter(Boolean).join(' · ');
         if (m.error) { meta += ' · <span class="text-danger">' + esc(m.error) + '</span>'; }
         const acts = [];
         if (m.status === 'review') {
@@ -134,7 +179,9 @@ $(document).ready(function () {
     function noMessages(d) {
         const rs = d.readState || {};
         let html = '';
-        if (d.snippet) {
+        if (d.snippet && d.fbLine) {
+            html += '<div class="fbm-msg-meta in"><i class="bx bx-info-circle me-1"></i>Facebook\'s last line in your inbox: ' + esc(d.snippet) + (d.at ? ' · ' + esc(d.at) : '') + '</div>';
+        } else if (d.snippet) {
             const ours = /^(you|ikaw)\s*:\s*/i.test(d.snippet);
             html += '<div class="fbm-msg ' + (ours ? 'out' : 'in') + '">' + esc(d.snippet.replace(/^(you|ikaw)\s*:\s*/i, '')) + '</div>'
                 + '<div class="fbm-msg-meta ' + (ours ? 'out' : 'in') + '">' + (ours ? 'You' : esc(d.buyer)) + ' · the last message, as your Facebook inbox shows it' + (d.at ? ' · ' + esc(d.at) : '') + '</div>';
@@ -203,7 +250,13 @@ $(document).ready(function () {
 
     function openChat(id, quiet) {
         openId = id;
-        $('.fbm-chat-row').removeClass('is-open').filter('[data-id="' + id + '"]').addClass('is-open');
+        const $row = $('.fbm-chat-row[data-id="' + id + '"]');
+        if ($row.hasClass('is-unread')) {   // opened here: one fewer unread
+            const $n = $('[data-count="unread"]');
+            const n = parseInt($n.text(), 10) || 0;
+            $n.text(n > 1 ? n - 1 : '');
+        }
+        $('.fbm-chat-row').removeClass('is-open').filter('[data-id="' + id + '"]').addClass('is-open').removeClass('is-unread');
         if (!quiet) { $('#fbmChat').addClass('fbm-loading'); }
         $.get(U.thread, { id: id }).done((res) => {
             const typed = $('#fbmReply').val();
@@ -244,6 +297,10 @@ $(document).ready(function () {
         loadList();
     });
     $('#fbmShow .fbm-chip').removeClass('is-on').filter('[data-show="' + show + '"]').addClass('is-on');
+    $('#fbmUnread').on('click', function () { filt.unread = !filt.unread; page = 1; loadList(); });
+    $('#fbmWrote').on('click', function () { filt.wrote = !filt.wrote; page = 1; loadList(); });
+    $('#fbmItem').on('change', function () { filt.item = String($(this).val() || ''); page = 1; loadList(); });
+    $('#fbmSort').on('change', function () { filt.sort = $(this).val() === 'old' ? 'old' : 'new'; page = 1; loadList(); });
     let searchTimer = null;
     $('#fbmSearch').on('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(() => { page = 1; loadList(); }, 350); });
 

@@ -94,6 +94,9 @@
  *   (1.14.1, 2026-12-23) a chat's time is its last message's, never the "19m" on the person's
  *     picture; a chat read says which listing it is about (the link at its top) and, when no
  *     message could be picked out of it, sends its words for the AI on DS AXIS
+ *   (1.14.2, 2026-12-24) a chat's messages are read from Facebook's own line for each one ("Message
+ *     sent ... by ...: ..."): who wrote it, when and its words, without Facebook's other lines; so a
+ *     reply's checks (the buyer did not write again, the reply went) work again
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters

@@ -11,11 +11,13 @@ use App\Models\FbmThread;
 use App\Models\StudioShareSetting;
 use App\Services\FbMarketplace\FbMarketplace;
 use App\Services\FbMarketplace\FbmAi;
+use App\Services\FbMarketplace\FbmChatLines;
 use App\Services\FbMarketplace\FbmEngine;
 use App\Services\FbMarketplace\FbmGraph;
 use App\Services\FbMarketplace\FbmImport;
 use App\Services\FbMarketplace\FbmTemplates;
 use App\Services\Studio\StudioStorage;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -530,13 +532,32 @@ class FbMarketplaceController extends Controller
             default => $q->whereIn('status', ['open', 'needs_you']),
         };
         if (($s = trim((string) $request->query('q', ''))) !== '') {
-            $q->where(fn ($w) => $w->where('buyerName', 'like', '%' . $s . '%')->orWhere('listingTitle', 'like', '%' . $s . '%')->orWhere('snippet', 'like', '%' . $s . '%'));
+            $q->where(fn ($w) => $w->where('buyerName', 'like', '%' . $s . '%')->orWhere('listingTitle', 'like', '%' . $s . '%')->orWhere('snippet', 'like', '%' . $s . '%')
+                ->orWhereIn('id', FbmMessage::active()->forUser($uid)->where('body', 'like', '%' . $s . '%')->select('threadId')));
+        }
+        // (2026-12-24) with something from the buyer you have not opened here; whose last message is the buyer's; about one item
+        if ($request->boolean('unread')) {
+            $q->where('unseen', true);
+        }
+        if ($request->boolean('wrote')) {
+            $q->where('lastFrom', 'them');
+        }
+        $item = (string) $request->query('item', '');
+        if ($item === 'none') {
+            $q->whereNull('listingId');
+        } elseif (ctype_digit($item)) {
+            $q->where('listingId', (int) $item);
         }
         $total = (clone $q)->count();
         $page = max(1, (int) $request->query('page', 1));
-        $rows = $q->orderByRaw("CASE status WHEN 'needs_you' THEN 0 ELSE 1 END")->orderByDesc('lastMessageAt')->orderByDesc('id')
+        // newest first (or oldest first): by when the chat's last message was, as Facebook says
+        $dir = $request->query('sort') === 'old' ? 'asc' : 'desc';
+        $rows = $q->orderByRaw('CASE WHEN lastMessageAt IS NULL THEN 1 ELSE 0 END')->orderBy('lastMessageAt', $dir)->orderBy('id', $dir)
             ->skip(($page - 1) * 50)->take(50)->get();
         $ids = $rows->pluck('id')->all();
+        // each chat's last message (what the row shows, rather than Facebook's own lines)
+        $last = FbmMessage::active()->whereIn('id', FbmMessage::active()->whereIn('threadId', $ids)->whereIn('status', ['read', 'sent'])->selectRaw('MAX(id)')->groupBy('threadId'))
+            ->get(['id', 'threadId', 'direction', 'body'])->keyBy('threadId');
         $review = FbmMessage::active()->whereIn('threadId', $ids)->where('status', 'review')->selectRaw('threadId, COUNT(*) n')->groupBy('threadId')->pluck('n', 'threadId');
         $queued = FbmMessage::active()->whereIn('threadId', $ids)->whereIn('status', ['queued', 'sending'])->selectRaw('threadId, COUNT(*) n')->groupBy('threadId')->pluck('n', 'threadId');
         $flows = FbmFlow::active()->forUser($uid)->get(['id', 'name', 'graph'])->keyBy('id');
@@ -546,10 +567,21 @@ class FbMarketplaceController extends Controller
             'review' => FbmMessage::active()->forUser($uid)->where('status', 'review')->distinct('threadId')->count('threadId'),
             'in_flow' => FbmThread::active()->forUser($uid)->whereIn('runStatus', ['active', 'waiting'])->count(),
             'unanswered' => FbmThread::active()->forUser($uid)->where('unanswered', true)->where('status', 'open')->count(),
+            'unread' => FbmThread::active()->forUser($uid)->whereIn('status', ['open', 'needs_you'])->where('unseen', true)->count(),
+            'wrote' => FbmThread::active()->forUser($uid)->whereIn('status', ['open', 'needs_you'])->where('lastFrom', 'them')->count(),
         ];
+        // the chats still to be read from Facebook (one at each of the extension's steps, about a minute each)
+        $reading = ['left' => FbmThread::active()->forUser($uid)->where('needsRead', true)->where('readTries', '<', FbMarketplace::MAX_TRIES)->count(),
+            'all' => FbmThread::active()->forUser($uid)->count()];
+        // the items your chats are about, for "By item"
+        $byItem = FbmThread::active()->forUser($uid)->where('status', '!=', 'ignored')->selectRaw('listingId, COUNT(*) as n')->groupBy('listingId')->get()
+            ->mapWithKeys(fn ($r) => [(string) ($r->listingId ?? '') => (int) $r->n]);
+        $items = FbmListing::active()->forUser($uid)->whereIn('id', $byItem->keys()->filter()->map(fn ($k) => (int) $k)->values()->all())->orderBy('title')->get(['id', 'title'])
+            ->map(fn ($l) => ['id' => $l->id, 'title' => $l->title, 'n' => (int) ($byItem[(string) $l->id] ?? 0)])->values();
 
-        return $this->ok(['total' => $total, 'page' => $page, 'pages' => max(1, (int) ceil($total / 50)), 'counts' => $counts,
-            'threads' => $rows->map(function (FbmThread $t) use ($review, $queued, $flows, &$graphs) {
+        return $this->ok(['total' => $total, 'page' => $page, 'pages' => max(1, (int) ceil($total / 50)), 'counts' => $counts, 'reading' => $reading,
+            'items' => $items, 'noItem' => (int) ($byItem[''] ?? 0),
+            'threads' => $rows->map(function (FbmThread $t) use ($review, $queued, $flows, &$graphs, $last) {
                 $f = $t->flowId ? ($flows[$t->flowId] ?? null) : null;
                 $g = $f ? ($graphs[$f->id] ??= FbmGraph::from($f->graph)) : null;
 
@@ -561,10 +593,32 @@ class FbMarketplaceController extends Controller
                     'next' => in_array($t->runStatus, ['active', 'waiting'], true) && $t->nextAt ? $t->nextAt->format('M j, g:i A') : null,
                     'outcome' => in_array($t->runStatus, ['done', 'stopped'], true) ? $t->outcome : null,
                     'review' => (int) ($review[$t->id] ?? 0), 'queued' => (int) ($queued[$t->id] ?? 0),
-                    'at' => optional($t->lastMessageAt)->diffForHumans(), 'atFull' => $t->lastMessageAt ? $t->lastMessageAt->copy()->timezone('Asia/Manila')->format('M j, Y g:i A') : null, 'url' => $t->threadUrl,
+                    'at' => self::shortWhen($t->lastMessageAt), 'atFull' => $t->lastMessageAt ? $t->lastMessageAt->copy()->timezone('Asia/Manila')->format('M j, Y g:i A') : null, 'url' => $t->threadUrl,
                     'imported' => $t->importedAt !== null, 'unanswered' => (bool) $t->unanswered && $t->status === 'open', 'reading' => (bool) $t->importRead && (bool) $t->needsRead,
+                    // (2026-12-24) the last message read from the chat (yours with "You: "), else the inbox's line unless it is one of Facebook's own
+                    'last' => ($m = $last[$t->id] ?? null) ? ($m->direction === 'out' ? 'You: ' : '') . $m->body : null,
+                    'fbLine' => ! isset($last[$t->id]) && $t->snippet && preg_match(FbmChatLines::SYSTEM, (string) $t->snippet) ? true : false,
+                    'unseen' => (bool) $t->unseen, 'lastFrom' => $t->lastFrom,
                 ];
             })->values()]);
+    }
+
+    /** A chat's time as an inbox shows it: today's time, Yesterday, the weekday, the day, or the day and year. */
+    private static function shortWhen(?Carbon $at): ?string
+    {
+        if (! $at) {
+            return null;
+        }
+        $at = $at->copy()->timezone('Asia/Manila');
+        $now = Carbon::now('Asia/Manila');
+
+        return match (true) {
+            $at->isSameDay($now) => $at->format('g:i A'),
+            $at->isSameDay($now->copy()->subDay()) => 'Yesterday',
+            $at->gte($now->copy()->subDays(6)->startOfDay()) => $at->format('D'),
+            $at->year === $now->year => $at->format('M j'),
+            default => $at->format('M j, Y'),
+        };
     }
 
     private function findThread($id): ?FbmThread
@@ -592,7 +646,7 @@ class FbMarketplaceController extends Controller
             'listing' => $l ? ['id' => $l->id, 'title' => $l->title, 'price' => $l->priceText(), 'status' => FbmListing::STATUSES[$l->status] ?? $l->status, 'url' => $l->listingUrl,
                 'photo' => count((array) $l->photos) ? FbMarketplace::photoUrl($l, 0) : null, 'edit' => route('fb-marketplace.listings', ['q' => mb_substr($l->title, 0, 80)])] : null,
             // (1.14.1) its last line as the inbox shows it, and its time, until (and beside) the chat's own read
-            'snippet' => $t->snippet, 'at' => $t->lastMessageAt ? $t->lastMessageAt->copy()->timezone('Asia/Manila')->format('M j, Y g:i A') : null,
+            'snippet' => $t->snippet, 'fbLine' => $t->snippet && preg_match(FbmChatLines::SYSTEM, (string) $t->snippet) ? true : false, 'at' => $t->lastMessageAt ? $t->lastMessageAt->copy()->timezone('Asia/Manila')->format('M j, Y g:i A') : null,
             'atAgo' => optional($t->lastMessageAt)->diffForHumans(),
             'readState' => [
                 'waiting' => (bool) $t->needsRead && $t->readTries < FbMarketplace::MAX_TRIES, 'ahead' => $ahead, 'aiReading' => is_array($ctx['chatAi'] ?? null),
@@ -611,12 +665,23 @@ class FbMarketplaceController extends Controller
             'messages' => FbmMessage::active()->where('threadId', $t->id)->orderBy('id')->limit(200)->get()->map(fn ($m) => [
                 'id' => $m->id, 'dir' => $m->direction, 'text' => $m->body, 'status' => $m->status, 'author' => $m->author,
                 'due' => $m->status === 'queued' && $m->dueAt ? $m->dueAt->format('g:i A') : null, 'error' => in_array($m->status, ['failed', 'unsure', 'cancelled'], true) ? $m->error : null,
-                // (read from a chat that was there before: Facebook did not say when)
-                'imported' => (bool) $m->imported, 'at' => $m->imported ? null : optional($m->sentAt ?? $m->created_at)->format('M j, g:i A'),
+                // (2026-12-24) when Facebook says it was sent; else (read from a chat that was there before) not known
+                'imported' => (bool) $m->imported, 'at' => $m->facebookAt ? self::msgWhen($m->facebookAt) : ($m->imported ? null : self::msgWhen($m->sentAt ?? $m->created_at)),
             ])->values(),
             'trail' => array_reverse(array_map(fn ($e) => ['at' => $e['at'] ?? '', 'text' => $e['text'] ?? '', 'step' => $g && ! empty($e['step']) ? $g->label($e['step']) : null],
                 (array) ($t->trail ?? []))),
         ];
+    }
+
+    /** A message's time: the day and time, with the year when it is not this year's. */
+    private static function msgWhen(?Carbon $at): ?string
+    {
+        if (! $at) {
+            return null;
+        }
+        $at = $at->copy()->timezone('Asia/Manila');
+
+        return $at->format($at->year === Carbon::now('Asia/Manila')->year ? 'M j, g:i A' : 'M j, Y g:i A');
     }
 
     public function thread(Request $request)
@@ -624,6 +689,9 @@ class FbMarketplaceController extends Controller
         $t = FbMarketplace::installed() ? $this->findThread($request->query('id')) : null;
         if (! $t) {
             return $this->fail('That chat was not found.', 404);
+        }
+        if ($t->unseen) {
+            $t->forceFill(['unseen' => false])->save();   // (opened here: no longer under Unread)
         }
 
         return $this->ok($this->threadData($t));

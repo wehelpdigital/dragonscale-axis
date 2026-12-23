@@ -11,6 +11,7 @@ use App\Models\FbmThread;
 use App\Models\StudioSetting;
 use App\Models\StudioShareSetting;
 use App\Services\FbMarketplace\FbMarketplace;
+use App\Services\FbMarketplace\FbmChatLines;
 use App\Services\FbMarketplace\FbmEngine;
 use App\Services\FbMarketplace\FbmGraph;
 use App\Services\FbMarketplace\FbmImport;
@@ -38,6 +39,7 @@ class FbMarketplaceTest extends StudioTestCase
         parent::setUp();
         (require base_path('database/migrations/2026_12_23_820000_create_fb_marketplace_tables.php'))->up();
         (require base_path('database/migrations/2026_12_23_900000_fb_marketplace_import.php'))->up();
+        (require base_path('database/migrations/2026_12_24_100000_fb_marketplace_chats_sorted.php'))->up();
         FbMarketplace::forget();
     }
 
@@ -1116,7 +1118,8 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertSame('2026-11-11 10:00', $ana->fresh()->lastMessageAt->copy()->timezone('Asia/Manila')->format('Y-m-d H:i'));
         $list = $this->actingAs($admin)->getJson(route('fb-marketplace.inbox-data', ['show' => 'all']))->assertOk()->json('data.threads');
         $this->assertSame([$juan->id, $ana->id, $ben->id, $carlo->id], array_column($list, 'id'));
-        $this->assertSame(['5 hours ago', '2 weeks ago', 'Nov 11, 2026 10:00 AM'], [$list[0]['at'], $list[1]['at'], $list[1]['atFull']]);
+        // (2026-12-24: as an inbox shows it: today's time, else the day)
+        $this->assertSame(['5:00 AM', 'Nov 11', 'Nov 11, 2026 10:00 AM'], [$list[0]['at'], $list[1]['at'], $list[1]['atFull']]);
         $one = $this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $juan->id]))->assertOk()->json('data');
         // until its read, the chat shows its last line as the inbox shows it, the item, and where its read is
         $this->assertSame(['Is this still available?', 'Solar water pump 1500w', true, 0, []], [$one['snippet'], $one['listing']['title'], $one['readState']['waiting'], $one['readState']['ahead'], $one['messages']]);
@@ -1216,6 +1219,121 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertSame(['2026-11-25 00:00', '2026-11-24 23:59', '2026-11-25 08:00', '2026-11-25 09:56'],
             [FbmImport::whenLatest('Yesterday', $at)->format('Y-m-d H:i'), FbmImport::whenLatest('Tue', $at)->format('Y-m-d H:i'), FbmImport::whenLatest('2h', $at)->format('Y-m-d H:i'), FbmImport::whenLatest('5m', $at)->format('Y-m-d H:i')]);
         $this->assertNull(FbmImport::whenLatest('', $at));
+    }
+
+    public function test_facebooks_own_lines_for_each_message_days_written_day_first_and_the_inbox_sorted_and_filtered(): void
+    {
+        // 2026-12-24, the user: "looks like not chats are get and not arranged in a good way. i cannot even filter it in the marketplace manager
+        // inbox". The live chats were Facebook's screen-reader lines, all "yours"; its days are written day first. (Made-up names, Facebook's own shapes.)
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $pump = $this->listing(['title' => 'Solar water pump 1500w with panel and controller', 'status' => 'listed', 'fbListingId' => '333333']);
+        $rice = $this->listing(['status' => 'listed', 'fbListingId' => '111111']);
+        $junk = $this->listing(['title' => '· Listed on 20/11/2025', 'status' => 'listed']);
+        $now = $this->now();   // Wednesday 25 Nov 2026, 10:00
+
+        // 1. the lines: who wrote each one and when, Facebook's own left out
+        $read = [
+            ['from' => 'me', 'text' => 'Enter, Conversation details'],
+            ['from' => 'me', 'text' => 'Enter, Message sent 9 November 2026, 04:27 by Lito: Is this still available?'],
+            ['from' => 'me', 'text' => 'Enter, Message sent 9 November 2026, 04:27 by Lito: One rich content attachment attached'],
+            ['from' => 'me', 'text' => 'Enter, Message sent Monday 20:59 by You: Yes, are you interested?'],
+            ['from' => 'me', 'text' => 'Enter, Message sent Monday 20:59 by You: To help identify and reduce scams and fraud, Meta may use technology to review Marketplace messages.'],
+            ['from' => 'me', 'text' => 'Sent 7h ago'],
+            ['from' => 'them', 'text' => 'Send a quick response'],
+            ['from' => 'them', 'text' => 'Yes. Are you interested?'],
+            ['from' => 'me', 'text' => 'Enter, Message sent 22:26 by Lito: Magkano po last price?'],
+            ['from' => 'me', 'text' => 'Enter, Message sent 22:26 by Lito: Lito is waiting for your response.'],
+        ];
+        $lines = FbmChatLines::normalize($read, $now, 'dmy');
+        $this->assertSame([['them', 'Is this still available?', '2026-11-09 04:27'], ['me', 'Yes, are you interested?', '2026-11-23 20:59'], ['them', 'Magkano po last price?', '2026-11-24 22:26']],
+            array_map(fn ($l) => [$l['from'], $l['text'], $l['at']->format('Y-m-d H:i')], $lines));
+        $this->assertSame('Lito', FbmChatLines::buyerOf($lines));
+        // (1.14.2 sends them already split: the same)
+        $this->assertSame('them', FbmChatLines::normalize([['from' => 'them', 'text' => 'Magkano?', 'at' => '22:26', 'by' => 'Lito']], $now)[0]['from']);
+        $this->assertSame(['me', '2026-11-24 22:26'], [FbmChatLines::normalize([['from' => 'them', 'text' => 'Sige', 'at' => '22:26', 'by' => 'You']], $now)[0]['from'], FbmChatLines::normalize([['text' => 'Sige', 'at' => '22:26', 'by' => 'You']], $now)[0]['at']->format('Y-m-d H:i')]);
+        // the days: which way round comes from what the pages show
+        $this->assertSame([null, 'dmy', 'dmy', 'mdy', 'dmy'], [FbmImport::orderFrom(['12/12/2025']), FbmImport::orderFrom(['19/11/2025']), FbmImport::orderFrom(['7 Dec']), FbmImport::orderFrom(['Dec 7']),
+            FbmImport::orderFrom(FbmChatLines::whens($read))]);
+        $this->assertSame(['2025-12-11', '2025-11-12', '2025-12-07', '2026-11-24 08:15', '2025-12-09 04:27', '2026-11-25 09:30'], [
+            FbmImport::when('11/12/2025', $now, 'dmy')->format('Y-m-d'), FbmImport::when('11/12/2025', $now)->format('Y-m-d'), FbmImport::when('7 Dec', $now)->format('Y-m-d'),
+            FbmImport::messageTime('Yesterday 08:15', $now)->format('Y-m-d H:i'), FbmImport::messageTime('December 9, 2025 at 4:27 AM', $now)->format('Y-m-d H:i'),
+            FbmImport::messageTime('Today at 9:30', $now)->format('Y-m-d H:i')]);
+        $this->assertNull(FbmImport::messageTime('Today at 11:30', $now), 'never later than now');
+        $this->assertSame([true, true, false], [FbmImport::notTitle('· Listed on 20/11/2025'), FbmImport::notTitle('20/11/2025'), FbmImport::notTitle('Rice thresher')]);
+
+        // 2. a chat read: who wrote each message and when (Facebook's time), its last one the buyer's: it waits for an answer
+        $t = $this->thread(['buyerName' => 'Lito Cruz', 'listingTitle' => $pump->title, 'listingId' => $pump->id, 'importedAt' => $now, 'needsRead' => true, 'importRead' => true]);
+        $task = $this->next()['task'];
+        $this->assertSame('mt-' . $t->id, $task['id']);
+        $this->report($task['id'], true, ['name' => 'Lito Cruz', 'messages' => $read])->assertOk();
+        $t->refresh();
+        $this->assertSame([['in', 'Is this still available?', null, '2026-11-09 04:27'], ['out', 'Yes, are you interested?', 'facebook', '2026-11-23 20:59'], ['in', 'Magkano po last price?', null, '2026-11-24 22:26']],
+            FbmMessage::where('threadId', $t->id)->orderBy('id')->get()->map(fn ($m) => [$m->direction, $m->body, $m->author, $m->facebookAt->format('Y-m-d H:i')])->all());
+        $this->assertSame(['them', true, '2026-11-24 22:26', 'dmy'], [$t->lastFrom, (bool) $t->unanswered, $t->lastMessageAt->copy()->timezone('Asia/Manila')->format('Y-m-d H:i'),
+            FbMarketplace::row($this->uid())->values['dateOrder'] ?? null]);
+
+        // 3. the inbox: days read day first, a row with no buyer's name (read one place up before) put right, unread here until opened
+        $task = $this->nextLater()['task'];
+        $this->assertSame('mi-' . $this->uid(), $task['id']);
+        $this->report($task['id'], true, ['source' => 'inbox', 'threads' => [
+            ['key' => 'p-ana', 'url' => '', 'name' => 'Ana Reyes', 'title' => 'Old bike', 'snippet' => 'Available pa?', 'unread' => true, 'role' => 'selling', 'when' => '11/12/2025', 'open' => ['name' => 'Ana Reyes', 'title' => 'Old bike']],
+            ['key' => 'p-up', 'url' => '', 'name' => $pump->title, 'title' => 'Wala pa po', 'snippet' => '7 Dec', 'unread' => false, 'role' => 'selling', 'when' => '', 'open' => ['name' => $pump->title, 'title' => '']],
+        ]])->assertOk();
+        $ana = FbmThread::where('threadKey', 'p-ana')->first();
+        $up = FbmThread::where('threadKey', 'p-up')->first();
+        $this->assertSame(['2025-12-11', true], [$ana->lastMessageAt->copy()->timezone('Asia/Manila')->format('Y-m-d'), (bool) $ana->unseen]);
+        $this->assertSame([null, $pump->title, $pump->id, 'Wala pa po', '2025-12-07', '7 Dec'], [$up->buyerName, $up->listingTitle, (int) $up->listingId, $up->snippet,
+            $up->lastMessageAt->copy()->timezone('Asia/Manila')->format('Y-m-d'), $up->context['when']]);
+
+        // 4. the list: newest first by Facebook's time, the last message read, as an inbox shows the time; filters and the order
+        $list = fn (array $q) => $this->actingAs($admin)->getJson(route('fb-marketplace.inbox-data', $q + ['show' => 'all']))->assertOk()->json('data');
+        $d = $list([]);
+        $this->assertSame([$t->id, $ana->id, $up->id], array_column($d['threads'], 'id'));
+        $this->assertSame(['Magkano po last price?', 'Yesterday', 'them'], [$d['threads'][0]['last'], $d['threads'][0]['at'], $d['threads'][0]['lastFrom']]);
+        $this->assertSame(['Dec 11, 2025', true], [$d['threads'][1]['at'], $d['threads'][1]['unseen']]);
+        $this->assertSame([1, 1], [$d['counts']['unread'], $d['counts']['wrote']]);
+        $this->assertSame([[$pump->id, 2]], array_map(fn ($i) => [$i['id'], $i['n']], $d['items']));
+        $this->assertSame(1, $d['noItem']);
+        $this->assertSame([$up->id, $ana->id, $t->id], array_column($list(['sort' => 'old'])['threads'], 'id'));
+        $this->assertSame([$t->id], array_column($list(['wrote' => 1])['threads'], 'id'));
+        $this->assertSame([$ana->id], array_column($list(['unread' => 1])['threads'], 'id'));
+        $this->assertSame([$t->id, $up->id], array_column($list(['item' => $pump->id])['threads'], 'id'));
+        $this->assertSame([$ana->id], array_column($list(['item' => 'none'])['threads'], 'id'));
+        $this->assertSame([$t->id], array_column($list(['q' => 'last price'])['threads'], 'id'), 'the messages are searched too');
+        // opened here: no longer unread; each message with Facebook's time
+        $one = $this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $t->id]))->assertOk()->json('data');
+        $this->assertSame(['Nov 9, 4:27 AM', 'Nov 23, 8:59 PM'], [$one['messages'][0]['at'], $one['messages'][1]['at']]);
+        $this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $ana->id]))->assertOk();
+        $this->assertSame(0, $list([])['counts']['unread']);
+        $this->actingAs($admin)->get(route('fb-marketplace.inbox'))->assertOk()->assertSee('Buyer wrote last')->assertSee('Newest first');
+
+        // 5. what 1.14.1 kept, put right once (2026_12_24_100000): the messages from Facebook's lines, a row read one place up, Facebook's "Listed on" line
+        $old = $this->thread(['buyerName' => 'Mara', 'listingTitle' => 'Rice thresher', 'importedAt' => $now, 'readAt' => $now, 'lastMessageAt' => Carbon::parse('2025-12-12 12:00', 'Asia/Manila')]);
+        $shifted = $this->thread(['threadKey' => 'p-shifted', 'threadUrl' => '', 'buyerName' => 'Rice thresher', 'listingTitle' => 'Wala pa po', 'snippet' => '7 Dec', 'importedAt' => $now, 'readAt' => $now]);
+        $kept = fn ($t, $dir, $body, $author = 'facebook') => FbmMessage::create(['usersId' => $this->uid(), 'threadId' => $t->id, 'direction' => $dir, 'body' => $body,
+            'fingerprint' => FbMarketplace::fingerprint($dir, $body), 'status' => $dir === 'in' ? 'read' : 'sent', 'author' => $dir === 'in' ? null : $author, 'imported' => true, 'delete_status' => 'active']);
+        $kept($old, 'out', 'Enter, Message sent 18 December 2025, 16:02 by Mara: Available pa po?');
+        $kept($old, 'out', 'Enter, Message sent 18 December 2025, 16:05 by You: Yes po');
+        $kept($old, 'in', 'Yes. Are you interested?');
+        $kept($old, 'out', 'Enter, Message sent 19 December 2025, 09:00 by Mara: Magkano?');
+        $kept($shifted, 'out', 'Enter, Message sent 7 December 2025, 10:00 by Nilo: Wala pa po');
+        $row = FbMarketplace::row($this->uid());
+        $row->values = array_diff_key((array) $row->values, ['dateOrder' => 1]);
+        $row->save();
+        $before = FbmMessage::where('threadId', $t->id)->where('delete_status', 'active')->pluck('id')->all();
+        (require base_path('database/migrations/2026_12_24_100000_fb_marketplace_chats_sorted.php'))->up();
+        $old->refresh();
+        $this->assertSame([['in', 'Available pa po?', '2025-12-18 16:02'], ['out', 'Yes po', '2025-12-18 16:05'], ['in', 'Magkano?', '2025-12-19 09:00']],
+            FbmMessage::where('threadId', $old->id)->where('delete_status', 'active')->orderBy('id')->get()->map(fn ($m) => [$m->direction, $m->body, $m->facebookAt->format('Y-m-d H:i')])->all());
+        $this->assertSame(['them', true, '2025-12-19 09:00'], [$old->lastFrom, (bool) $old->unanswered, $old->lastMessageAt->copy()->timezone('Asia/Manila')->format('Y-m-d H:i')]);
+        $shifted->refresh();
+        $this->assertSame(['Nilo', 'Rice thresher', $rice->id, 'Wala pa po'], [$shifted->buyerName, $shifted->listingTitle, (int) $shifted->listingId, $shifted->snippet]);
+        $this->assertSame('deleted', $junk->fresh()->delete_status);
+        $this->assertSame('dmy', FbMarketplace::row($this->uid())->fresh()->values['dateOrder'] ?? null);
+        $this->assertSame($before, FbmMessage::where('threadId', $t->id)->where('delete_status', 'active')->pluck('id')->all(), 'a chat read the new way is left as it is');
+        $this->assertStringContainsString('put in order', (string) FbmLog::where('usersId', $this->uid())->latest('id')->value('message'));
     }
 
     public function test_the_pages_the_inbox_and_the_flows(): void

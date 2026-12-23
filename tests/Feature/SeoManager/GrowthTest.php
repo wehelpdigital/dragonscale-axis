@@ -552,6 +552,89 @@ class GrowthTest extends SeoTestCase
         $this->assertSame(0, GrowthPlacer::publishReady());
     }
 
+    /** A written anee.io page with what anee.io refused on the live database (2026-12-24): its own fields, others' pictures, a dead link. */
+    private static function refusedPage(string $focus, string $slug): array
+    {
+        return [
+            'section' => 'blog', 'slug' => $slug, 'lang' => 'en', 'category' => 'Rice', 'title' => 'Growing Rice in Pots', 'metaTitle' => 'Growing rice in pots at home',
+            'metaDescription' => 'How to grow rice in pots at home: the soil, the water and the days, and what decides how much it gives you.', 'focusKeyword' => $focus,
+            'keywords' => [$focus], 'excerpt' => 'Rice grows in a pot when the soil stays wet. See [palay](/crops/palay).',
+            'heroImage' => ['src' => 'https://media.example-news.ph/photos/2026/12/08/3.jpg', 'alt' => 'A rice field', 'credit' => 'News'],
+            'blocks' => [
+                ['type' => 'text', 'text' => 'Keep 5 cm of water. Read [palay](/crops/palay) and [an old page](/blog/gone).'],
+                ['type' => 'image', 'src' => 'https://media.example-news.ph/photos/2026/12/19/9.jpg', 'alt' => 'Rice', 'caption' => ''],
+                ['type' => 'callout', 'tone' => 'tip', 'title' => 'Tip', 'heading' => 'A tip', 'text' => 'Use clay soil.'],
+                ['type' => 'cta', 'title' => 'Count your fertilizer with the NPK Plus Calculator', 'text' => 'A guess costs sacks.', 'label' => 'Start now', 'url' => '/signup', 'path' => '/features/npk-plus-calculator'],
+                ['type' => 'faq', 'items' => [['id' => 'q1', 'q' => 'How deep is the pot?', 'a' => 'About 30 cm.', 'question' => 'How deep is the pot?']]],
+            ],
+        ];
+    }
+
+    public function test_what_anee_and_touristguide_refused_is_put_right_before_publishing_a_second_page_on_one_search_is_left_out_and_a_refused_one_is_written_again(): void
+    {
+        // 2026-12-24, the user: "for the new pages to write if i click on publish i get an error, and that should be automatically be marked as done
+        // and written if the fix runs": every written article on the live database had been refused, and was never tried again
+        $site = $this->aneeSite();
+        $run = $this->run_($site);
+        $page = self::refusedPage('growing rice in pots', 'growing-rice-in-pots');
+        $c = $this->content($site, $run, ['format' => 'anee', 'status' => SeoContent::WRITTEN, 'focusKeyword' => 'growing rice in pots', 'title' => $page['title'], 'page' => ['anee' => $page]]);
+        // the same search as a page anee.io has (its focusKeyword), written before that page's search was known to the ideas
+        $twin = $this->content($site, $run, ['format' => 'anee', 'status' => SeoContent::WRITTEN, 'focusKeyword' => 'palay', 'title' => 'Palay',
+            'page' => ['anee' => ['focusKeyword' => 'palay', 'slug' => 'palay-guide'] + self::refusedPage('palay', 'palay-guide')]]);
+        GrowthPlacer::place($run, $site);
+        $i = SeoPlanItem::find($c->fresh()->itemId);
+        $j = SeoPlanItem::find($twin->fresh()->itemId);
+
+        // 1. Publish: what anee.io would refuse is put right first (its blocks' own fields only, no picture it does not have, a dead link as words)
+        $res = $this->actingAs($this->admin())->postJson('/seo-growth-publish', ['id' => $c->id])->assertOk();
+        $this->assertStringContainsString('Published on anee.io (DS AXIS first put right: pictures anee.io does not have left out; blocks kept to what anee.io takes; links to pages that are not there left as words)', $res->json('message'));
+        $row = DB::table('as_site_pages')->where('slug', 'growing-rice-in-pots')->first();
+        $blocks = json_decode($row->blocks, true);
+        $this->assertSame(['text', 'callout', 'cta', 'faq'], array_column($blocks, 'type'));
+        $this->assertSame('Keep 5 cm of water. Read [palay](/crops/palay) and an old page.', $blocks[0]['text']);
+        $this->assertSame([['q' => 'How deep is the pot?', 'a' => 'About 30 cm.']], $blocks[3]['items']);
+        $this->assertArrayNotHasKey('path', $blocks[2]);
+        $this->assertNull(json_decode((string) $row->heroImage, true));
+        $this->assertSame([SeoContent::PUBLISHED, SeoPlanItem::DONE, 'https://anee.io/blog/growing-rice-in-pots'], [$c->fresh()->status, $i->fresh()->status, $i->fresh()->resultUrl]);
+        $this->assertSame(['text', 'callout', 'cta', 'faq'], array_column($c->fresh()->page['anee']['blocks'], 'type'), 'what went up is what the article shows');
+
+        // 2. a second page on one search is not put up: its thing is skipped with where anee.io's page is, its keyword not suggested again
+        $res = $this->actingAs($this->admin())->postJson('/seo-growth-publish', ['id' => $twin->id])->assertOk();
+        $this->assertSame('Not put up: anee.io has a page for "palay" already (https://anee.io/crops/palay). A second page would compete with it on Google, so DS AXIS did not put this one up.', $res->json('message'));
+        $this->assertSame([SeoContent::SKIPPED, SeoPlanItem::SKIPPED], [$twin->fresh()->status, $j->fresh()->status]);
+        $this->assertStringContainsString('https://anee.io/crops/palay', (string) $j->fresh()->note);
+        $this->assertNull(DB::table('as_site_pages')->where('slug', 'palay-guide')->first());
+
+        // 3. one the website still refuses, in a batch "Ready to be fixed": written again by itself with what it said, twice at most
+        $badPage = ['anee' => ['blocks' => [], 'focusKeyword' => 'rice seedlings', 'slug' => 'rice-seedlings'] + self::refusedPage('rice seedlings', 'rice-seedlings')];
+        $bad = $this->content($site, $run, ['format' => 'anee', 'status' => SeoContent::WRITTEN, 'focusKeyword' => 'rice seedlings', 'title' => 'Rice seedlings', 'page' => $badPage]);
+        GrowthPlacer::place($run, $site);
+        SeoPlanBatch::find($bad->fresh()->batchId)->update(['readyToFix' => true]);
+        for ($n = 1; $n <= 3; $n++) {
+            $this->assertSame(0, GrowthPlacer::publishReady());
+            $bad->refresh();
+            if ($n <= 2) {
+                $this->assertSame([SeoContent::WRITING, null], [$bad->status, $bad->error], 'try ' . $n);
+                $this->assertStringContainsString('It could not be published as it was: blog/rice-seedlings.json: There are no blocks.', (string) $bad->angle);
+                $this->assertNull($bad->page, 'written again from the start');
+                $bad->update(['status' => SeoContent::WRITTEN, 'page' => $badPage]);   // (written again the same way)
+            }
+        }
+        $this->assertSame(SeoContent::WRITTEN, $bad->status, 'after two it waits for you');
+        $this->assertStringContainsString('There are no blocks.', (string) $bad->error);
+
+        // 4. the migration clears what kept the written ones from being tried again
+        $bad->update(['error' => 'blog/x.json did not read back as it was written. Nothing was added.']);
+        (require base_path('app/Modules/SeoManager/Database/Migrations/2026_12_24_100000_seo_manager_publish_again.php'))->up();
+        $this->assertNull($bad->fresh()->error);
+
+        // TouristGuide.ph: its post's JSON column read back the way MySQL keeps it ("did not read back" before) is the same post
+        $v = new \ReflectionMethod(\App\Modules\SeoManager\Services\Desktop\Content\TgBlogPosts::class, 'version');
+        $this->assertSame($v->invoke(null, ['title' => 'A', 'wwww_json' => '{"why":"To pay a fair price.","when":"Before you build a site.","list":[1,2]}']),
+            $v->invoke(null, ['title' => 'A', 'wwww_json' => '{"why": "To pay a fair price.", "list": [1, 2], "when": "Before you build a site."}']));
+        $this->assertNotSame($v->invoke(null, ['wwww_json' => '{"why":"A"}']), $v->invoke(null, ['wwww_json' => '{"why":"B"}']));
+    }
+
     public function test_when_anees_writer_fails_twice_claude_writes_it_in_anees_blocks_and_a_ready_batch_publishes_it(): void
     {
         $this->withClaude();

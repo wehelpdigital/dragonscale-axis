@@ -13,13 +13,16 @@ class FbmThread extends BaseModel
         'unread', 'needsRead', 'readAt', 'stepAt', 'readTries', 'status', 'handoffReason', 'label', 'flowId', 'runStatus', 'stepId',
         'stepSince', 'nextAt', 'tries', 'outcome', 'context', 'trail', 'delete_status',
         // there before the manager (2026-12-23): read quietly once; the buyer's last message may wait for an answer
-        'importedAt', 'importRead', 'unanswered'];
+        'importedAt', 'importRead', 'unanswered',
+        // 2026-12-24: whose the chat's last message is (them / me), and a buyer's new message not opened here yet (Inbox > Unread)
+        'lastFrom', 'unseen'];
 
     protected $casts = [
         'usersId' => 'integer',
         'listingId' => 'integer',
         'flowId' => 'integer',
         'unread' => 'boolean',
+        'unseen' => 'boolean',
         'needsRead' => 'boolean',
         'readTries' => 'integer',
         'tries' => 'integer',

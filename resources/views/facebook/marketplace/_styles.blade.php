@@ -26,6 +26,15 @@
     .fbm-chip:hover { border-color: var(--fbm-blue); color: var(--fbm-blue); }
     .fbm-chip.is-on { background: var(--fbm-blue); border-color: var(--fbm-blue); color: #fff; }
     .fbm-chip .n { font-weight: 600; margin-left: 4px; }
+    /* (2026-12-24) Inbox filters on top of the chips */
+    .fbm-toggle { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #d5dbe5; background: #fff; color: var(--fbm-ink2); border-radius: 6px; padding: 3px 10px; font-size: 12.5px; line-height: 1.5; }
+    .fbm-toggle:hover { border-color: var(--fbm-blue); color: var(--fbm-blue); }
+    .fbm-toggle.is-on { background: var(--fbm-soft); border-color: var(--fbm-blue); color: var(--fbm-blue); font-weight: 600; }
+    .fbm-toggle .n { font-weight: 600; }
+    .fbm-toggle .n:not(:empty)::before { content: '· '; font-weight: 400; }
+    .fbm-filters #fbmItem { flex: 1 1 auto; min-width: 0; }
+    .fbm-filters .fbm-sort { flex: 0 0 auto; width: auto; }
+    @media (max-width: 767.98px) { .fbm-inbox .form-select { padding-right: 36px; } }   /* the phones' form rule leaves no room for the arrow */
     .fbm-log { list-style: none; margin: 0; padding: 0; }
     .fbm-log li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 7px 0; border-bottom: 1px solid #f0f1f4; font-size: 13px; color: var(--fbm-ink); }
     .fbm-log li:last-child { border-bottom: 0; }

@@ -9,6 +9,7 @@ use App\Modules\SeoManager\Models\SeoGrowthRun;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Plans\Learned;
 use App\Modules\SeoManager\Services\SeoAi;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Article ideas from the keywords and the questions: one focus keyword each (never one a page of the site
@@ -79,6 +80,15 @@ final class GrowthPlanner
 
         $byKw = $keywords->keyBy(fn ($k) => mb_strtolower($k->keyword));
         $byQ = $questions->keyBy('id');
+        // (2026-12-24) never a search an anee.io page has as its own, not only the latest pages' (a second page on one search is refused when published)
+        if ($this->format === 'anee') {
+            try {
+                $taken = array_merge($taken, DB::table('as_site_pages')->where('deleteStatus', 1)->where('status', 'published')->whereNotNull('focusKeyword')
+                    ->pluck('focusKeyword')->map(fn ($k) => mb_strtolower(trim((string) $k)))->filter()->all());
+            } catch (\Throwable) {
+                // anee.io's pages are not reachable: the latest ones above
+            }
+        }
         $taken = array_flip($taken);
         $made = 0;
         $list = array_values(array_filter((array) ($a['ideas'] ?? []), 'is_array'));
