@@ -19,6 +19,10 @@ use Carbon\Carbon;
  *   stopped  the admin answered on Facebook, took it out, or the flow was deleted
  *
  * A buyer who writes after the flow is done starts it again (a new round).
+ *
+ * 2026-12-24: the flow is the chat's listing's own (FbMarketplace::flowFor); a listing set as not needed stops its
+ * chats' flows; "If ..." reads the listing's inventory (holds()); "Show in my inbox", a hand-over, a reply waiting
+ * for your approval and you answering on Facebook show the chat in the Inbox (shownAt: inboxAfterFlow).
  */
 class FbmEngine
 {
@@ -33,6 +37,9 @@ class FbmEngine
     {
         if (in_array($t->status, ['ignored', 'needs_you'], true)) {
             return; // ignored chats stay quiet; a chat handed over is the admin's
+        }
+        if ($t->listingId && FbmListing::where('id', $t->listingId)->value('notNeeded')) {
+            return; // (2026-12-24) its listing is set as not needed
         }
         if ($t->status === 'closed') {
             $t->status = 'open';
@@ -73,6 +80,10 @@ class FbmEngine
     /** Someone answered on Facebook itself (not through DS AXIS): the flow leaves the chat to them. */
     public static function adminWrote(FbmThread $t, Carbon $now): void
     {
+        if (! $t->shownAt) {
+            $t->shownAt = $now;   // (2026-12-24) yours now: in the Inbox
+            $t->save();
+        }
         if (in_array($t->runStatus, ['active', 'waiting'], true)) {
             $t->runStatus = 'stopped';
             $t->nextAt = null;
@@ -130,7 +141,7 @@ class FbmEngine
     public static function handoff(FbmThread $t, string $reason, Carbon $now): void
     {
         $t->forceFill(['status' => 'needs_you', 'handoffReason' => mb_substr($reason, 0, 300), 'runStatus' => $t->runStatus ? 'done' : null,
-            'nextAt' => null, 'outcome' => 'Handed to you']);
+            'nextAt' => null, 'outcome' => 'Handed to you', 'shownAt' => $t->shownAt ?? $now]);
         $t->note('Handed to you: ' . $reason, $t->stepId);
         $t->save();
         FbMarketplace::forgetCount((int) $t->usersId);
@@ -191,6 +202,11 @@ class FbmEngine
         }
         $graph = $this->graph($flow);
         $listing = $t->listingId ? FbmListing::find($t->listingId) : null;
+        if ($listing && $listing->notNeeded) {
+            $this->finish($t, 'stopped', 'Its listing is set as not needed');
+
+            return;
+        }
         $c = FbMarketplace::settings((int) $t->usersId);
 
         for ($hop = 0; $hop < self::HOPS; $hop++) {
@@ -277,6 +293,24 @@ class FbmEngine
                     $t->note('Labelled "' . $t->label . '"', $node['id']);
                     $this->move($t, $graph->next($node['id']), $now);
                     break;
+                case 'check':
+                    // (2026-12-24) "If ...": the listing as it is now (its inventory, sold)
+                    $yes = self::holds($d, $listing ? $listing->fresh() : null);
+                    $t->note('If ' . mb_strtolower(FbmGraph::conditionText($d)) . ': ' . ($yes ? 'yes' : 'no') . ($listing ? '' : ' (the chat is about no listing)'), $node['id']);
+                    $this->move($t, $graph->branchFirst($node['id'], $yes ? 'yes' : 'no'), $now);
+                    break;
+                case 'inbox':
+                    // (2026-12-24) the chat shows in the Inbox from now on (a listing that keeps its chats out until its flow shows them)
+                    if (! $t->shownAt) {
+                        $t->shownAt = $now;
+                        $t->unseen = true;
+                        $t->note('Shown in your Inbox' . ($d['note'] !== '' ? ': ' . $d['note'] : '.'), $node['id']);
+                        FbMarketplace::log((int) $t->usersId, 'flow', mb_substr('The chat with ' . ($t->buyerName ?: 'a buyer') . ' shows in your Inbox now' . ($d['note'] !== '' ? ': ' . $d['note'] : '.'), 0, 500),
+                            (int) $t->id, $t->listingId ? (int) $t->listingId : null);
+                        FbMarketplace::forgetCount((int) $t->usersId);
+                    }
+                    $this->move($t, $graph->next($node['id']), $now);
+                    break;
                 case 'handoff':
                     self::handoff($t, $d['reason'] !== '' ? $d['reason'] : 'The flow hands this chat to you.', $now);
 
@@ -354,6 +388,7 @@ class FbmEngine
         $this->queue($t, $text, $node['id'], $review ? 'review' : 'queued', $c, $now);
         $t->note(($review ? 'Waiting for your approval: "' : 'Queued: "') . mb_substr($text, 0, 120) . '"', $node['id']);
         if ($review) {
+            $t->shownAt = $t->shownAt ?? $now;   // (2026-12-24) it waits for you: in the Inbox
             FbMarketplace::forgetCount((int) $t->usersId);
         }
 
@@ -373,6 +408,24 @@ class FbmEngine
         ]);
     }
 
+    /** Does an "If ..." step's condition hold for the listing now? (No listing: no.) */
+    public static function holds(array $d, ?FbmListing $l): bool
+    {
+        if (! $l) {
+            return false;
+        }
+        $left = $l->left();
+        $n = (int) ($d['n'] ?? 1);
+
+        return match ($d['cond'] ?? 'none_left') {
+            'left_atmost' => $l->status === 'sold' || ($left !== null && $left <= $n),
+            'left_atleast' => $l->status !== 'sold' && ($left === null || $left >= $n),
+            'sold' => $l->status === 'sold',
+            'counted' => $l->stock !== null,
+            default => $l->soldOut(),
+        };
+    }
+
     /** "{buyer_first_name|there}" and the listing's words in a written message. */
     public static function fill(string $text, FbmThread $t, ?FbmListing $l, array $c): string
     {
@@ -383,6 +436,9 @@ class FbmEngine
             'price' => $l ? $l->priceText() : '',
             'location' => $l ? (string) ($l->location ?: $c['location']) : (string) $c['location'],
             'link' => $l ? (string) $l->listingUrl : '',
+            // (2026-12-24) the inventory ("" when it is not counted)
+            'stock_left' => $l && $l->stock !== null ? (string) $l->left() : '',
+            'stock' => $l && $l->stock !== null ? (string) $l->stock : '',
         ];
 
         return \App\Services\MailFlows\MailFlowSender::fill($text, $v);

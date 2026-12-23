@@ -12,6 +12,18 @@
     const busy = ($btn, on, html) => { if (on) { $btn.data('html', $btn.html()).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i> ' + esc(html || 'Working')); } else { $btn.prop('disabled', false).html($btn.data('html')); } };
     const post = (url, data) => $.ajax({ url: url, type: 'POST', data: data });
     const emptyBox = (icon, title, hint) => '<div class="fbm-empty"><i class="bx ' + esc(icon) + '"></i><p class="text-dark mt-2 mb-1">' + esc(title) + '</p>' + (hint ? '<small class="text-secondary">' + esc(hint) + '</small>' : '') + '</div>';
+    /* (2026-12-24, the user: "have a loader when images are being loaded"): a picture in a box that shimmers until it is in, an icon when it cannot load */
+    window.fbmImgDone = function (img, ok) {
+        const box = img.parentNode;
+        if (!box) { return; }
+        if (ok) { box.classList.add('is-loaded'); return; }
+        box.classList.add('is-failed');
+        img.remove();
+        box.insertAdjacentHTML('beforeend', '<i class="bx bx-image-alt" aria-hidden="true"></i>');
+    };
+    const fbmImg = (src, alt, cls) => src
+        ? '<span class="fbm-ph' + (cls ? ' ' + cls : '') + '"><img src="' + esc(src) + '" alt="' + esc(alt || '') + '" loading="lazy" decoding="async" onload="fbmImgDone(this, true)" onerror="fbmImgDone(this, false)"></span>'
+        : '<span class="fbm-ph is-failed' + (cls ? ' ' + cls : '') + '"><i class="bx bx-image-alt" aria-hidden="true"></i></span>';
     const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '?';
     /* The shared confirm modal: resolves true / false (with `input`, the typed text or null). */
     const fbmConfirm = (o) => new Promise(function (resolve) {

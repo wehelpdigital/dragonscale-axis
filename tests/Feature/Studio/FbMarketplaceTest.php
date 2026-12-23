@@ -15,7 +15,9 @@ use App\Services\FbMarketplace\FbmChatLines;
 use App\Services\FbMarketplace\FbmEngine;
 use App\Services\FbMarketplace\FbmGraph;
 use App\Services\FbMarketplace\FbmImport;
+use App\Services\FbMarketplace\FbmScan;
 use App\Services\FbMarketplace\FbmTemplates;
+use App\Services\FbMarketplace\FbmUpkeep;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +42,7 @@ class FbMarketplaceTest extends StudioTestCase
         (require base_path('database/migrations/2026_12_23_820000_create_fb_marketplace_tables.php'))->up();
         (require base_path('database/migrations/2026_12_23_900000_fb_marketplace_import.php'))->up();
         (require base_path('database/migrations/2026_12_24_100000_fb_marketplace_chats_sorted.php'))->up();
+        (require base_path('database/migrations/2026_12_24_300000_fb_marketplace_per_listing.php'))->up();
         FbMarketplace::forget();
     }
 
@@ -121,17 +124,25 @@ class FbMarketplaceTest extends StudioTestCase
         return ['content' => [['type' => 'text', 'text' => json_encode($json)]], 'stop_reason' => 'end_turn'];
     }
 
+    /** The listing the flows of these tests answer (a reply flow is one listing's own, 2026-12-24): "Rice thresher", listed. */
+    private function sold(): FbmListing
+    {
+        return FbmListing::active()->forUser($this->uid())->where('title', 'Rice thresher')->where('status', 'listed')->orderBy('id')->first()
+            ?? $this->listing(['status' => 'listed', 'listedAt' => $this->now()->subDays(3)]);
+    }
+
     private function flow(string $template = 'answer', array $over = []): FbmFlow
     {
         return FbmFlow::create(array_merge(['usersId' => $this->uid(), 'name' => FbmTemplates::all()[$template]['name'],
-            'graph' => json_encode(FbmTemplates::all()[$template]['graph']), 'isOn' => true, 'isDefault' => true, 'delete_status' => 'active'], $over));
+            'graph' => json_encode(FbmTemplates::all()[$template]['graph']), 'isOn' => true, 'isDefault' => false, 'delete_status' => 'active',
+            'listingId' => array_key_exists('listingId', $over) ? $over['listingId'] : $this->sold()->id], $over));
     }
 
     /** A flow of written steps: one message, wait for a reply, then hand over. */
     private function simpleFlow(): FbmFlow
     {
         $graph = ['version' => 1, 'steps' => [
-            ['id' => 's', 'kind' => 'start', 'data' => ['scope' => 'all', 'listingIds' => [], 'others' => true]],
+            ['id' => 's', 'kind' => 'start', 'data' => []],
             ['id' => 'a', 'kind' => 'send', 'data' => ['text' => 'Hi {buyer_first_name|there}! Available pa po ito.']],
             ['id' => 'w', 'kind' => 'wait_reply', 'data' => ['amount' => 1, 'unit' => 'days'], 'branches' => [
                 ['key' => 'replied', 'label' => 'Replied', 'steps' => [['id' => 'h', 'kind' => 'handoff', 'data' => ['reason' => 'They answered.']]]],
@@ -139,7 +150,8 @@ class FbMarketplaceTest extends StudioTestCase
             ]],
         ]];
 
-        return FbmFlow::create(['usersId' => $this->uid(), 'name' => 'Simple', 'graph' => json_encode($graph), 'isOn' => true, 'isDefault' => true, 'delete_status' => 'active']);
+        return FbmFlow::create(['usersId' => $this->uid(), 'name' => 'Simple', 'graph' => json_encode($graph), 'isOn' => true, 'isDefault' => false, 'delete_status' => 'active',
+            'listingId' => $this->sold()->id]);
     }
 
     private function thread(array $over = []): FbmThread
@@ -167,11 +179,25 @@ class FbMarketplaceTest extends StudioTestCase
         }
         $this->assertTrue(FbmGraph::from(FbmTemplates::all()['answer']['graph'])->usesAi());
         $this->assertFalse(FbmGraph::from($this->simpleFlow()->graph)->usesAi());
-        // a flow for chosen listings only takes those
-        $graph = FbmTemplates::all()['available']['graph'];
-        $graph['steps'][0]['data'] = ['scope' => 'listings', 'listingIds' => [7], 'others' => false];
-        $this->assertTrue(FbmGraph::from($graph)->takes(7));
-        $this->assertFalse(FbmGraph::from($graph)->takes(8));
+        // (2026-12-24) a flow is one listing's own: its start has nothing to pick, an old start's choices are dropped
+        $old = ['version' => 1, 'steps' => [['id' => 's', 'kind' => 'start', 'data' => ['scope' => 'listings', 'listingIds' => [7], 'others' => false]]]];
+        $this->assertSame([], FbmGraph::from($old)->node('s')['data']);
+        // a flow shows a chat in the inbox (for a listing whose chats stay with the AI until then) at "Show in my inbox" or "Hand over to me"
+        $this->assertTrue(FbmGraph::from($this->simpleFlow()->graph)->shows());
+        $quiet = ['version' => 1, 'steps' => [['id' => 's', 'kind' => 'start', 'data' => []], ['id' => 'a', 'kind' => 'send', 'data' => ['text' => 'Hi']]]];
+        $this->assertFalse(FbmGraph::from($quiet)->shows());
+        $quiet['steps'][] = ['id' => 'i', 'kind' => 'inbox', 'data' => ['note' => 'Look at this one']];
+        $this->assertTrue(FbmGraph::from($quiet)->shows());
+        // "If...": a condition of the inventory, two ways (Yes / No); an unknown condition is "none left", the number kept in bounds
+        $if = FbmGraph::from(['version' => 1, 'steps' => [['id' => 's', 'kind' => 'start', 'data' => []],
+            ['id' => 'c', 'kind' => 'check', 'data' => ['cond' => 'left_atmost', 'n' => 999999], 'branches' => [
+                ['key' => 'yes', 'steps' => [['id' => 'y', 'kind' => 'send', 'data' => ['text' => 'Last one!']]]],
+                ['key' => 'no', 'steps' => [['id' => 'n', 'kind' => 'end', 'data' => []]]],
+            ]]]])->validate();
+        $this->assertTrue($if->isValid(), (string) $if->firstError());
+        $this->assertSame(['left_atmost', 100000], [$if->node('c')['data']['cond'], $if->node('c')['data']['n']]);
+        $this->assertSame('3 or fewer are left', FbmGraph::conditionText(['cond' => 'left_atmost', 'n' => 3]));
+        $this->assertSame('none_left', FbmGraph::from(['version' => 1, 'steps' => [['id' => 's', 'kind' => 'start', 'data' => []], ['id' => 'c', 'kind' => 'check', 'data' => ['cond' => 'what']]]])->node('c')['data']['cond']);
         // an empty message, or a decision without choices, is refused; a long one is cut to what Facebook takes
         $bad = ['version' => 1, 'steps' => [['id' => 's', 'kind' => 'start', 'data' => []], ['id' => 'a', 'kind' => 'send', 'data' => ['text' => ' ']]]];
         $this->assertFalse(FbmGraph::from($bad)->validate()->isValid());
@@ -205,7 +231,7 @@ class FbMarketplaceTest extends StudioTestCase
         $this->paired();
         $this->on();
         $this->simpleFlow();
-        $l = $this->listing(['status' => 'listed']);
+        $l = $this->sold();
 
         // 1. the inbox
         $t1 = $this->next()['task'];
@@ -279,7 +305,7 @@ class FbMarketplaceTest extends StudioTestCase
         $this->paired();
         $this->on(['replyMin' => 5, 'replyMax' => 5]);
         $this->simpleFlow();
-        $t = $this->thread(['needsRead' => true]);
+        $t = $this->thread(['needsRead' => true, 'listingId' => $this->sold()->id]);
         FbMarketplace::ingest($this->uid(), $t, [['from' => 'them', 'text' => 'Available pa?']], $this->now());
         $first = FbmMessage::where('direction', 'out')->first();
         $this->assertSame('queued', $first->status);
@@ -317,7 +343,7 @@ class FbMarketplaceTest extends StudioTestCase
         $this->paired();
         $this->on(['replyMin' => 5, 'replyMax' => 5]);
         $this->simpleFlow();
-        $t = $this->thread();
+        $t = $this->thread(['listingId' => $this->sold()->id]);
         FbMarketplace::ingest($this->uid(), $t, [['from' => 'them', 'text' => 'Available pa?']], $this->now());
         $ours = FbmMessage::where('direction', 'out')->first();
         $ours->forceFill(['status' => 'unsure'])->save();
@@ -342,8 +368,8 @@ class FbMarketplaceTest extends StudioTestCase
         $this->paired();
         $this->on();
         $this->claude();
-        $this->flow('answer');
         $l = $this->listing(['status' => 'listed', 'aiNotes' => 'Lowest 14,000.']);
+        $this->flow('answer', ['listingId' => $l->id]);
         Http::fake(['api.anthropic.com/*' => Http::sequence()
             ->push($this->answer(['text' => 'Yes po, available pa. Kailan niyo po gusto tingnan?', 'unsure' => false, 'why' => '']))
             ->push($this->answer(['choice' => 'haggle', 'why' => 'asks for a lower price']))
@@ -430,7 +456,7 @@ class FbMarketplaceTest extends StudioTestCase
         $s = $this->paired();
         $this->on();
         $this->simpleFlow();
-        $t = $this->thread();
+        $t = $this->thread(['listingId' => $this->sold()->id]);
         FbMarketplace::ingest($this->uid(), $t, [['from' => 'them', 'text' => 'Available pa?']], $this->now());
         $m = FbmMessage::where('direction', 'out')->first();
         $task = $this->next()['task'];
@@ -512,7 +538,6 @@ class FbMarketplaceTest extends StudioTestCase
         $this->version = '1.14.1';
         $admin = $this->admin();
         $s = $this->paired();
-        $this->simpleFlow();
         // a listing of ours whose Publish never said where it went
         $ours = $this->listing(['title' => 'Hand tractor', 'status' => 'needs_you', 'lastError' => 'Look at your listings.']);
         // nothing until the manager is opened; then it starts by itself (the manager itself is still off)
@@ -545,6 +570,8 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertSame(['listed', '444444', null], [$ours->status, $ours->fbListingId, $ours->importedAt]);
         $this->assertSame(4, FbmListing::count());
         $this->assertSame('inbox', FbmSetting::where('usersId', $this->uid())->value('importState'));
+        // (the rice thresher's own reply flow)
+        $this->assertSame($rice->id, (int) $this->simpleFlow()->listingId);
 
         // 2. the whole inbox
         $t2 = $this->nextLater()['task'];
@@ -1088,8 +1115,8 @@ class FbMarketplaceTest extends StudioTestCase
         $this->claude();
         $admin = $this->admin();
         $this->paired();
-        $this->simpleFlow();
         $rice = $this->listing(['status' => 'listed', 'fbListingId' => '111111']);
+        $this->simpleFlow();
         $pump = $this->listing(['title' => 'Solar water pump 1500w', 'status' => 'listed', 'fbListingId' => '222222']);
         $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
         FbMarketplace::row($this->uid())->forceFill(['importState' => 'inbox', 'importStartedAt' => $this->now(), 'listingsReadAt' => $this->now()])->save();
@@ -1345,7 +1372,7 @@ class FbMarketplaceTest extends StudioTestCase
         $t = $this->thread(['status' => 'needs_you', 'handoffReason' => 'They want to buy.']);
         FbmMessage::create(['usersId' => $this->uid(), 'threadId' => $t->id, 'direction' => 'in', 'body' => 'Kukunin ko na po', 'fingerprint' => FbMarketplace::fingerprint('in', 'Kukunin ko na po'),
             'status' => 'read', 'delete_status' => 'active']);
-        $this->listing(['status' => 'listed']);
+        $pump = $this->listing(['title' => 'Water pump', 'status' => 'listed']);
 
         foreach (['fb-marketplace.index' => 'How it works', 'fb-marketplace.listings' => 'Marketplace', 'fb-marketplace.inbox' => 'Answer now with a flow',
             'fb-marketplace.flows' => 'Start from a ready-made flow', 'fb-marketplace.settings' => 'About you, for the AI'] as $route => $text) {
@@ -1370,19 +1397,41 @@ class FbMarketplaceTest extends StudioTestCase
         $task = $this->next()['task'];
         $this->assertSame(['mp_send', 'Sige po, salamat!', true], [$task['type'], $task['text'], $task['force']]);
 
-        // flows: copy, default, switch, delete; a broken one is saved switched off, and cannot be switched on
-        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-create'), ['template' => 'handover'])->assertOk();
-        $this->assertSame(2, FbmFlow::active()->count());
+        // flows (2026-12-24: each listing its own): a listing with its flow gets no second one, one without gets it (off)
+        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-create'), ['template' => 'handover'])->assertStatus(422);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-create'), ['listingId' => $flow->listingId, 'template' => 'handover'])
+            ->assertStatus(422)->assertJsonPath('data.url', route('fb-marketplace.flow', ['id' => $flow->id]));
+        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-create'), ['listingId' => $pump->id, 'copyFrom' => $flow->id])->assertOk();
+        $pumpFlow = FbmFlow::active()->where('listingId', $pump->id)->first();
+        $this->assertSame([false, FbmGraph::from($flow->graph)->toJson()], [(bool) $pumpFlow->isOn, $pumpFlow->graph]);
+        $this->actingAs($admin)->get(route('fb-marketplace.flows', ['listing' => $pump->id]))->assertOk();
         $list = $this->actingAs($admin)->getJson(route('fb-marketplace.flows-data'))->assertOk()->json('data');
-        $this->assertCount(2, $list['flows']);
+        $this->assertSame([$flow->id, $pumpFlow->id], collect($list['listings'])->sortBy('id')->pluck('flow.id')->values()->all());
+        $this->assertSame([], $list['loose']);
+        // copied to a listing that has a flow: kept, unless "Replace their flow"
+        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-copy'), ['id' => $flow->id, 'listingIds' => [$pump->id]])->assertOk()->assertJsonPath('data.made', 0);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-copy'), ['id' => $flow->id, 'listingIds' => [$pump->id], 'replace' => 1, 'on' => 1])->assertOk()->assertJsonPath('data.made', 1);
+        $this->assertSame('deleted', $pumpFlow->fresh()->delete_status);
+        $copy = FbMarketplace::flowOf($pump->fresh());
+        $this->assertSame([true, $pump->id], [(bool) $copy->isOn, (int) $copy->listingId]);
+        // a flow from before (no listing) cannot be switched on until it is given one that has none
+        $loose = FbmFlow::create(['usersId' => $this->uid(), 'name' => 'New reply flow', 'graph' => $flow->graph, 'isOn' => false, 'isDefault' => true, 'delete_status' => 'active']);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-switch'), ['id' => $loose->id, 'on' => 1])->assertStatus(422);
+        $this->assertSame('New reply flow', $this->actingAs($admin)->getJson(route('fb-marketplace.flows-data'))->json('data.loose.0.name'));
+        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-attach'), ['id' => $loose->id, 'listingId' => $pump->id])->assertStatus(422);
+        $bike = $this->listing(['title' => 'Bike', 'status' => 'listed']);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-attach'), ['id' => $loose->id, 'listingId' => $bike->id])->assertOk();
+        $this->assertSame([$bike->id, false], [(int) $loose->fresh()->listingId, (bool) $loose->fresh()->isDefault]);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-switch'), ['id' => $loose->id, 'on' => 1])->assertOk();
+        // a broken one is saved switched off, and cannot be switched on; deleted
         $this->actingAs($admin)->postJson(route('fb-marketplace.flow-save'), ['id' => $flow->id, 'name' => 'Broken',
             'graph' => json_encode(['version' => 1, 'steps' => [['id' => 's', 'kind' => 'start', 'data' => []], ['id' => 'x', 'kind' => 'decide', 'data' => ['branches' => []]]]])])
             ->assertOk()->assertJsonPath('data.flow.on', false);
         $this->assertFalse((bool) $flow->fresh()->isOn);
         $this->actingAs($admin)->postJson(route('fb-marketplace.flow-switch'), ['id' => $flow->id, 'on' => 1])->assertStatus(422);
-        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-copy'), ['id' => $flow->id])->assertOk();
         $this->actingAs($admin)->postJson(route('fb-marketplace.flow-delete'), ['id' => $flow->id])->assertOk();
         $this->assertSame('deleted', $flow->fresh()->delete_status);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.flow-copy'), ['id' => $flow->id, 'listingIds' => [$bike->id]])->assertStatus(404);
 
         // another admin sees none of it
         $other = $this->admin('other@example.test');
@@ -1391,5 +1440,414 @@ class FbMarketplaceTest extends StudioTestCase
 
         // settings: the hours must make sense
         $this->actingAs($admin)->postJson(route('fb-marketplace.settings-save'), ['dayStart' => 20, 'dayEnd' => 8])->assertStatus(422);
+    }
+
+    // ---------------- 2026-12-24: per listing, not needed, held chats, inventory, upkeep (Sharer 1.15.0) ----------------
+
+    /** A listing's own flow, of the steps given (after its start). */
+    private function flowOf(FbmListing $l, array $steps, string $name = 'Its flow'): FbmFlow
+    {
+        return FbmFlow::create(['usersId' => $this->uid(), 'name' => $name, 'graph' => json_encode(['version' => 1, 'steps' => array_merge([['id' => 's', 'kind' => 'start', 'data' => []]], $steps)]),
+            'isOn' => true, 'isDefault' => false, 'listingId' => $l->id, 'delete_status' => 'active']);
+    }
+
+    /** The ids of the chats the Inbox lists. */
+    private function threadIds(array $query = []): array
+    {
+        return collect($this->actingAs($this->admin())->getJson(route('fb-marketplace.inbox-data', $query))->assertOk()->json('data.threads'))->pluck('id')->all();
+    }
+
+    private function newAgent(): StudioShareSetting
+    {
+        return StudioShareSetting::for($this->uid())->forceFill(['agentVersion' => '1.15.0']);
+    }
+
+    private function at(string $key): Carbon
+    {
+        return Carbon::parse(FbMarketplace::row($this->uid())->values[$key], 'Asia/Manila');
+    }
+
+    public function test_a_listing_not_needed_is_hidden_never_read_again_and_no_flow_answers_its_chats(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $this->simpleFlow();
+        $l = $this->sold();
+        $l->forceFill(['fbListingId' => '5550001', 'importedAt' => $this->now(), 'cardAction' => 'renew'])->save();
+        $pump = $this->listing(['title' => 'Water pump', 'status' => 'listed', 'listedAt' => $this->now()->subDay(), 'fbListingId' => '5550002']);
+
+        // each listing its own flow: the rice thresher's answers its chats; the pump has none, nor a chat about no listing
+        $t = $this->thread(['listingId' => $l->id]);
+        $this->assertSame($l->id, (int) FbMarketplace::flowFor($t)->listingId);
+        $this->assertNull(FbMarketplace::flowFor($this->thread(['listingId' => $pump->id, 'buyerName' => 'Ana Cruz', 'listingTitle' => 'Water pump'])));
+        $this->assertNull(FbMarketplace::flowFor($this->thread(['listingId' => null, 'buyerName' => 'Ben Ramos'])));
+        FbmEngine::start($t, $this->now());
+        $this->assertSame('waiting', $t->fresh()->runStatus);
+        $queued = FbmMessage::where('threadId', $t->id)->where('status', 'queued')->first();
+        $this->assertNotNull($queued);
+        $this->assertContains($t->id, $this->threadIds(['show' => 'all']));
+
+        // set as not needed: its chats leave their flow, nothing of it goes, nothing is pressed for it
+        $this->actingAs($admin)->postJson(route('fb-marketplace.listing-action'), ['id' => $l->id, 'action' => 'notneeded'])->assertOk()->assertJsonPath('data.listing.notNeeded', true);
+        $t->refresh();
+        $l->refresh();
+        $this->assertSame(['stopped', null], [$t->runStatus, $l->cardAction]);
+        $this->assertSame('cancelled', $queued->fresh()->status);
+        $this->assertNull(FbMarketplace::flowFor($t));
+        FbmEngine::buyerWrote($t, $this->now());
+        $this->assertSame('stopped', $t->fresh()->runStatus);
+        // hidden from the listings, the inbox and its counts; Listings > Not needed shows it
+        $ids = collect($this->actingAs($admin)->getJson(route('fb-marketplace.listings-data'))->json('data.listings'))->pluck('id')->all();
+        $this->assertNotContains($l->id, $ids);
+        $this->assertContains($pump->id, $ids);
+        $this->assertSame([$l->id], collect($this->actingAs($admin)->getJson(route('fb-marketplace.listings-data', ['show' => 'not_needed']))->json('data.listings'))->pluck('id')->all());
+        $this->assertNotContains($t->id, $this->threadIds(['show' => 'all']));
+        // never read from Facebook again: Your listings' read leaves it as it is, and does not bring it in again by its title
+        FbmImport::reportMine($this->uid(), true, '', '', ['source' => 'selling', 'listings' => [
+            ['id' => '5550001', 'title' => 'Rice thresher (new words)', 'price' => 'PHP9,000', 'status' => 'Sold'],
+            ['id' => '', 'title' => 'Rice thresher', 'price' => 'PHP15,000', 'status' => 'Active'],
+        ]], $this->now());
+        $l->refresh();
+        $this->assertSame(['Rice thresher', 15000.0, 'listed'], [$l->title, (float) $l->price, $l->status]);
+        $this->assertSame(1, FbmListing::active()->where('title', 'like', 'Rice thresher%')->count());
+
+        // needed again: back, and its flow answers again
+        $this->actingAs($admin)->postJson(route('fb-marketplace.listing-action'), ['id' => $l->id, 'action' => 'needed'])->assertOk();
+        $this->assertNotNull(FbMarketplace::flowFor($t->fresh()));
+        $this->assertContains($t->id, $this->threadIds(['show' => 'all']));
+    }
+
+    public function test_a_listings_chats_stay_with_the_ai_until_its_flow_shows_them(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $l = $this->sold();
+        $l->forceFill(['inboxAfterFlow' => true])->save();
+        $this->flowOf($l, [
+            ['id' => 'a', 'kind' => 'send', 'data' => ['text' => 'Hi {buyer_first_name|there}! Ilan po kukunin ninyo?']],
+            ['id' => 'w', 'kind' => 'wait_reply', 'data' => ['amount' => 1, 'unit' => 'days'], 'branches' => [
+                ['key' => 'replied', 'label' => 'Replied', 'steps' => [['id' => 'i', 'kind' => 'inbox', 'data' => ['note' => 'They answered']]]],
+                ['key' => 'no_reply', 'label' => 'No reply', 'steps' => [['id' => 'e', 'kind' => 'end', 'data' => []]]],
+            ]],
+        ]);
+        $t = $this->thread(['listingId' => $l->id]);
+        FbmEngine::start($t, $this->now());
+        $t->refresh();
+        // with the AI for now: not in the Inbox, only under "Show them"
+        $this->assertTrue(FbMarketplace::isHeld($t));
+        $this->assertNotContains($t->id, $this->threadIds());
+        $this->assertNotContains($t->id, $this->threadIds(['show' => 'all']));
+        $this->assertContains($t->id, $this->threadIds(['held' => 1]));
+        $this->assertSame(1, $this->actingAs($admin)->getJson(route('fb-marketplace.inbox-data'))->json('data.counts.held'));
+
+        // the buyer answers: the flow's "Show in my inbox"
+        FbmMessage::where('threadId', $t->id)->update(['status' => 'sent']);
+        FbmEngine::buyerWrote($t, $this->now()->addMinutes(5));
+        $t->refresh();
+        $this->assertNotNull($t->shownAt);
+        $this->assertTrue((bool) $t->unseen);
+        $this->assertFalse(FbMarketplace::isHeld($t));
+        $this->assertContains($t->id, $this->threadIds());
+
+        // "Show it in my Inbox now", by hand; a hand-over shows a chat too
+        $t2 = $this->thread(['listingId' => $l->id, 'buyerName' => 'Ana Cruz']);
+        FbmEngine::start($t2, $this->now());
+        $this->assertTrue(FbMarketplace::isHeld($t2->fresh()));
+        $this->actingAs($admin)->postJson(route('fb-marketplace.thread-action'), ['id' => $t2->id, 'action' => 'show'])->assertOk();
+        $this->assertFalse(FbMarketplace::isHeld($t2->fresh()));
+        $this->assertContains($t2->id, $this->threadIds());
+        $t3 = $this->thread(['listingId' => $l->id, 'buyerName' => 'Ben Ramos']);
+        FbmEngine::start($t3, $this->now());
+        FbmEngine::handoff($t3->fresh(), 'Wants to buy two.', $this->now());
+        $this->assertFalse(FbMarketplace::isHeld($t3->fresh()));
+        $this->assertContains($t3->id, $this->threadIds());
+        // without the setting its chats show from the start
+        $l->forceFill(['inboxAfterFlow' => false])->save();
+        $t4 = $this->thread(['listingId' => $l->id, 'buyerName' => 'Cora Diaz']);
+        FbmEngine::start($t4, $this->now());
+        $this->assertContains($t4->id, $this->threadIds());
+    }
+
+    public function test_the_inventory_sells_out_keeps_facebook_in_step_and_the_flow_reads_it(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $l = $this->sold();
+        $l->forceFill(['fbListingId' => '5550001'])->save();
+        $save = fn (array $over = []) => $this->actingAs($admin)->postJson(route('fb-marketplace.listing-save'), array_merge(['id' => $l->id, 'title' => 'Rice thresher', 'price' => 15000,
+            'category' => 'Tools', 'condition' => 'used_good', 'stock' => 2, 'soldCount' => 0, 'fbSync' => 1], $over));
+        $save()->assertOk();
+        $l->refresh();
+        $this->assertSame([2, 0, 2, true, 'listed'], [$l->stock, (int) $l->soldCount, $l->left(), (bool) $l->fbSync, $l->status]);
+
+        // "If 1 or fewer are left": Yes / No, and {stock_left} in the words
+        $this->flowOf($l, [['id' => 'c', 'kind' => 'check', 'data' => ['cond' => 'left_atmost', 'n' => 1], 'branches' => [
+            ['key' => 'yes', 'steps' => [['id' => 'y', 'kind' => 'send', 'data' => ['text' => 'Last one na po! {stock_left} left.']]]],
+            ['key' => 'no', 'steps' => [['id' => 'n', 'kind' => 'send', 'data' => ['text' => 'Marami pa po: {stock_left} pa.']]]],
+        ]]]);
+        $t = $this->thread(['listingId' => $l->id]);
+        FbmEngine::start($t, $this->now());
+        $this->assertSame('Marami pa po: 2 pa.', FbmMessage::where('threadId', $t->id)->value('body'));
+
+        // one sold (Listings > "Sold one"): 1 left
+        $this->actingAs($admin)->postJson(route('fb-marketplace.listing-action'), ['id' => $l->id, 'action' => 'soldone'])->assertOk();
+        $this->assertSame(1, $l->fresh()->left());
+        $t2 = $this->thread(['listingId' => $l->id, 'buyerName' => 'Ana Cruz']);
+        FbmEngine::start($t2, $this->now());
+        $this->assertSame('Last one na po! 1 left.', FbmMessage::where('threadId', $t2->id)->value('body'));
+
+        // the last one: sold here, and marked sold on Facebook at the extension's next step
+        $res = $this->actingAs($admin)->postJson(route('fb-marketplace.listing-action'), ['id' => $l->id, 'action' => 'soldone'])->assertOk();
+        $this->assertStringContainsString('None left', (string) $res->json('message'));
+        $l->refresh();
+        $this->assertSame(['sold', 'sold', 0], [$l->status, $l->cardAction, $l->left()]);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.listing-action'), ['id' => $l->id, 'action' => 'soldone'])->assertStatus(422);
+        $this->assertTrue(FbmEngine::holds(['cond' => 'none_left'], $l));
+        $this->assertTrue(FbmEngine::holds(['cond' => 'sold'], $l));
+        $this->assertFalse(FbmEngine::holds(['cond' => 'left_atleast', 'n' => 1], $l));
+
+        // an older extension is told to download 1.15.0 for it
+        $old = StudioShareSetting::for($this->uid())->forceFill(['agentVersion' => '1.14.2']);
+        $this->assertStringContainsString('1.15.0', (string) FbmUpkeep::cardTask($old, $this->uid(), FbMarketplace::settings($this->uid()), FbMarketplace::row($this->uid()), $this->now())['message']);
+
+        // Sharer 1.15.0 presses "Mark as sold" on Your listings
+        FbmMessage::query()->update(['status' => 'sent']);
+        $this->version = '1.15.0';
+        $inbox = $this->next()['task'];
+        $this->assertSame('mp_inbox', $inbox['type']);
+        $this->report($inbox['id'], true, ['threads' => []])->assertOk();
+        $task = $this->nextLater()['task'];
+        $this->assertSame(['mc-' . $this->uid(), 'mp_card', FbmImport::MINE_URL], [$task['id'], $task['type'], $task['url']]);
+        $this->assertSame([['id' => $l->id, 'action' => 'sold', 'fbId' => '5550001', 'title' => 'Rice thresher', 'price' => '₱15,000']], $task['items']);
+        $this->report($task['id'], true, ['items' => [['id' => $l->id, 'state' => 'done', 'said' => '']]])->assertOk();
+        $l->refresh();
+        $this->assertSame([null, 'Sold', null], [$l->cardAction, $l->fbStatus, $l->cardStepAt]);
+
+        // stock again: on sale here, and available on Facebook next
+        $save(['stock' => 5, 'soldCount' => 2])->assertOk();
+        $l->refresh();
+        $this->assertSame(['listed', 'available', 3], [$l->status, $l->cardAction, $l->left()]);
+        // without "Keep Facebook in step" nothing is pressed on Facebook
+        $l->forceFill(['cardAction' => null])->save();
+        $save(['stock' => 2, 'soldCount' => 2, 'fbSync' => 0])->assertOk();
+        $l->refresh();
+        $this->assertSame(['sold', null], [$l->status, $l->cardAction]);
+    }
+
+    public function test_expired_listings_are_renewed_at_random_times_where_facebook_offers_it(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $uid = $this->uid();
+        $ss = $this->newAgent();
+        $c = FbMarketplace::settings($uid);
+        $a = $this->listing(['title' => 'Rice thresher', 'status' => 'listed', 'listedAt' => $this->now()->subDays(10), 'fbListingId' => '5550001', 'importedAt' => $this->now()->subDays(10)]);
+        $b = $this->listing(['title' => 'Water pump', 'status' => 'listed', 'fbListingId' => '5550002', 'importedAt' => $this->now()->subDays(10)]);
+        $none = $this->listing(['title' => 'Bike', 'status' => 'listed', 'fbListingId' => '5550003', 'importedAt' => $this->now(), 'stock' => 1, 'soldCount' => 1]);
+        $draft = $this->listing(['title' => 'Old fan']);
+
+        // the first look: in 1 to 3 days, at a random minute in the hours
+        $this->assertNull(FbmUpkeep::cardTask($ss, $uid, $c, FbMarketplace::row($uid), $this->now())['task']);
+        $first = $this->at('nextRenewAt');
+        $this->assertTrue($first->gt($this->now()) && $first->lte($this->now()->addDays(3)->endOfDay()), (string) $first);
+        $this->assertTrue(FbMarketplace::inHours($c, $first));
+
+        // the day's read finds the water pump expired: the look comes in 15 to 90 minutes
+        FbmImport::reportMine($uid, true, '', '', ['source' => 'selling', 'listings' => [
+            ['id' => '5550001', 'title' => 'Rice thresher', 'price' => 'PHP15,000', 'status' => 'Active'],
+            ['id' => '5550002', 'title' => 'Water pump', 'price' => 'PHP15,000', 'status' => 'Active', 'expired' => true],
+        ]], $this->now());
+        $this->assertSame([false, true], [(bool) $a->fresh()->fbExpired, (bool) $b->fresh()->fbExpired]);
+        $soon = $this->at('nextRenewAt');
+        $this->assertTrue($soon->gte($this->now()->addMinutes(15)) && $soon->lte($this->now()->addMinutes(90)), (string) $soon);
+
+        // then every listed listing on Facebook is looked at (not one with none left, not a draft), and the next look planned
+        $this->travel(91)->minutes();
+        $task = FbmUpkeep::cardTask($ss, $uid, $c, FbMarketplace::row($uid), $this->now())['task'];
+        $this->assertSame(['mc-' . $uid, 'mp_card'], [$task['id'], $task['type']]);
+        $this->assertSame([[$a->id, 'renew', '5550001'], [$b->id, 'renew', '5550002']], array_map(fn ($i) => [$i['id'], $i['action'], $i['fbId']], $task['items']));
+        $this->assertNull($none->fresh()->cardAction);
+        $this->assertNull($draft->fresh()->cardAction);
+        $again = $this->at('nextRenewAt');
+        $this->assertTrue($again->gte($this->now()->addDays(2)->startOfDay()) && $again->lte($this->now()->addDays(4)->endOfDay()), (string) $again);
+        // a step going holds the others
+        $this->assertNull(FbmUpkeep::cardTask($ss, $uid, $c, FbMarketplace::row($uid), $this->now())['task']);
+
+        // Facebook offered Renew only on the water pump
+        FbmUpkeep::reportCard($uid, true, '', '', ['items' => [['id' => $a->id, 'state' => 'not_offered', 'said' => 'Facebook offers no Renew for it now.'], ['id' => $b->id, 'state' => 'done']]], $this->now());
+        $a->refresh();
+        $b->refresh();
+        $this->assertSame([null, false, null], [$a->cardAction, (bool) $a->fbExpired, $a->renewedAt]);
+        $this->assertSame([null, false, 'Active'], [$b->cardAction, (bool) $b->fbExpired, $b->fbStatus]);
+        $this->assertNotNull($b->renewedAt);
+
+        // a press that did not take is tried again, 3 times in all; then it is left for you, said so
+        $a->forceFill(['cardAction' => 'sold'])->save();
+        foreach ([1, 2, 3] as $n) {
+            $this->travel(1)->minutes();
+            $t = FbmUpkeep::cardTask($ss, $uid, $c, FbMarketplace::row($uid), $this->now())['task'];
+            $this->assertSame([[$a->id, 'sold']], array_map(fn ($i) => [$i['id'], $i['action']], $t['items']));
+            FbmUpkeep::reportCard($uid, true, '', '', ['items' => [['id' => $a->id, 'state' => 'unsure', 'said' => 'The card still shows "Mark as sold".']]], $this->now());
+            $this->assertSame($n, (int) $a->fresh()->cardTries);
+        }
+        $this->assertNull($a->fresh()->cardAction);
+        $this->assertStringContainsString('could not be marked sold', (string) FbmLog::where('usersId', $uid)->orderByDesc('id')->value('message'));
+
+        // Listings > "Renew on Facebook", and Settings > "Renew now"
+        $this->actingAs($admin)->postJson(route('fb-marketplace.listing-action'), ['id' => $a->id, 'action' => 'renew'])->assertOk();
+        $this->assertSame('renew', $a->fresh()->cardAction);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.listing-action'), ['id' => $draft->id, 'action' => 'renew'])->assertStatus(422);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.upkeep'), ['action' => 'renew'])->assertOk();
+        $this->assertTrue($this->at('nextRenewAt')->lte($this->now()->addMinutes(4)));
+        // switched off in Settings: no look is planned
+        FbMarketplace::saveSettings($uid, ['renew' => false]);
+        $a->forceFill(['cardAction' => null])->save();
+        $this->travel(10)->minutes();
+        $this->assertNull(FbmUpkeep::cardTask($ss, $uid, FbMarketplace::settings($uid), FbMarketplace::row($uid), $this->now())['task']);
+        $this->assertNull($a->fresh()->cardAction);
+    }
+
+    public function test_a_buyers_profile_is_found_in_the_chat_and_read_once(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $this->version = '1.15.0';
+        $l = $this->sold();
+        $t = $this->thread(['listingId' => $l->id, 'needsRead' => true, 'buyerName' => 'Lito Reyes']);
+
+        // the chat is read, with the buyer's profile
+        $read = $this->next()['task'];
+        $this->assertSame(['mt-' . $t->id, 'mp_thread'], [$read['id'], $read['type']]);
+        $this->report($read['id'], true, ['name' => 'Lito Reyes', 'messages' => [['from' => 'them', 'text' => 'Available pa po?']],
+            'profile' => ['url' => 'https://www.facebook.com/marketplace/profile/100012345/', 'id' => '100012345']])->assertOk();
+        $t->refresh();
+        $this->assertSame(['https://www.facebook.com/marketplace/profile/100012345/', '100012345'], [$t->buyerProfileUrl, $t->buyerFbId]);
+        // only Facebook's addresses; a person's id makes it their Marketplace profile
+        $this->assertSame(['url' => null, 'id' => null], FbmUpkeep::profileAddress(['url' => 'https://evil.test/marketplace/profile/123456/']));
+        $this->assertSame(['url' => null, 'id' => null], FbmUpkeep::profileAddress(['url' => 'https://evil.test/facebook.com/marketplace/profile/123456/']));
+        $this->assertSame(['url' => 'https://www.facebook.com/marketplace/profile/123456/', 'id' => '123456'], FbmUpkeep::profileAddress(['url' => 'https://www.facebook.com/profile.php?id=123456']));
+        $this->assertSame(['url' => 'https://www.facebook.com/lito.reyes.77', 'id' => null], FbmUpkeep::profileAddress(['url' => 'https://www.facebook.com/lito.reyes.77']));
+
+        // then, after the inbox, the profile is read once
+        $inbox = $this->nextLater()['task'];
+        $this->assertSame('mp_inbox', $inbox['type']);
+        $this->report($inbox['id'], true, ['threads' => []])->assertOk();
+        $look = $this->nextLater()['task'];
+        $this->assertSame(['mb-' . $t->id, 'mp_buyer', 'https://www.facebook.com/marketplace/profile/100012345/', 'Lito Reyes'], [$look['id'], $look['type'], $look['url'], $look['buyerName']]);
+        $this->report($look['id'], true, ['name' => 'Lito Reyes', 'rating' => 4.8, 'ratings' => 23, 'url' => 'https://www.facebook.com/marketplace/profile/100012345/', 'id' => '100012345',
+            'lines' => ['Lito Reyes', 'Joined Facebook in 2015', 'Lives in Cabanatuan City', 'Highly rated', 'Typically replies within an hour']])->assertOk();
+        $info = $t->fresh()->buyerInfo;
+        $this->assertSame([4.8, 23, '2015', 'Cabanatuan City', ['Highly rated']], [$info['rating'], $info['ratings'], $info['joined'], $info['lives'], $info['badges']]);
+        $this->assertStringContainsString('Typically replies', (string) $info['respond']);
+        $this->travel(20)->minutes();
+        $this->assertNull(FbmUpkeep::buyerTask($this->newAgent(), $this->uid(), FbMarketplace::settings($this->uid()), FbMarketplace::row($this->uid()), $this->now())['task']);
+        // the rating as Facebook writes it on its own lines
+        $x = FbmUpkeep::buyerInfo(['lines' => ['4.6', '(12)']]);
+        $this->assertSame([4.6, 12], [$x['rating'], $x['ratings']]);
+        $this->assertSame([5.0, 0], [FbmUpkeep::buyerInfo(['lines' => ['Rated 5 out of 5']])['rating'], FbmUpkeep::buyerInfo(['lines' => ['No ratings yet']])['ratings']]);
+
+        // the Inbox links the profile with its rating; "Read it again"
+        $row = collect($this->actingAs($admin)->getJson(route('fb-marketplace.inbox-data', ['show' => 'all']))->json('data.threads'))->firstWhere('id', $t->id);
+        $this->assertSame(['https://www.facebook.com/marketplace/profile/100012345/', 4.8, 23], [$row['profile'], $row['rating'], $row['ratings']]);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.thread-action'), ['id' => $t->id, 'action' => 'buyer'])->assertOk();
+        $this->assertNull($t->fresh()->buyerInfoAt);
+        // switched off in Settings: no profile is read
+        FbMarketplace::saveSettings($this->uid(), ['buyerProfiles' => false]);
+        $this->travel(20)->minutes();
+        $this->assertNull(FbmUpkeep::buyerTask($this->newAgent(), $this->uid(), FbMarketplace::settings($this->uid()), FbMarketplace::row($this->uid()), $this->now())['task']);
+    }
+
+    public function test_the_ai_checks_facebooks_pages_at_random_times_and_learns_their_words(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $this->claude();
+        $uid = $this->uid();
+        $ss = $this->newAgent();
+        $c = FbMarketplace::settings($uid);
+        $l = $this->listing(['title' => 'Rice thresher', 'status' => 'listed', 'fbListingId' => '5550001', 'importedAt' => $this->now(), 'listedAt' => $this->now()]);
+        // a "listing" read from a card only, that was Facebook's own button
+        $junk = $this->listing(['title' => 'Sell faster', 'status' => 'listed', 'importedAt' => $this->now()]);
+        $t = $this->thread(['listingId' => $l->id, 'buyerName' => 'Lito Reyes', 'lastMessageAt' => $this->now()]);
+
+        // the first check: within the next day or so, at a random minute in the hours
+        $this->assertNull(FbmScan::task($ss, $uid, $c, FbMarketplace::row($uid), $this->now())['task']);
+        $first = $this->at('nextScanAt');
+        $this->assertTrue($first->gt($this->now()) && $first->lte($this->now()->addDays(2)) && FbMarketplace::inHours($c, $first), (string) $first);
+
+        // reads that go wrong twice in a day bring it close (20 to 120 minutes)
+        $row = FbMarketplace::row($uid);
+        $row->values = array_merge((array) $row->values, ['nextScanAt' => $this->now()->addDays(20)->format('Y-m-d H:i:s')]);
+        $row->save();
+        FbmScan::issue($uid, 'card', '2 listing(s) not found on Your listings', $this->now());
+        $this->assertTrue($this->at('nextScanAt')->gt($this->now()->addDays(19)));
+        FbmScan::issue($uid, 'mine', 'Your listings read found none of your listings', $this->now());
+        $close = $this->at('nextScanAt');
+        $this->assertTrue($close->gte($this->now()->addMinutes(20)) && $close->lte($this->now()->addMinutes(120)), (string) $close);
+        $this->assertSame('issues', FbMarketplace::row($uid)->values['scanWhy']);
+
+        // then the pages to look at (an older extension is told to download 1.15.0)
+        $this->travel(121)->minutes();
+        $old = StudioShareSetting::for($uid)->forceFill(['agentVersion' => '1.14.2']);
+        $this->assertStringContainsString('1.15.0', (string) FbmScan::task($old, $uid, $c, FbMarketplace::row($uid), $this->now())['message']);
+        $task = FbmScan::task($ss, $uid, $c, FbMarketplace::row($uid), $this->now())['task'];
+        $this->assertSame(['mk-' . $uid, 'mp_scan'], [$task['id'], $task['type']]);
+        $this->assertSame(['mine', 'inbox', 'chat', 'item', 'create'], array_column($task['pages'], 'kind'));
+        $this->assertSame([$t->threadUrl, FbmImport::itemUrl('5550001')], [$task['pages'][2]['url'], $task['pages'][3]['url']]);
+        $this->assertNull(FbmScan::task($ss, $uid, $c, FbMarketplace::row($uid), $this->now())['task']);
+
+        // what the pages showed comes back (kept small); the AI reads it next, and the next check is in about 30 days
+        $pages = [
+            ['kind' => 'mine', 'path' => '/marketplace/you/selling/', 'ok' => false, 'why' => '2 card(s) on the page, none read as yours',
+                'lines' => ['Your listings', 'Rice thresher', 'PHP15,000', 'Active · Listed on 20/11/2025', 'Sell faster'], 'controls' => ['Sell faster', 'Share', 'Markahan bilang naibenta'],
+                'heads' => ['Your listings'], 'found' => ['yours' => 0, 'cards' => 2, 'bad key 1' => 3]],
+            ['kind' => 'chat', 'path' => '/marketplace/t/1/', 'ok' => true, 'why' => '', 'lines' => ['Lito Reyes', 'Lito Reyes is waiting for your response', 'Available pa po?'],
+                'controls' => [], 'heads' => [], 'found' => ['messages' => 1]],
+        ];
+        $this->report('mk-' . $uid, true, ['pages' => $pages])->assertOk();
+        $v = FbMarketplace::row($uid)->values;
+        $this->assertSame(['yours' => 0, 'cards' => 2], $v['scanAi']['pages'][0]['found']);
+        $next = Carbon::parse($v['nextScanAt'], 'Asia/Manila');
+        $this->assertTrue($next->gte($this->now()->addDays(24)->startOfDay()) && $next->lte($this->now()->addDays(35)->endOfDay()), (string) $next);
+
+        // the AI: words to learn, and words that are refused (a listing's title, a buyer's name, a price, not on the pages, an unknown list)
+        Http::fake(['api.anthropic.com/*' => Http::response($this->answer(['healthy' => false, 'findings' => ['Your listings shows a card the reader did not take as yours.'],
+            'add' => ['sellerControl' => ['Markahan bilang naibenta', 'Sell faster', 'Rice thresher', 'PHP15,000', 'Boost now please'], 'notTitle' => ['Sell faster', 'Lito Reyes'],
+                'chatSystemLine' => ['*is waiting for your response'], 'bogus' => ['Share']]]))]);
+        $this->artisan('fb:marketplace')->assertExitCode(0);
+        $state = FbmScan::state($uid);
+        $this->assertSame(['notTitle' => ['Sell faster'], 'sellerControl' => ['Markahan bilang naibenta'], 'chatSystemLine' => ['*is waiting for your response']], $state['learned']);
+        $this->assertFalse($state['result']['healthy']);
+        $this->assertSame('deleted', $junk->fresh()->delete_status);
+        $this->assertSame('active', $l->fresh()->delete_status);
+        $this->assertTrue(FbmScan::learned($uid, 'chatSystemLine', 'Ana Cruz is waiting for your response'));
+        $this->assertTrue(FbmImport::notTitle('Sell faster', $uid));
+        $this->assertFalse(FbmImport::notTitle('Sell faster'));
+
+        // every Marketplace step carries them for the extension
+        $this->version = '1.15.0';
+        $this->travel(3)->minutes();
+        $next = $this->next()['task'];
+        $this->assertSame('mp_inbox', $next['type']);
+        $this->assertSame(['Markahan bilang naibenta'], $next['hints']['sellerControl']);
+
+        // Settings: a learned word forgotten, "Check now", the page
+        $this->actingAs($admin)->postJson(route('fb-marketplace.upkeep'), ['action' => 'unlearn', 'list' => 'sellerControl', 'word' => 'Markahan bilang naibenta'])->assertOk();
+        $this->assertArrayNotHasKey('sellerControl', FbmScan::hints($uid));
+        $this->actingAs($admin)->postJson(route('fb-marketplace.upkeep'), ['action' => 'unlearn', 'list' => 'sellerControl', 'word' => 'Nope'])->assertStatus(422);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.upkeep'), ['action' => 'scan'])->assertOk()->assertJsonPath('data.upkeep.scan.why', 'you');
+        $this->actingAs($admin)->get(route('fb-marketplace.settings'))->assertOk()->assertSee('Automatic upkeep')->assertSee('Sell faster');
+        // Settings save: the upkeep switches and their days, kept in bounds
+        $base = ['dayStart' => 7, 'dayEnd' => 22, 'inboxEvery' => 10, 'replyMin' => 1, 'replyMax' => 4, 'repliesPerDay' => 80, 'listingsPerDay' => 5, 'listingGap' => 20, 'publish' => 'auto'];
+        $this->actingAs($admin)->postJson(route('fb-marketplace.settings-save'), $base + ['renew' => 1, 'renewDays' => 5, 'buyerProfiles' => 0, 'scan' => 1, 'scanDays' => 14])->assertOk();
+        $c = FbMarketplace::settings($uid);
+        $this->assertSame([true, 5, false, true, 14], [$c['renew'], $c['renewDays'], $c['buyerProfiles'], $c['scan'], $c['scanDays']]);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.settings-save'), $base + ['scan' => 1, 'scanDays' => 2])->assertStatus(422);
     }
 }

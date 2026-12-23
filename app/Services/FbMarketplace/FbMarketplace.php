@@ -57,6 +57,17 @@ use Illuminate\Support\Facades\URL;
  * listing it is about (the link at its top, its first lines) and, when no message could be picked out
  * of it, the AI reads its words (context.chatAi, FbmImport::readChatWithAi); what the last read saw and
  * why one did not work stay on the chat for the Inbox (context.readSeen, readError).
+ *
+ * 2026-12-24 (the user's list; Sharer 1.15.0 for the new steps, FbmUpkeep and FbmScan): a reply flow is one listing's own
+ * (flowFor: the chat's listing's flow, nothing for a chat with no listing); a listing set as not needed is left out of
+ * everything (its chats too: inInbox); a listing can keep its chats out of the Inbox while its flow works them
+ * (inboxAfterFlow, until the flow's "Show in my inbox", a hand-over or you answering: shownAt); and the new steps
+ *
+ *   mc-<userId>    mp_card    presses on Your listings: Renew where Facebook offers it, Mark as sold / available (the inventory)
+ *   mb-<threadId>  mp_buyer   the buyer's Marketplace profile: rating, joined, where, how fast they answer
+ *   mk-<userId>    mp_scan    the AI's check of how Facebook draws its pages (FbmScan), now and then and when reads go wrong
+ *
+ * Every step carries the words the AI's check learned (task.hints, FbmScan::hints()).
  */
 class FbMarketplace
 {
@@ -98,6 +109,14 @@ class FbMarketplace
         'location' => '',
         // what the AI knows about the seller: meet-ups, payment, delivery, when they answer
         'about' => '',
+        // 2026-12-24 (FbmUpkeep, FbmScan; Sharer 1.15.0): Renew on Facebook where it asks, looked for every few days at a random time
+        'renew' => true,
+        'renewDays' => 3,
+        // each buyer's Marketplace profile read once (rating, joined, where)
+        'buyerProfiles' => true,
+        // the AI checks how Facebook draws its Marketplace pages about every N days (at random), and sooner when reads go wrong
+        'scan' => true,
+        'scanDays' => 30,
     ];
 
     private static ?bool $installed = null;
@@ -119,6 +138,7 @@ class FbMarketplace
     public static function forget(): void
     {
         self::$installed = null;
+        FbmScan::forget();
     }
 
     public static function now(): Carbon
@@ -147,6 +167,11 @@ class FbMarketplace
         $v['listingsPerDay'] = max(1, min(50, (int) $v['listingsPerDay']));
         $v['listingGap'] = max(5, min(600, (int) $v['listingGap']));
         $v['publish'] = in_array($v['publish'], ['auto', 'review'], true) ? $v['publish'] : 'auto';
+        $v['renew'] = (bool) $v['renew'];
+        $v['renewDays'] = max(1, min(30, (int) $v['renewDays']));
+        $v['buyerProfiles'] = (bool) $v['buyerProfiles'];
+        $v['scan'] = (bool) $v['scan'];
+        $v['scanDays'] = max(7, min(90, (int) $v['scanDays']));
 
         return $v;
     }
@@ -198,8 +223,59 @@ class FbMarketplace
             return 0;
         }
 
-        return Cache::remember('fbm:needs:' . $uid, 60, fn () => FbmThread::active()->forUser($uid)->where('status', 'needs_you')->count()
-            + FbmMessage::active()->forUser($uid)->where('status', 'review')->count());
+        // (2026-12-24) never a chat about a listing set as not needed
+        return Cache::remember('fbm:needs:' . $uid, 60, fn () => self::inInbox(FbmThread::active()->forUser($uid), $uid, false)->where('status', 'needs_you')->count()
+            + FbmMessage::active()->forUser($uid)->where('status', 'review')->whereIn('threadId', self::inInbox(FbmThread::active()->forUser($uid), $uid, false)->select('id'))->count());
+    }
+
+    /**
+     * 2026-12-24: the chats the manager shows. Never one about a listing set as not needed; $hideHeld: nor one its listing
+     * keeps out of the Inbox while its flow works it (inboxAfterFlow), until the flow shows it (shownAt), hands it over or
+     * stops. (Each column is checked for NULL first: NOT (... NULL ...) would leave a chat out.)
+     */
+    public static function inInbox($query, int $uid, bool $hideHeld = true)
+    {
+        $notNeeded = FbmUpkeep::notNeededIds($uid);
+        if ($notNeeded) {
+            $query->where(fn ($w) => $w->whereNull('listingId')->orWhereNotIn('listingId', $notNeeded));
+        }
+        if ($hideHeld && ($held = self::heldListingIds($uid))) {
+            $query->whereNot(fn ($w) => self::heldWhere($w, $held));
+        }
+
+        return $query;
+    }
+
+    /** The chats the flow keeps out of the Inbox for now (Inbox > "Show them"). */
+    public static function heldOnly($query, int $uid)
+    {
+        $held = self::heldListingIds($uid);
+
+        return $held ? $query->where(fn ($w) => self::heldWhere($w, $held)) : $query->whereRaw('1 = 0');
+    }
+
+    public static function heldWhere($w, array $held)
+    {
+        return $w->whereNotNull('listingId')->whereIn('listingId', $held)->whereNull('shownAt')->whereNotNull('status')->where('status', '!=', 'needs_you')
+            ->whereNotNull('runStatus')->whereIn('runStatus', ['active', 'waiting', 'done']);
+    }
+
+    /** The listings whose chats show in the Inbox only once their flow shows them. */
+    public static function heldListingIds(int $uid): array
+    {
+        return FbmListing::where('usersId', $uid)->where('inboxAfterFlow', true)->where('notNeeded', false)->where('delete_status', 'active')
+            ->pluck('id')->map(fn ($x) => (int) $x)->all();
+    }
+
+    /** Is this chat kept out of the Inbox by its flow just now? */
+    public static function isHeld(FbmThread $t): bool
+    {
+        if (! $t->listingId || $t->shownAt || $t->status === 'needs_you' || ! in_array($t->runStatus, ['active', 'waiting', 'done'], true)) {
+            return false;
+        }
+        $l = FbmListing::find($t->listingId);
+
+        return $l && $l->inboxAfterFlow && ! $l->notNeeded;
     }
 
     public static function forgetCount(int $uid): void
@@ -264,6 +340,8 @@ class FbMarketplace
             return self::settings($uid)['enabled']
                 || FbmListing::active()->forUser($uid)->whereIn('status', ['queued', 'posting'])->exists()
                 || FbmMessage::active()->forUser($uid)->whereIn('status', ['queued', 'sending'])->exists()
+                // (2026-12-24) a press on Your listings the inventory asked for
+                || FbmListing::active()->forUser($uid)->needed()->whereNotNull('cardAction')->where('cardTries', '<', FbmUpkeep::CARD_TRIES)->exists()
                 // what is on Facebook already, once the manager was opened (2026-12-23)
                 || FbmImport::pending(FbmSetting::where('usersId', $uid)->first());
         } catch (\Throwable $e) {
@@ -289,7 +367,21 @@ class FbMarketplace
             $tries = $l->detailsTries + 1;
             $l->forceFill(['detailsStepAt' => null, 'detailsTries' => min(255, $tries), 'needsDetails' => $tries < FbmImport::MAX_TRIES && $l->needsDetails])->save();
         }
+        // (2026-12-24) presses on Your listings, a buyer's profile, the AI's check of the pages
+        foreach (FbmListing::active()->forUser($uid)->whereNotNull('cardStepAt')->where('cardStepAt', '<', $now->copy()->subMinutes(FbmUpkeep::CARD_STEP_MINUTES))->get() as $l) {
+            $l->forceFill(['cardStepAt' => null, 'cardTries' => min(255, (int) $l->cardTries + 1), 'cardError' => 'The extension started and never said how it went.'])->save();
+        }
+        foreach (FbmThread::active()->forUser($uid)->whereNotNull('buyerStepAt')->where('buyerStepAt', '<', $old)->get() as $t) {
+            $t->forceFill(['buyerStepAt' => null, 'buyerTries' => min(255, (int) $t->buyerTries + 1)])->save();
+        }
         $row = FbmSetting::where('usersId', $uid)->first();
+        if ($row && ! empty($row->values['scanStepAt']) && Carbon::parse($row->values['scanStepAt'], 'Asia/Manila')->lt($now->copy()->subMinutes(FbmScan::STEP_MINUTES))) {
+            $v = (array) $row->values;
+            unset($v['scanStepAt']);
+            $v['nextScanAt'] = $now->copy()->timezone('Asia/Manila')->addMinutes(random_int(60, 180))->format('Y-m-d H:i:s');
+            $row->values = $v;
+            $row->save();
+        }
         if ($row && isset($row->values['inboxStepAt']) && Carbon::parse($row->values['inboxStepAt'])->lt($old)) {
             $v = (array) $row->values;
             unset($v['inboxStepAt']);
@@ -312,7 +404,10 @@ class FbMarketplace
             || FbmThread::active()->forUser($uid)->whereNotNull('stepAt')->where('stepAt', '>=', $since)->exists()
             || FbmListing::active()->forUser($uid)->whereNotNull('detailsStepAt')->where('detailsStepAt', '>=', $since)->exists()
             || ($row && isset($row->values['inboxStepAt']) && Carbon::parse($row->values['inboxStepAt'])->gte($since))
-            || ($row && $row->importStepAt && $row->importStepAt->gte($since));
+            || ($row && $row->importStepAt && $row->importStepAt->gte($since))
+            || FbmListing::active()->forUser($uid)->whereNotNull('cardStepAt')->where('cardStepAt', '>=', $now->copy()->subMinutes(FbmUpkeep::CARD_STEP_MINUTES))->exists()
+            || FbmThread::active()->forUser($uid)->whereNotNull('buyerStepAt')->where('buyerStepAt', '>=', $since)->exists()
+            || ($row && ! empty($row->values['scanStepAt']) && Carbon::parse($row->values['scanStepAt'], 'Asia/Manila')->gte($now->copy()->subMinutes(FbmScan::STEP_MINUTES)));
     }
 
     private static function none(): array
@@ -328,7 +423,9 @@ class FbMarketplace
     /**
      * The next Marketplace step: {task, wait, message, held?}. Order: a reply that is due > a
      * chat to read > bringing in what is on Facebook already (FbmImport; outside the hours too)
-     * > the inbox (every few minutes in the hours) > a listing to put up.
+     * > the inbox (every few minutes in the hours) > a listing to put up > (2026-12-24, Sharer 1.15.0)
+     * presses on Your listings > the AI's check of the pages > a buyer's profile. Each step carries
+     * the words the AI's check learned (hints).
      */
     public static function nextTask(StudioShareSetting $ss, Carbon $now): array
     {
@@ -363,9 +460,20 @@ class FbMarketplace
         }
 
         $waits = [];
-        foreach ($inHours ? ['sendTask', 'threadTask', 'importTask', 'inboxTask', 'listingTask'] : ['importTask'] as $step) {
-            $r = $step === 'importTask' ? FbmImport::task($ss, $uid, $c, $row, $now, $inHours) : self::$step($uid, $c, $row, $now);
+        foreach ($inHours ? ['sendTask', 'threadTask', 'importTask', 'inboxTask', 'listingTask', 'cardTask', 'scanTask', 'buyerTask'] : ['importTask'] as $step) {
+            $r = match ($step) {
+                'importTask' => FbmImport::task($ss, $uid, $c, $row, $now, $inHours),
+                'cardTask' => FbmUpkeep::cardTask($ss, $uid, $c, $row, $now),
+                'scanTask' => $c['enabled'] ? FbmScan::task($ss, $uid, $c, $row, $now) : self::none(),
+                'buyerTask' => $c['enabled'] ? FbmUpkeep::buyerTask($ss, $uid, $c, $row, $now) : self::none(),
+                default => self::$step($uid, $c, $row, $now),
+            };
             if ($r['task']) {
+                // the words the AI's check of Facebook's pages learned, for marketplace.js (FbmScan)
+                if (($hints = FbmScan::hints($uid)) !== []) {
+                    $r['task']['hints'] = $hints;
+                }
+
                 return $r;
             }
             if ($r['message'] !== null) {
@@ -431,7 +539,7 @@ class FbMarketplace
     {
         // (the chats there before, read quietly, are FbmImport's while it brings them in; 1.14.1: after
         // that, a chat from before a read finds is read quietly here, after the ones with something new)
-        $q = fn () => self::openable(FbmThread::active()->forUser($uid)->where('needsRead', true)->whereNull('stepAt')->where('readTries', '<', self::MAX_TRIES));
+        $q = fn () => self::inInbox(self::openable(FbmThread::active()->forUser($uid)->where('needsRead', true)->whereNull('stepAt')->where('readTries', '<', self::MAX_TRIES)), $uid, false);
         $t = $q()->where('importRead', false)->orderBy('lastMessageAt')->orderBy('id')->first()
             ?? (FbmImport::pending($row) ? null : $q()->where('importRead', true)->orderByDesc('lastMessageAt')->orderBy('id')->first());
         if (! $t) {
@@ -592,13 +700,13 @@ class FbMarketplace
 
     public static function ownsTaskId(string $id): bool
     {
-        return (bool) preg_match('/^(ms|mt|mi|ml|mm|mx|md)-\d{1,18}$/', $id);
+        return (bool) preg_match('/^(ms|mt|mi|ml|mm|mx|md|mb|mc|mk)-\d{1,18}$/', $id);
     }
 
     /** How a Marketplace step went; the message to show, or null when DS AXIS no longer has it. */
     public static function report(StudioShareSetting $ss, string $id, bool $ok, string $code, string $said, array $result): ?string
     {
-        if (! self::installed() || ! preg_match('/^(ms|mt|mi|ml|mm|mx|md)-(\d+)$/', $id, $m)) {
+        if (! self::installed() || ! preg_match('/^(ms|mt|mi|ml|mm|mx|md|mb|mc|mk)-(\d+)$/', $id, $m)) {
             return null;
         }
         $uid = (int) $ss->usersId;
@@ -618,6 +726,10 @@ class FbMarketplace
             'mx' => (int) $m[2] === $uid ? self::reportInbox($uid, $ok, $code, $said, $result, $now, true) : null,
             'mm' => (int) $m[2] === $uid ? FbmImport::reportMine($uid, $ok, $code, $said, $result, $now) : null,
             'md' => ($l = FbmListing::active()->forUser($uid)->find((int) $m[2])) ? FbmImport::reportItem($uid, $l, $ok, $code, $said, $result, $now) : null,
+            // 2026-12-24 (Sharer 1.15.0): presses on Your listings, a buyer's profile, the AI's check of the pages
+            'mc' => (int) $m[2] === $uid ? FbmUpkeep::reportCard($uid, $ok, $code, $said, $result, $now) : null,
+            'mb' => ($t = FbmThread::active()->forUser($uid)->find((int) $m[2])) ? FbmUpkeep::reportBuyer($uid, $t, $ok, $code, $said, $result, $now) : null,
+            'mk' => (int) $m[2] === $uid ? FbmScan::report($uid, $ok, $code, $said, $result, $now) : null,
             default => ($l = FbmListing::active()->forUser($uid)->find((int) $m[2])) ? self::reportListing($uid, $l, $ok, $code, $said, $result, $now) : null,
         };
     }
@@ -675,6 +787,9 @@ class FbMarketplace
         }
         $row->save();
         $where = $source === 'messenger' ? ' (in Messenger\'s Marketplace chats)' : '';
+        if ($got['taken'] === 0 && FbmThread::active()->forUser($uid)->exists()) {
+            FbmScan::issue($uid, 'inbox', 'the inbox read found no chat' . ($ai ? ' (the AI reads its words)' : ''), $now);
+        }
         if ($import) {
             if ($ai) {
                 $msg = 'Your inbox was read' . $where . ', but no chat could be picked out of it: the AI reads the page next.';
@@ -1066,6 +1181,9 @@ class FbMarketplace
             $ctx['readError'] = ['at' => $now->format('Y-m-d H:i:s'), 'why' => mb_substr($said ?: $code ?: 'The step did not say.', 0, 300), 'last' => ! $t->needsRead];
             $t->context = $ctx;
             $t->save();
+            if ($code !== 'not_found') {
+                FbmScan::issue($uid, 'chat', 'a chat could not be read (' . mb_substr($said ?: $code, 0, 80) . ')', $now);
+            }
 
             return 'The chat could not be read: ' . ($said ?: $code);
         }
@@ -1105,6 +1223,12 @@ class FbMarketplace
         if (preg_match('/^\d{5,20}$/', $itemId)) {
             $ctx['itemId'] = $itemId;
         }
+        // (2026-12-24, Sharer 1.15.0) the buyer's profile: its address, read once later (FbmUpkeep::buyerTask)
+        $profile = FbmUpkeep::profileAddress(is_array($result['profile'] ?? null) ? $result['profile'] : []);
+        if ($profile['url'] !== null && $profile['url'] !== (string) $t->buyerProfileUrl) {
+            $t->buyerProfileUrl = $profile['url'];
+            $t->buyerFbId = $profile['id'] ?? $t->buyerFbId;
+        }
         $messages = (array) ($result['messages'] ?? []);
         $words = trim((string) ($result['text'] ?? ''));
         // no message could be picked out of the chat, but it had words: the AI reads them (fb:marketplace, FbmImport::readChatWithAi)
@@ -1128,6 +1252,8 @@ class FbMarketplace
             $t->save();
         }
         if ($ai) {
+            FbmScan::issue($uid, 'chat', 'no message could be picked out of a chat', $now);
+
             return 'Chat with ' . ($t->buyerName ?: 'a buyer') . ' read, but no message could be picked out of it: the AI reads its words next.';
         }
 
@@ -1321,6 +1447,9 @@ class FbMarketplace
         }
         $m->tries = min(255, $m->tries + 1);
         $why = mb_substr($said ?: $code ?: 'It did not go.', 0, 500);
+        if (in_array($code, ['no_composer', 'no_composer_blocked'], true)) {
+            FbmScan::issue($uid, 'send', 'the message box was not found', $now);
+        }
         if ($m->tries >= self::MAX_TRIES || in_array($code, ['not_found', 'no_composer_blocked'], true)) {
             $m->forceFill(['status' => 'failed', 'error' => $why])->save();
             if ($t) {
@@ -1362,6 +1491,9 @@ class FbMarketplace
         $l->forceFill(['status' => $l->tries >= self::MAX_TRIES || $code === 'media_too_big' ? 'failed' : 'queued', 'lastError' => $why,
             'queuedAt' => $now->copy()->addMinutes(15)])->save();
         self::log($uid, 'error', '"' . $l->title . '" was not listed: ' . $why, null, (int) $l->id);
+        if ($code !== 'media_too_big') {
+            FbmScan::issue($uid, 'list', 'a listing could not be put up (' . mb_substr($why, 0, 80) . ')', $now);
+        }
 
         return 'Not listed: ' . $why;
     }
@@ -1382,28 +1514,31 @@ class FbMarketplace
     // ==================== flows ====================
 
     /**
-     * The reply flow for a chat: its listing's own (when on), else the default one (when on and it takes the chat).
-     * Never for a chat where you are the buyer, nor (1.14.0) one from Messenger about none of your listings ("unsure":
-     * it may be one you buy): those are yours to answer, or to give to a flow yourself.
+     * The reply flow for a chat (2026-12-24, the user: "reply flows are per product not as a whole"): its listing's own,
+     * when it is on. None for a chat about no listing of yours, one where you are the buyer, or one about a listing set
+     * as not needed: those are yours to answer.
      */
     public static function flowFor(FbmThread $t): ?FbmFlow
     {
-        if ($t->role === 'buying' || ($t->role === 'unsure' && ! $t->listingId)) {
+        if ($t->role === 'buying' || ! $t->listingId) {
             return null;
         }
-        $l = $t->listingId ? FbmListing::find($t->listingId) : null;
-        if ($l && $l->flowId) {
-            $f = FbmFlow::active()->forUser($t->usersId)->where('isOn', true)->find($l->flowId);
-            if ($f) {
-                return $f;
-            }
-        }
-        foreach (FbmFlow::active()->forUser($t->usersId)->where('isOn', true)->orderByDesc('isDefault')->orderBy('id')->get() as $f) {
-            if (FbmGraph::from($f->graph)->takes($t->listingId)) {
-                return $f;
-            }
+        $l = FbmListing::active()->find($t->listingId);
+        if (! $l || $l->notNeeded) {
+            return null;
         }
 
-        return null;
+        return self::flowOf($l, true);
+    }
+
+    /** A listing's own reply flow (the newest, when two); $on: only when it is switched on. */
+    public static function flowOf(FbmListing $l, bool $on = false): ?FbmFlow
+    {
+        $q = FbmFlow::active()->forUser($l->usersId)->where('listingId', $l->id);
+        if ($on) {
+            $q->where('isOn', true);
+        }
+
+        return $q->orderByDesc('id')->first();
     }
 }

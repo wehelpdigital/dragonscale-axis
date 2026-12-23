@@ -43,13 +43,18 @@ class FbmTemplates
                 'about' => 'The AI gives the first answer so nobody waits, then every chat is handed to you.',
                 'graph' => self::handover(),
             ],
+            'stock' => [
+                'name' => 'Sold out? Say so. Else the AI answers',
+                'about' => 'Uses the listing\'s inventory: when none are left it says so kindly and ends; else the AI answers and the chat shows in your inbox once they answer back.',
+                'graph' => self::stock(),
+            ],
         ];
     }
 
     private static function answer(): array
     {
         self::$n = 0;
-        $start = self::node('start', ['scope' => 'all', 'listingIds' => [], 'others' => true]);
+        $start = self::node('start', []);
         $first = self::node('reply', ['instruction' => 'Answer their message. If they ask whether it is still available, say yes and ask when they would like to see or get it.',
             'approval' => 'auto', 'handoffUnsure' => true]);
         $waitId = null;
@@ -71,6 +76,7 @@ class FbmTemplates
             ['key' => 'haggle', 'label' => 'Haggling', 'steps' => [
                 self::node('reply', ['instruction' => 'They want a lower price. Answer with the lowest price from the seller\'s notes, never lower. If the notes give no lowest price, say the price is fixed, politely.',
                     'approval' => 'auto', 'handoffUnsure' => true]),
+                self::node('inbox', ['note' => 'Haggling: you may want to look.']),
                 self::node('goto', ['target' => $waitId]),
             ]],
             ['key' => 'question', 'label' => 'Asks a question', 'steps' => [
@@ -104,7 +110,7 @@ class FbmTemplates
         self::$n = 0;
 
         return ['version' => 1, 'steps' => [
-            self::node('start', ['scope' => 'all', 'listingIds' => [], 'others' => true]),
+            self::node('start', []),
             self::node('send', ['text' => 'Hi {buyer_first_name|po}! Yes, available pa po ang {title|item} - {price}. Kailan po kayo pwede?']),
             self::node('wait_reply', ['amount' => 6, 'unit' => 'hours'], [
                 ['key' => 'replied', 'label' => 'Replied', 'steps' => [self::node('handoff', ['reason' => 'They answered.'])]],
@@ -119,12 +125,34 @@ class FbmTemplates
         ]];
     }
 
+    private static function stock(): array
+    {
+        self::$n = 0;
+
+        return ['version' => 1, 'steps' => [
+            self::node('start', []),
+            self::node('check', ['cond' => 'none_left', 'n' => 1], [
+                ['key' => 'yes', 'label' => 'Yes', 'steps' => [
+                    self::node('send', ['text' => 'Hi {buyer_first_name|po}! Pasensya na po, sold out na po ang {title|item}. Salamat po sa interest!']),
+                    self::node('end', ['outcome' => 'Sold out']),
+                ]],
+                ['key' => 'no', 'label' => 'No', 'steps' => [
+                    self::node('reply', ['instruction' => 'Answer their message from the listing and my notes. If they ask how many are left, say so.', 'approval' => 'auto', 'handoffUnsure' => true]),
+                    self::node('wait_reply', ['amount' => 6, 'unit' => 'hours'], [
+                        ['key' => 'replied', 'label' => 'Replied', 'steps' => [self::node('handoff', ['reason' => 'They answered back.'])]],
+                        ['key' => 'no_reply', 'label' => 'No reply', 'steps' => [self::node('end', ['outcome' => 'No answer'])]],
+                    ]),
+                ]],
+            ]),
+        ]];
+    }
+
     private static function handover(): array
     {
         self::$n = 0;
 
         return ['version' => 1, 'steps' => [
-            self::node('start', ['scope' => 'all', 'listingIds' => [], 'others' => true]),
+            self::node('start', []),
             self::node('reply', ['instruction' => 'Give a short, helpful first answer. Say you will reply properly soon if they ask something you cannot answer.', 'approval' => 'auto', 'handoffUnsure' => false]),
             self::node('handoff', ['reason' => 'The first answer went; the chat is yours.']),
         ]];

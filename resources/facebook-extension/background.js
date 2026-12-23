@@ -97,6 +97,12 @@
  *   (1.14.2, 2026-12-24) a chat's messages are read from Facebook's own line for each one ("Message
  *     sent ... by ...: ..."): who wrote it, when and its words, without Facebook's other lines; so a
  *     reply's checks (the buyer did not write again, the reply went) work again
+ *   (1.15.0, 2026-12-24) the manager keeps things right by itself: mp_card renews your listings where
+ *     Facebook offers it and marks them sold / available for the inventory (on Your listings, never
+ *     "Relist"); mp_buyer reads a buyer's Marketplace profile (rating, ratings, badges), only looking;
+ *     mp_scan opens Your listings, the inbox, a chat, a listing and the new listing form in turn, only
+ *     looking, for the AI on DS AXIS to check the readers still read Facebook right; every Marketplace
+ *     step carries the words that AI learned (task.hints)
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -151,14 +157,19 @@ const TIMEOUTS = {
   // (1.13.0) "Your listings" scrolls through them all; a listing's page looks at each photo
   mp_mine: 6 * MINUTE,
   mp_item: 3 * MINUTE,
+  // (1.15.0) up to 12 cards found on Your listings (scrolling for each) and pressed, a person's pause between them
+  mp_card: 9 * MINUTE,
+  mp_buyer: 3 * MINUTE,
+  // five pages one after another, only looking
+  mp_scan: 12 * MINUTE,
 };
 /** The friend finder's steps (1.8.0): friends.js, and never a tab left open for the admin. */
 const FRIEND_STEPS = ['friend_scan', 'friend_look', 'friend_add', 'friend_check', 'friend_cancel', 'friend_self', 'friend_mine', 'friend_list'];
-/** The Marketplace manager's steps (1.12.0; mp_mine and mp_item 1.13.0): marketplace.js. */
-const MARKET_STEPS = ['mp_inbox', 'mp_thread', 'mp_send', 'mp_list', 'mp_mine', 'mp_item'];
+/** The Marketplace manager's steps (1.12.0; mp_mine and mp_item 1.13.0; mp_card, mp_buyer and mp_scan 1.15.0): marketplace.js. */
+const MARKET_STEPS = ['mp_inbox', 'mp_thread', 'mp_send', 'mp_list', 'mp_mine', 'mp_item', 'mp_card', 'mp_buyer', 'mp_scan'];
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
-const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'friend_add', 'friend_cancel', 'mp_send', 'mp_list'];
-const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request', mp_send: 'Send', mp_list: 'Publish' };
+const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'friend_add', 'friend_cancel', 'mp_send', 'mp_list', 'mp_card'];
+const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request', mp_send: 'Send', mp_list: 'Publish', mp_card: 'A button on Your listings' };
 const LOG_SIZE = 40;
 const FACEBOOK = /^https:\/\/(www|web|m)\.facebook\.com\//;
 const FACEBOOK_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\//;
@@ -204,6 +215,9 @@ const WHAT = {
   mp_list: 'Listing an item on Marketplace',
   mp_mine: 'Reading your Marketplace listings',
   mp_item: 'Reading one of your Marketplace listings',
+  mp_card: 'Renewing or marking your Marketplace listings',
+  mp_buyer: 'Reading a buyer’s Marketplace profile',
+  mp_scan: 'Checking how Facebook draws its Marketplace pages',
 };
 
 // ---------------------------------------------------------------------------
@@ -487,6 +501,41 @@ async function inboxStep(tabId, task, deadline) {
   return pick;
 }
 
+/**
+ * mp_scan (1.15.0): the pages DS AXIS names (task.pages: Your listings, the inbox, a chat, a listing, the new
+ * listing form), one after another in the same tab, with a person's pause between them; only looking. What each
+ * page showed is the answer (pages); a page that did not open says so and the next one is looked at.
+ */
+async function scanStep(tabId, task, deadline) {
+  const pages = (Array.isArray(task.pages) ? task.pages : []).filter((p) => p && FACEBOOK_URL.test(String(p.url || ''))).slice(0, 6);
+  const out = [];
+  const steps = [];
+  for (let i = 0; i < pages.length; i++) {
+    const page = pages[i];
+    if (deadline - Date.now() < 75000) { steps.push('Out of time before the ' + String(page.kind) + ' page'); break; }
+    if (i > 0 || String(page.url) !== String(task.url)) {
+      await sleep(3000 + Math.floor(Math.random() * 6000));
+      try {
+        await navigate(tabId, page.url);
+      } catch (e) {
+        if (e && e.code === 'no_tab') throw e;
+        out.push({ kind: page.kind, path: '', ok: false, why: 'It did not open: ' + String((e && e.message) || e).slice(0, 150), lines: [], controls: [], heads: [], found: {} });
+        continue;
+      }
+    }
+    const answer = await runStep(tabId, Object.assign({}, task, { url: page.url, page }));
+    const r = (answer && answer.result) || {};
+    steps.push(...(r.steps || []));
+    // Facebook's limit or a security check: stop here, with what was seen so far
+    if (answer && !answer.ok && answer.error && ['fb_limit', 'challenge', 'logged_out'].includes(answer.error.code)) {
+      return { ok: false, error: answer.error, result: { pages: out, steps } };
+    }
+    out.push(r.page || { kind: page.kind, path: '', ok: false, why: String((answer && answer.error && answer.error.message) || 'The page did not answer.').slice(0, 200), lines: [], controls: [], heads: [], found: {} });
+  }
+  if (!out.length) return { ok: false, error: { code: 'page_not_loaded', message: 'No Marketplace page could be looked at.' }, result: { pages: out, steps } };
+  return { ok: true, result: { pages: out, steps } };
+}
+
 /** A task DS AXIS sent that this extension cannot do: the error to report, or null. */
 function badTask(task) {
   const type = String(task.type || '');
@@ -506,6 +555,13 @@ function badTask(task) {
   if (MARKET_STEPS.includes(type)) {
     if (!FACEBOOK_URL.test(url)) return { code: 'bad_task', message: 'The Marketplace address is not a Facebook one.' };
     if (type === 'mp_send' && !String(task.text || '').trim()) return { code: 'bad_task', message: 'There are no words to send.' };
+    // (1.15.0)
+    if (type === 'mp_card' && !(Array.isArray(task.items) && task.items.length && task.items.every((x) => x && x.id && ['renew', 'sold', 'available'].includes(String(x.action))))) {
+      return { code: 'bad_task', message: 'There is no listing to press, or a press this extension does not know.' };
+    }
+    if (type === 'mp_scan' && !(Array.isArray(task.pages) && task.pages.some((p) => p && FACEBOOK_URL.test(String(p.url || ''))))) {
+      return { code: 'bad_task', message: 'There is no Facebook page to look at.' };
+    }
     if (type === 'mp_list') {
       const list = mediaList(task);
       if (!String(task.title || '').trim()) return { code: 'bad_task', message: 'The listing has no title.' };
@@ -972,6 +1028,7 @@ async function runTask(task) {
       if (reddit) return await redditStep(tabId, task, deadline);
       if (type === 'mp_list') return await listingStep(tabId, task);
       if (type === 'mp_inbox') return await inboxStep(tabId, task, deadline);
+      if (type === 'mp_scan') return await scanStep(tabId, task, deadline);
       return await runStep(tabId, task);
     } catch (e) {
       const message = String((e && e.message) || e);
@@ -990,7 +1047,7 @@ async function runTask(task) {
   if (!outcome) {
     if (pressed[id]) {
       const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', reddit_post: 'the subreddit on Reddit.', friend_add: 'their Facebook profile.', friend_cancel: 'their Facebook profile.',
-        mp_send: 'the chat on Facebook (DS AXIS reads it again).', mp_list: 'your Marketplace listings.' }[type] || 'the Facebook group.';
+        mp_send: 'the chat on Facebook (DS AXIS reads it again).', mp_list: 'your Marketplace listings.', mp_card: 'Your listings on Marketplace.' }[type] || 'the Facebook group.';
       outcome = { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step ran out of time. Look at ' + lookAt } };
     } else if (SHARES.includes(type)) {
       outcome = { ok: false, error: { code: 'timeout_before_post', message: PRESS_WORD[type] ? 'The step took too long (' + PRESS_WORD[type] + ' was not pressed).' : 'The step took too long (nothing was posted).' } };
@@ -1093,6 +1150,15 @@ function doneText(task, outcome, label) {
       return label + ' — ' + ((r.listings || []).length) + ' listing(s) read';
     case 'mp_item':
       return label + ' — ' + (r.description ? 'its words and ' : '') + ((r.photos || []).length) + ' photo(s) read';
+    case 'mp_card': {
+      const items = r.items || [];
+      const n = (st) => items.filter((x) => x.state === st).length;
+      return label + ' — ' + n('done') + ' pressed' + (n('not_offered') ? ', ' + n('not_offered') + ' with nothing to press' : '') + (n('not_found') ? ', ' + n('not_found') + ' not found' : '');
+    }
+    case 'mp_buyer':
+      return label + ' — ' + (typeof r.rating === 'number' ? 'rated ' + r.rating + (typeof r.ratings === 'number' ? ' (' + r.ratings + ')' : '') : 'no rating shown');
+    case 'mp_scan':
+      return label + ' — ' + ((r.pages || []).length) + ' page(s) looked at' + ((r.pages || []).some((p) => !p.ok) ? ' (' + (r.pages || []).filter((p) => !p.ok).length + ' did not read as expected)' : '');
     case 'post_metrics': {
       const parts = [['reactions', 'reactions'], ['comments', 'comments'], ['shares', 'shares'], ['views', 'views']]
         .filter(([k]) => typeof r[k] === 'number').map(([k, w]) => r[k] + ' ' + w);

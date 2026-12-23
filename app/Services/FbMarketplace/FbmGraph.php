@@ -7,7 +7,7 @@ use App\Support\Flows\FlowTree;
 /**
  * A Marketplace reply flow's steps (the shared builder's JSON, App\Support\Flows\FlowTree):
  *
- *   start       which chats it answers: about any listing, or only some
+ *   start       a buyer writes about the flow's listing (2026-12-24: a flow is one listing's own, fbm_flows.listingId)
  *   reply       the AI answers the buyer's newest messages (from the listing, the seller's notes
  *               and what it is told); on its own, or for the admin to approve first
  *   send        a message the admin wrote ({buyer_first_name}, {title}, {price}, ...)
@@ -15,6 +15,10 @@ use App\Support\Flows\FlowTree;
  *   wait_reply  wait up to a time for the buyer to answer: Replied / No reply
  *   wait        wait a while
  *   mark        put a label on the chat (Inbox)
+ *   check       (2026-12-24) "If ...": the listing's inventory (none left, N or fewer left, at least N left), sold,
+ *               its stock counted: Yes / No
+ *   inbox       (2026-12-24) "Show in my inbox": a chat whose listing keeps its chats out of the Inbox while its
+ *               flow works them (inboxAfterFlow) shows there from now on; the flow goes on
  *   handoff     give the chat to the admin (Inbox > Needs you) and stop
  *   end, goto
  */
@@ -32,6 +36,8 @@ class FbmGraph extends FlowTree
             'wait_reply' => 'Wait for a reply',
             'wait' => 'Wait',
             'mark' => 'Label the chat',
+            'check' => 'If...',
+            'inbox' => 'Show in my inbox',
             'handoff' => 'Hand over to me',
             'end' => 'End',
             'goto' => 'Go to step',
@@ -40,7 +46,7 @@ class FbmGraph extends FlowTree
 
     public static function branching(): array
     {
-        return ['decide', 'wait_reply'];
+        return ['decide', 'wait_reply', 'check'];
     }
 
     public static function terminal(): array
@@ -59,8 +65,27 @@ class FbmGraph extends FlowTree
         return ['reply', 'send'];
     }
 
+    /** "If ..." conditions: key => [the step's title, whether it takes a number]. */
+    public const CONDITIONS = [
+        'none_left' => ['None are left (sold out)', false],
+        'left_atmost' => ['%d or fewer are left', true],
+        'left_atleast' => ['At least %d are left', true],
+        'sold' => ['The listing is sold', false],
+        'counted' => ['Its stock is counted', false],
+    ];
+
+    public static function conditionText(array $d): string
+    {
+        $c = self::CONDITIONS[$d['cond'] ?? ''] ?? self::CONDITIONS['none_left'];
+
+        return $c[1] ? sprintf($c[0], (int) ($d['n'] ?? 1)) : $c[0];
+    }
+
     public static function branchDefs(string $kind, array $d): array
     {
+        if ($kind === 'check') {
+            return ['yes' => 'Yes', 'no' => 'No'];
+        }
         if ($kind === 'wait_reply') {
             return ['replied' => 'Replied', 'no_reply' => 'No reply after ' . self::duration((int) ($d['amount'] ?? 1), (string) ($d['unit'] ?? 'hours'))];
         }
@@ -84,19 +109,12 @@ class FbmGraph extends FlowTree
 
         switch ($kind) {
             case 'start':
-                $ids = [];
-                foreach ((array) ($data['listingIds'] ?? []) as $v) {
-                    if (is_numeric($v) && (int) $v > 0) {
-                        $ids[] = (int) $v;
-                    }
-                }
-
-                return [
-                    'scope' => self::oneOf($data, 'scope', ['all', 'listings'], 'all'),
-                    'listingIds' => array_values(array_unique(array_slice($ids, 0, 200))),
-                    // chats about things that are not our listings (the buyer side, or no listing found)
-                    'others' => self::flag($data, 'others', true),
-                ];
+                // (2026-12-24) the flow's listing is the flow's own (fbm_flows.listingId): nothing to pick here
+                return [];
+            case 'check':
+                return ['cond' => self::oneOf($data, 'cond', array_keys(self::CONDITIONS), 'none_left'), 'n' => self::num($data, 'n', 0, 100000, 1)];
+            case 'inbox':
+                return ['note' => self::str($data, 'note', 200)];
             case 'reply':
                 return [
                     'instruction' => self::str($data, 'instruction', 2000),
@@ -127,11 +145,6 @@ class FbmGraph extends FlowTree
     {
         $d = (array) $node['data'];
         switch ($node['kind']) {
-            case 'start':
-                if ($d['scope'] === 'listings' && $d['listingIds'] === []) {
-                    $this->error($id, 'Pick the listings this flow answers, or let it answer every listing.');
-                }
-                break;
             case 'reply':
                 if (trim($d['instruction']) === '') {
                     $this->error($id, 'Tell the AI how to answer.');
@@ -164,12 +177,12 @@ class FbmGraph extends FlowTree
     protected function checkFlow(array $context): void
     {
         foreach ($this->index as $e) {
-            if (in_array($e['node']['kind'], ['reply', 'send', 'handoff'], true)) {
+            if (in_array($e['node']['kind'], ['reply', 'send', 'handoff', 'inbox'], true)) {
                 return;
             }
         }
         if ($this->graph['steps'] !== []) {
-            $this->error(null, 'Add a step that answers the buyer (AI reply or Send a message), or hands the chat to you.');
+            $this->error(null, 'Add a step that answers the buyer (AI reply or Send a message), shows the chat in your inbox, or hands it to you.');
         }
     }
 
@@ -184,14 +197,15 @@ class FbmGraph extends FlowTree
         return false;
     }
 
-    /** Does the flow's Start step take a chat about this listing (null: a chat with no listing of ours)? */
-    public function takes(?int $listingId): bool
+    /** Does the flow have a "Show in my inbox" or "Hand over to me" step (Listings > "In my Inbox only when the flow shows them")? */
+    public function shows(): bool
     {
-        $d = (array) ($this->start()['data'] ?? []);
-        if (! $listingId) {
-            return ! empty($d['others']);
+        foreach ($this->index as $e) {
+            if (in_array($e['node']['kind'], ['inbox', 'handoff'], true)) {
+                return true;
+            }
         }
 
-        return ($d['scope'] ?? 'all') === 'all' || in_array($listingId, (array) ($d['listingIds'] ?? []), true);
+        return false;
     }
 }

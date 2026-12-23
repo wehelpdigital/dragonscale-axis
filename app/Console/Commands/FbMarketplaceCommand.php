@@ -6,6 +6,7 @@ use App\Models\FbmSetting;
 use App\Services\FbMarketplace\FbMarketplace;
 use App\Services\FbMarketplace\FbmEngine;
 use App\Services\FbMarketplace\FbmImport;
+use App\Services\FbMarketplace\FbmScan;
 use Illuminate\Console\Command;
 
 /**
@@ -13,7 +14,8 @@ use Illuminate\Console\Command;
  * (AI replies, decisions, follow-ups: App\Services\FbMarketplace\FbmEngine), steps the
  * Sharer extension took and never reported are given back, and the photos of the listings
  * brought in from Facebook are downloaded from Facebook's servers (FbmImport, a few a minute),
- * and the AI reads the words of "Your listings" the extension sent (FbmImport::aiReads, 1.13.4), and of the inbox when no chat could be picked out of it (1.14.0).
+ * and the AI reads the words of "Your listings" the extension sent (FbmImport::aiReads, 1.13.4), and of the inbox when no chat could be picked out of it (1.14.0),
+ * and (2026-12-24) what the extension's check of Facebook's pages saw (FbmScan::aiRun: the words the readers should learn).
  */
 class FbMarketplaceCommand extends Command
 {
@@ -42,6 +44,12 @@ class FbMarketplaceCommand extends Command
         } catch (\Throwable $e) {
             report($e);
         }
+        $scans = 0;
+        try {
+            $scans = FbmScan::aiRun($now);
+        } catch (\Throwable $e) {
+            report($e);
+        }
         $r = (new FbmEngine())->run($now);
         $photos = 0;
         try {
@@ -50,7 +58,7 @@ class FbMarketplaceCommand extends Command
             report($e);
         }
         $this->line('Marketplace manager: ' . $r['moved'] . ' chat(s) moved on' . ($photos ? ', ' . $photos . ' photo(s) brought in from Facebook' : '')
-            . ($read ? ', the AI read ' . $read . ' listings page(s)' : '') . '.');
+            . ($read ? ', the AI read ' . $read . ' listings page(s)' : '') . ($scans ? ', the AI checked Facebook\'s pages for ' . $scans . ' admin(s)' : '') . '.');
 
         return self::SUCCESS;
     }

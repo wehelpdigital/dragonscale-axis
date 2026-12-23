@@ -40,13 +40,16 @@ Route::middleware('auth')->group(function () {
     Route::post('/fb-marketplace-flow-check', [$c, 'flowCheck'])->name('fb-marketplace.flow-check');
     Route::post('/fb-marketplace-flow-save', [$c, 'flowSave'])->name('fb-marketplace.flow-save');
     Route::post('/fb-marketplace-flow-switch', [$c, 'flowSwitch'])->name('fb-marketplace.flow-switch');
-    Route::post('/fb-marketplace-flow-default', [$c, 'flowDefault'])->name('fb-marketplace.flow-default');
+    // (2026-12-24) a flow is one listing's own: copied to other listings, or a flow on no listing given one
     Route::post('/fb-marketplace-flow-copy', [$c, 'flowCopy'])->name('fb-marketplace.flow-copy');
+    Route::post('/fb-marketplace-flow-attach', [$c, 'flowAttach'])->name('fb-marketplace.flow-attach');
     Route::post('/fb-marketplace-flow-delete', [$c, 'flowDelete'])->name('fb-marketplace.flow-delete');
     Route::post('/fb-marketplace-flow-try', [$c, 'flowTry'])->middleware('throttle:30,1')->name('fb-marketplace.flow-try');
 
     Route::get('/fb-marketplace-settings', [$c, 'settings'])->name('fb-marketplace.settings');
     Route::post('/fb-marketplace-settings-save', [$c, 'settingsSave'])->name('fb-marketplace.settings-save');
+    // (2026-12-24) Settings > Automatic upkeep: check Facebook's pages now, look for Renew now, forget a learned word
+    Route::post('/fb-marketplace-upkeep', [$c, 'upkeep'])->middleware('throttle:30,1')->name('fb-marketplace.upkeep');
 });
 
 // A listing's photo, for the extension (it downloads them with no Facebook or DS AXIS cookies) and the pages: signed, some hours.

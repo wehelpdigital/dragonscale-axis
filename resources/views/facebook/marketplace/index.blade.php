@@ -16,20 +16,22 @@
         @include('facebook.marketplace._top')
 
         @if ($installed)
+            {{-- (2026-12-24, the user: "fix how the dashboard looks, it looks bad"): the switch and what to do first, four numbers, what waits for you and what comes next --}}
             <div class="card">
                 <div class="card-body">
-                    <div class="fbm-status">
+                    <div class="fbm-hero">
                         <div class="fbm-dot" id="fbmDot" aria-hidden="true"><i class="bx bx-store-alt"></i></div>
-                        <div>
+                        <div class="grow">
                             <p class="fbm-headline" id="fbmHeadline">Loading…</p>
                             <div class="fbm-facts" id="fbmFacts"></div>
                         </div>
-                        <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
-                            <div class="form-check form-switch form-switch-lg mb-0 me-2 d-flex align-items-center gap-2">
+                        <div class="acts">
+                            <div class="form-check form-switch form-switch-lg mb-0 me-1 d-flex align-items-center gap-2">
                                 <input class="form-check-input" type="checkbox" role="switch" id="fbmSwitch" disabled>
                                 <label class="form-check-label fw-semibold text-dark" for="fbmSwitch">Read my inbox and answer</label>
                             </div>
                             <button type="button" class="btn btn-sm btn-warning text-dark d-none" id="fbmResume"><i class="bx bx-play me-1"></i>Start again</button>
+                            <a href="{{ route('fb-marketplace.listings', ['new' => 1]) }}" class="btn btn-sm btn-primary"><i class="bx bx-plus me-1"></i>New listing</a>
                             <a href="{{ route('fb-marketplace.settings') }}" class="btn btn-sm btn-light"><i class="bx bx-cog me-1"></i>Settings</a>
                         </div>
                     </div>
@@ -37,65 +39,86 @@
                 </div>
             </div>
 
-            {{-- What is on Facebook already (FbmImport): read once when the manager is first opened, and again on "Check Facebook again" --}}
-            <div class="card" id="fbmImportCard">
-                <div class="card-body">
-                    <div class="d-flex flex-wrap gap-3 align-items-start justify-content-between">
-                        <div class="d-flex gap-3 align-items-start">
-                            <div class="fbm-dot is-import" aria-hidden="true"><i class="bx bx-import"></i></div>
-                            <div>
-                                <h5 class="card-title text-dark mb-1">Your listings and chats on Facebook</h5>
-                                <p class="text-secondary small mb-1" id="fbmImportText">Loading…</p>
-                                <div class="fbm-facts" id="fbmImportFacts"></div>
-                            </div>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-light" id="fbmImportAgain"><i class="bx bx-refresh me-1"></i>Check Facebook again</button>
-                    </div>
-                    <div class="fbm-steps mt-3" id="fbmImportSteps"></div>
-                    <div id="fbmImportMore"></div>
-                </div>
-            </div>
-
-            <div class="row g-3 mb-3" id="fbmTiles"></div>
+            <div class="fbm-kpis mb-3" id="fbmTiles"></div>
 
             <div class="row g-3">
-                <div class="col-xl-7">
-                    <div class="card h-100">
+                <div class="col-xl-8">
+                    <div class="card">
                         <div class="card-body">
-                            <div class="d-flex align-items-center justify-content-between mb-2">
-                                <h5 class="card-title text-dark mb-0"><i class="bx bx-user-voice text-danger me-1"></i>Needs you</h5>
-                                <a href="{{ route('fb-marketplace.inbox') }}?show=needs_you" class="btn btn-sm btn-light">Open the inbox</a>
+                            <div class="fbm-card-h">
+                                <h5><i class="bx bx-user-voice text-danger me-1" aria-hidden="true"></i>Waiting for you</h5>
+                                <a href="{{ route('fb-marketplace.inbox') }}">Open the Inbox</a>
                             </div>
-                            <p class="text-secondary small mb-2">Chats a flow handed to you (a buyer ready to pay, a question the AI could not answer) and replies waiting for your approval.</p>
                             <div id="fbmNeeds"></div>
                         </div>
                     </div>
-                </div>
-                <div class="col-xl-5">
-                    <div class="card h-100">
+                    <div class="card">
                         <div class="card-body">
-                            <h5 class="card-title text-dark mb-2"><i class="bx bx-list-ul text-primary me-1"></i>What happened</h5>
-                            <ul class="fbm-log" id="fbmLog"></ul>
+                            <div class="fbm-card-h">
+                                <h5><i class="bx bx-purchase-tag-alt text-primary me-1" aria-hidden="true"></i>Your listings</h5>
+                                <a href="{{ route('fb-marketplace.listings') }}">All listings</a>
+                            </div>
+                            <ul class="fbm-rows" id="fbmListings"></ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="fbm-card-h">
+                                <h5><i class="bx bx-time-five text-primary me-1" aria-hidden="true"></i>Coming up</h5>
+                                <a href="{{ route('fb-marketplace.settings') }}#fbmUpkeep">Change</a>
+                            </div>
+                            <ul class="fbm-jobs" id="fbmJobs"></ul>
+                            <small class="text-body-secondary d-block mt-2">Renewing and the page checks run at random times inside your hours, like a person.</small>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="fbm-card-h"><h5><i class="bx bx-list-ul text-primary me-1" aria-hidden="true"></i>What happened</h5></div>
+                            <ul class="fbm-log" id="fbmLog" style="max-height: 420px; overflow: auto;"></ul>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="card mt-3">
+            {{-- What is on Facebook already (FbmImport): read once when the manager is first opened, and again on "Check Facebook again" --}}
+            <div class="card" id="fbmImportCard">
                 <div class="card-body">
-                    <h5 class="card-title text-dark mb-3">How it works</h5>
-                    <div class="row g-3 small text-dark">
-                        <div class="col-12"><b class="d-block mb-1">0. What is there already</b><span class="text-secondary">The first time you open the manager, the extension reads your Marketplace listings and every chat in your inbox into DS AXIS (only reading: what was written before is never answered by a flow). <b>Check Facebook again</b> reads them again.</span></div>
-                        <div class="col-md-6 col-xl-3"><b class="d-block mb-1">1. Listings</b><span class="text-secondary">Add what you sell here (photos, price, words) and press <b>List it</b>: the Sharer extension fills in Marketplace's form in your Chrome and publishes it (or leaves it for you to press Publish, Settings).</span></div>
-                        <div class="col-md-6 col-xl-3"><b class="d-block mb-1">2. The inbox</b><span class="text-secondary">While it is on, the extension reads your Marketplace inbox every few minutes and opens each chat with something new.</span></div>
-                        <div class="col-md-6 col-xl-3"><b class="d-block mb-1">3. Reply flows</b><span class="text-secondary">A flow answers: AI replies from the listing and your notes, AI decisions (ready to buy, haggling, a question...), follow-ups when they go quiet, and hand-overs to you.</span></div>
-                        <div class="col-md-6 col-xl-3"><b class="d-block mb-1">4. You</b><span class="text-secondary">Chats handed to you and replies to approve wait in the Inbox. If you answer on Facebook yourself, the flow leaves that chat to you.</span></div>
+                    <div class="fbm-sync">
+                        <div class="fbm-dot is-import" aria-hidden="true"><i class="bx bx-import"></i></div>
+                        <div class="grow">
+                            <h5 class="text-dark mb-1" style="font-size: 15px;">Your listings and chats on Facebook</h5>
+                            <p class="text-secondary small mb-1" id="fbmImportText">Loading…</p>
+                            <div class="fbm-facts" id="fbmImportFacts"></div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-light" id="fbmImportAgain"><i class="bx bx-refresh me-1"></i>Check Facebook again</button>
                     </div>
-                    <div class="fbm-note mt-3">
-                        <i class="bx bx-shield-quarter me-1"></i>
-                        It works like a person: one step at a time, replies a few minutes after the buyer writes, only in your hours, and a stop of 12 hours the moment Facebook shows a limit.
-                        <strong>Facebook can still restrict an account that is run by a browser extension.</strong> Keep the numbers in Settings low.
-                    </div>
+                    <details class="mt-2" id="fbmImportDetails">
+                        <summary class="small text-dark" style="cursor: pointer;">Details: each part, and what the extension saw</summary>
+                        <div class="fbm-steps mt-3" id="fbmImportSteps"></div>
+                        <div id="fbmImportMore"></div>
+                    </details>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <details id="fbmHow">
+                        <summary class="text-dark fw-semibold" style="cursor: pointer;">How it works</summary>
+                        <div class="row g-3 small text-dark mt-1">
+                            <div class="col-12"><b class="d-block mb-1">0. What is there already</b><span class="text-secondary">The first time you open the manager, the extension reads your Marketplace listings and every chat in your inbox into DS AXIS (only reading: what was written before is never answered by a flow). <b>Check Facebook again</b> reads them again. A listing you set as <b>Not needed</b> is never read again.</span></div>
+                            <div class="col-md-6 col-xl-3"><b class="d-block mb-1">1. Listings</b><span class="text-secondary">Add what you sell (photos, price, words, how many you have) and press <b>List it</b>: the Sharer extension fills in Marketplace's form in your Chrome and publishes it. "Sold one" counts the stock down; none left marks it sold.</span></div>
+                            <div class="col-md-6 col-xl-3"><b class="d-block mb-1">2. The inbox</b><span class="text-secondary">While it is on, the extension reads your Marketplace inbox every few minutes, opens each chat with something new, and reads the buyer's Marketplace profile (rating, joined, where).</span></div>
+                            <div class="col-md-6 col-xl-3"><b class="d-block mb-1">3. Reply flows</b><span class="text-secondary">Each listing has its own flow: AI replies from the listing and your notes, AI decisions, "If..." on its stock, follow-ups when they go quiet, and hand-overs to you. Copy one flow to other listings.</span></div>
+                            <div class="col-md-6 col-xl-3"><b class="d-block mb-1">4. You</b><span class="text-secondary">Chats handed to you and replies to approve wait in the Inbox. A listing can keep its chats with the AI until its flow shows them. If you answer on Facebook yourself, the flow leaves that chat to you.</span></div>
+                        </div>
+                        <div class="fbm-note mt-3">
+                            <i class="bx bx-shield-quarter me-1"></i>
+                            It works like a person: one step at a time, replies a few minutes after the buyer writes, only in your hours, renewing and checks at random times, and a stop of 12 hours the moment Facebook shows a limit.
+                            <strong>Facebook can still restrict an account that is run by a browser extension.</strong> Keep the numbers in Settings low.
+                        </div>
+                    </details>
                 </div>
             </div>
         @endif
@@ -108,7 +131,7 @@
 <script>
 $(document).ready(function () {
 @include('facebook.marketplace._helpers')
-    const LOG_ICON = { inbox: 'bx-envelope', listing: 'bx-purchase-tag-alt', flow: 'bx-git-repo-forked', handoff: 'bx-user-voice', error: 'bx-error-circle', limit: 'bx-block', settings: 'bx-cog', import: 'bx-import' };
+    const LOG_ICON = { inbox: 'bx-envelope', listing: 'bx-purchase-tag-alt', flow: 'bx-git-repo-forked', handoff: 'bx-user-voice', error: 'bx-error-circle', limit: 'bx-block', settings: 'bx-cog', import: 'bx-import', scan: 'bx-scan' };
     const ORDER = ['listings', 'inbox', 'chats', 'done'];
 
     /* The import card: the three parts (your listings, your inbox, each chat and listing), how far, and the chats waiting for an answer. */
@@ -200,7 +223,10 @@ $(document).ready(function () {
         if (seenOpen) { $('#fbmImportSeen').prop('open', true); }
         if (inboxOpen) { $('#fbmInboxSeen').prop('open', true); }
         $('#fbmImportAgain').prop('disabled', ['listings', 'inbox'].includes(im.state) && ext.can);
+        // (2026-12-24) the details open by themselves while it reads, or when something needs a look; closed once done
+        if (!importOpened && (im.state !== 'done' || im.note || n.unanswered)) { $('#fbmImportDetails').prop('open', true); importOpened = true; }
     }
+    let importOpened = false;
     let state = null;
 
     function render(d) {
@@ -215,11 +241,11 @@ $(document).ready(function () {
             : s.enabled ? (s.inHours ? 'On: your Marketplace inbox is read and the reply flows answer' : 'On, outside your hours (' + s.hours + '): it starts again then')
             : 'Off: the inbox is not read');
         const facts = [
-            '<span>Extension: <b>' + (ext.version ? esc(ext.version) : 'not connected') + '</b>' + (ext.seen ? ' · seen ' + esc(ext.seen) : '') + '</span>',
-            '<span>Inbox read: <b>' + esc(s.inboxReadAt || 'not yet') + '</b></span>',
-            '<span>Hours: <b>' + esc(s.hours) + '</b></span>',
-            '<span>Reply flows on: <b>' + num(s.flowsOn) + '</b></span>',
-            '<span>AI: <b>' + (s.ai ? 'ready' : 'no key') + '</b></span>'
+            '<span>Extension <b>' + (ext.version ? esc(ext.version) : 'not connected') + '</b>' + (ext.seen ? ' · seen ' + esc(ext.seen) : '') + '</span>',
+            '<span>Inbox read <b>' + esc(s.inboxReadAt || 'not yet') + '</b></span>',
+            '<span>Hours <b>' + esc(s.hours) + '</b></span>',
+            '<span>Flows on <b>' + num(s.flowsOn) + '</b></span>',
+            '<span>AI <b>' + (s.ai ? 'ready' : 'no key') + '</b></span>'
         ];
         $('#fbmFacts').html(facts.join(''));
 
@@ -235,30 +261,45 @@ $(document).ready(function () {
         } else if (!ext.seenRecently && s.enabled) {
             banners.push(box('warning', 'bx-time-five', '<strong>The extension has not asked for work for a while</strong>' + (ext.seen ? ' (last ' + esc(ext.seen) + ')' : '') + '. Is Chrome open with the extension on?'));
         }
-        if (s.enabled && !s.flowsOn) { banners.push(box('info', 'bx-git-repo-forked', '<strong>No reply flow is on</strong>, so chats are read and shown in the Inbox but nobody is answered. <a href="' + esc(U.flows) + '">Make one in Reply flows</a>.')); }
+        if (ext.can && !ext.new) { banners.push(box('info', 'bx-extension', '<strong>Download the Sharer extension ' + esc(ext.newVersion) + '</strong> for renewing expired listings, marking them sold on Facebook, buyers\' profiles and the AI\'s check of Facebook\'s pages (yours is ' + esc(ext.version || '') + '): <a href="' + esc(U.download) + '">download it</a>, unzip it over the old folder, and press Reload on chrome://extensions.')); }
+        if (s.enabled && !s.flowsOn) { banners.push(box('info', 'bx-git-repo-forked', '<strong>No listing has a reply flow switched on</strong>, so chats are read and shown in the Inbox but nobody is answered. Each listing has its own: <a href="' + esc(U.flows) + '">make them in Reply flows</a>.')); }
+        else if (s.enabled && s.numbers.noFlow) { banners.push(box('light', 'bx-git-repo-forked', '<strong>' + num(s.numbers.noFlow) + ' listed item' + (s.numbers.noFlow === 1 ? ' has' : 's have') + ' no reply flow on</strong>: their buyers are not answered by themselves. <a href="' + esc(U.flows) + '">Reply flows</a>')); }
         if (!s.ai) { banners.push(box('info', 'bx-bot', '<strong>No AI key is set.</strong> AI replies and AI decisions need one (<a href="' + esc(U.studioSettings) + '">Studio &gt; Settings</a>); written messages work without it.')); }
         $('#fbmBanners').html(banners.join(''));
         renderImport(s.import, ext);
 
         const n = s.numbers;
-        const tile = (icon, value, label, alert, href) => '<div class="col-6 col-md-4 col-xl-2">' + (href ? '<a href="' + esc(href) + '" class="d-block h-100">' : '')
-            + '<div class="fbm-stat' + (alert ? ' is-alert' : '') + '"><i class="bx ' + icon + '"></i><div><b>' + value + '</b><span>' + esc(label) + '</span></div></div>' + (href ? '</a>' : '') + '</div>';
+        const kpi = (icon, label, value, sub, href, alert) => (href ? '<a href="' + esc(href) + '" class="fbm-kpi' + (alert ? ' is-alert' : '') + '">' : '<div class="fbm-kpi">')
+            + '<span class="lbl"><i class="bx ' + icon + '" aria-hidden="true"></i>' + esc(label) + '</span><span class="val">' + value + '</span><span class="sub" title="' + esc(sub) + '">' + esc(sub) + '</span>' + (href ? '</a>' : '</div>');
+        const subs = (parts) => parts.filter(Boolean).join(' · ') || ' ';
         $('#fbmTiles').html([
-            tile('bx-purchase-tag-alt', num(n.listed), 'Listed now' + (n.waiting ? ' · ' + n.waiting + ' to list' : ''), false, U.listings),
-            tile('bx-user-voice', num(n.needsYou), 'Chats that need you', n.needsYou > 0, U.inbox + '?show=needs_you'),
-            tile('bx-check-shield', num(n.review), 'Replies to approve', n.review > 0, U.inbox + '?show=review'),
-            tile('bx-git-repo-forked', num(n.inFlows), 'Chats in a flow', false, U.inbox + '?show=in_flow'),
-            tile('bx-send', num(n.sentToday) + ' <small class="text-secondary fw-normal">/ ' + num(n.repliesPerDay) + '</small>', 'Sent today', false, null),
-            tile('bx-chat', num(n.buyersToday), 'Buyers who wrote today', false, U.inbox)
+            kpi('bx-purchase-tag-alt', 'Listed now', num(n.listed), subs([n.waiting ? n.waiting + ' to list' : '', n.lowStock ? n.lowStock + ' low on stock' : '', n.sold ? n.sold + ' sold' : '']), U.listings, false),
+            kpi('bx-user-voice', 'Waiting for you', num(n.needsYou + n.review), subs([n.needsYou + ' chat' + (n.needsYou === 1 ? '' : 's') + ' handed to you', n.review + ' to approve']), U.inbox, n.needsYou + n.review > 0),
+            kpi('bx-chat', 'Buyers who wrote today', num(n.buyersToday), subs([n.inFlows + ' in a flow', n.held ? n.held + ' with the AI' : '']), U.inbox + '?show=in_flow', false),
+            kpi('bx-send', 'Replies sent today', num(n.sentToday) + ' <small class="text-secondary fw-normal fs-6">/ ' + num(n.repliesPerDay) + '</small>', 'At most ' + num(n.repliesPerDay) + ' a day (Settings)', null, false)
         ].join(''));
 
         const rows = [];
-        d.review.forEach((m) => rows.push('<a class="d-flex gap-2 align-items-start py-2 border-bottom text-decoration-none" href="' + esc(U.inbox) + '?id=' + m.threadId + '">'
-            + '<span class="badge bg-warning text-dark mt-1">Approve</span><span><b class="text-dark">' + esc(m.buyer) + '</b><br><small class="text-secondary">' + esc(m.text) + '</small></span></a>'));
-        d.needsYou.forEach((t) => rows.push('<a class="d-flex gap-2 align-items-start py-2 border-bottom text-decoration-none" href="' + esc(U.inbox) + '?id=' + t.id + '">'
-            + '<span class="fbm-avatar">' + esc(initials(t.buyer)) + '</span><span><b class="text-dark">' + esc(t.buyer) + '</b>' + (t.about ? ' <span class="text-secondary">· ' + esc(t.about) + '</span>' : '')
-            + '<br><small class="text-secondary">' + esc(t.why || 'Handed to you') + (t.at ? ' · ' + esc(t.at) : '') + '</small></span></a>'));
-        $('#fbmNeeds').html(rows.length ? rows.join('') : emptyBox('bx-check-circle', 'Nothing waits for you.', 'Chats a flow hands over show here.'));
+        d.review.forEach((m) => rows.push('<li><span class="badge bg-warning text-dark">Approve</span><a class="main text-decoration-none" href="' + esc(U.inbox) + '?id=' + m.threadId + '"><b>' + esc(m.buyer) + '</b><small>' + esc(m.text) + '</small></a>'
+            + '<a class="btn btn-sm btn-light side" href="' + esc(U.inbox) + '?id=' + m.threadId + '">Open</a></li>'));
+        d.needsYou.forEach((t) => rows.push('<li><span class="fbm-avatar">' + esc(initials(t.buyer)) + '</span><a class="main text-decoration-none" href="' + esc(U.inbox) + '?id=' + t.id + '"><b>' + esc(t.buyer) + (t.about ? ' <span class="text-secondary fw-normal">· ' + esc(t.about) + '</span>' : '') + '</b>'
+            + '<small>' + esc(t.why || 'Handed to you') + '</small></a><span class="side">' + esc(t.at || '') + '</span></li>'));
+        $('#fbmNeeds').html(rows.length ? '<ul class="fbm-rows">' + rows.join('') + '</ul>' : emptyBox('bx-check-circle', 'Nothing waits for you.', 'Chats a flow hands over, and replies to approve, show here.'));
+
+        // the listings you sell: what is left, their chats and their own reply flow
+        const STATUS_BADGE = { listed: 'bg-success', needs_you: 'bg-warning text-dark', failed: 'bg-danger', queued: 'bg-info text-white', posting: 'bg-info text-white', sold: 'bg-dark' };
+        $('#fbmListings').html(d.listings.length ? d.listings.map((l) => '<li><span class="thumb">' + fbmImg(l.cover, '') + '</span>'
+            + '<a class="main text-decoration-none" href="' + esc(U.listings) + '?edit=' + l.id + '"><b>' + esc(l.title) + '</b><small>' + esc(l.priceText)
+            + (l.stock !== null ? ' · ' + (l.left > 0 ? num(l.left) + ' left' : 'none left') : '') + ' · ' + num(l.chats) + ' chat' + (l.chats === 1 ? '' : 's')
+            + (l.expired ? ' · expired on Facebook' : '') + '</small></a>'
+            + '<span class="side"><span class="badge ' + (STATUS_BADGE[l.status] || 'bg-secondary') + '">' + esc(l.statusText) + '</span><br>'
+            + (l.flow ? '<a href="' + esc(l.flow.url) + '"><span class="fbm-onoff' + (l.flow.on ? ' is-on' : '') + '"></span> flow ' + (l.flow.on ? 'on' : 'off') + '</a>'
+                : '<a href="' + esc(U.flows) + '?listing=' + l.id + '">Make its flow</a>') + '</span></li>').join('')
+            : '<li class="d-block">' + emptyBox('bx-purchase-tag-alt', 'No listings yet.', 'Press "New listing", or let the manager bring in what is on Facebook.') + '</li>');
+
+        // what runs by itself next (2026-12-24)
+        $('#fbmJobs').html((s.jobs || []).map((j) => '<li class="' + (j.when ? '' : 'is-off') + '"><i class="bx ' + esc(j.icon) + '" aria-hidden="true"></i><div><b>' + esc(j.label) + '</b><small>' + esc(j.note || '') + '</small></div>'
+            + '<span class="when' + (j.when && j.when.due ? ' is-due' : '') + '">' + (j.when ? esc(j.when.due ? 'Now' : j.when.at) : '<span class="text-secondary">-</span>') + '</span></li>').join(''));
 
         $('#fbmLog').html(d.log.length ? d.log.map((l) => '<li class="is-' + esc(l.kind) + '"><i class="bx ' + (LOG_ICON[l.kind] || 'bx-info-circle') + '"></i><span>'
             + (l.threadId ? '<a href="' + esc(U.inbox) + '?id=' + l.threadId + '" class="text-dark">' + esc(l.message) + '</a>' : esc(l.message)) + '</span><small>' + esc(l.at) + '</small></li>').join('')

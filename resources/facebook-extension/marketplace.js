@@ -71,11 +71,28 @@
  *          went, work again. A line behind a dot or a sign ("· Listed on 20/11/2025") is never a
  *          listing's title.
  *
+ * 1.15.0 (2026-12-24): the manager keeps things right by itself.
+ *  mp_card    on Your listings, each listing DS AXIS names (task.items: its id on Facebook, title, price
+ *             and what to do): Renew where Facebook offers it (on the card or in its "..." menu; nothing
+ *             is pressed when it does not: "not_offered"), and Mark as sold / Mark as available for the
+ *             inventory, Facebook's small window after it answered (its "who bought it" skipped). Each
+ *             says how it went: done, not_offered, not_found, unsure or failed. Never "Relist" (on a
+ *             sold item it makes a new listing).
+ *  mp_buyer   a buyer's Marketplace profile, only looking: the name, rating, number of ratings and the
+ *             profile's lines (joined, where they live, how fast they answer, badges) for DS AXIS.
+ *  mp_scan    one page as it is drawn (the worker opens Your listings, the inbox, a chat, a listing and
+ *             the new listing form in turn), only looking: its lines, buttons, headings and what this
+ *             file's readers find on it, for the AI on DS AXIS to see whether they still read it right.
+ *  Every step carries the words that AI learned (task.hints): each word list here takes them too
+ *  ("Renew" the whole line, "Listed on*" its start, "*waiting for your response" its end, "*sold out*"
+ *  inside, by whole words, as DS AXIS's FbmScan::matches). A card says whether Facebook says it
+ *  expired or offers its Renew (`expired`), and a chat read gives the buyer's profile (`profile`).
+ *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
  */
 (() => {
-  const V = 8;
+  const V = 9;
   if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit) return;
@@ -84,18 +101,40 @@
     deepest, press, humanPress, glide, gate, notices, caretAtEnd, clearBox, putWords, setValue, fillText, filesFromWorker, fileInput, setFiles,
   } = fb.kit;
 
+  // ---- 1.15.0: the words the AI's check of the pages learned (task.hints, DS AXIS's FbmScan) ----
+
+  let HINTS = {};
+  /** As FbmScan::norm on DS AXIS: lower case, letters and digits only, single spaces. */
+  const hintNorm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  /** As FbmScan::matches: "x" the whole line, "x*" its start, "*x" its end, "*x*" inside, by whole words. */
+  function hintMatch(pattern, text) {
+    const p = String(pattern || '').trim();
+    const pre = p.startsWith('*');
+    const suf = p.endsWith('*');
+    const core = hintNorm(p.replace(/^[*\s]+|[*\s]+$/g, ''));
+    const t = hintNorm(text);
+    if (!core || !t) return false;
+    if (pre && suf) return (' ' + t + ' ').includes(' ' + core + ' ');
+    if (suf) return (t + ' ').startsWith(core + ' ');
+    if (pre) return (' ' + t).endsWith(' ' + core);
+    return t === core;
+  }
+  const learned = (list, text) => Array.isArray(HINTS[list]) && HINTS[list].some((p) => hintMatch(p, text));
+  /** A word list: the words this file knows (re) and those learned for it on DS AXIS. Only ever used with .test(). */
+  const H = (list, re) => ({ test: (s) => re.test(String(s == null ? '' : s)) || learned(list, s), list, re });
+
   // ---- what Facebook's words say ----
 
   const LIMIT = /(you can.t use this feature (right )?now|you.?re temporarily (blocked|restricted)|temporarily (blocked|restricted)|this feature is temporarily|we limit how often|you.?ve reached (the |your )?(limit|maximum)|reached the (daily )?limit|limited access to marketplace|your access to marketplace|you can.t (sell|buy|post|list|message) on marketplace|you can.t send messages|restricted from (selling|messaging|marketplace)|misusing this feature|pansamantalang na-?(block|limitahan)|hindi mo (pa )?magagamit ang feature na ito|naabot mo na ang limitasyon)/i;
   const BLOCKED = /(you can.t (reply to|message|send messages to) (this|the) (conversation|person|account)|this person (isn.t|is not) available|can.t receive messages|this account can.t receive|no longer available on messenger|hindi (ka )?(maaaring|puwedeng) (sumagot|magpadala))/i;
   const SELLING = /^(selling|nagbebenta|pagbebenta|benta|ibinebenta)$/i;
-  const SEND = /^(press enter to send|send|ipadala|pindutin ang enter para ipadala|send message)$/i;
-  const NEXT = /^(next|susunod|sunod)$/i;
-  const PUBLISH = /^(publish|i-?publish|ilathala|post|i-?post)$/i;
+  const SEND = H('sendButton', /^(press enter to send|send|ipadala|pindutin ang enter para ipadala|send message)$/i);
+  const NEXT = H('nextButton', /^(next|susunod|sunod)$/i);
+  const PUBLISH = H('publishButton', /^(publish|i-?publish|ilathala|post|i-?post)$/i);
   const MORE_DETAILS = /^(more details|higit pang (mga )?detalye|iba pang detalye)$/i;
   const YOU_SENT = /^(you sent|you replied|you:|ikaw ay nagpadala|nagpadala ka|ipinadala mo)\b/i;
   /** Facebook's own lines in a chat (never a message). */
-  const SYSTEM = /(started this chat|sinimulan ang (chat|usapan)|view (buyer|seller)('s)? profile|tingnan ang profile|you can now (message|chat)|marked (this|the) (item|listing) as|minarkahan|rate (the )?(buyer|seller)|i-?rate ang|sent a photo|nagpadala ng (larawan|litrato)|this message was (removed|unsent)|unsent a message|binawi|is typing|nagta-?type|^seen|^nakita|^delivered|^sent$|^naipadala$|^active now$|^aktibo ngayon$)/i;
+  const SYSTEM = H('chatSystemLine', /(started this chat|sinimulan ang (chat|usapan)|view (buyer|seller)('s)? profile|tingnan ang profile|you can now (message|chat)|marked (this|the) (item|listing) as|minarkahan|rate (the )?(buyer|seller)|i-?rate ang|sent a photo|nagpadala ng (larawan|litrato)|this message was (removed|unsent)|unsent a message|binawi|is typing|nagta-?type|^seen|^nakita|^delivered|^sent$|^naipadala$|^active now$|^aktibo ngayon$)/i);
   const TIME_LINE = /^(\d+\s?(s|m|min|mins|h|hr|hrs|d|w|wk|y|yr|mo)s?|just now|now|ngayon|ngayon lang|yesterday|kahapon|\d{1,2}:\d{2}\s?(am|pm|n\.?u\.?|n\.?h\.?)?|(mon|tue|wed|thu|fri|sat|sun)[a-z]*|(lun|mar|miy|huw|biy|sab|lin)[a-z]*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(,\s*\d{4})?|\d{1,2}\/\d{1,2}(\/\d{2,4})?)$/i;
   const DAY_LINE = /^(today|yesterday|ngayong araw|kahapon|(mon|tue|wed|thu|fri|sat|sun)[a-z]*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(,\s*\d{4})?)(\s+(at|nang|ng)\s+\d{1,2}:\d{2}\s?(am|pm)?)?$|^\d{1,2}:\d{2}\s?(am|pm)?$/i;
   const THREAD = /\/(?:messages\/(?:e2ee\/)?t|marketplace\/t)\/([A-Za-z0-9._-]+)/;
@@ -103,17 +142,33 @@
   /** A listing's id in its links: its page, or "Edit listing" / a seller tool with ?listing_id= (1.13.0). */
   const ITEM_ANY = /\/marketplace\/item\/(\d{5,20})|[?&](?:listing_id|listingID|product_id)=(\d{5,20})/;
   const PRICE = /^(₱|php|p|\$)\s?\d[\d,.]*\s?(k|m)?$|^\d[\d,.]*\s?(₱|php)$|^(free|libre|walang bayad)$/i;
-  const MINE_STATUS = /^(active|available|unavailable|sold|sold out|pending|out of stock|in stock|draft|expired|renew(ed)?|hidden|declined|rejected|not approved|under review|in review|being reviewed|pending review|removed|scheduled|naibenta|nabenta|aktibo|available pa|ibinebenta|nakabinbin|ubos na)$/i;
-  const SOLD_BTN = /^(mark as sold|mark sold|mark out of stock|mark as out of stock|markahan (bilang )?(na )?(naibenta|nabenta)|markahang naibenta)$/i;
-  const AVAIL_BTN = /^(mark as available|mark as in stock|mark available|relist( this item)?|list again|markahan (bilang )?available)$/i;
+  const MINE_STATUS = H('statusWord', /^(active|available|unavailable|sold|sold out|pending|out of stock|in stock|draft|expired|renew(ed)?|hidden|declined|rejected|not approved|under review|in review|being reviewed|pending review|removed|scheduled|naibenta|nabenta|aktibo|available pa|ibinebenta|nakabinbin|ubos na)$/i);
+  const SOLD_BTN = H('soldButton', /^(mark as sold|mark sold|mark out of stock|mark as out of stock|markahan (bilang )?(na )?(naibenta|nabenta)|markahang naibenta)$/i);
+  const AVAIL_BTN = H('availableButton', /^(mark as available|mark as in stock|mark available|relist( this item)?|list again|markahan (bilang )?available)$/i);
+  /** 1.15.0: the button that only puts a sold listing back on sale (never "Relist": on a sold item it makes a new listing). */
+  const AVAIL_ONLY = H('availableButton', /^(mark as available|mark as in stock|mark available|markahan (bilang )?available)$/i);
+  /** 1.15.0: a card's line saying the listing expired (Facebook shows it to nobody until it is renewed). */
+  const EXPIRED = H('expiredLine', /^(expired|this listing (has )?expired|your listing (has )?expired|listing expired|expired listing|nag-?expire( na)?|expired na)\b|\b(has|have) expired\b|\b(listing|item) (is )?expired\b/i);
+  /** 1.15.0: the button that renews a listing (on the card or in its "..." menu). */
+  const RENEW_BTN = H('renewButton', /^(renew|renew listing|renew now|renew this listing|i-?renew( ang listing)?)$/i);
+  /** 1.15.0: the button that confirms in Facebook's small window after a press. */
+  const CONFIRM_BTN = H('confirmButton', /^(renew|renew listing|confirm|ok|okay|done|yes|mark as sold|mark as available|mark sold|mark available|continue|update|kumpirmahin|oo|sige|tapos na|ituloy)$/i);
+  /** 1.15.0: the window's "who bought it" left unanswered. */
+  const SKIP_BTN = /^(skip|not now|someone else|someone not on facebook|i sold it somewhere else|sold (it )?elsewhere|not on facebook|i.d rather not say|laktawan|hindi ngayon|ibang tao)$/i;
+  /** 1.15.0: a card's "..." menu. */
+  const MORE_BTN = /^(more|more options|see more options|more options for .+|more actions|actions for .+|higit pa|iba pang (mga )?opsyon( para sa .+)?)$/i;
+  const RENEWED = /(listing (has been |was )?renewed|renewed your listing|your listing is (active|live|visible) again|na-?renew na)/i;
+  /** 1.15.0: the link in a chat to the buyer's profile. */
+  const PROFILE_LINK = H('profileLink', /^(view (buyer|seller)('s)? profile|view (marketplace )?profile|see profile|visit profile|tingnan ang profile( ng (mamimili|nagbebenta))?)$/i);
   const CARD_WORDS = /^(mark as sold|mark as available|mark as in stock|mark out of stock|share|boost listing|boost|promote|renew( listing)?|edit( listing)?|more|see more|delete( listing)?|relist|list again|view listing|i-?share|i-?boost|i-?edit|i-?renew|tingnan|higit pa|mark as pending|mark as unavailable|list in more places|share listing|more options|manage listing|see (listing )?insights|boost listing|promote listing|clicks on listing|\d[\d,.]*\s*k?\s+(clicks?|views?|saves?|messages?|people)( on (your )?listing)?|listing (insights|performance))$/i;
   const LISTED = /^(listed|posted|nai-?lista|ipinost)\b/i;
   /** Facebook's own lines on a card of Your listings, never its title (1.13.4: "Tip: Renew your listing?"). */
-  const NOT_TITLE = /^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|(listed|posted|nai-?lista|ipinost)\b|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/i;
+  // 1.15.0: also a card's "Promote now" / "Promote again" button (taken for a title on DS AXIS), and the words learned there
+  const NOT_TITLE = H('notTitle', /^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|(listed|posted|nai-?lista|ipinost)\b|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew|(promote|boost|i-?promote|i-?boost)( (now|again|it|listing|this listing|ngayon|ulit))?$|renew( listing| now)?$|relist( this item)?$|mark as (sold|available|pending|in stock|out of stock)$|share$|edit listing$|more options\b)/i);
   // 1.14.2: also behind a dot or a sign ("· Listed on 20/11/2025")
   const notTitle = (l) => NOT_TITLE.test(String(l || '').replace(/^[^\p{L}\p{N}ⓘ]+/u, ''));
   /** 1.13.2: a seller's own controls, on a card of "Your listings" or on the listing's page (never on someone else's listing). */
-  const SELLER_BTN = /^(mark as (sold|available|pending|in stock|out of stock|unavailable)|mark (sold|available)|edit( listing)?|boost( listing)?|promote( listing)?|renew( listing)?|relist( this item)?|list again|delete( listing)?|(see )?(listing )?insights|manage listing|more options for .+|i-?edit( ang listing)?|i-?boost|i-?renew|i-?delete|burahin( ang listing)?|markahan(g)? .+)$/i;
+  const SELLER_BTN = H('sellerControl', /^(mark as (sold|available|pending|in stock|out of stock|unavailable)|mark (sold|available)|edit( listing)?|boost( listing)?|promote( listing)?|renew( listing)?|relist( this item)?|list again|delete( listing)?|(see )?(listing )?insights|manage listing|more options for .+|i-?edit( ang listing)?|i-?boost|i-?renew|i-?delete|burahin( ang listing)?|markahan(g)? .+)$/i);
   /** The words only your own card says: when and where you listed it, its clicks and views. */
   const OWN_LINE = /^(listed|posted|nai-?lista|ipinost)\b|\bclicks? on (your )?listing\b|^\d[\d,.]*\s*k?\s+(clicks?|views?|saves?)\b/i;
   /** A buyer's way to reach the seller: shown on someone else's listing only. */
@@ -159,7 +214,7 @@
   /** The part of a chat with its messages (Facebook names it so for screen readers). */
   const MSG_BOX = '[aria-label^="Messages in conversation" i], [aria-label^="Mga mensahe sa pag-uusap" i]';
   const inChat = (el) => !!el.closest(MSG_BOX);
-  const SELLING_TAB = /^(selling|nagbebenta|pagbebenta|benta|ibinebenta)(\s*\(?\d+\)?)?$/i;
+  const SELLING_TAB = H('sellingTab', /^(selling|nagbebenta|pagbebenta|benta|ibinebenta)(\s*\(?\d+\)?)?$/i);
   /** A menu's or a tab's words (never a chat's row). */
   const MENU_WORD = /^(browse all|notifications|inbox|marketplace access|buying|selling|create new listing|seller dashboard|your listings|your account|marketplace|chats|messages|message requests|requests|archived( chats)?|archive|unread|all|groups|communities|see all|settings|filters|categories|today.s picks|mga chat|mga mensahe|mga kahilingan|lahat|hindi pa nababasa)$/i;
   const CLOSE_CHAT = /^(close chat|close conversation|isara ang chat|isara ang usapan)$/i;
@@ -633,7 +688,7 @@
   /** 1.14.2: Facebook's screen-reader line for one message, and the lines in a chat that are Facebook's own. */
   const SPOKEN = /^(?:enter\s*,\s*)?message sent\s+(.+?)\s+by\s+(.+?):\s*([\s\S]*)$/i;
   const YOU_NAME = /^(you|ikaw|ikaw mismo|ako)$/i;
-  const FB_LINE = /^(one rich content attachment attached|to help identify and reduce scams|beware of (common )?scams|.{1,120}\bis waiting for your response\b|you marked (the|this|your) listing as\b|.{1,120}\bmarked (the|this) listing as\b|.{1,120} (started|created) this chat\b)/i;
+  const FB_LINE = H('chatSystemLine', /^(one rich content attachment attached|to help identify and reduce scams|beware of (common )?scams|.{1,120}\bis waiting for your response\b|you marked (the|this|your) listing as\b|.{1,120}\bmarked (the|this) listing as\b|.{1,120} (started|created) this chat\b)/i);
 
   /** 1.14.2: when the chat has Facebook's screen-reader lines, they are its messages: {from, text, at, by}; else as read. */
   function spokenOnly(messages) {
@@ -698,6 +753,63 @@
     return found.size ? Array.from(found.values())[0] : null;
   }
 
+  /** 1.15.0: a link as a Facebook profile ({url, id}), or null (never a listing, a chat, a group, a page of Facebook's own). */
+  const NOT_PROFILE = /^(marketplace|messages|groups|watch|events|pages|gaming|friends|notifications|settings|help|policies|privacy|login|bookmarks|saved|reel|reels|stories|photo|photos|search|hashtag|me|home\.php|permalink\.php|story\.php|share|sharer|l\.php|ads|business|legal|terms|about|careers|fundraisers|live|videos|feed|feeds)$/i;
+  function profileOf(href) {
+    let u;
+    try { u = new URL(String(href || ''), location.origin); } catch (e) { return null; }
+    if (!/(^|\.)facebook\.com$/i.test(u.hostname)) return null;
+    const mp = u.pathname.match(/^\/marketplace\/profile\/(\d{5,20})/);
+    if (mp) return { url: 'https://www.facebook.com/marketplace/profile/' + mp[1] + '/', id: mp[1] };
+    const pid = u.searchParams.get('id') || '';
+    if (/^\/profile\.php$/i.test(u.pathname) && /^\d{5,20}$/.test(pid)) return { url: 'https://www.facebook.com/profile.php?id=' + pid, id: pid };
+    const nm = u.pathname.match(/^\/([A-Za-z0-9.]{3,80})\/?$/);
+    return nm && !NOT_PROFILE.test(nm[1]) ? { url: 'https://www.facebook.com/' + nm[1], id: '' } : null;
+  }
+
+  /**
+   * 1.15.0: the buyer's profile in the chat: Facebook's "View buyer's profile", a link to a Marketplace
+   * profile, or a link with the buyer's name. Never yours, never an address someone wrote in a message.
+   */
+  /** 1.15.0: the chat's own part of the page (its messages, header and top card), never the list of the other chats beside it. */
+  function chatPane() {
+    let el = chatScope();
+    for (let i = 0; i < 8 && el.parentElement && el.parentElement !== document.body; i++) {
+      const up = el.parentElement;
+      if (threadLinks(up).length > 0 || rowCandidates(up).length > 0) break;
+      el = up;
+    }
+    return el;
+  }
+
+  function chatProfile(name) {
+    const area = chatPane();
+    const me = myId();
+    const pool = (root) => Array.from(root.querySelectorAll('a[href]')).filter((a) => visible(a) && !a.closest('[role="banner"], [role="navigation"], [contenteditable="true"]'))
+      .filter((a) => !/https?:|www\.|facebook\.com/i.test(textOf(a)));
+    const links = pool(area);
+    const side = Array.from(document.querySelectorAll('[role="complementary"]')).flatMap(pool);
+    const good = (p) => !!p && (!p.id || p.id !== me);
+    const words = (a) => norm(ariaOf(a) || textOf(a));
+    for (const a of links.concat(side)) {
+      if (!PROFILE_LINK.test(words(a)) && !PROFILE_LINK.test(norm(textOf(a)))) continue;
+      const p = profileOf(a.getAttribute('href'));
+      if (good(p)) return p;
+    }
+    for (const a of links) {
+      const p = profileOf(a.getAttribute('href'));
+      if (good(p) && p.id && /\/marketplace\/profile\//.test(p.url)) return p;
+    }
+    if (name) {
+      for (const a of links) {
+        if (!sameName(words(a), name) && !sameName(norm(textOf(a)), name)) continue;
+        const p = profileOf(a.getAttribute('href'));
+        if (good(p)) return p;
+      }
+    }
+    return null;
+  }
+
   function readChat(task) {
     const box = chatScope();
     const rows = Array.from(box.querySelectorAll('[role="row"]')).filter(visible);
@@ -712,6 +824,8 @@
     const out = {
       name: h.name.slice(0, 160), title: h.title.slice(0, 200), messages: messages.slice(-40),
       item: chatItem(),
+      // 1.15.0: the buyer's profile ({url, id}), for DS AXIS to link and to read once (mp_buyer)
+      profile: chatProfile(h.name),
       top: area ? linesOf(area).slice(0, 30).map((l) => l.slice(0, 200)) : [],
       seen: { where: chatBox && chatBox.isConnected ? (chatBox.closest('[role="main"]') ? 'beside' : 'box') : pageThread() ? 'page' : isMessenger() ? 'messenger' : 'inbox',
         list: !!(box.matches(MSG_BOX) || box.querySelector(MSG_BOX)), rows: rows.length, blocks: box.querySelectorAll('[dir="auto"]').length, path: location.pathname.slice(0, 120) },
@@ -1147,7 +1261,9 @@
     // 1.13.5: a photo drawn in an svg or as a background counts too
     let image = imgs[0] ? photoSrc(imgs[0]) : '';
     if (!image) for (const el of card.querySelectorAll('svg image, [style*="background-image"]')) { image = drawnSrc(el); if (image) break; }
-    return { id: id || '', title: title.slice(0, 150), price: firstPrice(price).slice(0, 40), status: status.slice(0, 60), image: image.slice(0, 2000), when: when.slice(0, 80) };
+    // 1.15.0: Facebook says it expired, or offers its Renew on the card (the day's read brings DS AXIS's renewing closer)
+    const expired = lines.some((l) => EXPIRED.test(l) || l.split(/\s+·\s+/).some((x) => EXPIRED.test(x))) || /^expired/i.test(status) || buttons.some((b) => RENEW_BTN.test(b));
+    return { id: id || '', title: title.slice(0, 150), price: firstPrice(price).slice(0, 40), status: status.slice(0, 60), image: image.slice(0, 2000), when: when.slice(0, 80), expired };
   }
 
   /** Into the list once: by its id, else by its title and price (and not again once one with an id has them). */
@@ -1206,7 +1322,7 @@
    * their link (DS AXIS only matches them to ones it read on Your listings). all: every card, for
    * what the page showed ({own, why} on each).
    */
-  function readListings(found, mode) {
+  function readListings(found, mode, each) {
     const pc = photoCounts();
     const pr = priceCounts();
     const one = (el) => pr.n(el) <= 1 && pc.n(el) <= 1 && idsIn(el).size <= 1;
@@ -1216,6 +1332,8 @@
       const r = readCard(card, id);
       if (mode === 'all') { r.why = ownSign(card); r.lines = linesOf(card).slice(0, 6).map((l) => l.slice(0, 50)); }
       addListing(found, r);
+      // (1.15.0) mp_card: each card with what it says
+      if (each) each(card, r);
       lastCard = card;
     };
     // by their links (each card links to its listing, or to "Edit listing")
@@ -1494,13 +1612,357 @@
       description: desc, photos: photos.slice(0, 10), mine, steps } };
   }
 
+  // ---- 1.15.0: presses on Your listings (mp_card) ----
+
+  /** A price as a number ("PHP21,000", "₱21k"), or null ("Free"). */
+  function priceNum(v) {
+    const m = String(v || '').replace(/\s+/g, '').match(/(\d[\d,]*(?:\.\d+)?)(k|m)?/i);
+    if (!m) return null;
+    const n = parseFloat(m[1].replace(/,/g, ''));
+    if (!Number.isFinite(n)) return null;
+    return n * (/^k$/i.test(m[2] || '') ? 1000 : /^m$/i.test(m[2] || '') ? 1000000 : 1);
+  }
+
+  /** Your own cards on the page now: [{card, r}] (r as readCard reads it). */
+  function ownCards() {
+    const out = [];
+    readListings(new Map(), 'own', (card, r) => { if (!out.some((x) => x.card === card)) out.push({ card, r }); });
+    return out;
+  }
+
+  /** The card of one listing DS AXIS named: by its id on Facebook, else by its title (and price when two share it). Never a guess. */
+  function cardFor(it) {
+    const cards = ownCards();
+    const id = String(it.fbId || '');
+    if (id) {
+      const hit = cards.find((c) => c.r.id === id);
+      if (hit) return hit;
+    }
+    // (a card with another id is another listing, whatever its title)
+    const title = String(it.title || '');
+    const free = cards.filter((c) => !id || !c.r.id || c.r.id === id);
+    let named = free.filter((c) => c.r.title && sameName(c.r.title, title));
+    // its title on one of the card's lines (another line was read as its title)
+    if (!named.length && title) named = free.filter((c) => linesOf(c.card).some((l) => sameName(l, title)));
+    if (named.length <= 1) return named[0] || null;
+    const want = priceNum(it.price);
+    const priced = named.filter((c) => priceNum(c.r.price) === want);
+    return priced.length === 1 ? priced[0] : null;
+  }
+
+  /** Back to the top of the list (the page, and the list's own scrolling box). */
+  async function toTop() {
+    window.scrollTo({ top: 0 });
+    for (let el = lastCard; el && el !== document.body; el = el.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 20) { el.scrollTop = 0; break; }
+    }
+    await pause(900, 1800);
+  }
+
+  /** The listing's card: where the page is, else down the list from its top until no new card shows. */
+  async function findCard(it) {
+    let hit = cardFor(it);
+    if (hit) return hit;
+    await toTop();
+    hit = cardFor(it);
+    const seen = new Set();
+    let still = 0;
+    for (let i = 0; i < 40 && !hit; i++) {
+      const before = seen.size;
+      ownCards().forEach((c) => seen.add(c.r.id || letters(c.r.title) + '|' + letters(c.r.price)));
+      if (seen.size === before && i > 0) { if (++still >= 3) break; } else { still = 0; }
+      await scrollList(randInt(600, 1000));
+      await pause(1100, 2200);
+      checkLimit();
+      hit = cardFor(it);
+    }
+    return hit;
+  }
+
+  /** What to press on an element: the button around it (never the card's own link, which opens the listing). */
+  const pressable = (el) => el.closest('[role="button"], button, [role="menuitem"], [role="menuitemradio"], [role="option"]') || el;
+  const wordsOf = (el) => [norm(ariaOf(el)), norm(textOf(el))];
+  const saysAny = (el, re) => wordsOf(el).some((w) => w && w.length <= 80 && re.test(w));
+
+  /** A control on the card whose words match, shown and not greyed out (never a link to a listing). */
+  function controlOn(card, re) {
+    return controlsIn(card).filter((el) => el !== card && !disabled(el) && !ITEM.test(String(el.getAttribute('href') || ''))).find((el) => saysAny(el, re)) || null;
+  }
+
+  const menuItems = () => Array.from(document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="menuitemradio"], [role="menu"] [role="button"], [role="listbox"] [role="option"]')).filter(visible);
+
+  async function escape() {
+    const k = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true };
+    (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', k));
+    document.dispatchEvent(new KeyboardEvent('keyup', k));
+    await pause(400, 900);
+  }
+
+  /** The card's "..." menu opened: its items ([] when it has none). */
+  async function openMenu(card, steps) {
+    const more = controlOn(card, MORE_BTN) || controlsIn(card).find((el) => el !== card && /^(menu|true)$/i.test(String(el.getAttribute('aria-haspopup') || '')) && !disabled(el));
+    if (!more) return [];
+    await humanPress(pressable(more));
+    const items = await waitFor(() => { const m = menuItems(); return m.length ? m : null; }, 5000, 400);
+    if (items) steps.push('Opened the listing\'s "..." menu');
+    return items || [];
+  }
+
+  /**
+   * Facebook's small windows after a press, answered: the same words first ("Renew" in a renew window),
+   * else its "who bought it" skipped, else the button that confirms. Never Cancel. How many were answered.
+   */
+  async function answerWindows(want, before, steps) {
+    let n = 0;
+    for (let i = 0; i < 3; i++) {
+      const box = await waitFor(() => dialogs().find((d) => !before.has(d)) || null, i ? 2500 : 4500, 400);
+      if (!box) break;
+      checkLimit();
+      const buttons = clickables(box).filter((b) => !disabled(b));
+      const pick = buttons.find((b) => saysAny(b, want)) || buttons.find((b) => saysAny(b, SKIP_BTN)) || buttons.find((b) => saysAny(b, CONFIRM_BTN));
+      if (!pick) break;
+      await humanPress(pick);
+      steps.push('Pressed "' + (norm(said(pick)) || 'OK').slice(0, 30) + '" in Facebook\'s window');
+      n++;
+      await pause(1300, 2600);
+    }
+    return n;
+  }
+
+  /** One listing: its card found, its button pressed (or nothing, when there is nothing to do). {state, said}. */
+  async function pressCard(task, it, steps, mark) {
+    const action = String(it.action || '');
+    const want = action === 'renew' ? RENEW_BTN : action === 'sold' ? SOLD_BTN : action === 'available' ? AVAIL_ONLY : null;
+    if (!want) return { state: 'failed', said: 'Unknown press "' + action.slice(0, 20) + '".' };
+    const hit = await findCard(it);
+    if (!hit) return { state: 'not_found', said: 'It is not on Your listings.' };
+    const name = '"' + String(it.title || hit.r.title).slice(0, 50) + '"';
+    hit.card.scrollIntoView({ block: 'center', inline: 'nearest' });
+    await pause(900, 1800);
+    // as wanted already: nothing to press
+    const sold = /^(sold|naibenta|nabenta)/i.test(hit.r.status) || !!controlOn(hit.card, AVAIL_ONLY);
+    const onSale = !!controlOn(hit.card, SOLD_BTN) || /^(active|available|aktibo)/i.test(hit.r.status);
+    let target = controlOn(hit.card, want);
+    if (!target && action === 'sold' && sold && !onSale) return { state: 'not_offered', said: 'It is marked sold on Facebook already.' };
+    if (!target && action === 'available' && onSale && !sold) return { state: 'not_offered', said: 'It is on sale on Facebook already.' };
+    let fromMenu = false;
+    if (!target) {
+      const items = await openMenu(hit.card, steps);
+      target = items.find((el) => saysAny(el, want)) || null;
+      fromMenu = !!target;
+      if (!target && items.length) await escape();
+    }
+    if (!target) {
+      if (action === 'renew') return { state: 'not_offered', said: 'Facebook offers no Renew for it now.' };
+      return { state: 'failed', said: 'No "' + (action === 'sold' ? 'Mark as sold' : 'Mark as available') + '" on its card or in its menu.' };
+    }
+    checkLimit();
+    const before = new Set(dialogs());
+    // from here a press cannot be taken back: the worker says "unsure" (never tries again) if the step breaks
+    if (!mark.told) {
+      mark.told = true;
+      try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
+    }
+    await humanPress(pressable(target));
+    steps.push('Pressed "' + (norm(said(target)) || action).slice(0, 30) + '" for ' + name);
+    await pause(1200, 2400);
+    await answerWindows(want, before, steps);
+    checkLimit();
+    if (dialogs().some((d) => !before.has(d))) await escape();
+    await pause(1500, 3000);
+    checkLimit();
+    // how its card looks now (a card that left the list went where Facebook keeps sold ones)
+    const now = cardFor(it);
+    if (action === 'renew') {
+      const still = now && !fromMenu && controlOn(now.card, RENEW_BTN) && !notices().some((el) => RENEWED.test(textOf(el)));
+      return still ? { state: 'unsure', said: 'Renew was pressed but the card still offers it.' } : { state: 'done', said: '' };
+    }
+    const left = action === 'sold' ? now && controlOn(now.card, SOLD_BTN) : now && controlOn(now.card, AVAIL_ONLY);
+    return left ? { state: 'unsure', said: 'It was pressed but the card still shows "' + (action === 'sold' ? 'Mark as sold' : 'Mark as available') + '".' } : { state: 'done', said: '' };
+  }
+
+  async function cards(task, steps) {
+    const loaded = await waitFor(() => { gate(); return norm((document.body && document.body.innerText) || '').length > 40; }, 20000, 500);
+    if (!loaded) {
+      gate();
+      throw new FbError('page_not_loaded', 'Your listings did not show anything to read.');
+    }
+    checkLimit();
+    if (!/^\/marketplace\/you(\/|$)/i.test(location.pathname)) {
+      throw new FbError('wrong_page', 'Facebook opened ' + location.pathname.slice(0, 80) + ' instead of Your listings: nothing was pressed.');
+    }
+    await waitFor(() => ownCards().length > 0 || NO_LISTINGS.test(pageText().slice(0, 4000)), 20000, 800);
+    await pause(1500, 3000);
+    const items = (Array.isArray(task.items) ? task.items : []).filter((x) => x && x.id).slice(0, 12);
+    const out = [];
+    const mark = { told: false };
+    for (const it of items) {
+      try {
+        out.push(Object.assign({ id: it.id }, await pressCard(task, it, steps, mark)));
+      } catch (e) {
+        // Facebook's limit, a security check, signed out: stop here, with what was done so far
+        if (e instanceof FbError && ['fb_limit', 'challenge', 'logged_out'].includes(e.code)) {
+          return { ok: false, error: { code: e.code, message: String(e.message) }, result: { items: out, steps } };
+        }
+        out.push({ id: it.id, state: mark.told ? 'unsure' : 'failed', said: String((e && e.message) || e).slice(0, 200) });
+      }
+      await pause(2500, 6000);
+    }
+    steps.push(out.filter((x) => x.state === 'done').length + ' of ' + items.length + ' pressed');
+    return { ok: true, result: { items: out, steps } };
+  }
+
+  // ---- 1.15.0: a buyer's Marketplace profile (mp_buyer), only looking ----
+
+  const RATING_WORDS = /([1-5](?:[.,]\d)?)\s*(?:out of|of|sa|\/)\s*5\b/i;
+
+  async function buyer(task, steps) {
+    const loaded = await waitFor(() => { gate(); return norm((document.body && document.body.innerText) || '').length > 40; }, 20000, 500);
+    if (!loaded) {
+      gate();
+      throw new FbError('page_not_loaded', 'The buyer\'s profile did not show anything to read.');
+    }
+    checkLimit();
+    if (/this content isn.t available|this page isn.t available|the link you followed may be broken|hindi available/i.test(textOf(mainEl()).slice(0, 2000))) {
+      throw new FbError('not_found', 'Facebook says the profile is not there any more.');
+    }
+    await waitFor(() => mainEl().querySelector('h1, h2, [role="heading"]'), 10000, 500);
+    await pause(1500, 3000);
+    // a little down, like a person looking (the ratings and badges may be under the header)
+    await glide(randInt(250, 500));
+    await pause(1200, 2400);
+    const root = mainEl();
+    const lines = linesOf(root).filter((l) => l.length <= 160).slice(0, 120);
+    // the stars are drawn: their label says the rating ("4.8 out of 5 stars")
+    let rating = null;
+    for (const el of root.querySelectorAll('[aria-label], [title], img[alt]')) {
+      const t = norm(el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('alt') || '');
+      const m = t.length <= 120 ? t.match(RATING_WORDS) : null;
+      if (m && /star|rating|rated|bituin|marka/i.test(t)) {
+        rating = parseFloat(m[1].replace(',', '.'));
+        lines.push(t);
+        break;
+      }
+    }
+    let ratings = null;
+    for (const l of lines) {
+      const m = l.match(/^\(?\s*(\d{1,6})\s*\)?\s+(?:ratings?|reviews?|marka)\b/i);
+      if (m) { ratings = parseInt(m[1], 10); break; }
+    }
+    if (ratings === null && rating !== null) {
+      const n = lines.map((l) => l.match(/^\((\d{1,6})\)$/)).find(Boolean);
+      if (n) ratings = parseInt(n[1], 10);
+    }
+    const heads = Array.from(root.querySelectorAll('h1, h2, [role="heading"]')).filter(visible).map(textOf).filter((t) => t && t.length < 120 && !MENU_WORD.test(t));
+    const name = heads.find((t) => sameName(t, String(task.buyerName || ''))) || heads[0] || '';
+    const id = (location.pathname.match(/\/marketplace\/profile\/(\d{5,20})/) || [])[1] || (location.search.match(/[?&]id=(\d{5,20})/) || [])[1] || '';
+    steps.push('Read the profile' + (rating !== null ? ': rated ' + rating : '') + (ratings !== null ? ' (' + ratings + ' ratings)' : ''));
+    return { ok: true, result: { lines, rating, ratings, name: name.slice(0, 160), url: location.href.slice(0, 500), id, steps } };
+  }
+
+  // ---- 1.15.0: one page as it is drawn, for the AI's check on DS AXIS (mp_scan), only looking ----
+
+  /** The buttons, links and tabs with words on the page (outside the top bar), each once. */
+  function controlWords() {
+    const out = [];
+    const all = clickables(document.body).concat(Array.from(document.querySelectorAll('a[href], [role="tab"], [role="menuitem"]')).filter(visible));
+    for (const el of all) {
+      if (el.closest('[role="banner"]')) continue;
+      const w = norm(ariaOf(el) || textOf(el));
+      if (w && w.length <= 60 && !out.includes(w)) out.push(w);
+      if (out.length >= 140) break;
+    }
+    return out;
+  }
+
+  const ABC = 'ABCDEFGH';
+
+  async function scan(task, steps) {
+    const page = task.page || {};
+    const kind = ['mine', 'inbox', 'chat', 'item', 'create'].includes(page.kind) ? page.kind : 'page';
+    formPage = kind === 'create';
+    const loaded = await waitFor(() => { gate(); return norm((document.body && document.body.innerText) || '').length > 40; }, 20000, 500);
+    checkLimit();
+    await pause(2500, 5000);
+    let ok = !!loaded;
+    let why = loaded ? '' : 'The page showed nothing.';
+    const found = {};
+    try {
+      if (kind === 'mine') {
+        await waitFor(() => ownCards().length > 0 || NO_LISTINGS.test(pageText().slice(0, 4000)), 15000, 800);
+        const own = new Map();
+        readListings(own, 'own');
+        const s = seenNow();
+        const list = Array.from(own.values());
+        const onPage = /^\/marketplace\/you(\/|$)/i.test(location.pathname);
+        Object.assign(found, { onPage, yours: own.size, cards: s.cardCount, links: s.links, photos: s.photos, prices: s.prices, soldButtons: s.buttons,
+          expired: list.filter((r) => r.expired).length, noTitle: list.filter((r) => !r.title).length, noListings: NO_LISTINGS.test(pageText().slice(0, 4000)) });
+        list.slice(0, 8).forEach((r, i) => { found['card' + ABC[i]] = [r.title, r.price, r.status, r.expired ? 'expired' : ''].filter(Boolean).join(' | ').slice(0, 80); });
+        ok = onPage && (own.size > 0 || found.noListings);
+        if (!onPage) why = 'Facebook opened ' + location.pathname.slice(0, 80) + ' instead.';
+        else if (!own.size && !found.noListings) why = s.cardCount ? s.cardCount + ' card(s) on the page, none read as yours' : 'No listing card was read';
+      } else if (kind === 'inbox') {
+        const k = isMessenger() ? 'messenger' : 'inbox';
+        await waitFor(() => inboxRows(k).length > 0 || NO_CHATS.test(pageText()), 15000, 700);
+        const rows = inboxRows(k);
+        const read = rows.map((r) => readAny(r, 'selling')).filter(Boolean);
+        const none = NO_CHATS.test(pageText());
+        Object.assign(found, { rows: rows.length, chats: read.length, withAddress: read.filter((t) => t.url).length, withTime: read.filter((t) => t.when).length,
+          sellingTab: !!sellingTab(), noChats: none });
+        read.slice(0, 5).forEach((t, i) => { found['row' + ABC[i]] = [t.title, t.when, t.unread ? 'unread' : ''].filter(Boolean).join(' | ').slice(0, 80); });
+        ok = read.length > 0 || none;
+        if (!ok) why = rows.length ? rows.length + ' row(s), none read as a chat' : 'No chat row was found';
+      } else if (kind === 'chat') {
+        await chatReady(task);
+        const r = readChat(task);
+        Object.assign(found, { messages: r.messages.length, fromBuyer: r.messages.filter((m) => m.from === 'them').length, fromYou: r.messages.filter((m) => m.from === 'me').length,
+          withTime: r.messages.filter((m) => m.at).length, item: !!r.item, profile: !!r.profile, messageBox: !!composer(), where: r.seen.where });
+        ok = r.messages.length > 0;
+        if (!ok) why = 'No message was picked out of the chat';
+      } else if (kind === 'item') {
+        await waitFor(() => mainEl().querySelector('h1, [role="heading"]'), 10000, 500);
+        const main = mainEl();
+        const heads = Array.from(main.querySelectorAll('h1, [role="heading"][aria-level="1"]')).filter(visible).map(textOf).filter(Boolean);
+        const controls = clickables(main).concat(Array.from(main.querySelectorAll('a[href]'))).filter(shown);
+        const seller = controls.some((el) => saysAny(el, SELLER_BTN));
+        const photos = Array.from(main.querySelectorAll('img')).filter((img) => isPhoto(img) && visible(img)).length;
+        Object.assign(found, { title: (heads[0] || '').slice(0, 80), price: priceLine(linesOf(main).slice(0, 60)).slice(0, 40), sellerControls: seller, photos,
+          gone: GONE.test(textOf(main).slice(0, 2000)) });
+        ok = !!heads[0] && seller;
+        if (!heads[0]) why = 'No title was read';
+        else if (!seller) why = 'No seller\'s control (Mark as sold, Edit...) was read on your own listing';
+      } else if (kind === 'create') {
+        await waitFor(() => field(/^(title|pamagat)$/i), 15000, 600);
+        Object.assign(found, { title: !!field(/^(title|pamagat)$/i), price: !!field(/^(price|presyo|halaga)$/i), photoInput: !!(fileInput(mainEl()) || fileInput(document)),
+          category: !!dropdown(/^(category|kategorya)$/i), condition: !!dropdown(/^(condition|kondisyon|kalagayan)$/i),
+          description: !!field(/^(description|paglalarawan|deskripsyon)$/i), moreDetails: !!buttonSaying(MORE_DETAILS), next: !!buttonSaying(NEXT), publish: !!buttonSaying(PUBLISH) });
+        ok = found.title && found.price && found.photoInput;
+        if (!ok) why = 'The form\'s ' + ['title', 'price', 'photoInput'].filter((x) => !found[x]).join(', ') + ' did not show';
+      } else {
+        why = 'Not one of the pages the check knows.';
+        ok = false;
+      }
+    } catch (e) {
+      if (e instanceof FbError && ['fb_limit', 'challenge', 'logged_out'].includes(e.code)) throw e;
+      ok = false;
+      why = String((e && e.message) || e).slice(0, 200);
+    }
+    const heads = Array.from(document.querySelectorAll('h1, h2, h3, [role="heading"]')).filter((h) => shown(h) && !h.closest('[role="banner"]')).map(textOf).filter(Boolean)
+      .filter((t, i, a) => a.indexOf(t) === i).slice(0, 12).map((t) => t.slice(0, 80));
+    const pageOut = { kind, path: location.pathname.slice(0, 120), ok, why, lines: shownLines().slice(0, 220).map((l) => l.slice(0, 140)), controls: controlWords(), heads, found };
+    steps.push('Looked at the ' + ({ mine: 'Your listings', inbox: 'inbox', chat: 'chat', item: 'listing', create: 'new listing form' }[kind] || 'page') + ' page' + (ok ? '' : ': ' + why));
+    return { ok: true, result: { page: pageOut, steps } };
+  }
+
   // ---- the step ----
 
-  const STEPS = { mp_inbox: inbox, mp_thread: thread, mp_send: send, mp_list: list, mp_mine: mine, mp_item: item };
+  const STEPS = { mp_inbox: inbox, mp_thread: thread, mp_send: send, mp_list: list, mp_mine: mine, mp_item: item, mp_card: cards, mp_buyer: buyer, mp_scan: scan };
 
   async function run(task) {
     const steps = [];
     chatBox = null;
+    // 1.15.0: the words the AI's check learned for this account
+    HINTS = task && task.hints && typeof task.hints === 'object' && !Array.isArray(task.hints) ? task.hints : {};
     try {
       const fn = task && STEPS[task.type];
       if (!fn) throw new FbError('bad_task', 'Unknown step.');

@@ -61,17 +61,21 @@ class FbmImport
     public const MIN_AGENT = '1.14.1';
 
     /** Facebook's own lines on a card of Your listings, never a listing's title (as marketplace.js's NOT_TITLE). */
-    public const NOT_TITLE = '/^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|(listed|posted|nai-?lista|ipinost)\b|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/iu';
+    public const NOT_TITLE = '/^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|(listed|posted|nai-?lista|ipinost)\b|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew'
+        // 2026-12-24: a card's "Promote now" / "Promote again" button was taken for its title
+        . '|(promote|boost|i-?promote|i-?boost)( (now|again|it|listing|this listing|ngayon|ulit))?$|renew( listing| now)?$|relist( this item)?$|mark as (sold|available|pending|in stock|out of stock)$|share$|edit listing$|more options\b)/iu';
 
     /**
      * A line that is never a listing's title: one of Facebook's own (NOT_TITLE), also behind a dot or a
      * sign ("· Listed on 20/11/2025", 2026-12-24), or only a date.
      */
-    public static function notTitle(string $title): bool
+    public static function notTitle(string $title, ?int $uid = null): bool
     {
         $t = trim((string) preg_replace('/^[^\p{L}\p{N}ⓘ]+/u', '', $title));
 
-        return $t === '' || preg_match(self::NOT_TITLE, $t) === 1 || preg_match('#^[\d\s/.,:-]+$#u', $t) === 1;
+        return $t === '' || preg_match(self::NOT_TITLE, $t) === 1 || preg_match('#^[\d\s/.,:-]+$#u', $t) === 1
+            // (2026-12-24) or a line the AI's check of Facebook's pages learned is one of Facebook's own (FbmScan)
+            || ($uid !== null && FbmScan::learned($uid, 'notTitle', $t));
     }
 
     public const MINE_URL = 'https://www.facebook.com/marketplace/you/selling';
@@ -192,15 +196,15 @@ class FbmImport
                 'wait' => 60, 'message' => 'Reading your whole Marketplace inbox'];
         }
         // each chat that was there, newest first, then each new listing's page
-        $t = FbMarketplace::openable(FbmThread::active()->forUser($uid)->where('importRead', true)->where('needsRead', true)->whereNull('stepAt')
-            ->where('readTries', '<', FbMarketplace::MAX_TRIES))->orderByDesc('lastMessageAt')->orderBy('id')->first();
+        $t = FbMarketplace::inInbox(FbMarketplace::openable(FbmThread::active()->forUser($uid)->where('importRead', true)->where('needsRead', true)->whereNull('stepAt')
+            ->where('readTries', '<', FbMarketplace::MAX_TRIES)), $uid, false)->orderByDesc('lastMessageAt')->orderBy('id')->first();
         if ($t) {
             $t->forceFill(['stepAt' => $now])->save();
 
             return ['task' => FbMarketplace::chatTask($t, 'mt-' . $t->id, 'mp_thread'),
                 'wait' => 60, 'message' => 'Reading the chat with ' . ($t->buyerName ?: 'a buyer') . ' (from before)'];
         }
-        $l = FbmListing::active()->forUser($uid)->where('needsDetails', true)->whereNull('detailsStepAt')->where('detailsTries', '<', self::MAX_TRIES)
+        $l = FbmListing::active()->forUser($uid)->needed()->where('needsDetails', true)->whereNull('detailsStepAt')->where('detailsTries', '<', self::MAX_TRIES)
             ->whereNotNull('fbListingId')->orderBy('id')->first();
         if ($l) {
             $l->forceFill(['detailsStepAt' => $now])->save();
@@ -310,12 +314,14 @@ class FbmImport
             $row->values = $v;
             $row->save();
             FbMarketplace::log($uid, 'import', mb_substr($msg . ' The AI reads the page next, for any listing of yours the extension missed.', 0, 1000));
+            self::afterRead($uid, $profile, $got, $now);
 
             return $msg;
         }
         $msg .= self::onwards($row, $v, $profile, $got, $seenText);
         $row->values = $v;
         $row->save();
+        self::afterRead($uid, $profile, $got, $now);
         if ($got['new'] || $got['changed'] || $importing || $got['seen'] === 0) {
             FbMarketplace::log($uid, $got['seen'] === 0 ? 'error' : 'import', mb_substr($msg, 0, 1000));
         }
@@ -323,23 +329,45 @@ class FbmImport
         return $msg;
     }
 
-    /** The listings a read gave: each brought in or matched here. {seen, new, changed, noAddress} */
+    /**
+     * (2026-12-24) After a read of Your listings: one Facebook says expired brings the look for its Renew closer
+     * (FbmUpkeep), and a read that found none of the listings you have there is something for the AI's check (FbmScan).
+     */
+    private static function afterRead(int $uid, bool $profile, array $got, Carbon $now): void
+    {
+        if ($profile) {
+            return;
+        }
+        if (! empty($got['expired'])) {
+            FbmUpkeep::expiredSeen($uid, $now);
+        }
+        if ($got['seen'] === 0 && FbmListing::active()->forUser($uid)->needed()->where('status', 'listed')->whereNotNull('fbSeenAt')->exists()) {
+            FbmScan::issue($uid, 'mine', 'Your listings read found none of your listings', $now);
+        }
+    }
+
+    /** The listings a read gave: each brought in or matched here. {seen, new, changed, noAddress, expired} */
     private static function applyRead(int $uid, array $listings, bool $profile, Carbon $now, array $photos = []): array
     {
         $seen = 0;
         $new = 0;
         $changed = 0;
         $noAddress = 0;
+        $expired = 0;
         $ids = [];
+        // (2026-12-24) the listings set as not needed: never read again, nor brought in again by their title
+        $skip = FbmListing::active()->forUser($uid)->where('notNeeded', true)->pluck('title')->map(fn ($x) => FbMarketplace::normal((string) $x))->filter()->flip()->all();
         foreach (array_slice($listings, 0, 400) as $r) {
             if (! is_array($r)) {
                 continue;
             }
             $title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($r['title'] ?? ''))), 0, 100);
-            if ($title === '' || self::notTitle($title)) {
+            if ($title === '' || self::notTitle($title, $uid)) {
                 continue;
             }
             $fbId = preg_match('/^\d{5,20}$/', (string) ($r['id'] ?? '')) ? (string) $r['id'] : null;
+            // (1.15.0) Facebook says it expired, or offers its Renew on the card
+            $isExpired = ! empty($r['expired']);
             if ($fbId !== null && isset($ids[$fbId])) {
                 continue;
             }
@@ -363,19 +391,29 @@ class FbmImport
 
                 continue;
             }
+            if ($l ? $l->notNeeded : isset($skip[FbMarketplace::normal($title)])) {
+                continue;   // set as not needed: left as it is
+            }
             if (! $l) {
-                self::bringIn($uid, $title, $price, $fbStatus, $status, $fbId, $image, $now);
+                $l = self::bringIn($uid, $title, $price, $fbStatus, $status, $fbId, $image, $now);
                 $new++;
+                if ($isExpired) {
+                    $l->forceFill(['fbExpired' => true])->save();
+                    $expired++;
+                }
 
                 continue;
             }
-            if (self::sync($uid, $l, $fbId, $title, $price, $fbStatus, $status, $image, $now)) {
+            if (self::sync($uid, $l, $fbId, $title, $price, $fbStatus, $status, $image, $now, $profile ? null : $isExpired)) {
                 $changed++;
+            }
+            if ($isExpired && ! $profile) {
+                $expired++;
             }
         }
         self::matchChats($uid);
 
-        return ['seen' => $seen, 'new' => $new, 'changed' => $changed, 'noAddress' => $noAddress];
+        return ['seen' => $seen, 'new' => $new, 'changed' => $changed, 'noAddress' => $noAddress, 'expired' => $expired];
     }
 
     private static function bringIn(int $uid, string $title, ?float $price, string $fbStatus, string $status, ?string $fbId, string $image, Carbon $now): FbmListing
@@ -469,6 +507,9 @@ class FbmImport
             $got['new'] += $more['new'];
             $got['changed'] += $more['changed'];
             $got['noAddress'] += $more['new'];
+            if ($more['new'] > 0) {
+                FbmScan::issue($uid, 'mine', 'the AI found ' . $more['new'] . ' listing(s) of yours the extension missed', $now);
+            }
             $msg = 'The AI read Your listings: ' . $more['found'] . ' of yours on it'
                 . ($more['new'] ? ', ' . $more['new'] . ' the extension missed, brought in here' : ', none the extension missed')
                 . ($more['changed'] ? ', ' . $more['changed'] . ' changed here to follow it' : '') . '.';
@@ -500,7 +541,7 @@ class FbmImport
             $title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($r['title'] ?? ''))), 0, 100);
             $want = FbMarketplace::normal($title);
             // only a title the page shows (never one the AI made up), and never one of Facebook's lines
-            if (mb_strlen($want) < 3 || self::notTitle($title) || ! str_contains($page, mb_substr($want, 0, 60)) || isset($done[$want])) {
+            if (mb_strlen($want) < 3 || self::notTitle($title, $uid) || ! str_contains($page, mb_substr($want, 0, 60)) || isset($done[$want])) {
                 continue;
             }
             $done[$want] = true;
@@ -510,6 +551,9 @@ class FbmImport
             $status = self::statusFrom($fbStatus);
             $image = self::photoFor($title, $photos); // 1.13.5: the AI reads words only: the photo shown with its title
             $l = $here->first(fn ($x) => self::sameTitle(FbMarketplace::normal((string) $x->title), $want));
+            if ($l && $l->notNeeded) {
+                continue;   // (2026-12-24) set as not needed: left as it is
+            }
             if (! $l) {
                 $here->prepend(self::bringIn($uid, $title, $price, $fbStatus, $status, null, $image, $now));
                 $new++;
@@ -817,12 +861,19 @@ class FbmImport
      * DS AXIS put up only move forward: sold there is sold here, there after an unsure Publish is
      * listed, but one the admin marked sold or taken down here stays so. True when its status changed.
      */
-    private static function sync(int $uid, FbmListing $l, ?string $fbId, string $title, ?float $price, string $fbStatus, string $status, string $image, Carbon $now): bool
+    private static function sync(int $uid, FbmListing $l, ?string $fbId, string $title, ?float $price, string $fbStatus, string $status, string $image, Carbon $now, ?bool $expired = null): bool
     {
         $imported = $l->importedAt !== null;
         $before = $l->status;
         $l->fbStatus = $fbStatus !== '' ? $fbStatus : $l->fbStatus;
         $l->fbSeenAt = $now;
+        if ($expired !== null) {
+            $l->fbExpired = $expired;
+        }
+        if (in_array($l->cardAction, ['sold', 'available'], true)) {
+            // (2026-12-24) the inventory asked Facebook to follow it: until that press is made, Facebook is behind, not the listing
+            $status = '';
+        }
         if ($fbId !== null && ! $l->fbListingId) {
             $l->fbListingId = $fbId;
             $l->listingUrl = $l->listingUrl ?: self::itemUrl($fbId);
@@ -1116,7 +1167,7 @@ class FbmImport
     {
         $tried = 0;
         $got = 0;
-        foreach (FbmListing::active()->whereNotNull('photoUrls')->where('needsDetails', false)->orderBy('id')->limit(10)->get() as $l) {
+        foreach (FbmListing::active()->needed()->whereNotNull('photoUrls')->where('needsDetails', false)->orderBy('id')->limit(10)->get() as $l) {
             $urls = array_values((array) $l->photoUrls);
             $photos = array_values((array) $l->photos);
             $left = [];
@@ -1480,12 +1531,12 @@ class FbmImport
     public static function numbers(int $uid): array
     {
         return [
-            'listings' => FbmListing::active()->forUser($uid)->whereNotNull('importedAt')->count(),
-            'listingsToRead' => FbmListing::active()->forUser($uid)->where('needsDetails', true)->where('detailsTries', '<', self::MAX_TRIES)->count(),
-            'photosToFetch' => FbmListing::active()->forUser($uid)->whereNotNull('photoUrls')->count(),
-            'chats' => FbmThread::active()->forUser($uid)->whereNotNull('importedAt')->count(),
-            'chatsToRead' => FbmThread::active()->forUser($uid)->where('importRead', true)->where('needsRead', true)->where('readTries', '<', FbMarketplace::MAX_TRIES)->count(),
-            'unanswered' => FbmThread::active()->forUser($uid)->where('unanswered', true)->where('status', 'open')->count(),
+            'listings' => FbmListing::active()->forUser($uid)->needed()->whereNotNull('importedAt')->count(),
+            'listingsToRead' => FbmListing::active()->forUser($uid)->needed()->where('needsDetails', true)->where('detailsTries', '<', self::MAX_TRIES)->count(),
+            'photosToFetch' => FbmListing::active()->forUser($uid)->needed()->whereNotNull('photoUrls')->count(),
+            'chats' => FbMarketplace::inInbox(FbmThread::active()->forUser($uid), $uid, false)->whereNotNull('importedAt')->count(),
+            'chatsToRead' => FbMarketplace::inInbox(FbmThread::active()->forUser($uid), $uid, false)->where('importRead', true)->where('needsRead', true)->where('readTries', '<', FbMarketplace::MAX_TRIES)->count(),
+            'unanswered' => FbMarketplace::inInbox(FbmThread::active()->forUser($uid), $uid, false)->where('unanswered', true)->where('status', 'open')->count(),
         ];
     }
 

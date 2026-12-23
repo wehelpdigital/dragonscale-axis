@@ -24,17 +24,27 @@
                         <label for="flowName" class="form-label text-dark fw-semibold">Flow name</label>
                         <input type="text" class="form-control fw-semibold" id="flowName" maxlength="160" value="{{ $flow->name }}">
                     </div>
-                    <div class="col-lg-4">
+                    <div class="col-lg-3">
                         <div class="form-check form-switch form-switch-lg mb-1">
                             <input class="form-check-input" type="checkbox" role="switch" id="flowSwitch" @checked($flow->isOn)>
                             <label class="form-check-label fw-semibold text-dark" for="flowSwitch" id="flowSwitchLabel">{{ $flow->isOn ? 'On: it answers buyers' : 'Off' }}</label>
                         </div>
-                        <small class="text-body-secondary" id="flowDefaultNote">{{ $flow->isDefault ? 'The default flow: chats whose listing has no flow of its own come here.' : '' }}</small>
                     </div>
-                    <div class="col-lg-3 text-lg-end">
-                        <a href="{{ route('fb-marketplace.inbox') }}?show=in_flow" class="btn btn-light mb-1"><i class="bx bx-chat me-1"></i>Inbox</a>
+                    <div class="col-lg-4 text-lg-end">
+                        <button type="button" class="btn btn-light mb-1" id="flowCopyBtn" @disabled($others->isEmpty())><i class="bx bx-copy me-1"></i>Copy to listings</button>
+                        <a href="{{ route('fb-marketplace.inbox') }}?show=in_flow{{ $listing ? '&item=' . $listing->id : '' }}" class="btn btn-light mb-1"><i class="bx bx-chat me-1"></i>Its chats</a>
                         <a href="{{ route('fb-marketplace.flows') }}" class="btn btn-light mb-1"><i class="bx bx-list-ul me-1"></i>All flows</a>
                     </div>
+                </div>
+                {{-- (2026-12-24) a reply flow is one listing's own --}}
+                <div class="d-flex align-items-center gap-2 mt-3 pt-3 border-top small" id="flowListing">
+                    @if ($listing)
+                        <i class="bx bx-purchase-tag-alt text-primary fs-5" aria-hidden="true"></i>
+                        <span class="text-dark">Answers the buyers who write about <a href="{{ route('fb-marketplace.listings', ['edit' => $listing->id]) }}" class="fw-semibold">{{ $listing->title }}</a> ({{ $listing->priceText() }}{{ $listing->stock !== null ? ' · ' . $listing->left() . ' of ' . $listing->stock . ' left' : '' }}).</span>
+                    @else
+                        <i class="bx bx-error-circle text-danger fs-5" aria-hidden="true"></i>
+                        <span class="text-dark">On no listing: it answers nobody. Give it one in <a href="{{ route('fb-marketplace.flows') }}">Reply flows</a> ("Use it for…").</span>
+                    @endif
                 </div>
             </div>
         </div>
@@ -46,10 +56,37 @@
                 </div>
                 <div class="small text-body-secondary mt-2">
                     Click a step to change it. Click <strong>+</strong> to add a step there. Ctrl+S saves, Ctrl+Z undoes.
-                    In a written message, words in curly brackets are filled in for each chat: <code>{buyer_first_name|po}</code> (or "po" when the name is not known), <code>{title}</code>, <code>{price}</code>.
+                    In a written message, words in curly brackets are filled in for each chat: <code>{buyer_first_name|po}</code> (or "po" when the name is not known), <code>{title}</code>, <code>{price}</code>, <code>{stock_left}</code>.
+                    "If..." asks about the listing's inventory (Listings &gt; Edit &gt; Inventory), e.g. "None are left" to answer differently once it is sold out.
                     The AI answers from the listing (its words and your notes for the AI) and Settings &gt; About you; it never makes up a price, a place or a time.
                 </div>
             </div>
+        </div>
+    </div>
+
+    {{-- This flow copied to other listings --}}
+    <div class="modal fade fbm-modal" id="copyModal" tabindex="-1" aria-labelledby="copyTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content" id="copyForm" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="copyTitle"><i class="bx bx-copy text-primary me-2"></i>Copy to listings</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-dark small mb-2">A copy of this flow (as it is saved) for each listing you tick.</p>
+                    <div class="fbm-pick" id="copyList">
+                        @foreach ($others as $o)
+                            <div class="form-check"><input class="form-check-input" type="checkbox" value="{{ $o->id }}" id="cp{{ $o->id }}"><label class="form-check-label text-dark small" for="cp{{ $o->id }}">{{ $o->title }}</label></div>
+                        @endforeach
+                    </div>
+                    <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="copyReplace"><label class="form-check-label text-dark small" for="copyReplace">Replace their flow when they have one (its chats leave the old one)</label></div>
+                    <div class="form-check"><input class="form-check-input" type="checkbox" id="copyOn"><label class="form-check-label text-dark small" for="copyOn">Switch the copies on (when this flow is on)</label></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="copyGo"><i class="bx bx-copy me-1"></i>Copy</button>
+                </div>
+            </form>
         </div>
     </div>
 @endsection
@@ -66,17 +103,26 @@ $(document).ready(function () {
     let CTX = {};
 
     const clip = (t, max) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1).trim() + '…' : t; };
+    // (2026-12-24) "If...": the inventory's conditions (FbmGraph::CONDITIONS)
+    const CONDS = [
+        { value: 'none_left', label: 'None are left (sold out)', n: false },
+        { value: 'left_atmost', label: 'N or fewer are left', n: true },
+        { value: 'left_atleast', label: 'At least N are left', n: true },
+        { value: 'sold', label: 'The listing is sold', n: false },
+        { value: 'counted', label: 'Its stock is counted', n: false }
+    ];
+    const condText = (d) => { const c = CONDS.find((x) => x.value === d.cond) || CONDS[0]; return c.n ? c.label.replace('N', String(parseInt(d.n, 10) || 0)) : c.label; };
     const dur = (amount, unit) => { amount = parseInt(amount, 10) || 0; const w = unit === 'minutes' ? 'minute' : unit === 'hours' ? 'hour' : 'day'; return amount + ' ' + w + (amount === 1 ? '' : 's'); };
 
     /* An AI step tried on a sample buyer message (the reply it writes, or the path it picks). */
     function tryStep(kind) {
         return {
             label: 'Try it', icon: 'bx bx-play',
-            help: 'On your newest listing (or the one it answers), as if a buyer wrote this.',
+            help: 'On the listing this flow answers, as if a buyer wrote this.',
             input: { label: 'A buyer writes', placeholder: 'e.g. Available pa po? Last price?', rows: 2 },
             run: function (node, text) {
                 return new Promise(function (resolve, reject) {
-                    post(U.flowTry, { kind: kind, step: JSON.stringify(node.data), text: text || '' }).done(function (res) {
+                    post(U.flowTry, { kind: kind, step: JSON.stringify(node.data), text: text || '', flowId: FLOW_ID }).done(function (res) {
                         resolve(res.message);
                     }).fail(function (xhr) { reject((xhr.responseJSON && xhr.responseJSON.message) || 'Could not try it.'); });
                 });
@@ -87,20 +133,11 @@ $(document).ready(function () {
     const KINDS = {
         start: {
             label: 'Start', icon: 'bx bx-play-circle', color: '#34c38f', addable: false, fixed: true, single: true,
-            defaults: { scope: 'all', listingIds: [], others: true },
-            title: function (d) { return d.scope === 'listings' ? 'A buyer writes about ' + (d.listingIds || []).length + ' listing(s)' : 'A buyer writes about any of my listings'; },
-            summary: function (d) { return d.others ? 'Also chats about items listed on Facebook itself' : 'Only chats about my listings here'; },
-            editorNote: 'A chat goes into this flow when the buyer writes and no other flow comes first (the listing\'s own flow, then the default one). Chats that were there before the manager was switched on are left alone until the buyer writes again.',
-            fields: function (d, n, ctx) {
-                return [
-                    { key: 'scope', type: 'radio', label: 'Which chats', options: [
-                        { value: 'all', label: 'About any of my listings' },
-                        { value: 'listings', label: 'Only about some listings' }
-                    ] },
-                    { key: 'listingIds', type: 'multiselect', label: 'The listings', options: ctx.listings || [], emptyText: 'No listings yet (Listings).', showIf: (d) => d.scope === 'listings' },
-                    { key: 'others', type: 'checkbox', label: 'Also chats about something that is not one of my listings here', help: 'e.g. items you listed on Facebook before, or chats DS AXIS could not match to a listing.' }
-                ];
-            }
+            defaults: {},
+            title: function (d, n, ctx) { return 'A buyer writes about ' + (ctx && ctx.listing ? '"' + clip(ctx.listing.title, 50) + '"' : 'its listing'); },
+            summary: function () { return 'This listing\'s own flow'; },
+            editorNote: 'A chat goes into this flow when the buyer writes about this flow\'s listing (each listing has its own flow). Chats that were there before the manager was switched on are left alone until the buyer writes again.',
+            fields: []
         },
         reply: {
             label: 'AI reply', icon: 'bx bx-bot', color: '#e83e8c', group: 'Answer', hint: 'The AI answers the buyer\'s newest messages.',
@@ -158,6 +195,31 @@ $(document).ready(function () {
             ],
             actions: [tryStep('decide')]
         },
+        // (2026-12-24, the user: "can be triggered in the if statement of the flow like if no more inventory reply this something like that")
+        check: {
+            label: 'If...', icon: 'bx bx-package', color: '#0ca678', group: 'Decide', hint: 'Yes or No from the listing\'s inventory (sold out, few left).',
+            defaults: { cond: 'none_left', n: 1 },
+            branches: function () { return [{ key: 'yes', label: 'Yes' }, { key: 'no', label: 'No' }]; },
+            continueBranch: 'no',
+            title: function (d) { return 'If ' + condText(d).charAt(0).toLowerCase() + condText(d).slice(1); },
+            summary: function (d, n, ctx) {
+                const l = ctx && ctx.listing;
+                return !l ? '' : l.stock === null || l.stock === undefined ? 'Its stock is not counted yet (Listings > Edit > Inventory): "None are left" is Yes only when it is marked sold.'
+                    : 'Now: ' + l.left + ' of ' + l.stock + ' left';
+            },
+            editorNote: 'Asked when the chat reaches this step, from the listing as it is then. "Sold one" on the listing\'s card, or its Inventory, changes what is left; none left marks it sold.',
+            fields: [
+                { key: 'cond', type: 'select', label: 'If', options: CONDS.map((c) => ({ value: c.value, label: c.label })) },
+                { key: 'n', type: 'number', label: 'N', min: 0, max: 100000, col: 6, showIf: (d) => (CONDS.find((c) => c.value === d.cond) || {}).n }
+            ]
+        },
+        inbox: {
+            label: 'Show in my inbox', icon: 'bx bx-show', color: '#20c997', group: 'Other', hint: 'The chat shows in your Inbox; the flow goes on.',
+            defaults: { note: '' },
+            title: function (d) { return d.note ? 'Show me: ' + clip(d.note, 50) : 'Show in my inbox'; },
+            editorNote: 'For a listing whose chats stay with the AI until its flow shows them (Listings > Edit > "Its chats"). For other listings the chat is in the Inbox already; this only notes why. "Hand over to me" also shows it, and stops the flow.',
+            fields: [{ key: 'note', type: 'text', label: 'Why (shown in the chat\'s trail)', max: 200, placeholder: 'e.g. Haggling: you may want to look.' }]
+        },
         wait_reply: {
             label: 'Wait for a reply', icon: 'bx bx-hourglass', color: '#50a5f1', group: 'Timing', hint: 'Splits into "Replied" and "No reply after ...".',
             defaults: { amount: 3, unit: 'hours' },
@@ -214,6 +276,10 @@ $(document).ready(function () {
         const box = (tone, icon, html) => '<div class="alert alert-' + tone + ' d-flex align-items-start gap-2" role="alert"><i class="bx ' + icon + ' fs-4"></i><div class="text-dark">' + html + '</div></div>';
         if (!s.ai) { notes.push(box('warning', 'bx-bot', '<strong>No AI key is set.</strong> AI replies and AI decisions need one (<a href="' + esc(U.studioSettings) + '">Studio &gt; Settings</a>).')); }
         if (!s.enabled) { notes.push(box('info', 'bx-power-off', '<strong>The Marketplace manager is off</strong>, so no inbox is read and no flow answers. Switch it on in <a href="' + esc(U.index) + '">Overview</a>.')); }
+        // (2026-12-24) a flow is one listing's own
+        if (!s.listing) { notes.push(box('warning', 'bx-unlink', '<strong>This flow is on no listing</strong>, so it answers nobody and cannot be switched on. Give it one in <a href="' + esc(U.flows) + '">Reply flows</a> ("Use it for…").')); }
+        else if (s.listing.notNeeded) { notes.push(box('warning', 'bx-hide', '<strong>Its listing is set as not needed</strong>, so this flow answers nobody. Bring the listing back under Listings &gt; Not needed.')); }
+        else if (s.listing.held && !s.shows) { notes.push(box('warning', 'bx-low-vision', '<strong>Its chats wait with the AI until this flow shows them</strong> (the listing\'s "Its chats" setting), and the flow has no "Show in my inbox" or "Hand over to me" step: they show only once the flow ends or stops. Add one where you want to see the chat.')); }
         $('#fbmSetup').html(notes.join(''));
     }
 
@@ -230,6 +296,7 @@ $(document).ready(function () {
                 builder.setProblems({ errors: res.data.errors, warnings: res.data.warnings });
                 builder.setStats(res.data.stats);
                 setSwitch(res.data.flow.on);
+                if (res.data.setup) { renderSetup(res.data.setup); }
                 document.title = res.data.flow.name + ' · Reply flow';
                 res.data.errors.length ? toastr.warning(res.message) : toastr.success(res.message);
                 resolve(true);
@@ -289,6 +356,24 @@ $(document).ready(function () {
         } else {
             send();
         }
+    });
+
+    $('#flowCopyBtn').on('click', function () {
+        if (builder && builder.isDirty()) { toastr.warning('Save the flow first: the copies are made from the saved flow.'); return; }
+        $('#copyOn').prop('checked', false).prop('disabled', !$('#flowSwitch').is(':checked'));
+        $('#copyModal').modal('show');
+    });
+    $('#copyForm').on('submit', function (e) {
+        e.preventDefault();
+        const ids = $('#copyList input:checked').map(function () { return this.value; }).get();
+        if (!ids.length) { toastr.warning('Tick the listings to copy it to.'); return; }
+        const $b = $('#copyGo');
+        busy($b, true, 'Copying');
+        post(U.flowCopy, { id: FLOW_ID, listingIds: ids, replace: $('#copyReplace').is(':checked') ? 1 : 0, on: $('#copyOn').is(':checked') ? 1 : 0 }).done(function (res) {
+            $('#copyModal').modal('hide');
+            if (res.data && res.data.made) { toastr.success(res.message, '', { timeOut: 9000 }); } else { toastr.warning(res.message, '', { timeOut: 9000 }); }
+            $('#copyList input').prop('checked', false);
+        }).fail((xhr) => fail(xhr, 'Could not copy it.')).always(() => busy($b, false));
     });
 
     setInterval(function () {

@@ -20,14 +20,12 @@
                 <div class="card mb-0">
                     <div class="card-body p-2">
                         <div class="fbm-chips p-1 mb-2" id="fbmShow" role="group" aria-label="Show">
-                            <button type="button" class="fbm-chip is-on" data-show="open">Open</button>
-                            <button type="button" class="fbm-chip" data-show="needs_you">Needs you<span class="n" data-count="needs_you"></span></button>
-                            <button type="button" class="fbm-chip" data-show="review">To approve<span class="n" data-count="review"></span></button>
+                            {{-- (2026-12-24, the user: "there's no point in filtering needs you, to approve, done, and ignored so remove those"): what needs you shows on the chat itself --}}
+                            <button type="button" class="fbm-chip is-on" data-show="open">Open<span class="n" data-count="open"></span></button>
                             <button type="button" class="fbm-chip" data-show="in_flow">In a flow<span class="n" data-count="in_flow"></span></button>
-                            <button type="button" class="fbm-chip" data-show="closed">Done</button>
-                            <button type="button" class="fbm-chip" data-show="ignored">Ignored</button>
                             <button type="button" class="fbm-chip" data-show="all">All</button>
                         </div>
+                        <div id="fbmHeld"></div>
                         <input type="search" class="form-control form-control-sm mb-2" id="fbmSearch" placeholder="Search buyers, items, words" aria-label="Search the chats">
                         <div class="fbm-filters mb-2">
                             <div class="d-flex flex-wrap gap-1">
@@ -68,8 +66,11 @@ $(document).ready(function () {
     const params = new URLSearchParams(location.search);
     let show = params.get('show') || 'open';
     // (2026-12-24) the filters on top of the chips: unread here, the buyer wrote last, one item, the order
-    const filt = { unread: params.get('unread') === '1', wrote: params.get('wrote') === '1' || show === 'unanswered', item: params.get('item') || '', sort: params.get('sort') === 'old' ? 'old' : 'new' };
+    const filt = { unread: params.get('unread') === '1', wrote: params.get('wrote') === '1' || show === 'unanswered', item: params.get('item') || '', sort: params.get('sort') === 'old' ? 'old' : 'new',
+        // (2026-12-24) the chats a listing keeps with the AI until its flow shows them ("Show them")
+        held: params.get('held') === '1' };
     if (show === 'unanswered') { show = 'open'; }
+    if (!['open', 'in_flow', 'all'].includes(show)) { show = 'open'; }
     let page = 1;
     let openId = parseInt(params.get('id') || '0', 10) || null;
     let chat = null;
@@ -85,6 +86,8 @@ $(document).ready(function () {
         if (t.status === 'ignored') { badges.push('<span class="badge bg-light text-dark">Ignored</span>'); }
         if (t.unanswered) { badges.push('<span class="badge bg-warning text-dark">Not answered</span>'); } else if (t.lastFrom === 'them' && ['open', 'needs_you'].includes(t.status) && !t.step) { badges.push('<span class="badge bg-light text-dark">Buyer wrote last</span>'); }
         if (t.reading) { badges.push('<span class="badge bg-info text-white">Being read</span>'); } else if (t.imported) { badges.push('<span class="badge bg-light text-dark">From before</span>'); }
+        if (t.status === 'closed') { badges.push('<span class="badge bg-secondary">Done</span>'); }
+        if (t.rating) { badges.push('<span class="badge bg-light text-dark" title="The buyer\'s rating on Marketplace"><span class="fbm-rate">★ ' + esc(t.rating) + '</span>' + (t.ratings !== null && t.ratings !== undefined ? ' (' + num(t.ratings) + ')' : '') + '</span>'); }
         const flow = t.step ? (t.run === 'waiting' ? 'Waiting: ' : 'At: ') + t.step : t.outcome ? t.outcome : '';
         const line = t.why ? esc(t.why) : t.last ? esc(t.last) : t.snippet ? (t.fbLine ? '<i class="text-secondary">' + esc(t.snippet) + '</i>' : esc(t.snippet)) : '';
         return '<button type="button" class="fbm-chat-row' + (t.unseen ? ' is-unread' : '') + (t.id === openId ? ' is-open' : '') + '" data-id="' + t.id + '">'
@@ -100,14 +103,15 @@ $(document).ready(function () {
     function filters() {
         const p = new URLSearchParams(location.search);
         p.set('show', show);
-        ['unread', 'wrote'].forEach((k) => { if (filt[k]) { p.set(k, '1'); } else { p.delete(k); } });
+        ['unread', 'wrote', 'held'].forEach((k) => { if (filt[k]) { p.set(k, '1'); } else { p.delete(k); } });
         if (filt.item) { p.set('item', filt.item); } else { p.delete('item'); }
         if (filt.sort === 'old') { p.set('sort', 'old'); } else { p.delete('sort'); }
         history.replaceState(null, '', location.pathname + '?' + p.toString());
         $('#fbmUnread').toggleClass('is-on', filt.unread).attr('aria-pressed', filt.unread ? 'true' : 'false');
         $('#fbmWrote').toggleClass('is-on', filt.wrote).attr('aria-pressed', filt.wrote ? 'true' : 'false');
         $('#fbmSort').val(filt.sort);
-        return { show: show, q: $('#fbmSearch').val(), page: page, unread: filt.unread ? 1 : 0, wrote: filt.wrote ? 1 : 0, item: filt.item, sort: filt.sort };
+        $('#fbmShow').toggleClass('fbm-loading', filt.held);
+        return { show: filt.held ? 'all' : show, q: $('#fbmSearch').val(), page: page, unread: filt.unread ? 1 : 0, wrote: filt.wrote ? 1 : 0, item: filt.item, sort: filt.sort, held: filt.held ? 1 : 0 };
     }
 
     function itemOptions(d) {
@@ -123,6 +127,10 @@ $(document).ready(function () {
             const d = res.data;
             Object.keys(d.counts).forEach((k) => $('[data-count="' + k + '"]').text(d.counts[k] ? d.counts[k] : ''));
             itemOptions(d);
+            // (2026-12-24) the chats with the AI for now (their listing: "In my Inbox only when its flow shows them")
+            $('#fbmHeld').html(filt.held
+                ? '<div class="fbm-note small mb-2 fbm-held"><i class="bx bx-low-vision"></i><span class="flex-grow-1">With the AI: chats of listings that show here only once their flow says so (a "Show in my inbox" or "Hand over to me" step).</span><button type="button" class="btn btn-sm btn-light" id="fbmHeldOff">Back to the Inbox</button></div>'
+                : d.counts.held ? '<div class="fbm-held px-1 mb-2"><i class="bx bx-low-vision"></i><span>' + num(d.counts.held) + ' chat' + (d.counts.held === 1 ? ' is' : 's are') + ' with the AI for now.</span><button type="button" class="btn btn-link btn-sm p-0" id="fbmHeldOn">Show them</button></div>' : '');
             const r = d.reading || {};
             $('#fbmReading').html(r.left ? '<div class="fbm-note small mb-2"><i class="bx bx-loader-alt bx-spin me-1"></i>Reading your chats from Facebook: ' + num(Math.max(0, r.all - r.left)) + ' of ' + num(r.all)
                 + ' read, ' + num(r.left) + ' to go (about a minute each). Until a chat is read it shows the line your Facebook inbox showed.</div>' : '');
@@ -131,7 +139,7 @@ $(document).ready(function () {
                 + '<button type="button" class="btn btn-sm btn-primary ms-1" id="fbmAnswerAll"><i class="bx bx-git-repo-forked me-1"></i>Let a flow answer them</button></div>' : '');
             const narrowed = filt.unread || filt.wrote || filt.item || $('#fbmSearch').val();
             $('#fbmList').html(d.threads.length ? d.threads.map(row).join('') : emptyBox('bx-chat', 'No chats here.', narrowed ? 'No chat matches these filters. Take one off to see more.'
-                : show === 'open' ? 'Chats show once the extension has read your Marketplace inbox.' : ''));
+                : filt.held ? 'No chat is with the AI right now.' : show === 'open' ? 'Chats show once the extension has read your Marketplace inbox.' : ''));
             $('#fbmPager').html(d.pages > 1 ? '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page - 1) + '"' + (d.page <= 1 ? ' disabled' : '') + '>Previous</button>'
                 + '<span>Page ' + d.page + ' of ' + d.pages + ' · ' + num(d.total) + ' chats</span>'
                 + '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page + 1) + '"' + (d.page >= d.pages ? ' disabled' : '') + '>Next</button>'
@@ -162,9 +170,9 @@ $(document).ready(function () {
     function itemCard(d) {
         if (d.listing) {
             const l = d.listing;
-            return '<div class="fbm-chat-item">' + (l.photo ? '<img src="' + esc(l.photo) + '" alt="" loading="lazy">' : '<span class="ph"><i class="bx bx-image" aria-hidden="true"></i></span>')
+            return '<div class="fbm-chat-item"><span class="ph" style="overflow:hidden">' + fbmImg(l.photo, '') + '</span>'
                 + '<div class="flex-grow-1" style="min-width:0"><div class="small text-secondary">This chat is about</div><div class="t text-dark fw-semibold">' + esc(l.title) + '</div>'
-                + '<div class="small text-secondary">' + esc(l.price) + ' · ' + esc(l.status) + '</div></div>'
+                + '<div class="small text-secondary">' + esc(l.price) + ' · ' + esc(l.status) + (l.stock !== null && l.stock !== undefined ? ' · ' + (l.left > 0 ? num(l.left) + ' left' : '<span class="text-danger">none left</span>') : '') + '</div></div>'
                 + '<div class="d-flex flex-wrap gap-1">' + (l.url ? '<a class="btn btn-sm btn-light" href="' + esc(l.url) + '" target="_blank" rel="noopener"><i class="bx bxl-facebook-circle me-1"></i>On Facebook</a>' : '')
                 + '<a class="btn btn-sm btn-light" href="' + esc(l.edit) + '"><i class="bx bx-purchase-tag me-1"></i>In Listings</a></div></div>';
         }
@@ -207,16 +215,41 @@ $(document).ready(function () {
         return html + note;
     }
 
+    /** (2026-12-24, the user: "have a link to the profile of that user as well as if other info is shown like rating and stuff in marketplace") */
+    function buyerLine(d) {
+        const b = d.buyer2 || {};
+        const i = b.info || {};
+        const chips = [];
+        if (i.rating) { chips.push('<span class="badge bg-light text-dark" title="Their rating on Marketplace"><span class="fbm-rate">★ ' + esc(i.rating) + '</span>' + (i.ratings !== null && i.ratings !== undefined ? ' · ' + num(i.ratings) + ' rating' + (i.ratings === 1 ? '' : 's') : '') + '</span>'); }
+        else if (i.ratings === 0) { chips.push('<span class="badge bg-light text-dark">No ratings yet</span>'); }
+        if (i.joined) { chips.push('<span class="badge bg-light text-dark"><i class="bx bxl-facebook-circle me-1" aria-hidden="true"></i>Joined ' + esc(i.joined) + '</span>'); }
+        if (i.lives) { chips.push('<span class="badge bg-light text-dark"><i class="bx bx-map me-1" aria-hidden="true"></i>' + esc(i.lives) + '</span>'); }
+        if (i.respond) { chips.push('<span class="badge bg-light text-dark"><i class="bx bx-time-five me-1" aria-hidden="true"></i>' + esc(i.respond) + '</span>'); }
+        (i.badges || []).forEach((x) => chips.push('<span class="badge bg-info text-white">' + esc(x) + '</span>'));
+        const parts = [];
+        if (b.profile) { parts.push('<a class="small" href="' + esc(b.profile) + '" target="_blank" rel="noopener"><i class="bx bx-user-circle me-1" aria-hidden="true"></i>Their profile</a>'); }
+        if (b.waiting) { parts.push('<small class="text-secondary"><i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>Their profile is read at one of the next steps</small>'); }
+        else if (b.readAt) { parts.push('<small class="text-secondary" title="What their Marketplace profile showed">read ' + esc(b.readAt) + '</small>'); }
+        if (b.profile) { parts.push('<button type="button" class="btn btn-link btn-sm p-0" data-act="buyer">' + (b.readAt ? 'Read it again' : 'Read it now') + '</button>'); }
+        if (!parts.length && !chips.length) { return ''; }
+        return '<div class="fbm-buyer">' + parts.join(' <span class="text-secondary">·</span> ') + chips.join('') + '</div>';
+    }
+
     function renderChat(d) {
         chat = d;
         const flowLine = d.run && RUN[d.run] ? '<i class="bx bx-git-repo-forked"></i> ' + esc(RUN[d.run]) + (d.flow ? ': "' + esc(d.flow.name) + '"' : '') + (d.step ? ' · ' + esc(d.step) : '') + (d.next ? ' · next ' + esc(d.next) : '')
             + (['done', 'stopped'].includes(d.run) && d.outcome ? ' · ' + esc(d.outcome) : '')
-            : '<i class="bx bx-git-repo-forked"></i> In no flow' + (d.wouldFlow ? ' (their next message goes to "' + esc(d.wouldFlow) + '")' : ' (no flow on takes it)');
+            : '<i class="bx bx-git-repo-forked"></i> In no flow' + (d.wouldFlow ? ' (their next message goes to "' + esc(d.wouldFlow) + '")'
+                : d.ownFlow ? ' (its listing\'s flow <a href="' + esc(d.ownFlow.url) + '">' + esc(d.ownFlow.name) + '</a> is off)'
+                : d.makeFlow ? ' (its listing has no reply flow: <a href="' + esc(d.makeFlow) + '">make one</a>)' : ' (it is about none of your listings)');
         const listingOpts = '<option value="">No listing of mine</option>' + LISTINGS.map((l) => '<option value="' + l.id + '"' + (l.id === d.listingId ? ' selected' : '') + '>' + esc(l.title) + '</option>').join('');
-        const flowOpts = d.flowsOn.map((f) => '<li><button type="button" class="dropdown-item" data-act="start" data-flow="' + f.id + '">Put in "' + esc(f.name) + '"</button></li>').join('');
+        // (2026-12-24) a chat goes only to its listing's own flow
+        const flowOpts = d.flowsOn.map((f) => '<li><button type="button" class="dropdown-item" data-act="start" data-flow="' + f.id + '">Put in "' + esc(f.name) + '"</button></li>').join('')
+            || (d.makeFlow ? '<li><a class="dropdown-item" href="' + esc(d.makeFlow) + '"><i class="bx bx-plus me-1"></i>Make its listing\'s reply flow</a></li>'
+                : d.ownFlow ? '<li><a class="dropdown-item" href="' + esc(d.ownFlow.url) + '"><i class="bx bx-power-off me-1"></i>Its flow is off: open it</a></li>' : '');
         const menu = [
             d.status === 'needs_you' || ['done', 'stopped'].includes(d.run) ? '<li><button type="button" class="dropdown-item" data-act="handback"><i class="bx bx-undo me-1"></i>Back to the flow (from their next message)</button></li>' : '',
-            flowOpts ? '<li><h6 class="dropdown-header">Answer now with a flow</h6></li>' + flowOpts : '',
+            flowOpts && !['active', 'waiting'].includes(d.run) ? '<li><h6 class="dropdown-header">Answer now with a flow</h6></li>' + flowOpts : '',
             ['active', 'waiting'].includes(d.run) ? '<li><button type="button" class="dropdown-item" data-act="stop"><i class="bx bx-stop-circle me-1"></i>Take out of the flow</button></li>' : '',
             '<li><hr class="dropdown-divider"></li>',
             '<li><button type="button" class="dropdown-item" data-act="read"><i class="bx bx-refresh me-1"></i>Read the chat again</button></li>',
@@ -227,11 +260,13 @@ $(document).ready(function () {
         $('#fbmChat').html(
             '<div class="d-flex flex-wrap gap-2 align-items-start justify-content-between border-bottom pb-2 mb-2">'
             + '<div class="d-flex gap-2 align-items-center"><span class="fbm-avatar">' + esc(initials(d.buyer)) + '</span><div>'
-            + '<div class="text-dark fw-semibold">' + esc(d.buyer) + ' <span class="badge ' + (STATUS_BADGE[d.status] || 'bg-secondary') + ' align-middle">' + esc(d.statusText) + '</span>' + (d.label ? ' <span class="badge bg-light text-dark align-middle">' + esc(d.label) + '</span>' : '') + '</div>'
-            + '<div class="small text-secondary">' + (d.atAgo ? '<span title="' + esc(d.at || '') + '">Last message ' + esc(d.atAgo) + '</span>' : (d.about ? esc(d.about) : '')) + '</div></div></div>'
+            + '<div class="text-dark fw-semibold">' + (d.buyer2 && d.buyer2.profile ? '<a class="text-dark" href="' + esc(d.buyer2.profile) + '" target="_blank" rel="noopener" title="Their Facebook profile">' + esc(d.buyer) + '</a>' : esc(d.buyer)) + ' <span class="badge ' + (STATUS_BADGE[d.status] || 'bg-secondary') + ' align-middle">' + esc(d.statusText) + '</span>' + (d.label ? ' <span class="badge bg-light text-dark align-middle">' + esc(d.label) + '</span>' : '') + '</div>'
+            + '<div class="small text-secondary">' + (d.atAgo ? '<span title="' + esc(d.at || '') + '">Last message ' + esc(d.atAgo) + '</span>' : (d.about ? esc(d.about) : '')) + '</div>'
+            + buyerLine(d) + '</div></div>'
             + '<div class="d-flex gap-2">' + (d.url ? '<a class="btn btn-sm btn-light" href="' + esc(d.url) + '" target="_blank" rel="noopener"><i class="bx bx-link-external me-1"></i>Facebook</a>' : '')
             + '<div class="dropdown"><button class="btn btn-sm btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Chat</button><ul class="dropdown-menu dropdown-menu-end">' + menu + '</ul></div></div></div>'
             + itemCard(d)
+            + (d.held ? '<div class="fbm-note small mb-2 fbm-held"><i class="bx bx-low-vision"></i><span class="flex-grow-1">With the AI: this chat shows in your Inbox once its flow says so.</span><button type="button" class="btn btn-sm btn-light" data-act="show">Show it in my Inbox now</button></div>' : '')
             + (d.status === 'needs_you' ? '<div class="alert alert-danger py-2 text-dark mb-2"><i class="bx bx-user-voice me-1"></i><strong>Needs you:</strong> ' + esc(d.why || 'handed to you') + '</div>' : '')
             + (d.unanswered ? '<div class="alert alert-warning py-2 text-dark mb-2"><i class="bx bx-message-error me-1"></i><strong>Not answered yet.</strong> This chat was there before the manager (brought in ' + esc(d.importedAt || '') + ') and ends with the buyer\'s message. Answer below, or put it in a flow (Chat menu).</div>' : '')
             + '<div class="small text-secondary mb-2">' + flowLine + (d.readAt ? ' · read ' + esc(d.readAt) : '') + (d.needsRead ? ' · <span class="text-primary">read again at the next step</span>' : '') + '</div>'
@@ -291,6 +326,7 @@ $(document).ready(function () {
     $('#fbmPager').on('click', '[data-page]', function () { page = parseInt($(this).data('page'), 10) || 1; loadList(); });
     $('#fbmShow').on('click', '[data-show]', function () {
         show = String($(this).data('show'));
+        filt.held = false;
         page = 1;
         $('#fbmShow .fbm-chip').removeClass('is-on');
         $(this).addClass('is-on');
@@ -298,6 +334,7 @@ $(document).ready(function () {
     });
     $('#fbmShow .fbm-chip').removeClass('is-on').filter('[data-show="' + show + '"]').addClass('is-on');
     $('#fbmUnread').on('click', function () { filt.unread = !filt.unread; page = 1; loadList(); });
+    $('#fbmHeld').on('click', '#fbmHeldOn', function () { filt.held = true; page = 1; loadList(); }).on('click', '#fbmHeldOff', function () { filt.held = false; page = 1; loadList(); });
     $('#fbmWrote').on('click', function () { filt.wrote = !filt.wrote; page = 1; loadList(); });
     $('#fbmItem').on('change', function () { filt.item = String($(this).val() || ''); page = 1; loadList(); });
     $('#fbmSort').on('change', function () { filt.sort = $(this).val() === 'old' ? 'old' : 'new'; page = 1; loadList(); });

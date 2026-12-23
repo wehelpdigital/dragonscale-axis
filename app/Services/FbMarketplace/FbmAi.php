@@ -49,7 +49,8 @@ class FbmAi
             $l->condition ? 'Condition: ' . (FbmListing::CONDITIONS[$l->condition] ?? $l->condition) : null,
             $l->category ? 'Category: ' . $l->category : null,
             $l->location ? 'Location: ' . $l->location : null,
-            in_array($l->status, ['sold'], true) ? 'IT IS ALREADY SOLD.' : null,
+            // (2026-12-24) the inventory
+            $l->soldOut() ? 'IT IS ALREADY SOLD: NONE LEFT. Say it is sold out.' : ($l->stock !== null ? 'Stock: ' . $l->left() . ' left' : null),
             trim((string) $l->description) !== '' ? "Description:\n" . mb_substr(trim((string) $l->description), 0, 2500) : null,
             trim((string) $l->aiNotes) !== '' ? "Seller's notes for answering buyers (prices, meet-ups, stock):\n" . mb_substr(trim((string) $l->aiNotes), 0, 2000) : null,
         ];
@@ -223,6 +224,53 @@ class FbmAi
         }
 
         return ['messages' => $out, 'item' => mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($json['item'] ?? ''))), 0, 200)];
+    }
+
+    /**
+     * 2026-12-24: the AI's check of how Facebook draws its Marketplace pages (FbmScan): whether the readers still find what
+     * the pages show, what looks different, and the words the readers should learn, copied from the pages.
+     * @param array $pages [{kind, path, ok, why, lines, controls, heads, found}]
+     * @return array{healthy: ?bool, findings: list<string>, add: array<string, list<string>>}
+     */
+    public static function scan(array $pages, array $learned, array $known): array
+    {
+        $lists = [];
+        foreach (FbmScan::LISTS as $name => $what) {
+            $lists[] = '- ' . $name . ': ' . $what . (($learned[$name] ?? []) ? ' (learned already: "' . implode('", "', array_slice($learned[$name], 0, 40)) . '")' : '');
+        }
+        $system = 'You check, for a tool that reads a seller\'s Facebook Marketplace pages in their browser, whether it still understands how Facebook draws them. '
+            . 'For each page the tool opened (Your listings, the Marketplace inbox, one chat, one listing\'s own page, the new listing form) you get its visible lines in order, '
+            . 'its buttons and links ("controls"), its headings, and what the tool\'s readers found on it (for example how many listing cards, how many of them it took as the seller\'s own, '
+            . 'how many chat rows or messages, whether it found the message box). Facebook changes its words and layout from time to time, in English or Filipino. '
+            . 'Your job: (1) healthy: true when the readers found what the pages show, false when they clearly missed or misread something; '
+            . '(2) findings: at most 6 short plain sentences on what looks different or wrong (e.g. "Your listings shows 4 listings but the reader took 2 as yours", '
+            . '"The Renew button is now called Relist"), or one sentence saying all reads well; '
+            . '(3) add: words for the tool\'s word lists, ONLY when a reader missed or misread something because of a word it does not know. Copy each word exactly from the lines or controls. '
+            . 'Write it as it is for a whole line or button; end it with * for lines that start with it and go on; start it with * for lines that end with it; both for words inside lines. '
+            . 'Never add a listing\'s title, a person\'s name, a price, a date or time, a number, or words that would also match ordinary listing titles or messages. Most checks need nothing added. '
+            . 'Answer ONLY with JSON: {"healthy": true, "findings": ["..."], "add": {"<list name>": ["..."]}}.';
+        $user = "The word lists:\n" . implode("\n", $lists)
+            . ($known ? "\n\nNever add any of these (the seller's listings and buyers): " . implode(' | ', array_map(fn ($k) => mb_substr((string) $k, 0, 60), $known)) : '')
+            . "\n\nThe pages:\n" . mb_substr(json_encode($pages, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 70000);
+        $json = MailFlowAi::object(StudioText::complete($system, $user, 3000, 0.0, [], 120, 'low'));
+        if (! is_array($json) || (! array_key_exists('healthy', $json) && ! array_key_exists('add', $json))) {
+            throw new RuntimeException('The AI did not answer as asked.');
+        }
+        $findings = [];
+        foreach (array_slice((array) ($json['findings'] ?? []), 0, 6) as $f) {
+            $f = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) $f)), 0, 240);
+            if ($f !== '') {
+                $findings[] = $f;
+            }
+        }
+        $add = [];
+        foreach ((array) ($json['add'] ?? []) as $k => $words) {
+            if (isset(FbmScan::LISTS[$k]) && is_array($words)) {
+                $add[$k] = array_values(array_filter(array_map(fn ($w) => is_scalar($w) ? (string) $w : '', array_slice($words, 0, 30))));
+            }
+        }
+
+        return ['healthy' => array_key_exists('healthy', $json) && $json['healthy'] !== null ? (bool) $json['healthy'] : null, 'findings' => $findings, 'add' => $add];
     }
 
     /**

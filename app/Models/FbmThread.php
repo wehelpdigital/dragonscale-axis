@@ -15,7 +15,9 @@ class FbmThread extends BaseModel
         // there before the manager (2026-12-23): read quietly once; the buyer's last message may wait for an answer
         'importedAt', 'importRead', 'unanswered',
         // 2026-12-24: whose the chat's last message is (them / me), and a buyer's new message not opened here yet (Inbox > Unread)
-        'lastFrom', 'unseen'];
+        'lastFrom', 'unseen',
+        // 2026-12-24: in the Inbox since (a flow's "Show in my inbox", a hand-over, you answering); the buyer's profile and what it shows
+        'shownAt', 'buyerProfileUrl', 'buyerFbId', 'buyerInfo', 'buyerInfoAt', 'buyerTries', 'buyerStepAt'];
 
     protected $casts = [
         'usersId' => 'integer',
@@ -36,6 +38,11 @@ class FbmThread extends BaseModel
         'importedAt' => 'datetime',
         'importRead' => 'boolean',
         'unanswered' => 'boolean',
+        'shownAt' => 'datetime',
+        'buyerInfo' => 'array',
+        'buyerInfoAt' => 'datetime',
+        'buyerTries' => 'integer',
+        'buyerStepAt' => 'datetime',
     ];
 
     public function scopeActive($query)
