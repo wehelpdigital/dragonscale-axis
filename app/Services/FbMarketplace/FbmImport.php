@@ -28,7 +28,10 @@ use RuntimeException;
  *                                 the extension gives your Facebook id (values.fbUserId); the
  *                                 profile only gives addresses (1.13.2: never a listing of its own)
  *   inbox     mx-<uid>  mp_inbox  the whole Marketplace inbox (import: up to 300 chats, its
- *                                 time "2h" / "Dec 5" kept as the chat's last message time)
+ *                                 time "2h" / "Dec 5" kept as the chat's last message time;
+ *                                 1.14.0: rows with no address of their own too, then Messenger's
+ *                                 "Marketplace" chats when the page had none with one; and when no
+ *                                 row could be read, the AI reads the page's words: readInboxWithAi)
  *   chats     mt-<id>   mp_thread each chat that was there, read once QUIETLY: no flow answers
  *                                 what was written before (FbMarketplace::ingest $quiet); a chat
  *                                 whose last message is the buyer's is marked unanswered for the
@@ -49,8 +52,10 @@ class FbmImport
      * page's words come too: the AI reads them for any listing of yours it missed (readWithAi).
      * 1.13.5: every listing photo on the page with the words right after it (photoFor), so a
      * listing the AI found, or a card whose photo the extension missed, gets its photo.
+     * 1.14.0: the inbox's chats with no address of their own (opened by pressing their row), Messenger's
+     * Marketplace chats, what the inbox showed (values.inboxSeen) and the AI reading its words.
      */
-    public const MIN_AGENT = '1.13.5';
+    public const MIN_AGENT = '1.14.0';
 
     /** Facebook's own lines on a card of Your listings, never a listing's title (as marketplace.js's NOT_TITLE). */
     public const NOT_TITLE = '/^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|listed on marketplace|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/iu';
@@ -101,7 +106,7 @@ class FbmImport
     {
         $row = FbMarketplace::row($uid);
         $v = (array) $row->values;
-        unset($v['mineProfile'], $v['mineSeen'], $v['mineAi']);
+        unset($v['mineProfile'], $v['mineSeen'], $v['mineAi'], $v['inboxAi'], $v['inboxSource']);   // (the inbox is looked for on both pages again)
         $row->forceFill(['importState' => 'listings', 'importStartedAt' => $now, 'importDoneAt' => null, 'importStepAt' => null, 'importTries' => 0,
             'importNote' => null, 'importCounts' => null, 'values' => $v])->save();
         FbMarketplace::log($uid, 'import', $who === 'you' ? 'You asked to check Facebook again: your listings and chats are read.'
@@ -158,18 +163,27 @@ class FbmImport
             return self::mineTask($uid, $row, $now, 'Reading your Marketplace listings');
         }
         if ($row->importState === 'inbox') {
+            // 1.14.0: the AI reads the inbox's words first (fb:marketplace); it waited too long: on without it
+            if (is_array(((array) $row->values)['inboxAi'] ?? null)) {
+                if (! self::aiLate($row, $now, 'inboxAi')) {
+                    return ['task' => null, 'wait' => 60, 'message' => 'The AI is reading your Marketplace inbox.'];
+                }
+                self::readInboxWithAi($uid, $now, false);
+
+                return ['task' => null, 'wait' => 60, 'message' => 'Reading your Marketplace chats'];
+            }
             $row->forceFill(['importStepAt' => $now])->save();
 
-            return ['task' => ['id' => 'mx-' . $uid, 'type' => 'mp_inbox', 'url' => FbMarketplace::INBOX_URL, 'max' => 300, 'import' => true],
+            return ['task' => ['id' => 'mx-' . $uid, 'type' => 'mp_inbox', 'max' => 300, 'import' => true] + FbMarketplace::inboxUrls($row),
                 'wait' => 60, 'message' => 'Reading your whole Marketplace inbox'];
         }
         // each chat that was there, newest first, then each new listing's page
-        $t = FbmThread::active()->forUser($uid)->where('importRead', true)->where('needsRead', true)->whereNull('stepAt')
-            ->where('readTries', '<', FbMarketplace::MAX_TRIES)->whereNotNull('threadUrl')->orderByDesc('lastMessageAt')->orderBy('id')->first();
+        $t = FbMarketplace::openable(FbmThread::active()->forUser($uid)->where('importRead', true)->where('needsRead', true)->whereNull('stepAt')
+            ->where('readTries', '<', FbMarketplace::MAX_TRIES))->orderByDesc('lastMessageAt')->orderBy('id')->first();
         if ($t) {
             $t->forceFill(['stepAt' => $now])->save();
 
-            return ['task' => ['id' => 'mt-' . $t->id, 'type' => 'mp_thread', 'url' => $t->threadUrl, 'buyerName' => (string) $t->buyerName],
+            return ['task' => FbMarketplace::chatTask($t, 'mt-' . $t->id, 'mp_thread'),
                 'wait' => 60, 'message' => 'Reading the chat with ' . ($t->buyerName ?: 'a buyer') . ' (from before)'];
         }
         $l = FbmListing::active()->forUser($uid)->where('needsDetails', true)->whereNull('detailsStepAt')->where('detailsTries', '<', self::MAX_TRIES)
@@ -567,30 +581,97 @@ class FbmImport
     }
 
     /** Waiting for the AI's read for more than a quarter of an hour (fb:marketplace not running): the import goes on without it. */
-    public static function aiLate(FbmSetting $row, Carbon $now): bool
+    public static function aiLate(FbmSetting $row, Carbon $now, string $which = 'mineAi'): bool
     {
-        $at = ((array) $row->values)['mineAi']['at'] ?? null;
+        $at = ((array) $row->values)[$which]['at'] ?? null;
 
         return $at !== null && Carbon::parse($at, 'Asia/Manila')->lt($now->copy()->subMinutes(15));
     }
 
-    /** fb:marketplace: the AI reads the listings pages waiting for it. */
+    /** fb:marketplace: the AI reads the listings pages and the inbox pages waiting for it. */
     public static function aiReads(Carbon $now): int
     {
         $n = 0;
         foreach (FbmSetting::whereNotNull('values')->get(['id', 'usersId', 'values']) as $row) {
-            if (! is_array(((array) $row->values)['mineAi'] ?? null)) {
-                continue;
-            }
+            $v = (array) $row->values;
             try {
-                self::readWithAi((int) $row->usersId, $now);
-                $n++;
+                if (is_array($v['mineAi'] ?? null)) {
+                    self::readWithAi((int) $row->usersId, $now);
+                    $n++;
+                }
+                if (is_array($v['inboxAi'] ?? null)) {
+                    self::readInboxWithAi((int) $row->usersId, $now);
+                    $n++;
+                }
             } catch (\Throwable $e) {
                 report($e);
             }
         }
 
         return $n;
+    }
+
+    /**
+     * 1.14.0: the AI reads the words of the inbox page the extension sent when it could not pick one chat out
+     * of it: each chat (the buyer, the item, the last line) is kept like a row with no address of its own, found
+     * again by its buyer's name when it is opened. Only a name the page's words show counts. During the import
+     * the chats are read next; $ai false (it waited too long): the import goes on without them.
+     */
+    public static function readInboxWithAi(int $uid, Carbon $now, bool $ai = true): ?string
+    {
+        $row = FbMarketplace::row($uid);
+        $v = (array) $row->values;
+        $wait = $v['inboxAi'] ?? null;
+        if (! is_array($wait)) {
+            return null;
+        }
+        unset($v['inboxAi']);
+        $import = ! empty($wait['import']) && $row->importState === 'inbox';
+        $read = ['at' => $now->format('Y-m-d H:i:s'), 'found' => 0, 'new' => 0, 'error' => null];
+        $got = ['taken' => 0, 'new' => 0, 'changed' => 0, 'quiet' => 0];
+        $kind = $import ? 'import' : 'inbox';
+        try {
+            if (! $ai) {
+                throw new RuntimeException('it did not read the page in time');
+            }
+            $words = (string) ($wait['words'] ?? '');
+            $page = FbMarketplace::normal($words);
+            $source = ($wait['source'] ?? '') === 'messenger' ? 'messenger' : 'inbox';
+            $role = in_array($wait['role'] ?? '', ['selling', 'buying'], true) ? (string) $wait['role'] : '';
+            $rows = [];
+            foreach (FbmAi::readInbox($words) as $c) {
+                $name = FbMarketplace::normal($c['name']);
+                // only a name the page shows (never one the AI made up), never a menu's word
+                if (mb_strlen($name) < 2 || ! str_contains($page, $name) || preg_match('/^(selling|buying|inbox|chats|marketplace|messages|notifications|you)$/i', $name)) {
+                    continue;
+                }
+                $rows[] = ['key' => 'a-' . substr(sha1($name . '|' . FbMarketplace::normal($c['title'])), 0, 20), 'url' => '', 'name' => $c['name'], 'title' => $c['title'],
+                    'snippet' => $c['last'], 'when' => $c['when'], 'unread' => $c['unread'], 'role' => $role, 'open' => ['name' => $c['name'], 'title' => $c['title']]];
+            }
+            $got = FbMarketplace::takeChats($uid, $rows, $source, $import, $import && ! empty($wait['first']), $now);
+            $read = array_merge($read, ['found' => $got['taken'], 'new' => $got['new']]);
+            $msg = 'The AI read your Marketplace inbox: ' . $got['taken'] . ' chat(s), ' . $got['new'] . ' new here'
+                . ($import ? ($got['quiet'] ? '; ' . $got['quiet'] . ' from before are read one by one (nothing is answered)' : '') : ($got['changed'] ? ', ' . $got['changed'] . ' with something new' : '')) . '.';
+        } catch (\Throwable $e) {
+            $read['error'] = mb_substr($e->getMessage(), 0, 200);
+            $msg = 'The AI could not read your Marketplace inbox (' . $read['error'] . ').';
+            $kind = 'error';
+        }
+        $seen = is_array($v['inboxSeen'] ?? null) ? $v['inboxSeen'] : ['at' => $read['at'], 'found' => 0, 'pages' => []];
+        $v['inboxSeen'] = array_merge($seen, ['ai' => $read]);
+        if ($got['taken'] > 0) {
+            $v['inboxSource'] = ($wait['source'] ?? '') === 'messenger' ? 'messenger' : 'inbox';
+        }
+        $row->values = $v;
+        $row->save();
+        if ($import) {
+            self::inboxRead($row, true, $got['taken'] ? '' : 'No chat was found in your Marketplace inbox. ' . FbMarketplace::inboxNote($v['inboxSeen']), $got['taken'], $got['new']);
+        }
+        if ($kind !== 'inbox' || $got['new'] || $got['changed']) {
+            FbMarketplace::log($uid, $kind, mb_substr($msg, 0, 1000));
+        }
+
+        return $msg;
     }
 
     /**
@@ -768,14 +849,40 @@ class FbmImport
                     $photos[] = $a;
                 }
             }
-            if (! (array) $l->photos && $photos) {
+            // (2026-12-23) a listing with only the small cover from Your listings gets its page's own, bigger photos
+            $small = self::onlyCover((array) $l->photos);
+            if ($photos && (! (array) $l->photos || $small)) {
+                if ($small) {
+                    foreach ((array) $l->photos as $p) {
+                        try {
+                            StudioStorage::delete($p['path'] ?? null);
+                        } catch (\Throwable $e) {
+                            report($e);
+                        }
+                    }
+                    $l->photos = [];
+                }
                 $l->photoUrls = array_slice($photos, 0, 10);
-                $got[] = count($l->photoUrls) . ' photo(s)';
+                $got[] = count($l->photoUrls) . ' photo(s)' . ($small ? ' (bigger than the cover it had)' : '');
             }
         }
         $l->save();
 
         return 'Read "' . $l->title . '"' . ($got ? ': ' . implode(', ', $got) : '') . '.';
+    }
+
+    /**
+     * Its photos are only the small cover Your listings showed (one photo from Facebook, under 600 px wide or of an
+     * unknown size), never one the admin added.
+     */
+    public static function onlyCover(array $photos): bool
+    {
+        if (count($photos) !== 1) {
+            return false;
+        }
+        $p = (array) reset($photos);
+
+        return str_starts_with((string) ($p['name'] ?? ''), 'facebook-') && (int) ($p['w'] ?? 0) < 600;
     }
 
     /** A listing brought in that is not yours: out of DS AXIS, its photos with it, its chats no longer about it. */
@@ -806,7 +913,8 @@ class FbmImport
 
             return;
         }
-        $row->forceFill(['importState' => 'chats', 'importTries' => 0, 'importCounts' => array_merge((array) ($row->importCounts ?? []), ['chats' => $seen, 'newChats' => $new])])->save();
+        $row->forceFill(['importState' => 'chats', 'importTries' => 0, 'importCounts' => array_merge((array) ($row->importCounts ?? []), ['chats' => $seen, 'newChats' => $new])]
+            + ($seen === 0 && $why !== '' ? ['importNote' => mb_substr($why, 0, 500)] : []))->save();
     }
 
     // ==================== the photos ====================
@@ -896,7 +1004,7 @@ class FbmImport
             return null;
         }
 
-        return ['path' => $path, 'mime' => $mime, 'name' => 'facebook-' . $n . '.' . $ext, 'sizeBytes' => $size];
+        return ['path' => $path, 'mime' => $mime, 'name' => 'facebook-' . $n . '.' . $ext, 'sizeBytes' => $size, 'w' => (int) ($info[0] ?? 0), 'h' => (int) ($info[1] ?? 0)];
     }
 
     // ==================== Facebook's words ====================
@@ -1069,14 +1177,23 @@ class FbmImport
         $n = self::numbers($uid);
         $profile = $state === 'listings' && ! empty(((array) $row->values)['mineProfile']);
         $aiReading = is_array(((array) $row->values)['mineAi'] ?? null);
+        $inboxAi = is_array(((array) $row->values)['inboxAi'] ?? null);
         $sketch = ((array) $row->values)['mineSketch'] ?? null;
         if (is_array($sketch) && ! empty($sketch['at'])) {
             $sketch['when'] = Carbon::parse($sketch['at'], 'Asia/Manila')->diffForHumans();
         }
+        // 1.14.0: what the inbox pages showed the last time
+        $inbox = ((array) $row->values)['inboxSeen'] ?? null;
+        if (is_array($inbox) && ! empty($inbox['at'])) {
+            $inbox['when'] = Carbon::parse($inbox['at'], 'Asia/Manila')->diffForHumans();
+            $inbox['source'] = ((array) $row->values)['inboxSource'] ?? null;
+        }
 
         return [
-            'state' => $state, 'stateText' => $aiReading && $state === 'listings' ? 'The AI is reading your listings' : ($profile ? 'Reading your listings on your Marketplace profile' : (self::STATES[$state] ?? $state)),
-            'profilePass' => $profile, 'aiReading' => $aiReading,
+            'state' => $state, 'stateText' => $aiReading && $state === 'listings' ? 'The AI is reading your listings'
+                : ($inboxAi && $state === 'inbox' ? 'The AI is reading your Marketplace inbox' : ($profile ? 'Reading your listings on your Marketplace profile' : (self::STATES[$state] ?? $state))),
+            'profilePass' => $profile, 'aiReading' => $aiReading || $inboxAi,
+            'inbox' => is_array($inbox) && (! empty($inbox['pages']) || ! empty($inbox['ai'])) ? $inbox : null,
             'going' => $state !== 'done',
             'canAgent' => $ss ? self::agentCan($ss) : false, 'needs' => self::MIN_AGENT,
             'startedAt' => optional($row->importStartedAt)->format('M j, g:i A'), 'doneAt' => optional($row->importDoneAt)->format('M j, g:i A'),

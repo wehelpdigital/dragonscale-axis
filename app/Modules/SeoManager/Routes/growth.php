@@ -16,8 +16,5 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-growth-settings', [GrowthController::class, 'settings'])->name('seo.growth.settings');
     Route::post('/seo-growth-publish', [GrowthController::class, 'publish'])->name('seo.growth.publish');
     Route::post('/seo-growth-undo', [GrowthController::class, 'undo'])->name('seo.growth.undo');
-    Route::post('/seo-growth-skip', [GrowthController::class, 'skip'])->name('seo.growth.skip');
     Route::post('/seo-growth-rewrite', [GrowthController::class, 'rewrite'])->name('seo.growth.rewrite');
-    Route::post('/seo-growth-write', [GrowthController::class, 'write'])->name('seo.growth.write');
-    Route::post('/seo-growth-plan', [GrowthController::class, 'plan'])->name('seo.growth.plan');
 });

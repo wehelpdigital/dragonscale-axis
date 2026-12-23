@@ -46,11 +46,21 @@
  *          DS AXIS gives a listing the AI found its photo; a card's photo drawn in an svg or as a
  *          background counts; a card seen again once its photo loaded gets it.
  *
+ * 1.14.0: the inbox however Facebook shows it. A row that links to its chat (anywhere on the page
+ *          now, not only in its main part), a row that is only pressed (no address: sent with
+ *          `open` {name, title}; mp_thread / mp_send with task.open find that row again, press it
+ *          and read or answer the chat that opens: on its own page, beside the list or in a small
+ *          box, which is closed again after), and Messenger's own "Marketplace" chats
+ *          (facebook.com/messages: its "Marketplace" is pressed first; nothing is read before it
+ *          is open, so no personal chat is ever taken). Chat boxes left open are closed first.
+ *          The step says what the page showed (`seen`) and, when no row was found or the whole
+ *          inbox is brought in, sends the page's words (`text`) for the AI on DS AXIS.
+ *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
  */
 (() => {
-  const V = 6;
+  const V = 7;
   if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit) return;
@@ -71,7 +81,7 @@
   const YOU_SENT = /^(you sent|you replied|you:|ikaw ay nagpadala|nagpadala ka|ipinadala mo)\b/i;
   /** Facebook's own lines in a chat (never a message). */
   const SYSTEM = /(started this chat|sinimulan ang (chat|usapan)|view (buyer|seller)('s)? profile|tingnan ang profile|you can now (message|chat)|marked (this|the) (item|listing) as|minarkahan|rate (the )?(buyer|seller)|i-?rate ang|sent a photo|nagpadala ng (larawan|litrato)|this message was (removed|unsent)|unsent a message|binawi|is typing|nagta-?type|^seen|^nakita|^delivered|^sent$|^naipadala$|^active now$|^aktibo ngayon$)/i;
-  const TIME_LINE = /^(\d+\s?(s|m|min|mins|h|hr|hrs|d|w|wk|y|yr|mo)s?|just now|now|ngayon|ngayon lang|yesterday|kahapon|\d{1,2}:\d{2}\s?(am|pm|n\.?u\.?|n\.?h\.?)?|(mon|tue|wed|thu|fri|sat|sun)[a-z]*|(lun|mar|miy|huw|biy|sab|lin)[a-z]*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(,\s*\d{4})?)$/i;
+  const TIME_LINE = /^(\d+\s?(s|m|min|mins|h|hr|hrs|d|w|wk|y|yr|mo)s?|just now|now|ngayon|ngayon lang|yesterday|kahapon|\d{1,2}:\d{2}\s?(am|pm|n\.?u\.?|n\.?h\.?)?|(mon|tue|wed|thu|fri|sat|sun)[a-z]*|(lun|mar|miy|huw|biy|sab|lin)[a-z]*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(,\s*\d{4})?|\d{1,2}\/\d{1,2}(\/\d{2,4})?)$/i;
   const DAY_LINE = /^(today|yesterday|ngayong araw|kahapon|(mon|tue|wed|thu|fri|sat|sun)[a-z]*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(,\s*\d{4})?)(\s+(at|nang|ng)\s+\d{1,2}:\d{2}\s?(am|pm)?)?$|^\d{1,2}:\d{2}\s?(am|pm)?$/i;
   const THREAD = /\/(?:messages\/(?:e2ee\/)?t|marketplace\/t)\/([A-Za-z0-9._-]+)/;
   const ITEM = /\/marketplace\/item\/(\d+)/;
@@ -122,8 +132,25 @@
 
   // ---- the inbox ----
 
+  /*
+   * 1.14.0: Facebook shows the Marketplace chats in more than one way, and each is read: rows that
+   * link to their chat (its address), rows that are only pressed (no address: the chat opens beside
+   * the list or in a small chat box at the bottom), and Messenger's own "Marketplace" chats
+   * (facebook.com/messages). 1.13.x only knew the first, inside the page's main part.
+   */
+  const isMessenger = () => /^\/messages(\/|$)/i.test(location.pathname);
+  /** The part of a chat with its messages (Facebook names it so for screen readers). */
+  const MSG_BOX = '[aria-label^="Messages in conversation" i], [aria-label^="Mga mensahe sa pag-uusap" i]';
+  const inChat = (el) => !!el.closest(MSG_BOX);
+  const SELLING_TAB = /^(selling|nagbebenta|pagbebenta|benta|ibinebenta)(\s*\(?\d+\)?)?$/i;
+  /** A menu's or a tab's words (never a chat's row). */
+  const MENU_WORD = /^(browse all|notifications|inbox|marketplace access|buying|selling|create new listing|seller dashboard|your listings|your account|marketplace|chats|messages|message requests|requests|archived( chats)?|archive|unread|all|groups|communities|see all|settings|filters|categories|today.s picks|mga chat|mga mensahe|mga kahilingan|lahat|hindi pa nababasa)$/i;
+  const CLOSE_CHAT = /^(close chat|close conversation|isara ang chat|isara ang usapan)$/i;
+  const MP_ENTRY = /^marketplace$/i;
+  const NO_CHATS = /(no (messages|chats|conversations)( yet)?|you don.t have any (messages|chats|conversations)|walang (mga )?(mensahe|chat|usapan))/i;
+
   const threadLinks = (scope) => Array.from((scope || document).querySelectorAll('a[href*="/t/"]'))
-    .filter((a) => THREAD.test(String(a.getAttribute('href') || '')) && visible(a));
+    .filter((a) => THREAD.test(String(a.getAttribute('href') || '')) && visible(a) && !a.closest('[role="banner"]') && !inChat(a));
 
   function threadUrl(a) {
     let u;
@@ -132,6 +159,20 @@
     if (!m) return null;
     return { key: m[1], url: 'https://www.facebook.com' + u.pathname.replace(/\/?$/, '/') };
   }
+
+  /** The page's own address when it is a chat's (the chat opened on its own page). */
+  function pageThread() {
+    const m = location.pathname.match(THREAD);
+    return m ? { key: m[1], url: 'https://www.facebook.com' + location.pathname.replace(/\/?$/, '/') } : null;
+  }
+
+  /** A short fixed name for a chat with no address of its own, from its buyer and item. */
+  const hashOf = (s) => {
+    let a = 5381;
+    let b = 52711;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a, 33) ^ c; b = Math.imul(b, 31) ^ c; }
+    return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  };
 
   /** The words of a chat row, line by line, without its time ("2h", "Yesterday"). */
   function rowLines(a) {
@@ -156,11 +197,10 @@
     return m && TIME_LINE.test(norm(m[1])) ? norm(m[1]) : '';
   }
 
-  function readRow(a, role) {
-    const t = threadUrl(a);
-    if (!t) return null;
-    const when = rowWhen(a);
-    const lines = rowLines(a);
+  /** A row's buyer, item, last line, time and unread mark ({name, title, snippet, when, unread}), or null. */
+  function parseRow(el) {
+    const when = rowWhen(el);
+    const lines = rowLines(el);
     if (!lines.length) return null;
     let name = '';
     let title = '';
@@ -177,79 +217,361 @@
     }
     // "Is this still available? · 2h": the time at the end goes
     snippet = snippet.replace(/\s+·\s+[^·]{1,16}$/, (m) => (TIME_LINE.test(norm(m.replace(/^\s+·\s+/, ''))) ? '' : m));
-    return { key: t.key, url: t.url, name: name.slice(0, 160), title: title.slice(0, 200), snippet: snippet.slice(0, 300), unread: rowUnread(a, snippet), role, when: when.slice(0, 40) };
+    return { name: name.slice(0, 160), title: title.slice(0, 200), snippet: snippet.slice(0, 300), unread: rowUnread(el, snippet), when: when.slice(0, 40) };
+  }
+
+  /** (1.13.x's way, kept for DS AXIS's tests) a row that links to its chat. */
+  function readRow(a, role) {
+    const t = threadUrl(a);
+    const p = t ? parseRow(a) : null;
+    return p ? Object.assign(p, { key: t.key, url: t.url, role }) : null;
+  }
+
+  /**
+   * Does this look like one chat in a list (1.14.0)? Two to eight lines, a time ("2h", "Dec 5",
+   * "12/03"), a picture (the buyer's or the item's), and not a menu's words. Its lines, or null.
+   */
+  function rowShape(el) {
+    const raw = String(el.innerText || '');
+    if (raw.length < 3 || raw.length > 600) return null;
+    const all = raw.split(/\n+/).map(norm).filter(Boolean);
+    if (all.length < 2 || all.length > 8 || MENU_WORD.test(all[0]) || SELLING_TAB.test(all[0])) return null;
+    const timed = all.some((l) => TIME_LINE.test(l)) || all.some((l) => { const m = l.match(/\s·\s+([^·]{1,16})$/); return m && TIME_LINE.test(norm(m[1])); });
+    if (!timed) return null;
+    const pic = Array.from(el.querySelectorAll('img, svg image, [style*="background-image"]')).some((p) => { const r = p.getBoundingClientRect(); return r.width >= 20 && r.height >= 20; });
+    return pic ? all : null;
+  }
+
+  const ROW_SEL = '[role="row"], [role="listitem"], [role="gridcell"], [role="link"], [role="button"], [role="option"], [role="menuitem"], [role="article"], a[href], li';
+
+  /** The chat rows that look like one (the innermost of rows in rows), outside the top bar, the side menu and any open chat. */
+  function rowCandidates(root) {
+    const out = [];
+    for (const el of root.querySelectorAll(ROW_SEL)) {
+      if (!visible(el) || el.closest('[role="banner"], [role="navigation"]') || inChat(el)) continue;
+      if (rowShape(el)) out.push(el);
+    }
+    return deepest(out);
+  }
+
+  const linkIn = (el) => {
+    const hrefOk = (a) => a && THREAD.test(String(a.getAttribute('href') || ''));
+    if (el.matches('a[href]') && hrefOk(el)) return el;
+    const inner = Array.from(el.querySelectorAll('a[href*="/t/"]')).find(hrefOk);
+    if (inner) return inner;
+    const up = el.closest('a[href]');
+    return hrefOk(up) ? up : null;
+  };
+
+  /**
+   * The chats on the page: [{el, link}] (link: the chat's address, or null for a row that is only
+   * pressed). Messenger: the list beside the open chat (only once its "Marketplace" chats are open);
+   * else the inbox's rows, with or without their address.
+   */
+  function inboxRows(kind) {
+    if (kind === 'messenger') {
+      // a chat's row: a person's name (never the side bar's "Chats" or "Marketplace" buttons, which link to a chat too)
+      return threadLinks(document).filter((a) => {
+        if (a.closest('[role="main"], [role="complementary"]') || MENU_WORD.test(norm(ariaOf(a)))) return false;
+        const p = parseRow(a);
+        return !!p && letters(p.name).replace(/\d+/g, '').length >= 2 && !MENU_WORD.test(p.name);
+      }).map((a) => ({ el: a, link: a }));
+    }
+    const rows = [];
+    const used = new Set();
+    for (const el of rowCandidates(document.body)) {
+      const link = linkIn(el);
+      if (link) used.add(link);
+      rows.push({ el, link });
+    }
+    for (const a of threadLinks(document).filter((x) => !x.closest('[role="navigation"], [role="complementary"]'))) {
+      if (!used.has(a) && !rows.some((r) => r.el.contains(a) || a.contains(r.el))) rows.push({ el: a, link: a });
+    }
+    return rows;
+  }
+
+  /** One chat from its row: its address and key, or (no address) a key from its buyer and item and how to find its row again. */
+  function readAny(row, role) {
+    const p = parseRow(row.el);
+    if (!p) return null;
+    if (row.link) {
+      const t = threadUrl(row.link);
+      return t ? Object.assign(p, { key: t.key, url: t.url, role }) : null;
+    }
+    if (!p.name) return null;
+    return Object.assign(p, { key: 'p-' + hashOf(letters(p.name) + '|' + letters(p.title)), url: '', role, open: { name: p.name, title: p.title } });
+  }
+
+  const selected = (el) => ['aria-selected', 'aria-pressed', 'aria-current'].some((k) => /^(true|page)$/.test(String(el.getAttribute(k) || '')));
+
+  /** The inbox's "Selling" tab (never the side menu's "Selling", which opens Your listings). */
+  function sellingTab() {
+    const pool = Array.from(document.querySelectorAll('[role="tab"]')).filter(visible).concat(clickables(mainEl()));
+    return pool.find((el) => !el.closest('[role="banner"], [role="navigation"]') && !/\/marketplace\/you/i.test(String(el.getAttribute('href') || '')) && SELLING_TAB.test(norm(said(el)))) || null;
+  }
+
+  async function openSelling(steps) {
+    const tab = sellingTab();
+    if (!tab) return '';
+    if (!selected(tab)) {
+      await humanPress(tab);
+      await pause(1500, 3000);
+      steps.push('Opened "Selling"');
+    }
+    return 'selling';
+  }
+
+  /** Chat boxes left open at the bottom of the page: closed first (they hold other chats). */
+  async function closeChats(steps, only) {
+    const buttons = Array.from((only || document).querySelectorAll('[aria-label]'))
+      .filter((el) => CLOSE_CHAT.test(ariaOf(el)) && visible(el) && !el.closest('[role="banner"]')).slice(0, 6);
+    for (const b of buttons) {
+      await humanPress(b.closest('[role="button"], button') || b);
+      await pause(300, 800);
+    }
+    if (buttons.length && steps) steps.push('Closed ' + buttons.length + ' chat box(es)');
+  }
+
+  /** Messenger's "Marketplace" chats are open: its address, the entry pressed, or its heading beside the list. */
+  function folderOpen(entry) {
+    if (/marketplace/i.test(location.pathname)) return true;
+    if (entry && entry.isConnected && selected(entry)) return true;
+    return Array.from(document.querySelectorAll('h1, h2, h3, [role="heading"]')).some((h) => visible(h) && !h.closest('[role="banner"], [role="main"]') && MP_ENTRY.test(textOf(h)));
+  }
+
+  /** Messenger's "Marketplace" (beside or above its chats), never the top bar's Marketplace. */
+  function folderEntry() {
+    return Array.from(document.querySelectorAll('a[href], [role="link"], [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="row"]'))
+      .filter((el) => visible(el) && !el.closest('[role="banner"], [role="main"]'))
+      .find((el) => {
+        const h = String(el.getAttribute('href') || '');
+        if (h && /^(https:\/\/(www\.|web\.)?facebook\.com)?\/marketplace\/?(\?|#|$)/i.test(h)) return false;
+        return MP_ENTRY.test(ariaOf(el)) || MP_ENTRY.test((linesOf(el)[0] || ''));
+      }) || null;
+  }
+
+  async function messengerFolder(steps) {
+    if (folderOpen(null)) return true;
+    const entry = folderEntry();
+    if (!entry) return false;
+    await humanPress(entry);
+    const ok = await waitFor(() => folderOpen(entry), 10000, 500);
+    if (ok) { steps.push('Opened Messenger\'s "Marketplace" chats'); await pause(1200, 2400); }
+    return !!ok;
+  }
+
+  /** What the inbox page showed, for DS AXIS to say when no chat was found. */
+  function inboxSeen(kind, extra) {
+    const main = document.querySelector('[role="main"]');
+    return Object.assign({
+      kind,
+      path: location.pathname.slice(0, 120),
+      links: threadLinks(document).length,
+      rows: kind === 'messenger' ? 0 : rowCandidates(document.body).length,
+      tabs: Array.from(document.querySelectorAll('[role="tab"]')).filter(visible).map(textOf).filter(Boolean).slice(0, 8).map((t) => t.slice(0, 30)),
+      heads: Array.from(document.querySelectorAll('h1, h2, [role="heading"]')).filter((h) => shown(h) && !h.closest('[role="banner"]')).map(textOf).filter(Boolean).slice(0, 6).map((t) => t.slice(0, 60)),
+      words: norm(textOf(main || document.body)).slice(0, 300),
+    }, extra || {});
+  }
+
+  async function pageLoaded(what) {
+    const ok = await waitFor(() => { gate(); return norm((document.body && document.body.innerText) || '').length > 40; }, 20000, 500);
+    if (!ok) {
+      gate();
+      throw new FbError('page_not_loaded', 'The ' + what + ' did not show anything to read.');
+    }
+    checkLimit();
+    await pause(1200, 2500);
+  }
+
+  /** The scrolling box of the chat list (or null: the page itself scrolls). */
+  function listScroller(rows) {
+    for (let el = rows[0] && rows[0].el; el && el !== document.body; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return el;
+    }
+    return null;
+  }
+
+  async function scrollRows(scroller) {
+    if (scroller) {
+      const dy = randInt(500, 900);
+      const n = randInt(6, 12);
+      for (let i = 0; i < n; i++) { scroller.scrollBy(0, dy / n); await pause(16, 40); }
+    } else {
+      await glide(randInt(500, 900));
+    }
+    await pause(1200, 2400);
   }
 
   async function inbox(task, steps) {
-    await ready('Marketplace inbox');
-    let role = '';
-    const tab = clickables(mainEl()).find((el) => SELLING.test(said(el)));
-    if (tab) {
-      role = 'selling';
-      if (tab.getAttribute('aria-selected') !== 'true' && tab.getAttribute('aria-pressed') !== 'true' && tab.getAttribute('aria-current') !== 'page') {
-        await humanPress(tab);
-        await pause(1500, 3000);
-        steps.push('Opened "Selling"');
+    await pageLoaded('Marketplace inbox');
+    await closeChats(steps);
+    const kind = isMessenger() ? 'messenger' : 'inbox';
+    let folder = null;
+    if (kind === 'messenger') {
+      folder = await messengerFolder(steps);
+      if (!folder) {
+        steps.push('Messenger\'s "Marketplace" chats did not open: nothing read');
+        return { ok: true, result: { threads: [], source: kind, seen: inboxSeen(kind, { folder: false }), text: '', steps } };
       }
     }
-    const scope = () => mainEl();
-    await waitFor(() => threadLinks(scope()).length > 0, 15000, 700);
+    // Selling: the chats about what you sell (Messenger's Marketplace chats may have the tab too)
+    const role = await openSelling(steps);
+    await waitFor(() => inboxRows(kind).length > 0 || NO_CHATS.test(pageText()), 15000, 700);
     checkLimit();
     // (1.13.0) the whole inbox when DS AXIS brings in what is there already
     const max = Math.max(1, Math.min(task.import ? 300 : 80, Number(task.max) || 40));
     const scrolls = task.import ? 45 : 4;
     const found = new Map();
     const collect = () => {
-      for (const a of threadLinks(scope())) {
-        const r = readRow(a, role);
+      for (const row of inboxRows(kind)) {
+        const r = readAny(row, role);
         if (r && !found.has(r.key)) found.set(r.key, r);
       }
     };
     collect();
-    // a few scrolls of the list for the chats further down
-    const list = threadLinks(scope())[0];
-    const scroller = list ? (function up(el) { while (el && el !== document.body) { if (el.scrollHeight > el.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return el; el = el.parentElement; } return null; })(list) : null;
+    const scroller = listScroller(inboxRows(kind));
     let still = 0;
+    let words = kind === 'inbox' ? shownLines() : [];
     for (let i = 0; i < scrolls && found.size < max; i++) {
       const before = found.size;
-      if (scroller) {
-        scroller.scrollTop += randInt(500, 900);
-        await pause(1200, 2400);
-      } else {
-        await glide(randInt(500, 900));
-        await pause(1200, 2400);
-      }
+      const had = words.length;
+      await scrollRows(scroller);
       collect();
+      if (kind === 'inbox' && words.join('\n').length < 30000) words = mergeLines(words, shownLines());
       // (the whole inbox: Facebook may take a moment to add the next chats)
-      if (found.size === before && (!task.import || ++still >= 2)) break;
-      if (found.size > before) still = 0;
+      if (found.size === before && words.length === had && (!task.import || ++still >= 2)) break;
+      if (found.size > before || words.length > had) still = 0;
     }
-    steps.push('Read ' + found.size + ' chat(s)');
-    return { ok: true, result: { threads: Array.from(found.values()).slice(0, max), steps } };
+    const threads = Array.from(found.values()).slice(0, max);
+    const bare = threads.filter((t) => !t.url).length;
+    steps.push('Read ' + threads.length + ' chat(s)' + (bare ? ' (' + bare + ' without an address: each is opened from its row)' : ''));
+    // the page's words for the AI on DS AXIS, when bringing everything in or when no row was found
+    const text = kind === 'inbox' && (task.import || !threads.length) ? words.join('\n').slice(0, 30000) : '';
+    return { ok: true, result: { threads, source: kind, seen: inboxSeen(kind, { folder, role, found: threads.length, bare }), text, steps } };
   }
 
   // ---- one chat ----
 
+  /** 1.14.0: the chat opened by pressing its row (beside the list, or a small box): null when the chat is the page itself. */
+  let chatBox = null;
+  const chatRoot = () => (chatBox && chatBox.isConnected ? chatBox : mainEl());
+  const msgBoxes = () => Array.from(document.querySelectorAll(MSG_BOX)).filter(visible);
+  const editors = () => Array.from(document.querySelectorAll('[contenteditable="true"]')).filter((el) => shown(el) && !el.closest('[role="banner"]'));
+
+  /** The box around a chat's messages and its message box (from either). */
+  function boxAround(start) {
+    // (the smallest box with both: a small chat box may sit right in the page's body)
+    for (let el = start, i = 0; el && el !== document.body && i < 16; el = el.parentElement, i++) {
+      const editor = el.matches('[contenteditable="true"]') || el.querySelector('[contenteditable="true"]');
+      const msgs = el.matches(MSG_BOX) || el.querySelector(MSG_BOX) || el.querySelector('[role="row"]') || el.querySelectorAll('[dir="auto"]').length >= 4;
+      if (editor && msgs) return el;
+    }
+    return start.closest(MSG_BOX) || start;
+  }
+
+  /** Two names for the same: the same letters, or one the start of the other (a row cut it short). */
+  function sameName(a, b) {
+    const x = letters(a);
+    const y = letters(b);
+    return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 6 && (x.startsWith(y) || y.startsWith(x))));
+  }
+
+  /** The row of the chat with this buyer (about this item): by its words, else the smallest thing to press that shows them. */
+  function findRow(want, kind) {
+    for (const row of inboxRows(kind)) {
+      const p = parseRow(row.el);
+      if (p && sameName(p.name, want.name) && (!want.title || !p.title || sameName(p.title, want.title))) return row;
+    }
+    const name = letters(want.name);
+    const title = letters(want.title).slice(0, 24);
+    const hits = clickables(document.body).concat(Array.from(document.querySelectorAll('[role="row"], [role="listitem"], a[href]')).filter(visible))
+      .filter((el) => !el.closest('[role="banner"], [role="navigation"]') && !inChat(el) && String(el.innerText || '').length < 600)
+      .filter((el) => { const t = letters(el.innerText); return t.includes(name) && (!title || t.includes(title)); });
+    const d = deepest(hits);
+    return d.length ? { el: d[0], link: linkIn(d[0]) } : null;
+  }
+
+  const pressTarget = (el) => (el.matches('a[href], [role="link"], [role="button"], [role="row"], [role="option"], [role="menuitem"], button') ? el : clickables(el)[0] || el);
+
+  /**
+   * 1.14.0: a chat with no address of its own (task.open {name, title}): the inbox is open in the
+   * tab; its row is found (scrolling down for it) and pressed like a person, and the chat that
+   * opens (its own page, beside the list, or a small box) is the one read or answered. Its address
+   * when Facebook shows one then, else ''.
+   */
+  async function openRow(task, steps) {
+    const want = { name: norm(task.open && task.open.name), title: norm(task.open && task.open.title) };
+    if (!want.name) throw new FbError('bad_task', 'The chat to open has no buyer\'s name.');
+    await pageLoaded('Marketplace inbox');
+    await closeChats(steps);
+    const kind = isMessenger() ? 'messenger' : 'inbox';
+    if (kind === 'messenger' && !await messengerFolder(steps)) throw new FbError('page_not_loaded', 'Messenger\'s "Marketplace" chats did not open.');
+    if (task.open.role !== 'buying') await openSelling(steps);
+    await waitFor(() => inboxRows(kind).length > 0 || findRow(want, kind), 15000, 700);
+    let row = findRow(want, kind);
+    const scroller = listScroller(inboxRows(kind));
+    for (let i = 0; i < 25 && !row; i++) {
+      await scrollRows(scroller);
+      row = findRow(want, kind);
+    }
+    checkLimit();
+    if (!row) throw new FbError('not_found', 'The chat with ' + want.name + ' is not in your Marketplace inbox any more.');
+    const before = { path: location.pathname, boxes: new Set(msgBoxes()), editors: new Set(editors()) };
+    const fresh = () => msgBoxes().find((x) => !before.boxes.has(x)) || editors().find((x) => !before.editors.has(x)) || null;
+    let got = null;
+    for (let attempt = 0; attempt < 2 && row && !got; attempt++) {
+      // into view first: a long list is drawn again as it scrolls, so the row is found again as it is then
+      (row.link || pressTarget(row.el)).scrollIntoView({ block: 'center', inline: 'nearest' });
+      await pause(900, 1700);
+      row = findRow(want, kind) || row;
+      const target = row.link || pressTarget(row.el);
+      if (!target.isConnected) { row = findRow(want, kind); continue; }
+      await humanPress(target);
+      if (!attempt) steps.push('Opened the chat with ' + want.name.slice(0, 60));
+      got = await waitFor(() => (location.pathname !== before.path && THREAD.test(location.pathname) ? 'page' : fresh()), attempt ? 12000 : 8000, 500);
+      if (!got) row = findRow(want, kind);
+    }
+    if (!got) throw new FbError('page_not_loaded', 'The chat with ' + want.name + ' did not open when its row was pressed.');
+    // its own page: the chat is there (beside the list when the list stays)
+    const el = got === 'page' ? await waitFor(fresh, 4000, 400) : got;
+    chatBox = el ? boxAround(el) : null;
+    const own = pageThread() || (chatBox ? (Array.from(chatBox.querySelectorAll('a[href*="/t/"]')).map(threadUrl).find(Boolean) || null) : null) || (row.link ? threadUrl(row.link) : null);
+    await pause(1200, 2400);
+    return own ? own.url : '';
+  }
+
+  /** The chat's small box at the bottom of the page is closed again once done (never the page itself). */
+  async function closeBox() {
+    if (!chatBox || !chatBox.isConnected || chatBox.closest('[role="main"]')) return;
+    for (let el = chatBox, i = 0; el && el !== document.body && i < 4; el = el.parentElement, i++) {
+      const b = Array.from(el.querySelectorAll('[aria-label]')).find((x) => CLOSE_CHAT.test(ariaOf(x)) && visible(x));
+      if (b) { await humanPress(b.closest('[role="button"], button') || b); await pause(400, 900); return; }
+    }
+  }
+
   /** The column with the chat's messages. */
   function chatScope() {
-    return document.querySelector('[aria-label^="Messages in conversation" i], [aria-label^="Mga mensahe sa pag-uusap" i]')
-      || document.querySelector('[role="main"] [role="grid"]')
-      || mainEl();
+    if (chatBox && chatBox.isConnected) {
+      return chatBox.matches(MSG_BOX) ? chatBox : (chatBox.querySelector(MSG_BOX) || chatBox.querySelector('[role="grid"]') || chatBox);
+    }
+    return mainEl().querySelector(MSG_BOX) || document.querySelector(MSG_BOX) || document.querySelector('[role="main"] [role="grid"]') || mainEl();
   }
 
   /** The buyer's name and the item, from the chat's header ("Maria Santos · Rice thresher"). */
   function header(task) {
-    const heads = Array.from(mainEl().querySelectorAll('h1, h2, [role="heading"]')).filter(visible).map(textOf)
+    const heads = Array.from(chatRoot().querySelectorAll('h1, h2, h3, [role="heading"]')).filter(visible).map(textOf)
       .filter((t) => t && t.length < 200 && !/^(chats|marketplace|messages|mga chat|mga mensahe|inbox)$/i.test(t));
     const top = heads[0] || '';
     const parts = top.split(/\s+·\s+/);
-    return parts.length >= 2 ? { name: parts[0], title: parts.slice(1).join(' · ') } : { name: top || String(task.buyerName || ''), title: '' };
+    const known = String(task.buyerName || (task.open && task.open.name) || '');
+    return parts.length >= 2 ? { name: parts[0], title: parts.slice(1).join(' · ') } : { name: top || known, title: String((task.open && task.open.title) || '') };
   }
 
   /** The text of a message row: its last outermost dir="auto" block, without Facebook's own lines. */
   function bubbleOf(row) {
     const blocks = Array.from(row.querySelectorAll('[dir="auto"]')).filter((el) => !el.parentElement || !el.parentElement.closest('[dir="auto"]'))
-      .filter((el) => norm(el.innerText).length > 0 && visible(el));
+      .filter((el) => norm(el.innerText).length > 0 && visible(el) && !el.closest('[contenteditable="true"]'));
     const real = blocks.filter((el) => {
       const t = norm(el.innerText);
       return !YOU_SENT.test(t) && !DAY_LINE.test(t) && !/^(.{1,80}) (sent|replied|nagpadala)$/i.test(t);
@@ -275,7 +597,7 @@
   function readChat(task) {
     const box = chatScope();
     const rows = Array.from(box.querySelectorAll('[role="row"]')).filter(visible);
-    const list = rows.length ? rows : deepest(Array.from(box.querySelectorAll('[dir="auto"]')).filter(visible)).map((el) => el.parentElement || el);
+    const list = rows.length ? rows : deepest(Array.from(box.querySelectorAll('[dir="auto"]')).filter((el) => visible(el) && !el.closest('[contenteditable="true"]'))).map((el) => el.parentElement || el);
     const messages = [];
     for (const row of list) {
       const b = bubbleOf(row);
@@ -299,23 +621,25 @@
       return box.querySelector('[role="row"] [dir="auto"], [dir="auto"]') || composer() || BLOCKED.test(pageText());
     }, 20000, 600);
     if (!ok) throw new FbError('page_not_loaded', 'The chat did not show its messages.');
-    if (/this content isn.t available|this conversation (is|was) (no longer|not) available|hindi available/i.test(textOf(mainEl()).slice(0, 2000)) && !composer()) {
+    if (/this content isn.t available|this conversation (is|was) (no longer|not) available|hindi available/i.test(textOf(chatRoot()).slice(0, 2000)) && !composer()) {
       throw new FbError('not_found', 'Facebook says the chat is not available any more.');
     }
     await pause(1500, 3000);
   }
 
   async function thread(task, steps) {
+    const url = task.open ? await openRow(task, steps) : '';
     await chatReady(task);
     const r = readChat(task);
     steps.push('Read ' + r.messages.length + ' message(s)');
-    return { ok: true, result: Object.assign(r, { steps }) };
+    await closeBox();
+    return { ok: true, result: Object.assign(r, { url, steps }) };
   }
 
   // ---- a reply ----
 
   function composer() {
-    const boxes = Array.from(mainEl().querySelectorAll('[contenteditable="true"][role="textbox"], [contenteditable="true"]')).filter(shown);
+    const boxes = Array.from(chatRoot().querySelectorAll('[contenteditable="true"][role="textbox"], [contenteditable="true"]')).filter(shown);
     return boxes.find((el) => /message|mensahe|aa|write|sumulat/i.test(ariaOf(el) + ' ' + (el.getAttribute('aria-placeholder') || ''))) || boxes[boxes.length - 1] || null;
   }
 
@@ -328,6 +652,7 @@
   async function send(task, steps) {
     const text = String(task.text || '').trim();
     if (!text) throw new FbError('bad_task', 'There are no words to send.');
+    const url = task.open ? await openRow(task, steps) : '';
     await chatReady(task);
     checkLimit();
     const before = readChat(task);
@@ -336,17 +661,19 @@
     // the buyer wrote again since DS AXIS read the chat: nothing is typed, the flow answers the newer words
     if (!task.force && lastIn && !sameWords(lastIn, String(task.lastIn || ''))) {
       steps.push('The buyer wrote again since the chat was read: nothing sent');
-      return { ok: true, result: Object.assign(before, { state: 'stale', steps }) };
+      await closeBox();
+      return { ok: true, result: Object.assign(before, { state: 'stale', url, steps }) };
     }
     // sent already by an earlier try that never reported
     const mine = before.messages.filter((m) => m.from === 'me');
     if (task.again && mine.length && sameWords(mine[mine.length - 1].text, text)) {
       steps.push('It was in the chat already from an earlier try');
-      return { ok: true, result: Object.assign(before, { state: 'sent', already: true, steps }) };
+      await closeBox();
+      return { ok: true, result: Object.assign(before, { state: 'sent', already: true, url, steps }) };
     }
     const box = composer();
     if (!box) {
-      if (BLOCKED.test(pageText())) throw new FbError('no_composer_blocked', 'Facebook does not let you write in this chat any more.');
+      if (BLOCKED.test(textOf(chatRoot()).slice(0, 4000) + ' ' + pageText())) throw new FbError('no_composer_blocked', 'Facebook does not let you write in this chat any more.');
       throw new FbError('no_composer', 'The chat\'s message box did not show.');
     }
     await humanPress(box);
@@ -356,7 +683,7 @@
     if (!await putWords(box, text, text)) throw new FbError('needs_you', 'The words could not be typed into the chat\'s message box.');
     steps.push('Typed the reply');
     await pause(700, 1600);
-    const sendBtn = clickables(mainEl()).filter((el) => !disabled(el)).find((el) => SEND.test(ariaOf(el)) || SEND.test(textOf(el)));
+    const sendBtn = clickables(chatRoot()).filter((el) => !disabled(el)).find((el) => SEND.test(ariaOf(el)) || SEND.test(textOf(el)));
     try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
     if (sendBtn) {
       await humanPress(sendBtn);
@@ -381,7 +708,9 @@
     }
     steps.push('The reply is in the chat');
     await pause(1500, 3000);
-    return { ok: true, result: Object.assign(readChat(task), { state: 'sent', steps }) };
+    const after = readChat(task);
+    await closeBox();
+    return { ok: true, result: Object.assign(after, { state: 'sent', url, steps }) };
   }
 
   // ---- a new listing ----
@@ -1063,6 +1392,7 @@
 
   async function run(task) {
     const steps = [];
+    chatBox = null;
     try {
       const fn = task && STEPS[task.type];
       if (!fn) throw new FbError('bad_task', 'Unknown step.');
@@ -1073,5 +1403,5 @@
     }
   }
 
-  globalThis.__axisMarketplace = { v: V, run, readChat, readRow };
+  globalThis.__axisMarketplace = { v: V, run, readChat, readRow, parseRow };
 })();

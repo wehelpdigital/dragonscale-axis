@@ -149,6 +149,41 @@ class FbmAi
     }
 
     /**
+     * The chats on the words of a seller's Marketplace inbox (1.14.0: when the Sharer extension could not pick
+     * one row out of the page), in the order shown. Only what the words show: the caller checks each name is there.
+     * @return list<array{name: string, title: string, last: string, when: string, unread: bool}>
+     */
+    public static function readInbox(string $words): array
+    {
+        $words = trim($words);
+        if ($words === '') {
+            return [];
+        }
+        $system = 'You read the words of a seller\'s Facebook Marketplace inbox (facebook.com/marketplace/inbox, the "Selling" chats, or Messenger\'s "Marketplace" chats), '
+            . 'line by line as the page shows them. Each chat shows the other person\'s name, often with the item after a "·" ("Maria Santos · Rice thresher"), '
+            . 'its last message ("You: ..." when the seller wrote it) and when ("2h", "Yesterday", "Dec 5"). '
+            . 'List EVERY chat on it, in the order shown, each once: name exactly as written; title: the item exactly as written ("" when not shown); '
+            . 'last: the last message exactly as written, with its "You: " when shown; when: as written ("" when not shown); unread: true only when the words mark it unread. '
+            . 'Leave out: the menus and tabs (Selling, Buying, Inbox, Chats, Marketplace, Notifications), headings, buttons, Facebook\'s notices and tips, '
+            . 'the people in the top bar, and anything that is not a chat. Never invent one: only what the words show. '
+            . 'Answer ONLY with JSON: {"chats": [{"name": "...", "title": "...", "last": "...", "when": "...", "unread": false}]}, or {"chats": []} when the words show none.';
+        $json = MailFlowAi::object(StudioText::complete($system, "The page's words:\n" . mb_substr($words, 0, 30000), 8000, 0.0, [], 90, 'low'));
+        if (! isset($json['chats']) || ! is_array($json['chats'])) {
+            throw new RuntimeException('The AI did not answer with a list.');
+        }
+        $out = [];
+        foreach (array_slice($json['chats'], 0, 300) as $r) {
+            if (! is_array($r)) {
+                continue;
+            }
+            $one = fn ($k, $n) => mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($r[$k] ?? ''))), 0, $n);
+            $out[] = ['name' => $one('name', 160), 'title' => $one('title', 200), 'last' => $one('last', 300), 'when' => $one('when', 40), 'unread' => ! empty($r['unread'])];
+        }
+
+        return $out;
+    }
+
+    /**
      * A listing's title and description from what the admin typed about the item (Listings >
      * "Write it with AI"). Only what is given: no invented specs, brands or guarantees.
      * @return array{title: string, description: string}

@@ -8,7 +8,6 @@ use App\Modules\SeoManager\Models\SeoGrowthQuestion;
 use App\Modules\SeoManager\Models\SeoGrowthRun;
 use App\Modules\SeoManager\Models\SeoPageChange;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
-use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
@@ -29,8 +28,8 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * SEO Manager > Content growth (/seo-growth): the weekly runs per website (their steps as they go), the
- * keywords found, what people ask, the ideas waiting (ticked and added to the action plan, or skipped),
- * what is in the action plan (a count per batch, with links), and the settings (the day and time, how many
+ * keywords found, what people ask, what is in the action plan (a count per batch, with links: every idea goes
+ * there by itself since 2026-12-23, none waits here), and the settings (the day and time, how many
  * keywords and articles, the numbers a good keyword needs, which websites grow).
  * 2026-12-23: the articles themselves are read and acted on in the Action plan (Read the article, Publish,
  * Undo, Write again, Skip, through content / publish / undo / rewrite here); an old link to one article
@@ -257,23 +256,6 @@ class GrowthController extends SeoController
         return $this->ok($c->format === 'tg' ? 'Taken down: it is a draft in TouristGuide.ph > Blog now.' : 'Taken down: it is a draft in anee.io > Website pages now.', ['content' => $this->brief($c->fresh())]);
     }
 
-    public function skip(Request $request)
-    {
-        $c = $this->mine($request->id);
-        if (!$c || !in_array($c->status, [SeoContent::IDEA, SeoContent::WRITTEN, SeoContent::FAILED, SeoContent::UNDONE], true)) {
-            return $this->fail('Only an idea or an article that is not on the website can be skipped.');
-        }
-        $c->update(['status' => SeoContent::SKIPPED]);
-        SeoGrowthKeyword::where('contentId', $c->id)->update(['status' => SeoGrowthKeyword::OFF, 'why' => 'You skipped its article.']);
-        // its thing in the action plan is skipped with it
-        $item = $c->itemId ? SeoPlanItem::active()->find($c->itemId) : null;
-        if ($item && $item->status === SeoPlanItem::TODO) {
-            Plans::skip($item, 'Skipped in Content growth.');
-        }
-
-        return $this->ok('Skipped. Its keyword is not suggested again.', ['content' => $this->brief($c->fresh())]);
-    }
-
     public function rewrite(Request $request)
     {
         $c = $this->mine($request->id);
@@ -288,45 +270,6 @@ class GrowthController extends SeoController
         }
 
         return $this->ok('It is written again in the next minutes.', ['content' => $this->brief($c->fresh())]);
-    }
-
-    /**
-     * Ideas into the action plan (2026-12-23, the user: "for ideas to write, have selector then one click to add it
-     * to action plan"): each becomes a "New article" thing there, and DS AXIS writes it by itself.
-     */
-    public function plan(Request $request)
-    {
-        $ids = array_slice(array_values(array_unique(array_map('intval', (array) ($request->ids ?? ($request->id ? [$request->id] : []))))), 0, 100);
-        $contents = SeoContent::active()->forUser($this->uid())->whereIn('id', $ids ?: [0])->where('status', SeoContent::IDEA)->get()
-            ->filter(fn (SeoContent $c) => $this->site($c->siteId) !== null)->values();
-        if ($contents->isEmpty()) {
-            return $this->fail('Pick an idea that is not in the action plan yet.');
-        }
-        $n = 0;
-        $batches = [];
-        foreach ($contents->groupBy(fn ($c) => $c->siteId . '|' . $c->runId) as $group) {
-            $first = $group->first();
-            $site = $this->site($first->siteId);
-            // an idea of a week still running joins that week's batch
-            $run = $first->runId ? SeoGrowthRun::active()->find($first->runId) : null;
-            $n += GrowthPlacer::toPlan($site, $group, $run && $run->open() ? $run : null);
-            foreach ($group as $c) {
-                $c->refresh();
-                if ($c->batchId) {
-                    $batches[$c->batchId] = ['id' => (int) $c->batchId, 'business' => $site->businessKey];
-                }
-            }
-        }
-
-        return $this->ok($n . ' idea' . ($n === 1 ? ' is' : 's are') . ' in the action plan. DS AXIS writes ' . ($n === 1 ? 'it' : 'them') . ' there by itself, a step a minute.', [
-            'added' => $n, 'batches' => array_values($batches), 'contents' => $contents->map(fn ($c) => $this->brief($c->fresh()))->values()->all(),
-        ]);
-    }
-
-    /** The old "Write it now": the idea goes into the action plan, where DS AXIS writes it. */
-    public function write(Request $request)
-    {
-        return $this->plan($request);
     }
 
     private function mine($id): ?SeoContent

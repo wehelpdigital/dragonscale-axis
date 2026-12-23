@@ -86,6 +86,11 @@
  *     page's words are sent too, and the AI on DS AXIS reads them for any listing of yours missed
  *   (1.13.5, 2026-12-23) every listing photo on Your listings is sent with the words after it, so
  *     a listing the AI found gets its photo; a card's photo drawn in an svg or as a background counts
+ *   (1.14.0, 2026-12-23) the Marketplace inbox is read however Facebook shows it: rows that link
+ *     to their chat, rows that are only pressed (the chat opens beside the list or in a small box:
+ *     DS AXIS then opens each chat from its row to read or answer it), and, when the inbox page
+ *     shows no chat, Messenger's own "Marketplace" chats in the same tab (task.alsoUrl); what the
+ *     page showed and its words are sent, and the AI on DS AXIS reads them when no row was found
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -131,9 +136,11 @@ const TIMEOUTS = {
   friend_list: 5 * MINUTE,
   // the Marketplace manager (1.12.0): a listing uploads its photos and fills a long form
   // (1.13.0: the whole inbox when DS AXIS brings in what is there already)
-  mp_inbox: 5 * MINUTE,
-  mp_thread: 2 * MINUTE,
-  mp_send: 3 * MINUTE,
+  // (1.14.0: then Messenger's Marketplace chats when the inbox page shows none; a chat with no
+  // address of its own is opened from its row, scrolling the list for it)
+  mp_inbox: 9 * MINUTE,
+  mp_thread: 4 * MINUTE,
+  mp_send: 5 * MINUTE,
   mp_list: 8 * MINUTE,
   // (1.13.0) "Your listings" scrolls through them all; a listing's page looks at each photo
   mp_mine: 6 * MINUTE,
@@ -446,6 +453,32 @@ async function groupCheck(tabId, task, deadline) {
   }
   if (answer && answer.result) answer.result.steps = steps;
   return answer;
+}
+
+/**
+ * mp_inbox (1.14.0): the inbox page, then (task.alsoUrl) Messenger's "Marketplace" chats in the same
+ * tab when the page showed no chat with its address. The page with the chats is the answer; what
+ * each page showed goes with it (seenAll).
+ */
+async function inboxStep(tabId, task, deadline) {
+  const first = await runStep(tabId, task);
+  const fr = (first && first.result) || {};
+  const linked = (fr.threads || []).filter((t) => t && t.url).length;
+  if (!first || (first.ok && linked > 0) || !task.alsoUrl || !FACEBOOK_URL.test(String(task.alsoUrl)) || deadline - Date.now() < 90000) {
+    if (first && first.result) first.result.seenAll = [fr.seen].filter(Boolean);
+    return first;
+  }
+  await navigate(tabId, task.alsoUrl);
+  const second = await runStep(tabId, Object.assign({}, task, { url: task.alsoUrl }));
+  const sr = (second && second.result) || {};
+  const seenAll = [fr.seen, sr.seen].filter(Boolean);
+  const steps = (fr.steps || []).concat(sr.steps || []);
+  // Messenger's chats (each with its address) when they are at least as many, else what the inbox page gave
+  const firstN = (fr.threads || []).length;
+  const secondN = second && second.ok ? (sr.threads || []).length : 0;
+  const pick = (second && second.ok && !first.ok) || (secondN > 0 && secondN >= firstN) ? second : first;
+  pick.result = Object.assign({}, pick === second ? sr : fr, { seenAll, steps, text: fr.text || '' });
+  return pick;
 }
 
 /** A task DS AXIS sent that this extension cannot do: the error to report, or null. */
@@ -932,6 +965,7 @@ async function runTask(task) {
       if (type === 'group_check') return await groupCheck(tabId, task, deadline);
       if (reddit) return await redditStep(tabId, task, deadline);
       if (type === 'mp_list') return await listingStep(tabId, task);
+      if (type === 'mp_inbox') return await inboxStep(tabId, task, deadline);
       return await runStep(tabId, task);
     } catch (e) {
       const message = String((e && e.message) || e);
@@ -1042,7 +1076,7 @@ function doneText(task, outcome, label) {
     case 'friend_self':
       return label + ' — ' + (typeof r.followers === 'number' ? r.followers + ' followers' : 'read');
     case 'mp_inbox':
-      return label + ' — ' + ((r.threads || []).length) + ' chat(s) read';
+      return label + ' — ' + ((r.threads || []).length) + ' chat(s) read' + (r.source === 'messenger' ? ' (in Messenger)' : '');
     case 'mp_thread':
       return label + ' — ' + ((r.messages || []).length) + ' message(s) read';
     case 'mp_send':

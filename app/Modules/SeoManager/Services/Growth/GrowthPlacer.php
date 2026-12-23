@@ -120,8 +120,8 @@ final class GrowthPlacer
     }
 
     /**
-     * The batch the articles go into: the week's run's own; for ideas the admin adds, the site's open content
-     * batch (the week's, while it is open), else a new one.
+     * The batch the articles go into: the week's run's own; for an idea no week's run takes (Growth::planWaiting),
+     * the site's open content batch (the week's, while it is open), else a new one.
      */
     private static function batchFor(SeoSite $site, ?SeoGrowthRun $run): SeoPlanBatch
     {
@@ -139,7 +139,7 @@ final class GrowthPlacer
         $b = PlanMaker::newBatch((int) $site->usersId, $site->businessKey, 0, in_array(GrowthContext::format($site), ['anee', 'tg'], true));
         $b->update(['madeBy' => Growth::WHO, 'label' => mb_substr($name . ($run
             ? ', week of ' . Carbon::parse($run->week)->format('j M Y')
-            : ', ideas you added ' . Carbon::now('Asia/Manila')->format('j M Y')), 0, 120)]);
+            : ', more articles ' . Carbon::now('Asia/Manila')->format('j M Y')), 0, 120)]);
         if ($run) {
             $run->forceFill(['batchId' => $b->id])->save();
         }

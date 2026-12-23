@@ -18,21 +18,6 @@
     .gr-tile { background: #f6f8fb; border-radius: 8px; padding: 10px 12px; }
     .gr-tile b { display: block; font-size: 22px; color: #191919; font-variant-numeric: tabular-nums; }
     .gr-tile span { font-size: 12px; color: #555b6d; }
-    .gr-articles { display: flex; flex-direction: column; gap: 10px; }
-    .gr-art { border: 1px solid #e9ebf0; border-left: 4px solid #ced4da; border-radius: 8px; padding: 12px 14px; background: #fff; }
-    .gr-art[data-status="written"] { border-left-color: #257de0; }
-    .gr-art[data-status="published"], .gr-art[data-status="placed"] { border-left-color: #2ca67a; }
-    .gr-art[data-status="failed"] { border-left-color: #d64545; }
-    .gr-art-title { color: #191919; font-weight: 600; font-size: 15px; margin: 0 0 4px; }
-    .gr-art-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: #555b6d; }
-    .gr-art-meta .badge { font-weight: 500; font-size: 12px; }
-    .gr-art-angle { color: #2a3042; font-size: 13px; margin: 6px 0 0; white-space: pre-line; }
-    .gr-art-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-    .gr-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid #e9ebf0; border-radius: 8px; background: #f8f9fb; }
-    .gr-pick .form-check { margin: 0; }
-    .gr-art-head { display: flex; gap: 10px; align-items: flex-start; }
-    .gr-art-head .form-check-input { margin-top: 4px; flex: 0 0 auto; width: 1.15em; height: 1.15em; cursor: pointer; }
-    .gr-art.is-picked { border-color: #556ee6; background: #f5f7ff; }
     .gr-table td, .gr-table th { font-size: 13px; color: #191919; vertical-align: top; }
     .gr-table td.gr-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
     .gr-why { color: #555b6d; font-size: 12px; }
@@ -47,7 +32,7 @@
     .gr-set .form-label { font-size: 13px; color: #191919; }
     .gr-set .form-text { color: #555b6d; }
     @media (max-width: 991.98px) { .gr-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 575.98px) { .gr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gr-steps { grid-template-columns: 1fr; } .gr-art-acts .btn { flex: 1 1 auto; } }
+    @media (max-width: 575.98px) { .gr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gr-steps { grid-template-columns: 1fr; } }
 </style>
 @endsection
 
@@ -71,7 +56,7 @@
                     <div>
                         <h4 class="card-title mb-1 text-dark">Content growth</h4>
                         <p class="text-secondary small mb-0">Every week DS AXIS finds keywords with real searches and low competition (Ubersuggest's keyword ideas, in rounds, until it has enough), what people ask on Google and AI assistants,
-                            and plans articles for them. What is to be written goes into the <a class="text-primary" href="{{ route('seo.plans') }}">Action plan</a>: the week's best ideas by themselves, and any idea waiting here that you tick and add.
+                            and plans articles for them. Every idea goes into the <a class="text-primary" href="{{ route('seo.plans') }}">Action plan</a> by itself, the best ones first.
                             DS AXIS writes each one there by itself, by the SEO rules (Yoast's checks, titles, descriptions, pictures with alt texts, structured data, meta tags) and for AI answers.
                             Read them, publish them, take them down or write them again in the Action plan.</p>
                     </div>
@@ -210,14 +195,6 @@
             </div>
         </div>
 
-        <div class="card">
-            <div class="card-body">
-                <h5 class="axc-card-title mb-1" id="grIdeasTitle">Ideas waiting</h5>
-                <p class="small text-secondary mb-2">Ideas for articles that are not in the action plan yet. Tick the ones to write and add them with one click; the others wait, and the weekly run picks its best ones by itself.</p>
-                <div class="gr-articles" id="grArticles"></div>
-            </div>
-        </div>
-
         <div class="row g-3 mb-3">
             <div class="col-xl-7">
                 <div class="card h-100 mb-0">
@@ -260,10 +237,10 @@
     'use strict';
     const R = {
         data: @json(route('seo.growth.data')), content: @json(route('seo.growth.content')), now: @json(route('seo.growth.now')), settings: @json(route('seo.growth.settings')),
-        skip: @json(route('seo.growth.skip')), plan: @json(route('seo.growth.plan')), plans: @json(route('seo.plans')),
+        plans: @json(route('seo.plans')),
     };
     const { esc, num } = Seo;
-    const st = { siteId: String($('#grSite').val()), d: null, kw: 'good', timer: null, sel: new Set() };
+    const st = { siteId: String($('#grSite').val()), d: null, kw: 'good', timer: null };
     const STATE = {
         waiting: ['bx-time-five text-secondary', 'Waiting'], running: ['bx-loader-alt bx-spin text-primary', 'Working'], done: ['bx-check-circle text-success', 'Done'],
         skipped: ['bx-minus-circle text-secondary', 'Skipped'], failed: ['bx-error-circle text-danger', 'Stopped'],
@@ -294,7 +271,6 @@
         $('#grTiles').html([[c.good, 'good keywords waiting'], [c.used, 'keywords in articles'], [c.questions, 'things people ask'], [c.published, 'articles on the website']]
             .map((t) => '<div class="gr-tile"><b>' + num(t[0]) + '</b><span>' + esc(t[1]) + '</span></div>').join(''));
         drawInPlan();
-        drawIdeas();
         drawKeywords();
         drawQuestions();
     }
@@ -326,7 +302,7 @@
         const link = (id) => R.plans + '?business=' + encodeURIComponent(p.business || '') + (id ? '&batch=' + id : '');
         $('#grPlanLink').attr('href', link(p.batches[0] ? p.batches[0].id : null));
         if (!p.total) {
-            $('#grInPlan').html('<p class="text-secondary small mb-0">Nothing of this website in the action plan yet. The weekly run puts its articles there, and so do the ideas you add below.</p>');
+            $('#grInPlan').html('<p class="text-secondary small mb-0">Nothing of this website in the action plan yet. The weekly run puts every article idea there by itself.</p>');
             return;
         }
         const words = (c) => [[c.writing, 'being written'], [c.written, 'written'], [c.live, 'on the website'], [c.failed, 'could not be written']]
@@ -334,59 +310,6 @@
         $('#grInPlan').html('<p class="text-dark mb-2"><strong>' + num(p.total) + ' to write</strong>: ' + esc(words(p.counts)) + '.</p>' +
             '<ul class="list-unstyled mb-0 gr-plan-list">' + p.batches.map((b) => '<li><a class="text-primary" href="' + esc(link(b.id)) + '">' + esc(b.name) + '</a> ' +
                 '<span class="text-secondary">' + esc(words(b.counts)) + (b.open ? '' : ', the batch is marked done') + '</span></li>').join('') + '</ul>');
-    }
-
-    /** The ideas waiting, to tick and add to the action plan (or skip). */
-    function drawIdeas() {
-        const ideas = st.d.contents.filter((c) => c.status === 'idea');
-        $('#grIdeasTitle').text('Ideas waiting' + (ideas.length ? ' (' + ideas.length + ')' : ''));
-        // only ideas still waiting can be picked
-        const waiting = new Set(ideas.map((c) => c.id));
-        st.sel.forEach((id) => { if (!waiting.has(id)) { st.sel.delete(id); } });
-        if (!ideas.length) {
-            $('#grArticles').html('<div class="seo-empty py-3"><i class="bx bx-bulb" aria-hidden="true"></i><p>No ideas waiting.</p><small class="text-secondary">The weekly run plans new ones from the keyword research.</small></div>');
-            return;
-        }
-        const bar = '<div class="gr-pick" id="grPick"><div class="form-check"><input class="form-check-input" type="checkbox" id="grPickAll"' + (ideas.every((c) => st.sel.has(c.id)) ? ' checked' : '') + '>'
-            + '<label class="form-check-label text-dark" for="grPickAll">Select all ideas (' + num(ideas.length) + ')</label></div>'
-            + '<span class="small text-secondary" id="grPickCount"></span>'
-            + '<button type="button" class="btn btn-sm btn-primary ms-auto" id="grPickAdd" disabled><i class="bx bx-list-plus me-1" aria-hidden="true"></i>Add to the action plan</button></div>';
-        $('#grArticles').html(bar + ideas.map(ideaCard).join(''));
-        pickCount();
-    }
-
-    function pickCount() {
-        const n = st.sel.size;
-        $('#grPickCount').text(n ? n + ' picked' : 'Tick the ideas to write');
-        $('#grPickAdd').prop('disabled', !n).html('<i class="bx bx-list-plus me-1" aria-hidden="true"></i>Add ' + (n ? n + ' ' : '') + 'to the action plan');
-        const ideas = st.d.contents.filter((c) => c.status === 'idea');
-        $('#grPickAll').prop('checked', ideas.length > 0 && ideas.every((c) => st.sel.has(c.id)));
-    }
-
-    /** The picked ideas into the action plan, where DS AXIS writes them. */
-    function addToPlan(ids, btn) {
-        const $b = $(btn).prop('disabled', true);
-        return Seo.post(R.plan, { ids: ids }).then((res) => {
-            ids.forEach((id) => st.sel.delete(id));
-            const b = (res.data.batches || [])[0];
-            toastr.success(res.message + (b ? ' Open the Action plan to see them.' : ''));
-            return load(true);
-        }).catch(() => {}).finally(() => $b.prop('disabled', false));
-    }
-
-    function ideaCard(c) {
-        const on = st.sel.has(c.id);
-        return '<div class="gr-art' + (on ? ' is-picked' : '') + '" data-id="' + c.id + '" data-status="idea">' +
-            '<div class="gr-art-head"><input class="form-check-input gr-pick-one" type="checkbox" id="grPick' + c.id + '"' + (on ? ' checked' : '') + ' aria-label="Pick: ' + esc(c.title || c.focusKeyword) + '">' +
-            '<label for="grPick' + c.id + '" class="gr-art-title mb-0" style="cursor:pointer">' + esc(c.title || c.focusKeyword) + '</label></div>' +
-            '<div class="gr-art-meta">' + (c.kind === 'answer' ? '<span class="badge bg-info text-white" title="A short page that answers one question people ask">Answer page</span>' : '') +
-                '<span>for "' + esc(c.focusKeyword) + '"' + (c.volume ? ', ' + num(c.volume) + ' searches a month' : '') + '</span>' +
-                (c.keywords.length ? '<span>+ ' + c.keywords.length + ' more keyword' + (c.keywords.length === 1 ? '' : 's') + '</span>' : '') +
-                (c.questions.length ? '<span>answers ' + c.questions.length + ' question' + (c.questions.length === 1 ? '' : 's') + '</span>' : '') +
-            '</div>' +
-            (c.angle ? '<p class="gr-art-angle">' + esc(c.angle) + '</p>' : '') +
-            '<div class="gr-art-acts"><button type="button" class="btn btn-sm btn-primary" data-act="plan"><i class="bx bx-list-plus me-1" aria-hidden="true"></i>Add to the action plan</button>' +
-            '<button type="button" class="btn btn-sm btn-light" data-act="skip"><i class="bx bx-hide me-1" aria-hidden="true"></i>Skip</button></div></div>';
     }
 
     function drawKeywords() {
@@ -414,46 +337,19 @@
         if (x.useAs === 'skip') { return '<i class="bx bx-minus-circle me-1" aria-hidden="true"></i>Left out: not for this website'; }
         if (c) {
             const what = c.kind === 'answer' ? 'Its own answer page' : 'An article';
-            const how = DONE.includes(c.status) ? ', on the website' : c.status === 'idea' ? ' (an idea, written in a coming week)' : c.status === 'writing' ? ', being written' : c.status === 'written' ? ', written' : ' (' + esc((STATUS[c.status] || [0, c.status])[1]) + ')';
+            const how = DONE.includes(c.status) ? ', on the website' : c.status === 'idea' ? ' (an idea, going into the action plan)' : c.status === 'writing' ? ', being written' : c.status === 'written' ? ', written' : ' (' + esc((STATUS[c.status] || [0, c.status])[1]) + ')';
             return '<i class="bx ' + (DONE.includes(c.status) ? 'bx-check-circle text-success' : 'bx-file') + ' me-1" aria-hidden="true"></i>' + what + how + ': ' + esc(c.title);
         }
         return '<i class="bx bx-time-five me-1" aria-hidden="true"></i>Answered in the next weekly run';
     }
 
     /* ---------------------------------------------------------------- actions */
-    function skip(id, btn) {
-        const $b = $(btn).prop('disabled', true);
-        return Seo.confirm({ title: 'Skip this idea?', okText: 'Skip', text: 'It is not written, and its keyword is not suggested again.' }).then((yes) => {
-            if (!yes) { return $b.prop('disabled', false); }
-            return Seo.post(R.skip, { id: id }).then((res) => { toastr.success(res.message); return load(true); }).catch(() => {}).finally(() => $b.prop('disabled', false));
-        });
-    }
-
-    $('#grArticles').on('change', '.gr-pick-one', function () {
-        const id = Number($(this).closest('.gr-art').data('id'));
-        if (this.checked) { st.sel.add(id); } else { st.sel.delete(id); }
-        $(this).closest('.gr-art').toggleClass('is-picked', this.checked);
-        pickCount();
-    });
-    $('#grArticles').on('change', '#grPickAll', function () {
-        const on = this.checked;
-        st.d.contents.filter((c) => c.status === 'idea').forEach((c) => { if (on) { st.sel.add(c.id); } else { st.sel.delete(c.id); } });
-        $('#grArticles .gr-pick-one').prop('checked', on).closest('.gr-art').toggleClass('is-picked', on);
-        pickCount();
-    });
-    $('#grArticles').on('click', '#grPickAdd', function () { if (st.sel.size) { addToPlan(Array.from(st.sel), this); } });
-    $('#grArticles').on('click', '[data-act]', function () {
-        const id = Number($(this).closest('.gr-art').data('id'));
-        if ($(this).data('act') === 'plan') { return addToPlan([id], this); }
-        skip(id, this);
-    });
     $('#grNow').on('click', function () {
         const $b = $(this).prop('disabled', true);
         Seo.askUb(R.now, { siteId: st.siteId }).then((res) => { toastr.success(res.message); return load(true); }).catch(() => {}).finally(() => $b.prop('disabled', false));
     });
     $('#grSite').on('change', function () {
         st.siteId = String($(this).val());
-        st.sel.clear();
         const u = new URL(window.location.href); u.searchParams.set('siteId', st.siteId); history.replaceState(null, '', u);
         load();
     });

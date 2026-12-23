@@ -39,11 +39,10 @@ final class GrowthAnswers
             $n = $this->place($questions);
         }
         $picked = $this->pick();
-        $waiting = SeoContent::active()->where('siteId', $this->site->id)->where('status', SeoContent::IDEA)->where('kind', 'answer')->count();
         $left = SeoGrowthQuestion::active()->where('siteId', $this->site->id)->whereNull('contentId')->whereNull('useAs')->count();
 
         return $questions->isEmpty() && !$picked ? 'No new questions to answer.'
-            : $n['answers'] . ' new answer page' . ($n['answers'] === 1 ? '' : 's') . ' (' . $picked . ' written this week' . ($waiting ? ', ' . $waiting . ' waiting' : '') . '); '
+            : $n['answers'] . ' new answer page' . ($n['answers'] === 1 ? '' : 's') . ' (' . $picked . ' written this week); '
                 . $n['pages'] . ' page' . ($n['pages'] === 1 ? ' of the site gets' : 's of the site get') . ' a section of answers; ' . $n['article'] . ' question' . ($n['article'] === 1 ? ' goes' : 's go') . ' with article ideas; '
                 . $n['skip'] . ' left out' . ($left ? '; ' . $left . ' for next week' : '') . '.';
     }
@@ -52,12 +51,14 @@ final class GrowthAnswers
     private function place($questions): array
     {
         $pages = GrowthContext::pages($this->site, 150);
-        $ideas = SeoContent::active()->where('siteId', $this->site->id)->where('status', SeoContent::IDEA)->where('kind', '!=', 'answer')
+        // the article ideas not written yet: this week's (picked to be written) and any from before
+        $ideas = SeoContent::active()->where('siteId', $this->site->id)->where('kind', '!=', 'answer')->whereNull('itemId')
+            ->where(fn ($q) => $q->where('status', SeoContent::IDEA)->orWhere(fn ($q) => $q->where('status', SeoContent::WRITING)->where('runId', $this->run->id)))
             ->orderByDesc('priority')->orderByDesc('id')->limit(40)->get();
         $taken = array_values(array_unique(array_merge(array_filter(array_map(fn ($p) => mb_strtolower((string) $p['keyword']), $pages)),
             SeoContent::active()->where('siteId', $this->site->id)->pluck('focusKeyword')->map(fn ($k) => mb_strtolower((string) $k))->all())));
         $canPages = $this->format !== 'tg';
-        $want = max(2, $this->set['answers'] * 2);
+        $want = $this->set['answers'] + 1;   // one more than the week writes: the best that pass are kept, none waits
         $a = $this->ai->json(self::SYSTEM, json_encode([
             'site' => GrowthContext::site($this->site),
             'answerPagesGoTo' => $this->format === 'anee' ? 'anee.io\'s Farmers\' questions (/question/...), which DS AXIS publishes' : GrowthContext::where($this->format),
@@ -119,6 +120,9 @@ final class GrowthAnswers
         $takenSet = array_flip($taken);
         foreach (array_slice((array) ($a['answers'] ?? []), 0, $this->set['answers'] > 0 ? $want : 0) as $x) {
             $focus = trim(mb_strtolower(preg_replace('/[\s?!.]+$/u', '', (string) ($x['focusKeyword'] ?? ''))));
+            if ($n['answers'] >= $this->set['answers']) {
+                break;
+            }
             if ($focus === '' || mb_strlen($focus) > 120 || isset($takenSet[$focus])) {
                 continue;   // one page per search: never one the site or an idea has already
             }

@@ -37,18 +37,26 @@
     .fbm-note { background: var(--fbm-soft); border: 1px solid #cfe0fb; border-radius: 8px; padding: 10px 14px; color: #1d3557; font-size: 13px; }
     .fbm-note i { color: var(--fbm-blue); }
     /* listings */
-    .fbm-item { border: 1px solid var(--fbm-line); border-radius: 12px; overflow: hidden; height: 100%; display: flex; flex-direction: column; background: #fff; transition: box-shadow .2s ease, border-color .2s ease; }
+    /* listings: compact cards (a small square photo, the facts beside it) */
+    .fbm-item { border: 1px solid var(--fbm-line); border-radius: 12px; height: 100%; display: flex; flex-direction: column; background: #fff; transition: box-shadow .2s ease, border-color .2s ease; }
     .fbm-item:hover { border-color: #c9d6ea; box-shadow: 0 4px 16px rgb(0 0 0 / .06); }
-    .fbm-item .pic { aspect-ratio: 4 / 3; background: #f3f5f8 center / cover no-repeat; position: relative; }
-    .fbm-item .pic .badge { position: absolute; left: 10px; top: 10px; }
-    .fbm-item .pic .count { position: absolute; right: 10px; bottom: 10px; background: rgb(0 0 0 / .6); color: #fff; border-radius: 6px; padding: 1px 7px; font-size: 12px; }
-    .fbm-item .pic.is-empty { display: grid; place-items: center; color: #9aa1ad; font-size: 2.2rem; }
-    .fbm-item .body { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
-    .fbm-item .price { font-size: 1.1rem; font-weight: 700; color: var(--fbm-ink); }
-    .fbm-item .title { color: var(--fbm-ink); font-weight: 600; line-height: 1.3; }
-    .fbm-item .meta { font-size: 12.5px; color: var(--fbm-ink2); }
-    .fbm-item .err { font-size: 12.5px; color: #b03a3a; background: #fdf1f1; border-radius: 6px; padding: 6px 8px; }
-    .fbm-item .acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid #f0f1f4; }
+    .fbm-item .top { display: flex; gap: 12px; padding: 12px 12px 8px; min-width: 0; }
+    .fbm-item .pic { flex: 0 0 88px; width: 88px; height: 88px; border-radius: 10px; overflow: hidden; background: #f3f5f8; position: relative; border: 1px solid #eef0f4; }
+    .fbm-item .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .fbm-item .pic .count { position: absolute; right: 4px; bottom: 4px; background: rgb(0 0 0 / .62); color: #fff; border-radius: 5px; padding: 0 5px; font-size: 11px; line-height: 17px; }
+    .fbm-item .pic.is-empty { display: grid; place-items: center; color: #9aa1ad; font-size: 1.8rem; }
+    .fbm-item .body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+    .fbm-item .line1 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .fbm-item .line1 .badge { font-size: 10.5px; }
+    .fbm-item .price { font-size: 1rem; font-weight: 700; color: var(--fbm-ink); margin-right: 2px; }
+    .fbm-item .title { color: var(--fbm-ink); font-weight: 600; line-height: 1.3; font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .fbm-item .meta { font-size: 12px; color: var(--fbm-ink2); }
+    .fbm-item .meta.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fbm-item .meta.note { padding: 0 12px 6px; }
+    .fbm-item .err { font-size: 12px; color: #b03a3a; background: #fdf1f1; border-radius: 6px; padding: 5px 8px; margin: 0 12px 8px; }
+    .fbm-item .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid #f0f1f4; margin-top: auto; }
+    .fbm-item .acts .btn { padding: 2px 9px; font-size: 12.5px; }
+    .fbm-item .acts .dropdown-item { font-size: 13px; }
     .fbm-photos { display: flex; flex-wrap: wrap; gap: 8px; }
     .fbm-photo { width: 92px; height: 92px; border-radius: 8px; background: #f3f5f8 center / cover no-repeat; position: relative; border: 1px solid var(--fbm-line); }
     .fbm-photo.is-gone { opacity: .35; }
@@ -102,7 +110,6 @@
     .fbm-step.is-now i { color: var(--fbm-blue); }
     .fbm-bar { height: 6px; border-radius: 3px; background: #e6e9ef; overflow: hidden; margin-top: 6px; }
     .fbm-bar span { display: block; height: 100%; background: var(--fbm-blue); border-radius: 3px; transition: width .4s ease; }
-    .fbm-item .pic .from { position: absolute; right: 10px; top: 10px; }
     .fbm-loading { opacity: .55; transition: opacity .2s; }
     @media (prefers-reduced-motion: reduce) { .fbm-dot.is-on i { animation: none; } }
 </style>

@@ -128,7 +128,9 @@ $(document).ready(function () {
             part(0, 'bx-purchase-tag-alt', 'Your listings', at > 0 || im.state === 'done' ? num(c.listings || 0) + ' on Facebook, ' + num(c.newListings || 0) + ' new here'
                 : im.aiReading ? 'The AI is reading the page, for any listing of yours the extension missed'
                 : im.profilePass ? 'Now your Marketplace profile, for what Your listings did not show' : 'Facebook > Marketplace > Your listings', null),
-            part(1, 'bx-chat', 'Your inbox', at > 1 || im.state === 'done' ? num(c.chats || 0) + ' chats, ' + num(c.newChats || 0) + ' new here' : 'Every chat in Marketplace > Inbox (Selling)', null),
+            part(1, 'bx-chat', 'Your inbox', at > 1 || im.state === 'done' ? num(c.chats || 0) + ' chats, ' + num(c.newChats || 0) + ' new here'
+                : at === 1 && im.aiReading ? 'The AI is reading the page, for the chats the extension could not pick out'
+                : 'Every chat in Marketplace > Inbox (Selling), or in Messenger\'s Marketplace chats', null),
             part(2, 'bx-message-detail', 'Each chat and listing', im.state === 'done' ? 'Read: what was written before is kept, nothing answered'
                 : at === 2 ? esc(num(readChats)) + ' chats read · ' + esc(num(left)) + ' to go' : 'Read once, quietly: no flow answers old messages',
                 at === 2 ? Math.round(100 * (total - left) / total) : null)
@@ -170,14 +172,33 @@ $(document).ready(function () {
                         : 'The AI read the page: <b>' + num(k.ai.found) + '</b> listing' + (k.ai.found === 1 ? '' : 's') + ' of yours' + (k.ai.new ? ', <b>' + num(k.ai.new) + '</b> the extension missed (brought in)' : '') + '.') + '</div>' : '')
                 + '<small class="text-body-secondary">A listing of yours shown as "Not yours", or missing here? Tell us what its card says on Facebook.</small></details>');
         }
+        if (im.inbox) {
+            // what the inbox pages showed (Sharer 1.14.0): the inbox page, then Messenger when it was looked at
+            const b = im.inbox;
+            const pages = (b.pages || []).map((p) => '<li class="text-dark mb-1">' + (p.kind === 'messenger' ? 'Messenger' : 'The inbox page') + ' <small class="text-secondary">' + esc(p.path) + '</small>: '
+                + (p.kind === 'messenger' && p.folder === false ? 'its "Marketplace" chats did not open. ' : '')
+                + '<b>' + num(p.found) + '</b> chat' + (p.found === 1 ? '' : 's') + ' read' + (p.bare ? ' (' + num(p.bare) + ' opened from their row)' : '')
+                + ' <small class="text-secondary">· ' + num(p.links) + ' chat links, ' + num(p.rows) + ' chat rows' + ((p.tabs || []).length ? ' · tabs: ' + esc(p.tabs.join(', ')) : '') + '</small>'
+                + (p.words ? '<br><small class="text-body-secondary">Its words begin: "' + esc(p.words.slice(0, 160)) + '"</small>' : '') + '</li>').join('');
+            const all = (b.found || 0) + (b.ai && !b.ai.error ? (b.ai.found || 0) : 0);
+            more.push('<details class="mt-3" id="fbmInboxSeen"><summary class="text-dark" style="cursor:pointer">What the extension saw in your inbox' + (b.when ? ' (' + esc(b.when) + ')' : '') + ': <b>'
+                + num(all) + '</b> chat' + (all === 1 ? '' : 's') + (b.source === 'messenger' ? ', in Messenger\'s Marketplace chats' : '') + '</summary>'
+                + (pages ? '<ul class="small mt-2 mb-1 ps-3">' + pages + '</ul>' : '<div class="mt-2"></div>')
+                + (im.aiReading && im.state === 'inbox' ? '<div class="text-dark small mb-1"><i class="bx bx-loader-alt bx-spin me-1"></i>The AI is reading the inbox page now.</div>' : '')
+                + (b.ai ? '<div class="small mb-1 ' + (b.ai.error ? 'text-danger' : 'text-dark') + '"><i class="bx bx-bot me-1"></i>'
+                    + (b.ai.error ? 'The AI could not read the page: ' + esc(b.ai.error) + '.' : 'The AI read the page: <b>' + num(b.ai.found) + '</b> chat' + (b.ai.found === 1 ? '' : 's') + (b.ai.new ? ', <b>' + num(b.ai.new) + '</b> new here' : '') + '.') + '</div>' : '')
+                + '<small class="text-body-secondary">A chat missing? Tell us what your Marketplace inbox shows (a screenshot of it helps).</small></details>');
+        }
         if (n.unanswered) {
             more.push('<div class="fbm-note mt-3 d-flex flex-wrap gap-2 align-items-center justify-content-between"><span><i class="bx bx-message-error me-1"></i><b>' + num(n.unanswered) + ' chat' + (n.unanswered === 1 ? '' : 's')
                 + ' from before</b> end with the buyer\'s message and no answer yet.</span><span class="d-flex gap-2"><a class="btn btn-sm btn-light" href="' + esc(U.inbox) + '?show=unanswered">See them</a>'
                 + '<button type="button" class="btn btn-sm btn-primary" id="fbmAnswerAll"><i class="bx bx-git-repo-forked me-1"></i>Let a flow answer them</button></span></div>');
         }
         const seenOpen = $('#fbmImportSeen').prop('open');
+        const inboxOpen = $('#fbmInboxSeen').prop('open');
         $('#fbmImportMore').html(more.join(''));
         if (seenOpen) { $('#fbmImportSeen').prop('open', true); }
+        if (inboxOpen) { $('#fbmInboxSeen').prop('open', true); }
         $('#fbmImportAgain').prop('disabled', ['listings', 'inbox'].includes(im.state) && ext.can);
     }
     let state = null;

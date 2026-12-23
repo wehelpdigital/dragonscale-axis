@@ -130,32 +130,44 @@ $(document).ready(function () {
     let removed = new Set();
 
     function card(l) {
-        // (one brought in from Facebook shows its cover there until its photos are downloaded)
+        // a compact card (2026-12-23, the user: "cards are too big it looks bad and blurry"): a small square photo
+        // (sharp even from Facebook's small cover), the facts beside it, the next thing to do, the rest under "More"
         const cover = l.cover || null;
-        const acts = [];
-        const btn = (act, icon, label, cls) => '<button type="button" class="btn btn-sm ' + (cls || 'btn-light') + '" data-act="' + act + '" data-id="' + l.id + '"><i class="bx ' + icon + ' me-1"></i>' + esc(label) + '</button>';
-        acts.push(btn('edit', 'bx-edit', 'Edit'));
-        if (l.status === 'draft') { acts.push(btn('queue', 'bx-store-alt', 'List it', 'btn-primary')); }
-        if (l.status === 'queued') { acts.push(btn('draft', 'bx-pause', 'Hold back')); }
-        if (['failed', 'needs_you', 'removed'].includes(l.status)) { acts.push(btn('again', 'bx-revision', 'List it again', 'btn-primary')); }
-        if (['needs_you', 'failed', 'queued', 'draft'].includes(l.status)) { acts.push(btn('listed', 'bx-check', 'It is listed')); }
-        if (l.status === 'listed') { acts.push(btn('sold', 'bx-badge-check', 'Sold', 'btn-success')); acts.push(btn('removed', 'bx-hide', 'Taken down')); }
-        if (l.status === 'sold') { acts.push(btn('unsold', 'bx-undo', 'Back on sale')); }
-        if (l.listingUrl) { acts.push('<a class="btn btn-sm btn-light" href="' + esc(l.listingUrl) + '" target="_blank" rel="noopener"><i class="bx bx-link-external me-1"></i>Facebook</a>'); }
-        acts.push(btn('delete', 'bx-trash', 'Delete', 'btn-light text-danger'));
-        return '<div class="col-sm-6 col-lg-4 col-xxl-3"><div class="fbm-item">'
-            + '<div class="pic' + (cover ? '' : ' is-empty') + '"' + (cover ? ' style="background-image:url(\'' + esc(cover) + '\')"' : '') + '>' + (cover ? '' : '<i class="bx bx-image-alt"></i>')
-            + '<span class="badge ' + (STATUS_BADGE[l.status] || 'bg-secondary') + '">' + esc(l.statusText) + '</span>'
-            + (l.imported ? '<span class="badge bg-light text-dark from" title="It was on Facebook before the manager">From Facebook</span>' : '')
-            + (l.photos.length > 1 ? '<span class="count"><i class="bx bx-images"></i> ' + l.photos.length + '</span>' : l.photosComing ? '<span class="count"><i class="bx bx-loader-alt bx-spin"></i> photos coming</span>' : '') + '</div>'
-            + '<div class="body"><div class="price">' + esc(l.priceText) + '</div><div class="title">' + esc(l.title) + '</div>'
-            + '<div class="meta">' + [l.conditionText, l.category, l.location].filter(Boolean).map(esc).join(' · ') + '</div>'
-            + '<div class="meta"><i class="bx bx-chat"></i> ' + num(l.chats) + ' chat' + (l.chats === 1 ? '' : 's') + (l.flow ? ' · flow: ' + esc(l.flow) : '')
-            + (l.listedAt ? ' · listed ' + esc(l.listedAt) : l.queuedAt && l.status === 'queued' ? ' · waiting since ' + esc(l.queuedAt) : '') + '</div>'
-            + (l.fbStatus ? '<div class="meta"><i class="bx bxl-facebook-circle"></i> On Facebook: ' + esc(l.fbStatus) + (l.fbSeen ? ' (read ' + esc(l.fbSeen) + ')' : '') + '</div>' : '')
-            + (l.reading ? '<div class="meta text-primary"><i class="bx bx-loader-alt bx-spin"></i> Its words and photos are read from Facebook at one of the next steps</div>' : '')
-            + (l.lastError && ['needs_you', 'failed', 'queued', 'removed'].includes(l.status) ? '<div class="err">' + esc(l.lastError) + '</div>' : '') + '</div>'
-            + '<div class="acts">' + acts.join('') + '</div></div></div>';
+        const btn = (act, icon, label, cls) => '<button type="button" class="btn btn-sm ' + (cls || 'btn-light') + '" data-act="' + act + '" data-id="' + l.id + '"><i class="bx ' + icon + ' me-1" aria-hidden="true"></i>' + esc(label) + '</button>';
+        const item = (act, icon, label, cls) => '<li><button type="button" class="dropdown-item' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-id="' + l.id + '"><i class="bx ' + icon + ' me-2" aria-hidden="true"></i>' + esc(label) + '</button></li>';
+        const main = [btn('edit', 'bx-edit', 'Edit')];
+        const menu = [];
+        if (l.status === 'draft') { main.push(btn('queue', 'bx-store-alt', 'List it', 'btn-primary')); }
+        if (l.status === 'queued') { main.push(btn('draft', 'bx-pause', 'Hold back')); }
+        if (['failed', 'needs_you', 'removed'].includes(l.status)) { main.push(btn('again', 'bx-revision', 'List it again', 'btn-primary')); }
+        if (['needs_you', 'failed', 'queued', 'draft'].includes(l.status)) { menu.push(item('listed', 'bx-check', 'It is listed')); }
+        if (l.status === 'listed') { main.push(btn('sold', 'bx-badge-check', 'Sold', 'btn-success')); menu.push(item('removed', 'bx-hide', 'Taken down')); }
+        if (l.status === 'sold') { main.push(btn('unsold', 'bx-undo', 'Back on sale')); }
+        if (l.listingUrl) { menu.push('<li><a class="dropdown-item" href="' + esc(l.listingUrl) + '" target="_blank" rel="noopener"><i class="bx bx-link-external me-2" aria-hidden="true"></i>Open on Facebook</a></li>'); }
+        if (menu.length) { menu.push('<li><hr class="dropdown-divider"></li>'); }
+        menu.push(item('delete', 'bx-trash', 'Delete', 'text-danger'));
+        const meta = [l.conditionText, l.category, l.location].filter(Boolean).map(esc).join(' · ');
+        const chats = '<i class="bx bx-chat" aria-hidden="true"></i> ' + num(l.chats) + ' chat' + (l.chats === 1 ? '' : 's') + (l.flow ? ' · flow: ' + esc(l.flow) : '')
+            + (l.listedAt ? ' · listed ' + esc(l.listedAt) : l.queuedAt && l.status === 'queued' ? ' · waiting since ' + esc(l.queuedAt) : '');
+        return '<div class="col-md-6 col-xxl-4"><div class="fbm-item">'
+            + '<div class="top">'
+            + '<div class="pic' + (cover ? '' : ' is-empty') + '">' + (cover ? '<img src="' + esc(cover) + '" alt="" loading="lazy" decoding="async">' : '<i class="bx bx-image-alt" aria-hidden="true"></i>')
+            + (l.photos.length > 1 ? '<span class="count" title="' + l.photos.length + ' photos"><i class="bx bx-images" aria-hidden="true"></i> ' + l.photos.length + '</span>'
+                : l.photosComing ? '<span class="count" title="Its photos are coming from Facebook"><i class="bx bx-loader-alt bx-spin" aria-hidden="true"></i></span>' : '') + '</div>'
+            + '<div class="body">'
+            + '<div class="line1"><span class="price">' + esc(l.priceText) + '</span><span class="badge ' + (STATUS_BADGE[l.status] || 'bg-secondary') + '">' + esc(l.statusText) + '</span>'
+            + (l.imported ? '<span class="badge bg-light text-dark" title="It was on Facebook before the manager">From Facebook</span>' : '') + '</div>'
+            + '<div class="title" title="' + esc(l.title) + '">' + esc(l.title) + '</div>'
+            + (meta ? '<div class="meta one" title="' + meta + '">' + meta + '</div>' : '')
+            + '<div class="meta one">' + chats + '</div>'
+            + (l.fbStatus ? '<div class="meta one"><i class="bx bxl-facebook-circle" aria-hidden="true"></i> On Facebook: ' + esc(l.fbStatus) + (l.fbSeen ? ' (read ' + esc(l.fbSeen) + ')' : '') + '</div>' : '')
+            + '</div></div>'
+            + (l.reading ? '<div class="meta note text-primary"><i class="bx bx-loader-alt bx-spin" aria-hidden="true"></i> Its words and photos are read from Facebook at one of the next steps</div>' : '')
+            + (l.lastError && ['needs_you', 'failed', 'queued', 'removed'].includes(l.status) ? '<div class="err">' + esc(l.lastError) + '</div>' : '')
+            + '<div class="acts">' + main.join('')
+            + '<div class="dropdown ms-auto"><button type="button" class="btn btn-sm btn-light" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More for ' + esc(l.title) + '" title="More">'
+            + '<i class="bx bx-dots-horizontal-rounded" aria-hidden="true"></i></button><ul class="dropdown-menu dropdown-menu-end">' + menu.join('') + '</ul></div></div>'
+            + '</div></div>';
     }
 
     function load() {

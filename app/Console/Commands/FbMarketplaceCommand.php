@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
  * (AI replies, decisions, follow-ups: App\Services\FbMarketplace\FbmEngine), steps the
  * Sharer extension took and never reported are given back, and the photos of the listings
  * brought in from Facebook are downloaded from Facebook's servers (FbmImport, a few a minute),
- * and the AI reads the words of "Your listings" the extension sent (FbmImport::aiReads, 1.13.4).
+ * and the AI reads the words of "Your listings" the extension sent (FbmImport::aiReads, 1.13.4), and of the inbox when no chat could be picked out of it (1.14.0).
  */
 class FbMarketplaceCommand extends Command
 {

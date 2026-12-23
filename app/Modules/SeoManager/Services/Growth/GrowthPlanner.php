@@ -13,8 +13,9 @@ use App\Modules\SeoManager\Services\SeoAi;
 /**
  * Article ideas from the keywords and the questions: one focus keyword each (never one a page of the site
  * or another idea has already: two pages on one keyword compete with each other), the keywords and
- * questions that belong with it, an angle, a kind and a priority. Ideas not written this week wait for the
- * next weeks; each week the best of all of them are written (settings: articles a week).
+ * questions that belong with it, an angle, a kind and a priority. As many a week as the settings' articles a
+ * week (the best of the few more Claude gives), each written and in the action plan: no idea waits (2026-12-23);
+ * the good keywords no idea took wait for the next weeks.
  */
 final class GrowthPlanner
 {
@@ -38,9 +39,7 @@ final class GrowthPlanner
         }
         $picked = $this->pick();
         $this->run->forceFill(['ideas' => SeoContent::where('runId', $this->run->id)->count()])->save();
-        $waiting = SeoContent::active()->where('siteId', $this->site->id)->where('status', SeoContent::IDEA)->count();
-        $this->run->mark('plan', 'done', $made . ' new article idea' . ($made === 1 ? '' : 's') . '; ' . $picked . ' to write this week'
-            . ($waiting ? ', ' . $waiting . ' waiting for the next weeks.' : '.'));
+        $this->run->mark('plan', 'done', $made . ' new article idea' . ($made === 1 ? '' : 's') . '; ' . $picked . ' to write this week, in the action plan.');
 
         return [$made, $picked];
     }
@@ -49,11 +48,14 @@ final class GrowthPlanner
     {
         $pages = GrowthContext::pages($this->site, 150);
         $taken = array_merge(array_filter(array_map(fn ($p) => mb_strtolower($p['keyword']), $pages)), $ideas->pluck('focusKeyword')->map(fn ($k) => mb_strtolower($k))->all());
-        $want = max(3, $this->set['articles'] * 3);
+        $want = (int) $this->set['articles'];
+        if ($want <= 0) {
+            return 0;
+        }
         $a = $this->ai->json(self::SYSTEM, json_encode([
             'site' => GrowthContext::site($this->site),
             'goesTo' => GrowthContext::where($this->format),
-            'ideasWanted' => $want,
+            'ideasWanted' => $want + 2,   // a few more than the week writes: the best that pass are kept
             'keywords' => $keywords->map(fn ($k) => [$k->keyword, $k->volume, $k->sd, $k->intent])->values()->all(),
             'questions' => $questions->map(fn ($q) => [$q->id, $q->text, $q->kind])->values()->all(),
             'pagesItHas' => array_map(fn ($p) => array_filter([$p['url'], $p['title'], $p['keyword']]), $pages),
@@ -79,7 +81,12 @@ final class GrowthPlanner
         $byQ = $questions->keyBy('id');
         $taken = array_flip($taken);
         $made = 0;
-        foreach (array_slice((array) ($a['ideas'] ?? []), 0, $want) as $x) {
+        $list = array_values(array_filter((array) ($a['ideas'] ?? []), 'is_array'));
+        usort($list, fn ($x, $y) => (int) ($y['priority'] ?? 0) <=> (int) ($x['priority'] ?? 0));
+        foreach ($list as $x) {
+            if ($made >= $want) {
+                break;   // the rest of the keywords wait for the next weeks
+            }
             $focus = trim(mb_strtolower((string) ($x['focusKeyword'] ?? '')));
             $k = $byKw[$focus] ?? null;
             if (!$k || isset($taken[$focus])) {

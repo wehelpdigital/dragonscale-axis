@@ -581,7 +581,7 @@ class FbMarketplaceController extends Controller
         $would = FbMarketplace::flowFor($t);
 
         return [
-            'id' => $t->id, 'buyer' => $t->buyerName ?: 'A buyer', 'about' => $t->listingTitle, 'url' => $t->threadUrl, 'status' => $t->status,
+            'id' => $t->id, 'buyer' => $t->buyerName ?: 'A buyer', 'about' => $t->listingTitle, 'url' => $t->threadUrl ?: (FbMarketplace::canOpen($t) ? FbMarketplace::chatTask($t, '', '')['url'] : null), 'status' => $t->status,
             'statusText' => FbmThread::STATUSES[$t->status] ?? $t->status, 'why' => $t->handoffReason, 'label' => $t->label, 'role' => $t->role,
             'listing' => $l ? ['id' => $l->id, 'title' => $l->title, 'price' => $l->priceText(), 'status' => FbmListing::STATUSES[$l->status] ?? $l->status, 'url' => $l->listingUrl] : null,
             'listingId' => $t->listingId,
@@ -647,8 +647,8 @@ class FbMarketplaceController extends Controller
                 if (mb_strlen($text) > FbmGraph::MAX_MESSAGE) {
                     return $this->fail('Keep it under ' . FbmGraph::MAX_MESSAGE . ' letters.');
                 }
-                if (! $t->threadUrl) {
-                    return $this->fail('DS AXIS does not have this chat\'s address yet: it is read at the next inbox read.');
+                if (! FbMarketplace::canOpen($t)) {
+                    return $this->fail('DS AXIS cannot open this chat yet: it is found again at the next inbox read.');
                 }
                 $this->stopFlow($t, 'You answered');
                 $t->unanswered = false;
@@ -724,8 +724,8 @@ class FbMarketplaceController extends Controller
                 $msg = 'Open again.';
                 break;
             case 'read':
-                if (! $t->threadUrl) {
-                    return $this->fail('DS AXIS does not have this chat\'s address yet.');
+                if (! FbMarketplace::canOpen($t)) {
+                    return $this->fail('DS AXIS cannot open this chat yet: it is found again at the next inbox read.');
                 }
                 // (one from before that was never read is still read quietly: what was written before is not answered)
                 $t->forceFill(['needsRead' => true, 'readTries' => 0, 'importRead' => $t->importedAt !== null && $t->readAt === null])->save();

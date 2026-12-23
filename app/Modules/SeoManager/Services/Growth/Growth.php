@@ -22,12 +22,15 @@ use RuntimeException;
  * (GrowthResearch), what people ask (GrowthQuestions), article ideas (GrowthPlanner), the questions no article
  * took answered (GrowthAnswers: answer pages of their own, sections added to pages the site has), the articles
  * and answers written (AneeWriter for anee.io, ArticleWriter for the others), and one batch of "New article",
- * "New answer" and "Answer what people ask on ..." things in the action plan (GrowthPlacer). Ideas not written this week wait for the next weeks, and every keyword
- * judged is kept, so each week starts where the last one ended: the site grows week by week.
+ * "New answer" and "Answer what people ask on ..." things in the action plan (GrowthPlacer). Every keyword judged is kept (a good one no
+ * idea took this week waits for the next weeks), so each week starts where the last one ended: the site grows week by week.
  * 2026-12-23 (the user: "all tasks should go into the action plan to write and part of the automation"): what is
- * to be written is in the action plan as soon as it is chosen (GrowthPlacer::toPlan, before the writing), and
- * the ideas waiting are added there from Content growth (a selector, one click); DS AXIS writes every article in
- * the action plan by itself (the week's run, else writePlanned), the desktop app taking it once it is written.
+ * to be written is in the action plan as soon as it is chosen (GrowthPlacer::toPlan, before the writing); DS AXIS
+ * writes every article in the action plan by itself (the week's run, else writePlanned), the desktop app taking it
+ * once it is written. 2026-12-23 (the user: "all ideas to write in the seo growth does not need my click to add it to
+ * the action plan. put it there automatically, and remove the ideas waiting part"): no idea waits; each week makes
+ * as many as the settings' articles and answer pages a week, all of them in the week's batch, and an idea from
+ * before goes into the plan by itself (planWaiting).
  */
 final class Growth
 {
@@ -78,7 +81,8 @@ final class Growth
             $n++;
         }
         try {
-            $n += self::writePlanned($start + $seconds);   // the articles in the action plan no run writes (ideas added there, written again)
+            $n += self::planWaiting();                      // no idea waits: each goes into the action plan by itself
+            $n += self::writePlanned($start + $seconds);   // the articles in the action plan no run writes (ideas from before, written again)
         } catch (\Throwable $e) {
             report($e);
         }
@@ -217,8 +221,9 @@ final class Growth
                     report($e);
                     $run->mark('answers', 'skipped', 'Not sorted this week (' . mb_substr($e->getMessage(), 0, 300) . '). The questions wait for next week.');
                 }
-                // what this week writes is in the action plan from now on, being written
-                GrowthPlacer::toPlan($site, SeoContent::active()->where('runId', $run->id)->where('status', SeoContent::WRITING)->whereNull('itemId')->orderByDesc('priority')->get(), $run);
+                // every idea of this week is in the action plan from now on, being written (none waits)
+                GrowthPlacer::toPlan($site, SeoContent::active()->where('runId', $run->id)->whereIn('status', [SeoContent::WRITING, SeoContent::IDEA])->whereNull('itemId')
+                    ->orderByDesc('priority')->orderBy('id')->get(), $run);
                 $writing = SeoContent::active()->where('runId', $run->id)->where('status', SeoContent::WRITING)->exists();
                 $run->forceFill(['step' => $writing ? 'write' : 'place'])->save();
                 if (!$writing) {
@@ -276,8 +281,29 @@ final class Growth
     }
 
     /**
-     * seo:grow: the articles in the action plan that no open run writes (ideas added from Content growth, ones
-     * written again), a step each. One whose thing was skipped or taken out of the plan is not written.
+     * seo:grow: every idea no open week takes (one from before 2026-12-23, of a week that stopped) goes into the
+     * action plan by itself, in its site's open content batch (the week's while it is open), where DS AXIS writes it.
+     */
+    public static function planWaiting(): int
+    {
+        $open = SeoGrowthRun::active()->whereIn('status', [SeoGrowthRun::QUEUED, SeoGrowthRun::RUNNING])->pluck('id')->all();
+        $ideas = SeoContent::active()->where('status', SeoContent::IDEA)->whereNull('itemId')
+            ->where(fn ($q) => $q->whereNull('runId')->orWhereNotIn('runId', $open ?: [0]))
+            ->orderByDesc('priority')->orderByDesc('volume')->orderBy('id')->limit(100)->get();
+        $n = 0;
+        foreach ($ideas->groupBy('siteId') as $siteId => $group) {
+            $site = SeoSite::active()->find((int) $siteId);
+            if ($site) {
+                $n += GrowthPlacer::toPlan($site, $group);
+            }
+        }
+
+        return $n;
+    }
+
+    /**
+     * seo:grow: the articles in the action plan that no open run writes (ideas from before, ones written again),
+     * a step each. One whose thing was skipped or taken out of the plan is not written.
      */
     public static function writePlanned(float $until): int
     {
