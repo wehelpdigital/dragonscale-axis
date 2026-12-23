@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * The action plan's everyday work: work() is what seo:work runs every minute (write the plans whose
- * data is in, put new problems in the plan, look at the things marked done that are due, record the
- * done batches' results), done() / reopen() / skip() what the page's buttons do to one thing, and
+ * data is in, put new problems in the plan, look at the things marked done that are due, move the
+ * finished batches to Archived, record the done batches' results), done() / reopen() / skip() what the page's buttons do to one thing, and
  * sync() keeps the things to do and the problems they are about telling the same story.
  */
 final class Plans
@@ -29,17 +29,17 @@ final class Plans
         return Schema::hasTable('seo_plans') && Schema::hasTable('seo_plan_batches') && Schema::hasTable('seo_plan_items');
     }
 
-    /** seo:work. Returns what it did: [plans, added, looked, recorded]. */
+    /** seo:work. Returns what it did: [plans, added, looked, archived (finished batches moved to Archived), recorded]. */
     public static function work(): array
     {
-        $out = ['plans' => 0, 'added' => 0, 'looked' => 0, 'recorded' => 0];
+        $out = ['plans' => 0, 'added' => 0, 'looked' => 0, 'archived' => 0, 'recorded' => 0];
         if (!self::installed()) {
             return $out;
         }
         foreach (SeoPlan::active()->where('status', SeoPlan::COLLECTING)->orderBy('id')->get() as $p) {
             PlanMaker::tick($p);
         }
-        foreach (['plans' => fn () => self::write(), 'synced' => fn () => self::sync(), 'added' => fn () => PlanIntake::work(), 'looked' => fn () => PlanChecks::work(), 'recorded' => fn () => PlanResults::work()] as $k => $do) {
+        foreach (['plans' => fn () => self::write(), 'synced' => fn () => self::sync(), 'added' => fn () => PlanIntake::work(), 'looked' => fn () => PlanChecks::work(), 'archived' => fn () => PlanResults::archiveFinished(), 'recorded' => fn () => PlanResults::work()] as $k => $do) {
             try {
                 $out[$k] = $do();
             } catch (\Throwable $e) {

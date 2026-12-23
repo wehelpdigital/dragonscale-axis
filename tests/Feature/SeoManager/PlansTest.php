@@ -350,7 +350,7 @@ class PlansTest extends SeoTestCase
         $this->markDone($has($a, $one));
         $left = SeoPlanItem::active()->where('batchId', $one->id)->where('status', 'todo')->count();
         $this->actingAs($admin)->postJson('/seo-plans-batch', ['id' => $one->id, 'act' => 'done'])->assertOk()->assertJsonPath('data.left', $left)
-            ->assertJsonFragment(['message' => 'Batch 1 is done. ' . $left . ' things were not done: the next analysis plans them again. Reports > Batches records what changes after it.']);
+            ->assertJsonFragment(['message' => 'Batch 1 is done and in Archived now. ' . $left . ' things were not done: the next analysis plans them again. Reports > Batches records what changes after it.']);
         $this->assertSame(1, SeoPlanBatch::active()->count(), 'no batch is made of what is left');
 
         // it stays there as not done: no button changes it, and it is not counted as to do
@@ -974,25 +974,112 @@ class PlansTest extends SeoTestCase
         $get = fn (string $more = '') => $this->actingAs($this->admin())->getJson('/seo-plans-data?business=anee' . $more)->assertOk()->json('data');
         $no = fn (array $d) => array_column($d['batches'], 'number');
 
-        // left out: the newest with work in it is open
+        // left out: Batches, the open ones, the newest with work in it opened (2026-12-24: the ones marked done are in Archived)
         $d = $get();
-        $this->assertSame([range(23, 14), $ids[20], ['Thing of 20']], [$no($d), $d['batchId'], array_column($d['items'], 'title')]);
-        $this->assertSame(['page' => 1, 'pages' => 3, 'total' => 23, 'perPage' => 10], $d['pager']);
-        $this->assertSame([['Batch 20', false], ['Batch 12', true]], array_map(fn ($b) => [$b['name'], $b['started']], $d['openBatches']), 'also the one on another page');
+        $this->assertSame([[20, 12], $ids[20], ['Thing of 20'], 'active', ['active' => 2, 'archived' => 21]], [$no($d), $d['batchId'], array_column($d['items'], 'title'), $d['view'], $d['views']]);
+        $this->assertSame(['page' => 1, 'pages' => 1, 'total' => 2, 'perPage' => 10], $d['pager']);
+        $this->assertSame([['Batch 20', false], ['Batch 12', true]], array_map(fn ($b) => [$b['name'], $b['started']], $d['openBatches']));
 
-        // all closed: the page counts, and nothing of a batch is read
-        $d = $get('&batchId=0&page=2');
-        $this->assertSame([range(13, 4), null, []], [$no($d), $d['batchId'], $d['items']]);
-        $this->assertSame([3, [3, 2, 1]], [($d = $get('&batchId=0&page=99'))['pager']['page'], $no($d)]);
-        $this->assertSame(1, $get('&batchId=0&page=-4')['pager']['page']);
+        // Archived: a page at a time, the newest first, none opened by itself
+        $d = $get('&view=archived');
+        $this->assertSame([[23, 22, 21, 19, 18, 17, 16, 15, 14, 13], null, [], 'archived'], [$no($d), $d['batchId'], $d['items'], $d['view']]);
+        $this->assertSame(['page' => 1, 'pages' => 3, 'total' => 21, 'perPage' => 10], $d['pager']);
+        $this->assertSame([11, 10, 9, 8, 7, 6, 5, 4, 3, 2], $no($get('&view=archived&batchId=0&page=2')));
+        $this->assertSame([3, [1]], [($d = $get('&view=archived&batchId=0&page=99'))['pager']['page'], $no($d)]);
+        $this->assertSame(1, $get('&view=archived&batchId=0&page=-4')['pager']['page']);
+        $this->assertSame([[20, 12], null, 1], [$no($d = $get('&batchId=0&page=2')), $d['batchId'], $d['pager']['page']], 'Batches has one page here');
 
-        // a batch from a link: its own page, opened
+        // a batch from a link: where it is (Archived), its own page, opened
         $d = $get('&batchId=' . $ids[2] . '&page=1');
-        $this->assertSame([3, $ids[2], ['Thing of 2'], 1], [$d['pager']['page'], $d['batchId'], array_column($d['items'], 'title'), $d['batches'][1]['total']]);
+        $this->assertSame(['archived', 2, $ids[2], ['Thing of 2'], 1], [$d['view'], $d['pager']['page'], $d['batchId'], array_column($d['items'], 'title'), $d['batches'][9]['total']]);
         $this->assertSame($ids[20], $get('&batchId=999999')['batchId'], 'a batch that is gone: the usual one');
+        $this->assertSame([null, 'active', [20, 12]], [($d = $get('&view=active&batchId=' . $ids[2]))['batchId'], $d['view'], $no($d)], 'archived while it was open on Batches: not opened there');
 
         $html = $this->actingAs($this->admin())->get('/seo-plans?business=anee&page=3')->assertOk()->getContent();
         $this->assertStringContainsString('batchId: 0, page: 3,', $html);
+    }
+
+    public function test_a_finished_batch_moves_to_archived_by_itself_and_archived_has_its_own_list(): void
+    {
+        // 2026-12-24, the user: "for completed batch auto move it to archives (have an archived in action plan)"
+        $site = $this->site('anee', self::BASE);
+        $b = SeoPlanBatch::create(['usersId' => $site->usersId, 'businessKey' => 'anee', 'planId' => 1, 'number' => 1, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
+        [$a, $c, $d] = [$this->thing($site, ['type' => 'none'], ['title' => 'One'], $b), $this->thing($site, ['type' => 'none'], ['title' => 'Two'], $b), $this->thing($site, ['type' => 'none'], ['title' => 'Three'], $b)];
+        $why = fn () => PlanResults::finished($b->refresh());
+        $data = fn (string $more = '') => $this->actingAs($this->admin())->getJson('/seo-plans-data?business=anee' . $more)->assertOk()->json('data');
+
+        // something still to do: it stays, and the page says nothing about archiving
+        Plans::done($a, 'Admin');
+        $this->assertSame(['todo', 0], [$why(), PlanResults::archiveFinished()]);
+        $this->assertArrayNotHasKey('archive', $data()['batches'][0]);
+
+        // all done or skipped, a done thing not looked at yet: it waits for the look
+        Plans::done($c, 'Admin');
+        Plans::skip($d);
+        $this->assertSame(['looking', 0], [$why(), PlanResults::archiveFinished()]);
+        $this->assertSame('looking', $data()['batches'][0]['archive']['why']);
+
+        // looked at; one not on the website: it stays in Batches, where that shows
+        $this->look($a);
+        $this->look($c);
+        $c->update(['checkState' => SeoPlanItem::MISSING]);
+        $this->assertSame(['missing', 0], [$why(), PlanResults::archiveFinished()]);
+        $c->update(['checkState' => SeoPlanItem::UNSEEN]);
+
+        // the last was done less than an hour ago: time to change one's mind; the page says when it moves
+        $this->assertSame('settling', $why());
+        $this->assertSame(['why' => 'settling', 'hours' => 1, 'at' => Carbon::parse($c->refresh()->doneAt)->addHour()->timezone('Asia/Manila')->format('g:i A')], $data()['batches'][0]['archive']);
+        $this->assertSame(0, PlanResults::archiveFinished());
+
+        // an analysis of the company on its way: it waits for it
+        $this->travel(61)->minutes();
+        $plan = SeoPlan::create(['usersId' => $site->usersId, 'businessKey' => 'anee', 'status' => SeoPlan::COLLECTING, 'siteIds' => [$site->id], 'delete_status' => 'active']);
+        $this->assertSame(['busy', 0], [$why(), PlanResults::archiveFinished()]);
+        $plan->update(['status' => SeoPlan::DONE]);
+
+        // finished: seo:work marks it done by itself, as the button does (Reports > Batches records after it)
+        $this->assertSame(null, $why());
+        $out = Plans::work();
+        $this->assertSame(1, $out['archived']);
+        $b->refresh();
+        $this->assertSame([SeoPlanBatch::DONE, PlanResults::ARCHIVER], [$b->status, $b->doneBy]);
+        $this->assertNotNull($b->baseline);
+        $this->assertNotNull($b->nextRecordAt);
+
+        // the page: Batches has none open, Archived has it, moved there by itself
+        $d1 = $data();
+        $this->assertSame(['active', [], ['active' => 0, 'archived' => 1]], [$d1['view'], $d1['batches'], $d1['views']]);
+        $d2 = $data('&view=archived');
+        $this->assertSame([[1], true, null], [array_column($d2['batches'], 'number'), $d2['batches'][0]['byItself'], $d2['batchId']]);
+        $this->assertSame(['archived', $b->id, ['One', 'Two', 'Three']], [($d3 = $data('&batchId=' . $b->id))['view'], $d3['batchId'], array_column($d3['items'], 'title')]);
+
+        // opened again: back in Batches, and it moves again only when it is finished again
+        $this->actingAs($this->admin())->postJson('/seo-plans-batch', ['id' => $b->id, 'act' => 'reopen'])->assertOk()->assertJsonFragment(['message' => 'Batch 1 is open again, back in Batches. Its results start over when you mark it done.']);
+        $this->assertSame(['active', $b->id], [($d4 = $data('&batchId=' . $b->id))['view'], $d4['batchId']]);
+
+        // left alone: only skipped (nothing done), and anee.io's rewrites batch (it closes itself)
+        $skipped = SeoPlanBatch::create(['usersId' => $site->usersId, 'businessKey' => 'anee', 'planId' => 0, 'number' => 2, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
+        Plans::skip($this->thing($site, ['type' => 'none'], [], $skipped));
+        $refit = SeoPlanBatch::create(['usersId' => $site->usersId, 'businessKey' => 'anee', 'planId' => 0, 'number' => 3, 'status' => SeoPlanBatch::OPEN, 'madeBy' => \App\Modules\SeoManager\Services\Growth\AneeRefit::WHO, 'delete_status' => 'active']);
+        $r = $this->thing($site, ['type' => 'none'], [], $refit);
+        Plans::done($r, 'DS AXIS');
+        $r->update(['checkState' => SeoPlanItem::UNSEEN]);
+        $this->travel(2)->hours();
+        $this->assertSame(['nothing', 'own'], [PlanResults::finished($skipped), PlanResults::finished($refit)]);
+        $this->assertSame(1, PlanResults::archiveFinished(), 'only the reopened one, finished again');
+        $this->assertSame([SeoPlanBatch::DONE, SeoPlanBatch::OPEN, SeoPlanBatch::OPEN], [$b->refresh()->status, $skipped->refresh()->status, $refit->refresh()->status]);
+
+        // the button: done and in Archived at once
+        $own = SeoPlanBatch::create(['usersId' => $site->usersId, 'businessKey' => 'anee', 'planId' => 0, 'number' => 4, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
+        Plans::done($this->thing($site, ['type' => 'none'], [], $own), 'Admin');
+        $this->thing($site, ['type' => 'none'], [], $own);
+        $this->actingAs($this->admin())->postJson('/seo-plans-batch', ['id' => $own->id, 'act' => 'done'])->assertOk()
+            ->assertJsonFragment(['message' => 'Batch 4 is done and in Archived now. 1 thing was not done: the next analysis plans it again. Reports > Batches records what changes after it.']);
+        $this->assertSame([[4, 1], false], [array_column(($d5 = $data('&view=archived'))['batches'], 'number'), $d5['batches'][0]['byItself']]);
+
+        // the dashboard's autopilot card lists it
+        $job = collect(\App\Modules\SeoManager\Services\Autopilot::status($site->usersId)['jobs'])->firstWhere('key', 'archive');
+        $this->assertSame(['on', '1 archived this week.'], [$job['state'], $job['note']], 'batch 1 (twice); batch 4 was the button');
     }
 
     public function test_the_page_and_the_menu(): void

@@ -5,6 +5,7 @@ namespace App\Modules\SeoManager\Services;
 use App\Modules\SeoManager\Models\SeoAccountChange;
 use App\Modules\SeoManager\Models\SeoContent;
 use App\Modules\SeoManager\Models\SeoGrowthRun;
+use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoResearch;
 use App\Modules\SeoManager\Models\SeoRun;
@@ -15,6 +16,7 @@ use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Desktop\Schedule;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
 use App\Modules\SeoManager\Services\Growth\Growth;
+use App\Modules\SeoManager\Services\Plans\PlanResults;
 use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Support\GoogleAuth;
 use Carbon\Carbon;
@@ -158,6 +160,14 @@ final class Autopilot
             $n = SeoPlanItem::active()->whereIn('siteId', $ids ?: [0])->where('checkedAt', '>=', $week)->count();
             $job('looks', 'bx-revision', 'Done things looked at again', 'Everything marked done is looked at on the live website, again and again; what is not there goes back to the plan.',
                 'on', $n ? $n . ' look' . ($n === 1 ? '' : 's') . ' this week' : 'none this week', 'every minute, when one is due');
+        }
+
+        // a finished batch moves to Archived by itself (2026-12-24)
+        if (Plans::installed()) {
+            $mine = SeoPlanBatch::active()->forUser($userId)->where('status', SeoPlanBatch::DONE)->where('doneBy', PlanResults::ARCHIVER);
+            $n = (clone $mine)->where('doneAt', '>=', $week)->count();
+            $job('archive', 'bx-archive-in', 'Finished batches archived', 'A batch whose things are all done (or skipped), and seen on the live website, moves to Archived in the action plan by itself an hour after the last one (a day after the last fix for one the desktop app fixes); Reports > Batches records what changed after it.',
+                'on', $when((clone $mine)->max('doneAt')), 'every minute, when one is finished', $n ? $n . ' archived this week.' : 'None this week.', ['label' => 'Action plan', 'url' => route('seo.plans')]);
         }
 
         return $out;

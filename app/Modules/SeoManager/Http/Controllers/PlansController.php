@@ -61,6 +61,7 @@ class PlansController extends SeoController
             'companies' => $companies,
             'business' => isset($companies[$key]) ? $key : $this->first($companies),
             'batchId' => (int) $request->batch ?: null,
+            'view' => in_array((string) $request->view, ['active', 'archived'], true) ? (string) $request->view : '',   // Batches or Archived; '' = where ?batch= is
             'itemId' => (int) $request->item ?: null,
             'articleId' => (int) $request->article ?: null,   // an article to open (old links to Content growth come here)
             'siteId' => $site && count($companies[$key]['sites'] ?? []) > 1 ? $site->id : null,   // shows that website's things only
@@ -138,7 +139,10 @@ class PlansController extends SeoController
     /**
      * One company: its analysis, a page of its batches (the newest first) and the things of the one
      * that is open. batchId: the open one (its page is shown), 0 = none (then page counts), left
-     * out = the newest with work in it.
+     * out = the newest with work in it. view: 'active' (Batches: the open ones) or 'archived' (Archived:
+     * the ones marked done, by the button or by themselves when everything in them was done,
+     * PlanResults::archiveFinished); left out = where the asked batch is, else Batches. A batch asked for
+     * that is not in the view (archived while the page was open) is not opened.
      */
     public function data(Request $request)
     {
@@ -158,12 +162,17 @@ class PlansController extends SeoController
         $last = $plan && $plan->status === SeoPlan::DONE ? $plan
             : SeoPlan::active()->forUser($this->uid())->where('businessKey', $key)->where('status', SeoPlan::DONE)->orderByDesc('id')->first();
         $all = SeoPlanBatch::active()->forUser($this->uid())->where('businessKey', $key)->orderByDesc('number')->orderByDesc('id')->get(array_merge(['id', 'planId', 'number', 'status', 'startedAt'], PlanOwn::ready() ? ['label'] : []));
-        $batch = (string) $request->batchId === '0' ? null
-            : ($all->firstWhere('id', (int) $request->batchId) ?: $all->first(fn ($b) => $b->status === SeoPlanBatch::OPEN) ?: $all->first());
-        $pages = max(1, (int) ceil($all->count() / self::BATCHES_A_PAGE));
-        $page = $batch ? intdiv((int) $all->search(fn ($b) => $b->id === $batch->id), self::BATCHES_A_PAGE) + 1 : min($pages, max(1, (int) $request->page));
-        $batches = SeoPlanBatch::whereIn('id', $all->forPage($page, self::BATCHES_A_PAGE)->pluck('id'))->orderByDesc('number')->orderByDesc('id')->get();
-        $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'))->get(['id', 'batchId', 'status', 'checkState', 'siteId'])->groupBy('batchId');
+        $none = (string) $request->batchId === '0';
+        $asked = $none || !$request->filled('batchId') ? null : $all->firstWhere('id', (int) $request->batchId);
+        $view = in_array((string) $request->view, ['active', 'archived'], true) ? (string) $request->view
+            : ($asked && $asked->status === SeoPlanBatch::DONE ? 'archived' : 'active');
+        $list = $all->filter(fn ($b) => ($b->status === SeoPlanBatch::DONE) === ($view === 'archived'))->values();
+        // a batch that is gone (deleted): the usual one; one in the other view (archived while the page was open): none
+        $batch = $none ? null : ($asked ? ($list->contains('id', $asked->id) ? $asked : null) : ($view === 'active' ? $list->first() : null));
+        $pages = max(1, (int) ceil($list->count() / self::BATCHES_A_PAGE));
+        $page = $batch ? intdiv((int) $list->search(fn ($b) => $b->id === $batch->id), self::BATCHES_A_PAGE) + 1 : min($pages, max(1, (int) $request->page));
+        $batches = SeoPlanBatch::whereIn('id', $list->forPage($page, self::BATCHES_A_PAGE)->pluck('id')->all() ?: [0])->orderByDesc('number')->orderByDesc('id')->get();
+        $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'))->get(['id', 'batchId', 'status', 'checkState', 'siteId', 'doneAt'])->groupBy('batchId');
 
         return $this->ok('OK', [
             'companies' => array_values($companies),
@@ -172,13 +181,34 @@ class PlansController extends SeoController
             'last' => $last ? ['id' => $last->id, 'at' => optional($last->finishedAt)->timezone('Asia/Manila')?->format('Y-m-d H:i'), 'ai' => $last->aiSource,
                 'sites' => $last->stats['sites'] ?? [], 'items' => $last->stats['items'] ?? 0, 'groups' => $last->stats['groups'] ?? 0, 'batch' => $last->stats['batch'] ?? null,
                 'batchId' => optional($all->firstWhere('planId', $last->id))->id] : null,
-            'batches' => $batches->map(fn (SeoPlanBatch $b) => $b->toBrief($items[$b->id] ?? []))->values()->all(),
-            'pager' => ['page' => $page, 'pages' => $pages, 'total' => $all->count(), 'perPage' => self::BATCHES_A_PAGE],
+            'batches' => $batches->map(fn (SeoPlanBatch $b) => $this->batchBrief($b, collect($items[$b->id] ?? [])))->values()->all(),
+            'pager' => ['page' => $page, 'pages' => $pages, 'total' => $list->count(), 'perPage' => self::BATCHES_A_PAGE],
+            'view' => $view,
+            'views' => ['active' => $all->where('status', SeoPlanBatch::OPEN)->count(), 'archived' => $all->where('status', SeoPlanBatch::DONE)->count()],
             'openBatches' => $all->where('status', SeoPlanBatch::OPEN)->map(fn (SeoPlanBatch $b) => ['id' => $b->id, 'name' => $b->name(), 'started' => (bool) $b->startedAt])->values()->all(),
             'batchId' => $batch ? $batch->id : null,
             'fixing' => $this->fixing(),
             'changes' => SeoFixLog::forUser($this->uid())->whereIn('siteId', array_column($companies[$key]['sites'], 'id'))->count(),
         ] + ($batch ? $this->batchItems($batch) : ['items' => [], 'issues' => new \stdClass()]));
+    }
+
+    /**
+     * A batch for the list. Archived: whether it moved there by itself. Open with nothing left to do: when it
+     * moves to Archived by itself, or why not yet (archive: {why, at}; PlanResults::finished).
+     */
+    private function batchBrief(SeoPlanBatch $b, $items): array
+    {
+        $out = $b->toBrief($items) + ['byItself' => $b->doneBy === PlanResults::ARCHIVER];
+        if ($b->status === SeoPlanBatch::OPEN && $out['done'] && !$out['todo']) {
+            $why = PlanResults::finished($b);
+            $last = $items->where('status', SeoPlanItem::DONE)->max('doneAt');
+            $wait = PlanResults::settleMinutes($b);
+            $at = $last ? Carbon::parse($last)->addMinutes($wait)->timezone('Asia/Manila') : null;
+            $today = $at && $at->isSameDay(Carbon::now('Asia/Manila'));
+            $out['archive'] = ['why' => $why ?? 'soon', 'hours' => intdiv($wait, 60), 'at' => $why === 'settling' && $at ? $at->format($today ? 'g:i A' : 'M j, g:i A') : null];
+        }
+
+        return $out;
     }
 
     private function planBrief(SeoPlan $p): array
@@ -576,7 +606,7 @@ class PlansController extends SeoController
                 $left = PlanResults::close($b, $this->who());
                 Plans::forget($this->uid());
 
-                return $this->ok($b->name() . ' is done. ' . ($left ? $left . ' thing' . ($left === 1 ? ' was' : 's were') . ' not done: the next analysis plans ' . ($left === 1 ? 'it' : 'them') . ' again. ' : '')
+                return $this->ok($b->name() . ' is done and in Archived now. ' . ($left ? $left . ' thing' . ($left === 1 ? ' was' : 's were') . ' not done: the next analysis plans ' . ($left === 1 ? 'it' : 'them') . ' again. ' : '')
                     . 'Reports > Batches records what changes after it.', ['left' => $left]);
             case 'reopen':
                 if ($b->status !== SeoPlanBatch::DONE) {
@@ -584,7 +614,7 @@ class PlansController extends SeoController
                 }
                 $gone = DB::transaction(fn () => PlanResults::reopen($b));
 
-                return $this->ok($b->name() . ' is open again. Its results start over when you mark it done.'
+                return $this->ok($b->name() . ' is open again, back in Batches. Its results start over when you mark it done.'
                     . ($gone ? ' ' . $gone . ' thing' . ($gone === 1 ? ' it had is' : 's it had are') . ' in a newer batch now, so only that one keeps ' . ($gone === 1 ? 'it' : 'them') . '.' : ''));
             case 'ready':
                 if (!DesktopApp::ready()) {

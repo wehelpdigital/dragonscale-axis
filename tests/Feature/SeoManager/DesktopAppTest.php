@@ -11,6 +11,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Desktop\AutoAnalyze;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
+use App\Modules\SeoManager\Services\Plans\PlanResults;
 use App\Modules\SeoManager\Services\Desktop\Schedule;
 use App\Modules\SeoManager\Services\Desktop\SitemapPing;
 use App\Modules\SeoManager\Services\Plans\PlanMaker;
@@ -372,7 +373,7 @@ class DesktopAppTest extends SeoTestCase
         $left = $this->batch($site, 2, $ready);      // a thing for a person is still to do
         $this->thing($left, $site, $done);
         $this->thing($left, $site, ['agentState' => 'person']);
-        $mine = $this->batch($site, 3);               // not switched ready: closing it is the admin's
+        $mine = $this->batch($site, 3);               // not switched ready: archived by itself (2026-12-24, PlanResults::archiveFinished)
         $this->thing($mine, $site, $done);
         $skipped = $this->batch($site, 4, $ready);    // nothing was done in it
         $this->thing($skipped, $site, ['status' => SeoPlanItem::SKIPPED]);
@@ -380,8 +381,8 @@ class DesktopAppTest extends SeoTestCase
         $this->assertSame(0, DesktopApp::closeFinished(), 'its last fix is 20 hours old');
         Carbon::setTestNow(Carbon::now()->addHours(5));
         $this->artisan('seo:work')->assertExitCode(0);
-        $this->assertSame([SeoPlanBatch::DONE, SeoPlanBatch::OPEN, SeoPlanBatch::OPEN, SeoPlanBatch::OPEN], array_map(fn ($x) => $x->refresh()->status, [$b, $left, $mine, $skipped]));
-        $this->assertSame(DesktopApp::WHO, $b->doneBy);
+        $this->assertSame([SeoPlanBatch::DONE, SeoPlanBatch::OPEN, SeoPlanBatch::DONE, SeoPlanBatch::OPEN], array_map(fn ($x) => $x->refresh()->status, [$b, $left, $mine, $skipped]));
+        $this->assertSame([DesktopApp::WHO, PlanResults::ARCHIVER], [$b->doneBy, $mine->doneBy], 'a ready batch is the desktop app\'s to close, a day after its last fix');
         $this->assertNotNull($b->nextRecordAt, 'what changes after it is recorded');
         $this->assertNotNull($b->baseline);
         $this->assertSame(0, DesktopApp::closeFinished());

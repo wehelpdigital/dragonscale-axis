@@ -4,16 +4,22 @@ namespace App\Modules\SeoManager\Services\Plans;
 
 use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoKeyword;
+use App\Modules\SeoManager\Models\SeoGrowthRun;
 use App\Modules\SeoManager\Models\SeoKeywordPosition;
+use App\Modules\SeoManager\Models\SeoPlan;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoRun;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\FixImpact;
+use App\Modules\SeoManager\Services\Growth\AneeRefit;
 use App\Modules\SeoManager\Services\Reports;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Reports > Batches: what changed after a batch of the action plan was marked done.
@@ -32,6 +38,10 @@ final class PlanResults
     const DAYS = [7, 14, 28, 56, 84];
     const WINDOW = 28;
 
+    /** Who marked a finished batch done, and how long after its last thing was done (archiveFinished). */
+    const ARCHIVER = 'DS AXIS (everything in it was done)';
+    const SETTLE_MINUTES = 60;
+
     // ------------------------------------------------------------------ closing and opening a batch
 
     /** Mark the batch done. What is still to do stays in it as not done (the next analysis plans it again). Returns how many. */
@@ -45,6 +55,104 @@ final class PlanResults
         ]);
 
         return SeoPlanItem::active()->where('batchId', $b->id)->where('status', SeoPlanItem::TODO)->count();
+    }
+
+    /**
+     * A finished batch goes to Archived by itself (2026-12-24; the user: "for completed batch auto move it to archives
+     * (have an archived in action plan)"). Finished: nothing in it is to do, something in it is done, DS AXIS has looked
+     * at every done thing on the website and none is missing there (a missing one keeps it in Batches, where it shows),
+     * and the last was done an hour ago or more (time to change one's mind). It is marked done as by the button: Reports >
+     * Batches records what changed after it. Left alone: a batch the analysis may still be reading (the company is being
+     * analyzed), one whose Content growth run still puts things in it, anee.io's "Recommend anee.io" batch, which
+     * closes itself when every post is read (AneeRefit), and a batch switched "Ready to be fixed", which the desktop app's
+     * own closer marks done a day after its last fix (DesktopApp::closeFinished: an undo can still put a thing back on the
+     * list until then). seo:work runs it every minute. Returns how many.
+     */
+    public static function archiveFinished(int $max = 50): int
+    {
+        if (!Plans::installed()) {
+            return 0;
+        }
+        $ids = SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)
+            ->whereNotIn('id', SeoPlanItem::active()->where('status', SeoPlanItem::TODO)->select('batchId'))
+            ->whereIn('id', SeoPlanItem::active()->where('status', SeoPlanItem::DONE)->select('batchId'))
+            ->when(PlanOwn::ready(), fn ($q) => $q->where(fn ($w) => $w->whereNull('madeBy')->orWhere('madeBy', '!=', AneeRefit::WHO)))
+            ->when(DesktopApp::ready(), fn ($q) => $q->where('readyToFix', false))
+            ->orderBy('id')->limit($max)->pluck('id');
+        $n = 0;
+        foreach (SeoPlanBatch::whereIn('id', $ids->all() ?: [0])->orderBy('id')->get() as $b) {
+            if (self::finished($b) !== null) {
+                continue;
+            }
+            $closed = DB::transaction(function () use ($b) {
+                $b = SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->lockForUpdate()->find($b->id);
+                if (!$b || self::finished($b) !== null) {
+                    return false;
+                }
+                self::close($b, self::ARCHIVER);
+
+                return true;
+            });
+            if ($closed) {
+                Plans::forget((int) $b->usersId);
+                $n++;
+            }
+        }
+
+        return $n;
+    }
+
+    /** How long after its last done thing a finished batch moves to Archived: a day for one the desktop app fixes, else an hour. */
+    public static function settleMinutes(SeoPlanBatch $b): int
+    {
+        return $b->readyToFix && DesktopApp::ready() ? DesktopApp::CLOSE_HOURS * 60 : self::SETTLE_MINUTES;
+    }
+
+    /**
+     * Why an open batch is not archived yet, or null when it is finished. For the page: 'todo' (something is to do),
+     * 'nothing' (nothing in it is done), 'looking' (DS AXIS has not looked at a done thing yet), 'missing' (a done thing is
+     * not on the website), 'settling' (its last thing was done less than settleMinutes() ago), 'busy' (an analysis or a
+     * Content growth run still works on it), 'own' (anee.io's rewrites, closed by themselves). A batch switched ready
+     * for the desktop app: only 'todo', 'nothing' and 'settling' (its closer does not wait for the looks).
+     */
+    public static function finished(SeoPlanBatch $b): ?string
+    {
+        if ($b->status !== SeoPlanBatch::OPEN) {
+            return 'todo';
+        }
+        if (PlanOwn::ready() && $b->madeBy === AneeRefit::WHO) {
+            return 'own';
+        }
+        $items = SeoPlanItem::active()->where('batchId', $b->id)->get(['id', 'status', 'checkState', 'doneAt']);
+        $done = $items->where('status', SeoPlanItem::DONE);
+        if ($items->contains('status', SeoPlanItem::TODO)) {
+            return 'todo';
+        }
+        if ($done->isEmpty()) {
+            return 'nothing';
+        }
+        $last = $done->max('doneAt');
+        $settling = $last && $last->gt(Carbon::now()->subMinutes(self::settleMinutes($b)));
+        if ($b->readyToFix && DesktopApp::ready()) {
+            return $settling ? 'settling' : null;
+        }
+        if ($done->contains(fn ($i) => $i->checkState === SeoPlanItem::WAITING)) {
+            return 'looking';
+        }
+        if ($done->contains(fn ($i) => in_array($i->checkState, [SeoPlanItem::MISSING, SeoPlanItem::BACK], true))) {
+            return 'missing';
+        }
+        if ($settling) {
+            return 'settling';
+        }
+        if (SeoPlan::active()->where('usersId', $b->usersId)->where('businessKey', $b->businessKey)->whereIn('status', [SeoPlan::COLLECTING, SeoPlan::ANALYZING])->exists()) {
+            return 'busy';
+        }
+        if (Schema::hasTable('seo_growth_runs') && SeoGrowthRun::active()->where('batchId', $b->id)->whereIn('status', [SeoGrowthRun::QUEUED, SeoGrowthRun::RUNNING])->exists()) {
+            return 'busy';
+        }
+
+        return null;
     }
 
     /** Open it again: its results start over when it is marked done again. Returns how many things left it, because a newer batch has them. */

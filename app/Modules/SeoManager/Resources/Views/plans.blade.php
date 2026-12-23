@@ -14,6 +14,12 @@
     .ap-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; scroll-margin-top: 90px; }
     .ap-list-head:focus { outline: none; }
     .ap-list-head h5 { color: #191919; font-size: 16px; margin: 0; }
+    /* Batches | Archived (2026-12-24: finished batches move to Archived by themselves) */
+    .ap-views { display: flex; gap: 4px; border-bottom: 1px solid #d9deea; margin-bottom: 14px; }
+    .ap-view { border: 0; border-bottom: 2px solid transparent; background: none; padding: 8px 14px; margin-bottom: -1px; color: #555b6d; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+    .ap-view:hover { color: #3b4cb8; }
+    .ap-view.is-on { color: #3b4cb8; border-bottom-color: #556ee6; font-weight: 600; }
+    .ap-view .badge { font-weight: 500; font-size: 11.5px; }
     .ap-panel { border: 1px solid #d9deea; border-radius: 12px; background: #fff; margin-bottom: 12px; }
     .ap-panel.is-on { border-color: #556ee6; box-shadow: 0 0 0 1px #556ee6; }
     .ap-panel-head { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-radius: 11px; scroll-margin-top: 90px; }
@@ -398,7 +404,8 @@
     // batchId: the open batch; null = the newest with work in it, 0 = all closed (then page counts)
     // q and siteId narrow the open batch; itemId: the thing a link points at; stale: an answer that came while somebody was writing
     // ai: the things whose texts the AI is writing again now, itemId => 'Writing 2 of 5…'
-    const st = { business: @json($business), batchId: @json($batchId ?? ($page > 1 ? 0 : null)), page: @json($page), filter: 'all', show: ['todo', 'done'].includes(new URLSearchParams(window.location.search).get('show')) ? new URLSearchParams(window.location.search).get('show') : 'all', q: '', siteId: @json($siteId), itemId: @json($itemId), article: @json($articleId ?? null),
+    // view: 'active' (Batches) or 'archived' (Archived); '' until the server says where ?batch= is
+    const st = { business: @json($business), batchId: @json($batchId ?? ($page > 1 ? 0 : null)), page: @json($page), view: @json($view ?? ''), filter: 'all', show: ['todo', 'done'].includes(new URLSearchParams(window.location.search).get('show')) ? new URLSearchParams(window.location.search).get('show') : 'all', q: '', siteId: @json($siteId), itemId: @json($itemId), article: @json($articleId ?? null),
         open: {}, more: {}, groups: {}, shut: {}, groupsFor: null, D: null, seen: '', stale: false, changes: false, ai: {}, timer: null, polls: 0, req: 0 };
     let companies = @json(array_values($companies));
     const day = (d) => d ? new Date(d.replace(' ', 'T') + (d.length > 10 ? '' : 'T00:00:00')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
@@ -458,18 +465,30 @@
     }
 
     // ------------------------------------------------------------------ the batches
+    /* Batches (the open ones) | Archived (the ones marked done: by the button, or by themselves when everything in them was done) */
+    function views() {
+        const V = st.D.views, a = st.view === 'archived';
+        if (!V.archived && !a) { return ''; }
+        const tab = (k, label, n) => '<button type="button" class="ap-view' + (st.view === k ? ' is-on' : '') + '" role="tab" aria-selected="' + (st.view === k) + '" data-view="' + k + '">' + label +
+            ' <span class="badge ' + (st.view === k ? 'bg-primary' : 'bg-light text-dark') + '">' + num(n) + '</span></button>';
+        return '<div class="ap-views" role="tablist" aria-label="Batches">' + tab('active', '<i class="bx bx-task" aria-hidden="true"></i>Batches', V.active) + tab('archived', '<i class="bx bx-archive" aria-hidden="true"></i>Archived', V.archived) + '</div>';
+    }
     function drawBatches() {
-        const B = st.D.batches;
+        const B = st.D.batches, archived = st.view === 'archived';
         if (!B.length) {
             const busy = st.D.plan && st.D.plan.busy;
-            $('#apBatches').html('<div class="seo-empty"><i class="bx bx-task"></i><p>' + (busy ? 'The things to do come here when the analysis is finished.' : (st.D.last ? 'Nothing to do: the analysis found nothing new.' : 'No plan for ' + esc(company().name) + ' yet.')) + '</p>' +
-                (busy || st.D.last ? '' : '<small class="text-secondary">Press Analyze everything. DS AXIS reads all the data of its ' + s(company().sites.length, 'website') + ' and writes what there is to do, sorted into task groups. What a check finds comes here by itself.</small>') +
-                (OWN ? '<div class="seo-empty-acts mt-3"><button type="button" class="btn btn-light btn-sm" data-own="batch"><i class="bx bx-plus" aria-hidden="true"></i>Make a batch yourself</button></div>' : '') + '</div>');
+            $('#apBatches').html(views() + (archived
+                ? '<div class="seo-empty"><i class="bx bx-archive"></i><p>No batch is archived yet.</p><small class="text-secondary">A batch moves here by itself when everything in it is done (or skipped) and DS AXIS has seen the changes on the website, or when you mark it done.</small></div>'
+                : '<div class="seo-empty"><i class="bx bx-task"></i><p>' + (busy ? 'The things to do come here when the analysis is finished.' : (st.D.views.archived ? 'Nothing to do now: every batch is done. They are in Archived.' : (st.D.last ? 'Nothing to do: the analysis found nothing new.' : 'No plan for ' + esc(company().name) + ' yet.'))) + '</p>' +
+                (busy || st.D.last || st.D.views.archived ? '' : '<small class="text-secondary">Press Analyze everything. DS AXIS reads all the data of its ' + s(company().sites.length, 'website') + ' and writes what there is to do, sorted into task groups. What a check finds comes here by itself.</small>') +
+                (OWN ? '<div class="seo-empty-acts mt-3"><button type="button" class="btn btn-light btn-sm" data-own="batch"><i class="bx bx-plus" aria-hidden="true"></i>Make a batch yourself</button></div>' : '') + '</div>'));
             return;
         }
         const p = st.D.pager;
-        $('#apBatches').html('<div class="ap-list-head" tabindex="-1"><h5>' + s(p.total, 'batch', 'batches') + '</h5>' +
-            '<div class="ap-list-acts">' + (OWN ? '<button type="button" class="btn btn-sm btn-primary" data-own="batch"><i class="bx bx-plus me-1" aria-hidden="true"></i>New batch</button>' : '') +
+        $('#apBatches').html(views() + (archived ? '<div class="ap-hint"><i class="bx bx-archive" aria-hidden="true"></i><div>The batches that are done. A batch moves here by itself when everything in it is done (or skipped) and DS AXIS has seen the changes on the website, or when you mark it done. ' +
+            'What changed after each one is in <a class="text-primary" href="' + esc(R.reports) + '?tab=batches">Reports &gt; Batches</a>; Open the batch again (its ⋯ menu) brings one back.</div></div>' : '') +
+            '<div class="ap-list-head" tabindex="-1"><h5>' + (archived ? s(p.total, 'archived batch', 'archived batches') : s(p.total, 'batch', 'batches')) + '</h5>' +
+            '<div class="ap-list-acts">' + (OWN && !archived ? '<button type="button" class="btn btn-sm btn-primary" data-own="batch"><i class="bx bx-plus me-1" aria-hidden="true"></i>New batch</button>' : '') +
             '<div class="dropdown"><button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bx bx-download me-1" aria-hidden="true"></i>Download as CSV</button><div class="dropdown-menu dropdown-menu-end seo-export-menu">' +
             (st.D.openBatches.length ? '<button type="button" class="dropdown-item" id="apCsvAll"><span class="text-dark">Everything still to do</span><small class="d-block text-secondary">One row for each thing to do, of every open batch</small></button>' : '') +
             '<button type="button" class="dropdown-item" id="apCsvProblems"><span class="text-dark">Every open problem</span><small class="d-block text-secondary">One row for each problem on a page, with its evidence, how to fix it and a brief for an AI</small></button></div></div></div></div>' +
@@ -485,7 +504,7 @@
             '<i class="bx bx-chevron-down ap-group-arrow" aria-hidden="true"></i><span class="ap-panel-text"><span class="ap-panel-name">' + esc(b.name) +
             (done ? '<span class="badge bg-success"><i class="bx bx-check" aria-hidden="true"></i> Done</span>' : (b.startedAt ? '<span class="badge bg-info text-white">Started</span>' : '<span class="badge bg-light text-dark">Not started</span>')) +
             (b.notSeen ? '<span class="badge bg-danger">' + b.notSeen + ' not on the website</span>' : '') + '</span>' +
-            '<span class="ap-group-hint">' + (b.growth ? 'content growth, ' : b.own ? 'made by you, ' : b.analysis ? 'analyzed ' : 'found by the checks, ') + esc(day(b.madeAt)) + (done ? ', marked done ' + esc(day(b.doneAt)) : '') + (b.done ? ' · ' + b.confirmed + ' seen on the website' : '') + '</span></span>' +
+            '<span class="ap-group-hint">' + (b.growth ? 'content growth, ' : b.own ? 'made by you, ' : b.analysis ? 'analyzed ' : 'found by the checks, ') + esc(day(b.madeAt)) + (done ? (b.byItself ? ', archived by itself ' : ', marked done ') + esc(day(b.doneAt)) : '') + (b.done ? ' · ' + b.confirmed + ' seen on the website' : '') + '</span></span>' +
             '<span class="ap-group-side"><span class="ap-group-count">' + b.done + ' of ' + b.total + ' done' + (b.skipped ? ', ' + b.skipped + ' skipped' : '') + '</span>' +
             '<span class="ap-bar d-block"><span style="width:' + Math.round((b.done + b.skipped) / (b.total || 1) * 100) + '%"></span></span></span></button></h5>' +
             '<div class="ap-panel-acts">' + (APP && !done ? readySwitch(b) : '') + (b.total ? '<button type="button" class="btn btn-sm btn-light" data-zip title="A .zip file with one CSV per task group"><i class="bx bx-download me-1" aria-hidden="true"></i>Download ZIP<span class="visually-hidden"> of ' + esc(b.name) + ', one CSV per task group</span></button>' : '') +
@@ -521,7 +540,7 @@
         }
         const to = (n, label, name, off) => '<li class="page-item' + (off ? ' disabled' : '') + (n === p.page && !off ? ' active' : '') + '"><button type="button" class="page-link" data-page="' + n + '" aria-label="' + name + '"' + (off ? ' disabled' : '') + (n === p.page && !off ? ' aria-current="page"' : '') + '>' + label + '</button></li>';
         const first = (p.page - 1) * p.perPage + 1;
-        return '<nav class="ap-pager" aria-label="Pages of batches"><small>Batches ' + first + ' to ' + Math.min(p.total, first + p.perPage - 1) + ' of ' + p.total + ', the newest first</small><ul class="pagination pagination-sm mb-0">' +
+        return '<nav class="ap-pager" aria-label="Pages of batches"><small>' + (st.view === 'archived' ? 'Archived batches ' : 'Batches ') + first + ' to ' + Math.min(p.total, first + p.perPage - 1) + ' of ' + p.total + ', the newest first</small><ul class="pagination pagination-sm mb-0">' +
             to(p.page - 1, '<i class="bx bx-chevron-left" aria-hidden="true"></i>', 'The page before', p.page === 1) +
             nums.map((n) => n ? to(n, n, 'Page ' + n) : '<li class="page-item disabled" aria-hidden="true"><span class="page-link">…</span></li>').join('') +
             to(p.page + 1, '<i class="bx bx-chevron-right" aria-hidden="true"></i>', 'The next page', p.page === p.pages) + '</ul></nav>';
@@ -546,6 +565,7 @@
             (b.done ? '<button type="button" class="btn btn-sm btn-light" id="apCheckAll"><i class="bx bx-search me-1" aria-hidden="true"></i>Check the website now</button>' : '') +
             (done ? '<a class="btn btn-sm btn-primary" href="' + esc(R.reports) + '?tab=batches&batch=' + b.id + '"><i class="bx bx-line-chart me-1" aria-hidden="true"></i>What changed after it</a>'
                 : '<button type="button" class="btn btn-sm btn-success" id="apBatchDone"' + (b.done ? '' : ' disabled title="Mark at least one thing done first"') + '><i class="bx bx-check-double me-1" aria-hidden="true"></i>Mark the batch done</button>') + '</div></div>' +
+            (b.archive ? '<div class="ap-hint"><i class="bx bx-archive-in" aria-hidden="true"></i><div>' + archiveText(b) + '</div></div>' : '') +
             (APP && !done && b.ready ? '<div class="ap-hint"><i class="bx bx-bot" aria-hidden="true"></i><div>' + readyText(b) + '</div></div>' : '') +
             (b.own && !done ? '<div class="ap-hint"><i class="bx bx-user" aria-hidden="true"></i><div>This batch is yours: an analysis does not change it, and the checks put nothing in it.</div></div>' : '') +
             (b.growth && !done ? '<div class="ap-hint"><i class="bx bx-trending-up" aria-hidden="true"></i><div>DS AXIS writes these new articles by itself: every idea from the keyword research on <a class="text-primary" href="' + esc(R.growth) + '">Content growth</a> comes here without a click. Read each one here, and Write again with what should be different. anee.io and TouristGuide.ph articles go on the website once written and this batch is Ready to be fixed (or when you press Publish), with Take it down to undo; for other websites the desktop app puts each one in the site\'s code once it is written.</div></div>' : '') +
@@ -553,6 +573,18 @@
             (b.total > 5 || st.q || st.siteId || here.length > 1 ? '<div class="ap-find"><input type="search" class="form-control form-control-sm" id="apQ" placeholder="Search this batch: words, a page, a keyword" aria-label="Search this batch" maxlength="100" value="' + esc(st.q) + '">' +
                 (here.length > 1 || st.siteId ? '<select class="form-select form-select-sm" id="apSite" aria-label="Website"><option value="">All its websites</option>' +
                     here.map((x) => '<option value="' + x.id + '"' + (x.id === st.siteId ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '') + '</div>' : ''));
+    }
+    /* An open batch with nothing left to do: when it moves to Archived by itself, or why not yet. */
+    function archiveText(b) {
+        const w = b.archive.why, now = ' Mark the batch done to move it now.';
+        if (w === 'soon') { return '<strong>Everything in it is done.</strong> It moves to Archived by itself within a minute.'; }
+        if (w === 'settling') { return '<strong>Everything in it is done.</strong> It moves to Archived by itself ' + (b.archive.hours >= 24 ? 'a day after the desktop app\'s last fix (an undo can still put a thing back until then)' : 'an hour after the last thing was done') + (b.archive.at ? ', at ' + esc(b.archive.at) : '') + '.' + now; }
+        if (w === 'looking') { return '<strong>Everything in it is done.</strong> DS AXIS is looking at ' + s(b.waiting, 'done thing') + ' on the website; once it has seen ' + (b.waiting === 1 ? 'it' : 'them') + ', the batch moves to Archived by itself.' + now; }
+        if (w === 'missing') { return '<strong>Everything in it is marked done, but ' + s(b.notSeen, 'thing') + ' ' + (b.notSeen === 1 ? 'is' : 'are') + ' not on the website yet</strong> (filter: Not on the website). It moves to Archived by itself once DS AXIS sees ' + (b.notSeen === 1 ? 'it' : 'them') + ' there.' + now; }
+        if (w === 'busy') { return '<strong>Everything in it is done.</strong> It moves to Archived by itself when the analysis or the content growth working on it is finished.' + now; }
+        if (w === 'own') { return '<strong>Everything in it is done so far.</strong> DS AXIS closes this batch by itself when every anee.io post is read.'; }
+        if (w === 'nothing') { return 'Everything in it is skipped: nothing was done, so it does not move to Archived. Delete it from its ⋯ menu if it is no longer needed.'; }
+        return '';
     }
     /* The problems of a thing that DS AXIS can fix on the page when you approve. */
     const changes = (i) => i.issueIds.map((id) => st.D.issues[id]).filter((x) => x && x.fixType === 'auto' && ['open', 'manual'].includes(x.status));
@@ -747,11 +779,16 @@
     function load(poll) {
         const mine = ++st.req;
         if (!poll) { st.polls = 0; }
-        return Seo.get(R.data, { business: st.business, batchId: st.batchId === null ? '' : st.batchId, page: st.page, poll: poll ? 1 : '' }, { quiet: !!poll }).then((res) => {
+        const asked = st.batchId;
+        return Seo.get(R.data, { business: st.business, batchId: st.batchId === null ? '' : st.batchId, page: st.page, view: st.view, poll: poll ? 1 : '' }, { quiet: !!poll }).then((res) => {
             if (mine !== st.req) { return; }
             const was = st.D;
             st.D = res.data;
             companies = st.D.companies;
+            // the open batch was marked done by itself (everything in it was done) while the page was open
+            const gone = asked && !st.D.batchId && st.view === 'active' && was && was.batches.find((b) => b.id === asked && b.status === 'open');
+            if (gone && st.D.views.archived > was.views.archived) { toastr.success(gone.name + ' is finished: everything in it was done, so it moved to Archived.'); }
+            st.view = st.D.view;
             st.batchId = st.D.batchId || 0;
             st.page = st.D.pager.page;
             // a finished analysis: its batch, not the one on screen before
@@ -761,7 +798,7 @@
                 st.more.found = true;
                 if (made && made !== st.batchId) { other(made); return load(); }
             }
-            const now = JSON.stringify([st.D.items, st.D.batches, st.D.issues, st.D.last, st.D.pager, st.filter, st.show]);
+            const now = JSON.stringify([st.D.items, st.D.batches, st.D.issues, st.D.last, st.D.pager, st.D.views, st.view, st.filter, st.show]);
             drawCompanies(); drawProgress(); drawChanges(poll);
             // a poll that brought nothing new, or somebody writing in a card or in a menu: leave the list alone (until they are done)
             st.stale = !!poll && now !== st.seen && writing();
@@ -791,6 +828,7 @@
         if (!st.batchId && st.page > 1) { u.searchParams.set('page', st.page); } else { u.searchParams.delete('page'); }
         if (st.siteId) { u.searchParams.set('siteId', st.siteId); } else { u.searchParams.delete('siteId'); }
         if (st.show !== 'all') { u.searchParams.set('show', st.show); } else { u.searchParams.delete('show'); }
+        if (st.view === 'archived') { u.searchParams.set('view', 'archived'); } else { u.searchParams.delete('view'); }
         u.searchParams.delete('item'); u.searchParams.delete('article');
         window.history.replaceState(null, '', u.toString());
     }
@@ -814,7 +852,7 @@
     $('#apCompanies').on('click', '.ap-company', function () {
         const k = String($(this).data('key'));
         if (k === st.business) { return; }
-        Object.assign(st, { business: k, batchId: null, page: 1, filter: 'all', q: '', siteId: null, open: {}, more: {}, shut: {}, groupsFor: null, changes: false });
+        Object.assign(st, { business: k, batchId: null, page: 1, view: 'active', filter: 'all', q: '', siteId: null, open: {}, more: {}, shut: {}, groupsFor: null, changes: false });
         drawCompanies();
         $('#apFound, #apProgress').html('');
         $('#apChangesCard').prop('hidden', true);
@@ -831,7 +869,8 @@
     $('#apProgress').on('click', '#apFinish', function () { act(R.finish, { id: st.D.plan.id }, $(this)); });
     $('#apFound').on('click', '#apFoundToggle', function () { st.more.found = $(this).attr('aria-expanded') !== 'true'; drawFound(); });
     const panelOf = (el) => { const id = Number($(el).closest('.ap-panel').data('id')); return st.D.batches.find((b) => b.id === id); };
-    const other = (id) => Object.assign(st, { batchId: id, filter: 'all', q: '', open: {}, shut: {} });
+    // a given batch opens where it is (Batches or Archived); 0 / null keep the view
+    const other = (id) => Object.assign(st, { batchId: id, filter: 'all', q: '', open: {}, shut: {} }, id ? { view: '' } : {});
     $('#apBatches').on('click', '.ap-panel-toggle', function () {
         const id = panelOf(this).id, opening = id !== st.batchId;
         other(opening ? id : 0);
@@ -854,6 +893,14 @@
             other(0);
             st.page = Number($(this).data('page'));
             load().then(() => { const h = document.querySelector('.ap-list-head'); if (h) { h.focus({ preventScroll: true }); h.scrollIntoView({ block: 'nearest' }); } }, () => {});
+        })
+        .on('click', '[data-view]', function () {
+            const v = String($(this).data('view'));
+            if (v === st.view) { return; }
+            Object.assign(st, { view: v, batchId: v === 'archived' ? 0 : null, page: 1, filter: 'all', q: '', open: {}, shut: {} });
+            $('#apBatches').html(views() + '<div class="ap-loading"><i class="bx bx-loader-alt bx-spin me-1"></i>Reading the batches…</div>');
+            $('#apBatches .ap-view[data-view="' + v + '"]').trigger('focus');
+            load();
         })
         .on('click', '[data-zip]', function () { Seo.download(R.zip, { batchId: panelOf(this).id }, 'ZIP file'); })
         .on('change', '[data-ready]', function () {
@@ -903,8 +950,12 @@
             Seo.confirm({ title: 'Mark ' + b.name + ' done?', okText: 'Mark it done',
                 html: s(b.done, 'thing') + ' done' + (b.todo ? ', <strong>' + b.todo + ' not done</strong>. ' + (b.todo === 1 ? 'It stays' : 'They stay') + ' in this batch as not done, and the next analysis plans ' + (b.todo === 1 ? 'it' : 'them') + ' again' : '') + '.' +
                     (bad ? '<span class="d-block mt-2">' + s(bad, 'done thing') + ' ' + (bad === 1 ? 'is' : 'are') + ' not seen on the website yet. DS AXIS keeps looking.</span>' : '') +
-                    '<span class="d-block mt-2">From now on Reports &gt; Batches records how clicks, visits, positions and goals changed after it: after 1, 2, 4, 8 and 12 weeks.</span>' })
-                .then((y) => { if (y) { act(R.batch, { id: b.id, act: 'done' }, $b); } });
+                    '<span class="d-block mt-2">It moves to Archived. From now on Reports &gt; Batches records how clicks, visits, positions and goals changed after it: after 1, 2, 4, 8 and 12 weeks.</span>' })
+                .then((y) => {
+                    if (!y) { return; }
+                    $b.prop('disabled', true);
+                    Seo.post(R.batch, { id: b.id, act: 'done' }).then((res) => { toastr.success(res.message); Object.assign(st, { batchId: null, view: 'active' }); return load(); }, () => $b.prop('disabled', false));
+                });
         });
 
     // #apHead and #apItems are in the open batch and drawn again with it, so #apBatches listens

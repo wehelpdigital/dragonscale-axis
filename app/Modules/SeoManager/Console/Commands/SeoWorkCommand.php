@@ -67,8 +67,8 @@ class SeoWorkCommand extends Command
             }
         }
         $p = Plans::work();
-        if ($p['plans'] || $p['added'] || $p['looked'] || $p['recorded']) {
-            $this->info($p['plans'] . ' action plan(s) written, ' . $p['added'] . ' new thing(s) put in, ' . $p['looked'] . ' done thing(s) looked at, ' . $p['recorded'] . ' batch result(s) recorded.');
+        if ($p['plans'] || $p['added'] || $p['looked'] || $p['archived'] || $p['recorded']) {
+            $this->info($p['plans'] . ' action plan(s) written, ' . $p['added'] . ' new thing(s) put in, ' . $p['looked'] . ' done thing(s) looked at, ' . $p['archived'] . ' finished batch(es) archived, ' . $p['recorded'] . ' batch result(s) recorded.');
         }
 
         return self::SUCCESS;
