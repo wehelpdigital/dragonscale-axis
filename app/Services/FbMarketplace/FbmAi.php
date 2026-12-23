@@ -14,6 +14,8 @@ use RuntimeException;
  *              seller's notes (Settings) and the step's instruction; says when it cannot answer
  *              from what it knows (the flow then hands the chat over instead of guessing)
  *  - decide(): reads the chat and picks one of the step's choices
+ *  - readListings(): reads the words of the seller's "Your listings" page (Sharer 1.13.4) and
+ *              lists the seller's own listings on it, with their price and status
  */
 class FbmAi
 {
@@ -106,6 +108,44 @@ class FbmAi
         $keys = array_column($choices, 'key');
 
         return ['key' => in_array($key, $keys, true) ? $key : 'other', 'why' => mb_substr(trim((string) ($json['why'] ?? '')), 0, 200)];
+    }
+
+    /**
+     * The seller's own listings on the words of their "Your listings" page, as the Sharer extension
+     * sent them (1.13.4: line by line as shown, a crossed-out old price as ~~PHP23,000~~), in the
+     * order shown. Only what the words show: the caller checks each title is on the page.
+     * @return list<array{title: string, price: string, status: string, listed: string}>
+     */
+    public static function readListings(string $words): array
+    {
+        $words = trim($words);
+        if ($words === '') {
+            return [];
+        }
+        $system = 'You read the words of a seller\'s own Facebook Marketplace page "Your listings" (facebook.com/marketplace/you/selling), line by line as the page shows them. '
+            . 'Words between ~~ and ~~ are crossed out on the page: the old price of a listing whose price was lowered. '
+            . 'List EVERY listing of the seller on it, in the order shown, each once: its title exactly as written; its current price exactly as written '
+            . '(never a crossed-out one: when two prices stand together, the first is the current one); its status as Facebook writes it on the card '
+            . '(Active, Sold, Pending, Draft, Out of stock, Expired... or "" when none is shown); and when it was listed as written ("" when not shown). '
+            . 'Leave out: Facebook\'s tips and notices (such as "Tip: Renew your listing?", "Keep your listings up to date", "Promotion completed on ..."), '
+            . 'lines such as "Listed on Marketplace · 57 clicks on listing", buttons (Mark as sold, Mark as available, Promote now, Share), the menus and filters, '
+            . 'the "Marketplace profile" box, the "Promote your listings" preview (it shows one of the listings again: never list one twice), '
+            . 'and anything that is not the seller\'s own listing (Today\'s picks, suggestions, other sellers\' items). Never invent one: only what the words show. '
+            . 'Answer ONLY with JSON: {"listings": [{"title": "...", "price": "...", "status": "...", "listed": "..."}]}, or {"listings": []} when the words show none.';
+        $json = MailFlowAi::object(StudioText::complete($system, "The page's words:\n" . mb_substr($words, 0, 40000), 8000, 0.0, [], 90, 'low'));
+        if (! isset($json['listings']) || ! is_array($json['listings'])) {
+            throw new RuntimeException('The AI did not answer with a list.');
+        }
+        $out = [];
+        foreach (array_slice($json['listings'], 0, 400) as $r) {
+            if (! is_array($r)) {
+                continue;
+            }
+            $one = fn ($k, $n) => mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($r[$k] ?? ''))), 0, $n);
+            $out[] = ['title' => $one('title', 150), 'price' => $one('price', 40), 'status' => $one('status', 60), 'listed' => $one('listed', 60)];
+        }
+
+        return $out;
     }
 
     /**

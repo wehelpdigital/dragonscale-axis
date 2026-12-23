@@ -80,6 +80,10 @@
  *     read, the profile only gives addresses, and a listing's page says whether it is yours
  *   (1.13.3, 2026-12-23) a card of Your listings also found by its price (its photo loaded or
  *     not), a seller's control counted before it fades in; every card seen is reported (yours or not)
+ *   (1.13.4, 2026-12-23) a card with its old price crossed out beside the new one ("PHP21,000
+ *     PHP23,000") is read (1.13.3 took it for two cards and left it out); Facebook's "Tip: Renew
+ *     your listing?" line is never a title; the price sent is the first one in its line; the
+ *     page's words are sent too, and the AI on DS AXIS reads them for any listing of yours missed
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters

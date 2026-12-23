@@ -12,7 +12,8 @@ use Illuminate\Console\Command;
  * Facebook > Marketplace manager, every minute: the chats whose reply flow is due move on
  * (AI replies, decisions, follow-ups: App\Services\FbMarketplace\FbmEngine), steps the
  * Sharer extension took and never reported are given back, and the photos of the listings
- * brought in from Facebook are downloaded from Facebook's servers (FbmImport, a few a minute).
+ * brought in from Facebook are downloaded from Facebook's servers (FbmImport, a few a minute),
+ * and the AI reads the words of "Your listings" the extension sent (FbmImport::aiReads, 1.13.4).
  */
 class FbMarketplaceCommand extends Command
 {
@@ -35,6 +36,12 @@ class FbMarketplaceCommand extends Command
                 report($e);
             }
         }
+        $read = 0;
+        try {
+            $read = FbmImport::aiReads($now);
+        } catch (\Throwable $e) {
+            report($e);
+        }
         $r = (new FbmEngine())->run($now);
         $photos = 0;
         try {
@@ -42,7 +49,8 @@ class FbMarketplaceCommand extends Command
         } catch (\Throwable $e) {
             report($e);
         }
-        $this->line('Marketplace manager: ' . $r['moved'] . ' chat(s) moved on' . ($photos ? ', ' . $photos . ' photo(s) brought in from Facebook' : '') . '.');
+        $this->line('Marketplace manager: ' . $r['moved'] . ' chat(s) moved on' . ($photos ? ', ' . $photos . ' photo(s) brought in from Facebook' : '')
+            . ($read ? ', the AI read ' . $read . ' listings page(s)' : '') . '.');
 
         return self::SUCCESS;
     }

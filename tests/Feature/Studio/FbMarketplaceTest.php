@@ -487,7 +487,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_what_is_on_facebook_already_is_brought_in_and_nothing_from_before_is_answered(): void
     {
-        $this->version = '1.13.3';
+        $this->version = '1.13.4';
         $admin = $this->admin();
         $s = $this->paired();
         $this->simpleFlow();
@@ -617,11 +617,11 @@ class FbMarketplaceTest extends StudioTestCase
         $this->paired();
         $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
         $this->travelTo(Carbon::parse('2026-11-25 10:00:00', 'Asia/Manila'));
-        // 1.13.2 took only 1 of the user's listings: it is told to download 1.13.3
-        $this->version = '1.13.2';
+        // 1.13.3 took only some of the user's listings (not one with its old price crossed out): it is told to download 1.13.4
+        $this->version = '1.13.3';
         $this->assertNull($this->next()['task']);
         $this->assertFalse($this->actingAs($admin)->getJson(route('fb-marketplace.data'))->json('data.status.import.canAgent'));
-        $this->version = '1.13.3';
+        $this->version = '1.13.4';
 
         // 1. Your listings: a card without its address, so the profile is looked at next
         $t1 = $this->nextLater()['task'];
@@ -673,7 +673,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_when_facebook_shows_no_listing_the_import_says_what_the_page_showed_and_reads_them_again_later(): void
     {
-        $this->version = '1.13.3';
+        $this->version = '1.13.4';
         $admin = $this->admin();
         $this->paired();
         $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
@@ -739,13 +739,133 @@ class FbMarketplaceTest extends StudioTestCase
         $row->refresh();
         $this->assertSame(['listings', null, null], [$row->importState, $row->importCounts, $row->importNote]);
         $this->assertStringContainsString('1 listing(s) brought in from Facebook were taken out', (string) FbmLog::where('usersId', $this->uid())->latest('id')->value('message'));
-        $this->assertSame('mp_mine', $this->nextLater()['task']['type']);
+        $tm = $this->nextLater()['task'];
+        $this->assertSame('mp_mine', $tm['type']);
 
         // 1.13.2 took only 1 of the user's listings: every import reads Your listings again (2026_12_23_940000), nothing taken out
         $kept = FbmListing::create(['usersId' => $this->uid(), 'title' => 'Corn sheller', 'price' => 8000, 'status' => 'listed', 'photos' => [], 'importedAt' => $this->now(), 'delete_status' => 'active']);
         FbmSetting::where('usersId', $this->uid())->update(['importState' => 'done', 'importStepAt' => null]);
         (require base_path('database/migrations/2026_12_23_940000_fb_marketplace_listings_read_again.php'))->up();
         $this->assertSame(['listings', 'active'], [FbmSetting::where('usersId', $this->uid())->value('importState'), $kept->fresh()->delete_status]);
+
+        // 1.13.3 left out a listing with its old price crossed out beside the new one ("PHP21,000PHP23,000"): the first price is its price,
+        // and Facebook's "Tip: Renew your listing?" line is never a title
+        $this->assertSame([21000.0, 1500.0, 2500.0, 5.0], [FbmImport::price('PHP21,000PHP23,000'), FbmImport::price('₱1.5k'), FbmImport::price('PHP2,500 PHP3,000'), FbmImport::price('₱5 km')]);
+        // (the read handed out above comes back now)
+        $this->report($tm['id'], true, ['listings' => [
+            ['title' => 'DC Solar Pump 1500w', 'price' => 'PHP21,000PHP23,000', 'status' => 'Active'],
+            ['title' => 'Tip: Renew your listing?', 'price' => 'PHP90,000', 'status' => 'Active'],
+            ['title' => 'Corn sheller', 'price' => 'PHP8,000', 'status' => 'Sold'],
+        ]])->assertOk();
+        $pump = FbmListing::active()->where('title', 'DC Solar Pump 1500w')->first();
+        $this->assertSame([21000.0, 'sold'], [(float) $pump->price, $kept->fresh()->status]);
+        $this->assertNull(FbmListing::where('title', 'like', 'Tip:%')->first());
+        $this->assertSame(1, FbmListing::active()->where('title', 'Corn sheller')->count()); // matched, never brought in twice
+
+        // one brought in before under Facebook's tip is taken out, the others stay, and the listings are read again (2026_12_23_950000)
+        $tip = FbmListing::create(['usersId' => $this->uid(), 'title' => 'Tip: Renew your listing?', 'price' => 90000, 'status' => 'listed', 'photos' => [],
+            'importedAt' => $this->now(), 'delete_status' => 'active']);
+        FbmThread::where('threadKey', '5002')->update(['listingId' => $tip->id]);
+        $mine = FbmListing::create(['usersId' => $this->uid(), 'title' => 'Tip: keep it dry', 'price' => 10, 'status' => 'listed', 'photos' => [], 'delete_status' => 'active']); // one DS AXIS put up
+        FbmSetting::where('usersId', $this->uid())->update(['importState' => 'done', 'importStepAt' => null]);
+        (require base_path('database/migrations/2026_12_23_950000_fb_marketplace_listings_old_price.php'))->up();
+        $this->assertSame(['deleted', 'active', 'active', 'active'], [$tip->fresh()->delete_status, $pump->fresh()->delete_status, $kept->fresh()->delete_status, $mine->fresh()->delete_status]);
+        $this->assertNull(FbmThread::where('threadKey', '5002')->value('listingId'));
+        $this->assertSame('listings', FbmSetting::where('usersId', $this->uid())->value('importState'));
+        $this->assertStringContainsString('1 listing(s) brought in under a line of Facebook\'s', (string) FbmLog::where('usersId', $this->uid())->latest('id')->value('message'));
+    }
+
+    public function test_the_ai_reads_your_listings_words_and_brings_in_the_ones_the_extension_missed(): void
+    {
+        $this->version = '1.13.4';
+        $this->claude();
+        $admin = $this->admin();
+        $this->paired();
+        $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
+        $this->travelTo(Carbon::parse('2026-11-25 10:00:00', 'Asia/Manila'));
+        // the user's own page (2026-12-23): 6 listings, 4 with their old price crossed out, Facebook's tips, the ad preview
+        $words = implode("\n", ['Keep your listings up to date', 'Your listings', 'ⓘ Tip: Renew your listing?',
+            'DC Solar Pump (Branded not Generic, Matibay) 1500w ~ 60m3/h (malakas) 2hp', 'PHP21,000 ~~PHP23,000~~', 'Active · Listed on 23/11', 'Listed on Marketplace · 57 clicks on listing ⓘ', 'Mark as sold Promote now Share …',
+            'Solar Pump Irrigation Package Installation (malakas kahit maulap)', 'PHP90,000 ~~PHP95,000~~', 'Active · Listed on 23/11', 'Mark as sold Promote now Share …',
+            'Brand New Samsung Mophie Essentials 30w Type C/A Charger (orig price 1200Php)', 'PHP6 ~~PHP800~~', 'Sold · Listed on 20/11/2025', 'Mark as available Share …',
+            'Brand New Samsung ITFIT T12 Wireless Earbuds (Orig Price 2.8k)', 'PHP1,500', 'Active · Listed on 20/11/2025', 'Mark as sold Promote now Share …',
+            'Android Colored E-Ink Onyx Boox Nova Air 7.8" (Orig Price is 29.8k)', 'PHP17,000', 'Active · Listed on 19/11/2025', 'Mark as sold Promote again Share …',
+            'Gaming Phone - Red Magic 8s Pro - No issues (Orig Price is 53k)', 'PHP20 ~~$23,000~~', 'Sold · Listed on 19/11/2025', 'Mark as available Share …',
+            'Marketplace profile', 'John Tugare', '4 active listings', 'Promote your listings to reach more buyers', 'John Tugare listed an item.',
+            'DC Solar Pump (Branded not Generic, Matibay) 1500w ~ 60m3/h (malakas) 2hp', 'PHP21,000', 'Like', 'Share']);
+        $ai = ['listings' => [
+            ['title' => 'DC Solar Pump (Branded not Generic, Matibay) 1500w ~ 60m3/h (malakas) 2hp', 'price' => 'PHP21,000', 'status' => 'Active', 'listed' => '23/11'],
+            ['title' => 'Solar Pump Irrigation Package Installation (malakas kahit maulap)', 'price' => 'PHP90,000', 'status' => 'Active', 'listed' => '23/11'],
+            ['title' => 'Brand New Samsung Mophie Essentials 30w Type C/A Charger (orig price 1200Php)', 'price' => 'PHP6', 'status' => 'Sold', 'listed' => '20/11/2025'],
+            ['title' => 'Brand New Samsung ITFIT T12 Wireless Earbuds (Orig Price 2.8k)', 'price' => 'PHP1,500', 'status' => 'Active', 'listed' => '20/11/2025'],
+            ['title' => 'Android Colored E-Ink Onyx Boox Nova Air 7.8" (Orig Price is 29.8k)', 'price' => 'PHP17,000', 'status' => 'Active', 'listed' => '19/11/2025'],
+            ['title' => 'Gaming Phone - Red Magic 8s Pro - No issues (Orig Price is 53k)', 'price' => 'PHP20', 'status' => 'Sold', 'listed' => '19/11/2025'],
+            // never: one the page does not show, Facebook's tip, the ad preview again
+            ['title' => 'iPhone 15 Pro Max', 'price' => 'PHP50,000', 'status' => 'Active'], ['title' => 'Tip: Renew your listing?', 'price' => '', 'status' => ''],
+            ['title' => 'DC Solar Pump (Branded not Generic, Matibay) 1500w ~ 60m3/h (malakas) 2hp', 'price' => 'PHP21,000', 'status' => ''],
+        ]];
+        Http::fake(['api.anthropic.com/*' => Http::sequence()->push($this->answer($ai))->push(['error' => ['message' => 'Overloaded']], 529)]);
+
+        // the extension read 2 of the 6 cards (one with its address) and sends the page's words
+        $t1 = $this->next()['task'];
+        $this->assertSame('mp_mine', $t1['type']);
+        $this->report($t1['id'], true, ['source' => 'selling', 'fbUserId' => '100012345678', 'text' => $words, 'listings' => [
+            ['id' => '424242', 'title' => 'Brand New Samsung ITFIT T12 Wireless Earbuds (Orig Price 2.8k)', 'price' => 'PHP1,500', 'status' => 'Active'],
+            ['title' => 'Android Colored E-Ink Onyx Boox Nova Air 7.8" (Ori', 'price' => 'PHP17,000', 'status' => 'Active'],
+        ]])->assertOk();
+        $this->assertSame(2, FbmListing::count());
+        $row = FbmSetting::where('usersId', $this->uid())->first();
+        $this->assertSame('listings', $row->importState);
+        $this->assertSame($words, $row->values['mineAi']['words']);
+        // it waits for the AI (and the manager's settings saved meanwhile keep it)
+        FbMarketplace::saveSettings($this->uid(), ['about' => 'Meet-ups at SM Fairview.']);
+        $this->assertArrayHasKey('mineAi', (array) FbmSetting::where('usersId', $this->uid())->value('values'));
+        $wait = $this->nextLater();
+        $this->assertSame([null, 'The AI is reading your listings.'], [$wait['task'], $wait['message']]);
+        $im = $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->json('data.status.import');
+        $this->assertSame([true, 'The AI is reading your listings'], [$im['aiReading'], $im['stateText']]);
+
+        // fb:marketplace: the AI reads the words; the 4 the extension missed come in, nothing made up, none twice
+        $this->artisan('fb:marketplace')->assertExitCode(0);
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'api.anthropic.com') && str_contains((string) json_encode($r->data()), 'PHP21,000 ~~PHP23,000~~'));
+        $this->assertSame(6, FbmListing::active()->count());
+        $this->assertNull(FbmListing::where('title', 'iPhone 15 Pro Max')->first());
+        $this->assertNull(FbmListing::where('title', 'like', 'Tip:%')->first());
+        $pump = FbmListing::where('title', 'like', 'DC Solar Pump%')->first();
+        $this->assertSame([21000.0, 'listed'], [(float) $pump->price, $pump->status]);
+        $this->assertSame(['sold', 'sold'], [FbmListing::where('title', 'like', 'Brand New Samsung Mophie%')->value('status'), FbmListing::where('title', 'like', 'Gaming Phone%')->value('status')]);
+        $this->assertSame(20.0, (float) FbmListing::where('title', 'like', 'Gaming Phone%')->value('price'));
+        $this->assertSame('424242', FbmListing::where('title', 'like', 'Brand New Samsung ITFIT%')->value('fbListingId'));
+        $this->assertSame(1, FbmListing::where('title', 'like', 'Android Colored%')->count()); // the card's cut title is the same listing
+        $row->refresh();
+        $this->assertArrayNotHasKey('mineAi', (array) $row->values);
+        // 6 new here (2 read by the extension, 4 by the AI), 5 without their address: the profile is looked at next, then the inbox
+        $this->assertSame(['listings', true, 6, 6], [$row->importState, $row->values['mineProfile'], (int) $row->importCounts['listings'], (int) $row->importCounts['newListings']]);
+        $this->assertStringContainsString('The AI read Your listings: 6 of yours on it, 4 the extension missed, brought in here', (string) FbmLog::where('usersId', $this->uid())->latest('id')->value('message'));
+        $sk = $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->json('data.status.import.sketch');
+        $this->assertSame([6, 4, null], [$sk['ai']['found'], $sk['ai']['new'], $sk['ai']['error']]);
+        $this->assertSame(['mp_mine', 'profile'], [($t2 = $this->nextLater()['task'])['type'], $t2['source']]);
+        $this->report($t2['id'], true, ['source' => 'profile', 'listings' => [['id' => '515151', 'title' => 'Gaming Phone - Red Magic 8s Pro - No issues (Orig Price is 53k)', 'price' => 'PHP20']]])->assertOk();
+        $this->assertSame('515151', FbmListing::where('title', 'like', 'Gaming Phone%')->value('fbListingId'));
+
+        // the AI cannot answer: what the extension read is kept, and the import goes on
+        FbmImport::start($this->uid(), $this->now());
+        $this->report($this->nextLater()['task']['id'], true, ['source' => 'selling', 'fbUserId' => '100012345678', 'text' => $words, 'listings' => [
+            ['id' => '424242', 'title' => 'Brand New Samsung ITFIT T12 Wireless Earbuds (Orig Price 2.8k)', 'price' => 'PHP1,400', 'status' => 'Active'],
+        ]])->assertOk();
+        FbmImport::aiReads($this->now());
+        $this->assertSame([6, 1400.0], [FbmListing::active()->count(), (float) FbmListing::where('fbListingId', '424242')->value('price')]);
+        $this->assertStringContainsString('The AI could not read Your listings', (string) FbmLog::where('usersId', $this->uid())->latest('id')->value('message'));
+        $this->assertSame('inbox', FbmSetting::where('usersId', $this->uid())->value('importState'));
+
+        // no answer within a quarter of an hour (fb:marketplace not running): on without it
+        FbmImport::start($this->uid(), $this->now());
+        $this->report($this->nextLater()['task']['id'], true, ['source' => 'selling', 'text' => $words, 'listings' => []])->assertOk();
+        $this->assertSame('The AI is reading your listings.', $this->nextLater()['message']);
+        $this->travel(16)->minutes();
+        $this->next();
+        $this->assertStringContainsString('it did not read the page in time', (string) FbmLog::where('usersId', $this->uid())->where('kind', 'error')->latest('id')->value('message'));
+        $this->assertSame('mp_inbox', $this->nextLater()['task']['type']);
     }
 
     public function test_the_pages_the_inbox_and_the_flows(): void

@@ -9,6 +9,7 @@ use App\Models\StudioShareSetting;
 use App\Services\Studio\StudioStorage;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 
 /**
  * Marketplace manager (2026-12-23): what is on Facebook already, brought into DS AXIS. It
@@ -43,8 +44,14 @@ class FbmImport
      * 1.13.2: only your own (1.13.1 also took the Marketplace feed's listings of other sellers).
      * 1.13.3: a card also found by its price, its photo loaded or not; a seller's control counts
      * before it fades in; the step lists every card it saw, yours or not (values.mineSketch).
+     * 1.13.4: a card with its old price crossed out beside the new one is read (1.13.3 left it
+     * out as two cards), Facebook's "Tip: Renew your listing?" line is never its title, and the
+     * page's words come too: the AI reads them for any listing of yours it missed (readWithAi).
      */
-    public const MIN_AGENT = '1.13.3';
+    public const MIN_AGENT = '1.13.4';
+
+    /** Facebook's own lines on a card of Your listings, never a listing's title (as marketplace.js's NOT_TITLE). */
+    public const NOT_TITLE = '/^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|listed on marketplace|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/iu';
 
     public const MINE_URL = 'https://www.facebook.com/marketplace/you/selling';
 
@@ -92,7 +99,7 @@ class FbmImport
     {
         $row = FbMarketplace::row($uid);
         $v = (array) $row->values;
-        unset($v['mineProfile'], $v['mineSeen']);
+        unset($v['mineProfile'], $v['mineSeen'], $v['mineAi']);
         $row->forceFill(['importState' => 'listings', 'importStartedAt' => $now, 'importDoneAt' => null, 'importStepAt' => null, 'importTries' => 0,
             'importNote' => null, 'importCounts' => null, 'values' => $v])->save();
         FbMarketplace::log($uid, 'import', $who === 'you' ? 'You asked to check Facebook again: your listings and chats are read.'
@@ -129,6 +136,15 @@ class FbmImport
         }
         if ($row->importState === 'listings') {
             $v = (array) $row->values;
+            // 1.13.4: the AI reads the page's words first (fb:marketplace); it waited too long: on without it
+            if (is_array($v['mineAi'] ?? null)) {
+                if (! self::aiLate($row, $now)) {
+                    return ['task' => null, 'wait' => 60, 'message' => 'The AI is reading your listings.'];
+                }
+                self::readWithAi($uid, $now, false);
+
+                return ['task' => null, 'wait' => 60, 'message' => 'Reading your Marketplace listings'];
+            }
             $me = (string) ($v['fbUserId'] ?? '');
             if (! empty($v['mineProfile']) && preg_match('/^\d{5,20}$/', $me)) {
                 $row->forceFill(['importStepAt' => $now])->save();
@@ -244,17 +260,52 @@ class FbmImport
 
             return ($profile ? 'Your Marketplace profile' : 'Your listings') . ' could not be read: ' . $why;
         }
+        $got = self::applyRead($uid, (array) ($result['listings'] ?? []), $profile, $now);
+        $sketch = $profile ? null : self::sketch((array) ($result['seen'] ?? []), $now);
+        if ($sketch !== null) {
+            $v['mineSketch'] = $sketch;
+        }
+        $others = $sketch ? max(0, $sketch['cardCount'] - $sketch['ownCount']) : 0;
+        $msg = ($profile ? 'Your Marketplace profile read: ' : 'Your listings read: ') . $got['seen'] . ' on Facebook, ' . $got['new'] . ' new here'
+            . ($got['changed'] ? ', ' . $got['changed'] . ' changed here to follow Facebook' : '')
+            . ($others ? ' (' . $others . ' other card(s) on the page were not yours)' : '') . '.';
+        if ($got['seen'] === 0 && $seenText !== '') {
+            $msg .= ' What the page showed: ' . $seenText;
+        }
+        // 1.13.4: on Your listings the AI also reads the page's words (fb:marketplace, a minute or two later), then the import goes on
+        $words = $profile ? '' : self::pageWords((string) ($result['text'] ?? ''));
+        if ($words !== '' && FbmAi::available()) {
+            $v['mineAi'] = ['at' => $now->format('Y-m-d H:i:s'), 'words' => $words, 'seenText' => mb_substr($seenText, 0, 300)] + $got;
+            $row->values = $v;
+            $row->save();
+            FbMarketplace::log($uid, 'import', mb_substr($msg . ' The AI reads the page next, for any listing of yours the extension missed.', 0, 1000));
+
+            return $msg;
+        }
+        $msg .= self::onwards($row, $v, $profile, $got, $seenText);
+        $row->values = $v;
+        $row->save();
+        if ($got['new'] || $got['changed'] || $importing || $got['seen'] === 0) {
+            FbMarketplace::log($uid, $got['seen'] === 0 ? 'error' : 'import', mb_substr($msg, 0, 1000));
+        }
+
+        return $msg;
+    }
+
+    /** The listings a read gave: each brought in or matched here. {seen, new, changed, noAddress} */
+    private static function applyRead(int $uid, array $listings, bool $profile, Carbon $now): array
+    {
         $seen = 0;
         $new = 0;
         $changed = 0;
         $noAddress = 0;
         $ids = [];
-        foreach (array_slice((array) ($result['listings'] ?? []), 0, 400) as $r) {
+        foreach (array_slice($listings, 0, 400) as $r) {
             if (! is_array($r)) {
                 continue;
             }
             $title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($r['title'] ?? ''))), 0, 100);
-            if ($title === '') {
+            if ($title === '' || preg_match(self::NOT_TITLE, $title)) {
                 continue;
             }
             $fbId = preg_match('/^\d{5,20}$/', (string) ($r['id'] ?? '')) ? (string) $r['id'] : null;
@@ -279,12 +330,7 @@ class FbmImport
                 continue;
             }
             if (! $l) {
-                $l = FbmListing::create([
-                    'usersId' => $uid, 'title' => $title, 'price' => $price ?? 0, 'status' => $status, 'photos' => [],
-                    'listingUrl' => $fbId ? self::itemUrl($fbId) : null, 'fbListingId' => $fbId, 'importedAt' => $now, 'fbStatus' => $fbStatus ?: null,
-                    'fbSeenAt' => $now, 'needsDetails' => $fbId !== null, 'photoUrls' => $image !== '' ? [$image] : null,
-                    'lastError' => $status === 'removed' ? mb_substr('Facebook says: ' . $fbStatus, 0, 500) : null, 'delete_status' => 'active',
-                ]);
+                self::bringIn($uid, $title, $price, $fbStatus, $status, $fbId, $image, $now);
                 $new++;
 
                 continue;
@@ -293,53 +339,202 @@ class FbmImport
                 $changed++;
             }
         }
-        // the chats about them
+        self::matchChats($uid);
+
+        return ['seen' => $seen, 'new' => $new, 'changed' => $changed, 'noAddress' => $noAddress];
+    }
+
+    private static function bringIn(int $uid, string $title, ?float $price, string $fbStatus, string $status, ?string $fbId, string $image, Carbon $now): FbmListing
+    {
+        return FbmListing::create([
+            'usersId' => $uid, 'title' => $title, 'price' => $price ?? 0, 'status' => $status, 'photos' => [],
+            'listingUrl' => $fbId ? self::itemUrl($fbId) : null, 'fbListingId' => $fbId, 'importedAt' => $now, 'fbStatus' => $fbStatus ?: null,
+            'fbSeenAt' => $now, 'needsDetails' => $fbId !== null, 'photoUrls' => $image !== '' ? [$image] : null,
+            'lastError' => $status === 'removed' ? mb_substr('Facebook says: ' . $fbStatus, 0, 500) : null, 'delete_status' => 'active',
+        ]);
+    }
+
+    /** The chats about a listing brought in. */
+    private static function matchChats(int $uid): void
+    {
         foreach (FbmThread::active()->forUser($uid)->whereNull('listingId')->whereNotNull('listingTitle')->limit(500)->get() as $t) {
             $id = FbMarketplace::matchListing($uid, (string) $t->listingTitle);
             if ($id) {
                 $t->forceFill(['listingId' => $id])->save();
             }
         }
-        $sketch = $profile ? null : self::sketch((array) ($result['seen'] ?? []), $now);
-        if ($sketch !== null) {
-            $v['mineSketch'] = $sketch;
+    }
+
+    /**
+     * After a read of Your listings (or of the profile) in the import: the profile next for the
+     * addresses of the ones without, else on to the inbox. Returns what to add to the read's message.
+     */
+    private static function onwards(FbmSetting $row, array &$v, bool $profile, array $got, string $seenText): string
+    {
+        if ($row->importState !== 'listings') {
+            return '';
         }
-        $others = $sketch ? max(0, $sketch['cardCount'] - $sketch['ownCount']) : 0;
-        $msg = ($profile ? 'Your Marketplace profile read: ' : 'Your listings read: ') . $seen . ' on Facebook, ' . $new . ' new here'
-            . ($changed ? ', ' . $changed . ' changed here to follow Facebook' : '')
-            . ($others ? ' (' . $others . ' other card(s) on the page were not yours)' : '') . '.';
-        if ($seen === 0 && $seenText !== '') {
-            $msg .= ' What the page showed: ' . $seenText;
+        $counts = (array) ($row->importCounts ?? []);
+        $counts = $profile ? $counts : array_merge($counts, ['listings' => $got['seen'], 'newListings' => $got['new']]);
+        if (! $profile && $got['noAddress'] > 0 && isset($v['fbUserId'])) {
+            // a second look, on your Marketplace profile, before the inbox
+            $v['mineProfile'] = true;
+            $v['mineSeen'] = mb_substr($seenText, 0, 300);
+            $row->forceFill(['importTries' => 0, 'importCounts' => $counts]);
+
+            return ' Your Marketplace profile is looked at next for the address of ' . $got['noAddress'] . ' of them.';
         }
-        if ($importing) {
-            $counts = (array) ($row->importCounts ?? []);
-            $counts = $profile ? $counts : array_merge($counts, ['listings' => $seen, 'newListings' => $new]);
-            $look = ! $profile && $noAddress > 0 && isset($v['fbUserId']);
-            if ($look) {
-                // a second look, on your Marketplace profile, before the inbox
-                $v['mineProfile'] = true;
-                $v['mineSeen'] = mb_substr($seenText, 0, 300);
-                $row->forceFill(['importTries' => 0, 'importCounts' => $counts]);
-                $msg .= ' Your Marketplace profile is looked at next for the address of ' . $noAddress . ' of them.';
-            } else {
-                unset($v['mineProfile']);
-                $note = null;
-                if ((int) ($counts['listings'] ?? 0) === 0) {
-                    $shown = $profile && ($v['mineSeen'] ?? '') !== '' ? $v['mineSeen'] : $seenText;
-                    $note = 'No listings of yours were found on Facebook (Your listings showed none). What Your listings showed: '
-                        . ($shown !== '' ? $shown : 'nothing the extension could tell.');
-                }
-                unset($v['mineSeen']);
-                $row->forceFill(['importState' => 'inbox', 'importTries' => 0, 'importCounts' => $counts, 'importNote' => $note !== null ? mb_substr($note, 0, 500) : $row->importNote]);
+        unset($v['mineProfile']);
+        $note = null;
+        if ((int) ($counts['listings'] ?? 0) === 0) {
+            $shown = $profile && ($v['mineSeen'] ?? '') !== '' ? $v['mineSeen'] : $seenText;
+            $note = 'No listings of yours were found on Facebook (Your listings showed none). What Your listings showed: '
+                . ($shown !== '' ? $shown : 'nothing the extension could tell.');
+        }
+        unset($v['mineSeen']);
+        $row->forceFill(['importState' => 'inbox', 'importTries' => 0, 'importCounts' => $counts, 'importNote' => $note !== null ? mb_substr($note, 0, 500) : $row->importNote]);
+
+        return '';
+    }
+
+    /** The words of Your listings the extension sent (1.13.4), for the AI. */
+    public static function pageWords(string $text): string
+    {
+        $t = (string) preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/u', '', str_replace("\r", '', $text));
+        $t = trim((string) preg_replace("/\n{3,}/", "\n\n", $t));
+
+        return mb_strlen($t) < 20 ? '' : mb_substr($t, 0, 40000);
+    }
+
+    /**
+     * 1.13.4 (the user: "let's use ai"): the AI reads the words of Your listings the extension sent,
+     * every listing of yours on it with its price and status. One the extension missed is brought in
+     * (its address from your Marketplace profile next, in the import); one already here follows the
+     * AI's price and status. Only a title the page's words show counts. Then the import goes on as
+     * after any read. Run by fb:marketplace; $ai false (it waited too long): what the extension read.
+     */
+    public static function readWithAi(int $uid, Carbon $now, bool $ai = true): ?string
+    {
+        $row = FbMarketplace::row($uid);
+        $v = (array) $row->values;
+        $wait = $v['mineAi'] ?? null;
+        if (! is_array($wait)) {
+            return null;
+        }
+        unset($v['mineAi']);
+        $got = ['seen' => (int) ($wait['seen'] ?? 0), 'new' => (int) ($wait['new'] ?? 0), 'changed' => (int) ($wait['changed'] ?? 0), 'noAddress' => (int) ($wait['noAddress'] ?? 0)];
+        $read = ['at' => $now->format('Y-m-d H:i:s'), 'found' => 0, 'new' => 0, 'error' => null];
+        $kind = 'import';
+        try {
+            if (! $ai) {
+                throw new RuntimeException('it did not read the page in time');
             }
+            $more = self::applyAi($uid, FbmAi::readListings((string) ($wait['words'] ?? '')), (string) ($wait['words'] ?? ''), $now);
+            $read = array_merge($read, ['found' => $more['found'], 'new' => $more['new']]);
+            $got['seen'] = max($got['seen'], $more['found']);
+            $got['new'] += $more['new'];
+            $got['changed'] += $more['changed'];
+            $got['noAddress'] += $more['new'];
+            $msg = 'The AI read Your listings: ' . $more['found'] . ' of yours on it'
+                . ($more['new'] ? ', ' . $more['new'] . ' the extension missed, brought in here' : ', none the extension missed')
+                . ($more['changed'] ? ', ' . $more['changed'] . ' changed here to follow it' : '') . '.';
+        } catch (\Throwable $e) {
+            $read['error'] = mb_substr($e->getMessage(), 0, 200);
+            $msg = 'The AI could not read Your listings (' . $read['error'] . '): what the extension read is kept.';
+            $kind = 'error';
         }
+        $sketch = is_array($v['mineSketch'] ?? null) ? $v['mineSketch'] : ['at' => $read['at'], 'cardCount' => 0, 'ownCount' => 0, 'cards' => []];
+        $v['mineSketch'] = array_merge($sketch, ['ai' => $read]);
+        $msg .= self::onwards($row, $v, false, $got, (string) ($wait['seenText'] ?? ''));
         $row->values = $v;
         $row->save();
-        if ($new || $changed || $importing || $seen === 0) {
-            FbMarketplace::log($uid, $seen === 0 ? 'error' : 'import', mb_substr($msg, 0, 1000));
-        }
+        FbMarketplace::log($uid, $kind, mb_substr($msg, 0, 1000));
 
         return $msg;
+    }
+
+    /** The AI's listings: each brought in or matched here (by its title). {found, new, changed} */
+    private static function applyAi(int $uid, array $list, string $words, Carbon $now): array
+    {
+        $page = FbMarketplace::normal(str_replace('~~', ' ', $words));
+        $here = FbmListing::active()->forUser($uid)->orderByDesc('id')->limit(600)->get();
+        $found = 0;
+        $new = 0;
+        $changed = 0;
+        $done = [];
+        foreach (array_slice($list, 0, 400) as $r) {
+            $title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($r['title'] ?? ''))), 0, 100);
+            $want = FbMarketplace::normal($title);
+            // only a title the page shows (never one the AI made up), and never one of Facebook's lines
+            if (mb_strlen($want) < 3 || preg_match(self::NOT_TITLE, $title) || ! str_contains($page, mb_substr($want, 0, 60)) || isset($done[$want])) {
+                continue;
+            }
+            $done[$want] = true;
+            $found++;
+            $price = self::price((string) ($r['price'] ?? ''));
+            $fbStatus = mb_substr(trim((string) ($r['status'] ?? '')), 0, 60);
+            $status = self::statusFrom($fbStatus);
+            $l = $here->first(fn ($x) => self::sameTitle(FbMarketplace::normal((string) $x->title), $want));
+            if (! $l) {
+                $here->prepend(self::bringIn($uid, $title, $price, $fbStatus, $status, null, '', $now));
+                $new++;
+
+                continue;
+            }
+            if ($l->importedAt === null && in_array($l->status, ['draft', 'queued', 'posting'], true)) {
+                continue; // one of ours still waiting to be listed
+            }
+            if (self::sync($uid, $l, null, (string) $l->title, $price, $fbStatus, $status, '', $now)) {
+                $changed++;
+            }
+        }
+        if ($new) {
+            self::matchChats($uid);
+        }
+
+        return ['found' => $found, 'new' => $new, 'changed' => $changed];
+    }
+
+    /** The same title: the same words, or one the start of the other (a card cut it short). */
+    private static function sameTitle(string $a, string $b): bool
+    {
+        if ($a === '' || $b === '') {
+            return false;
+        }
+        if ($a === $b) {
+            return true;
+        }
+        $short = mb_strlen($a) < mb_strlen($b) ? $a : $b;
+        $long = $short === $a ? $b : $a;
+
+        return mb_strlen($short) >= 24 && str_starts_with($long, $short);
+    }
+
+    /** Waiting for the AI's read for more than a quarter of an hour (fb:marketplace not running): the import goes on without it. */
+    public static function aiLate(FbmSetting $row, Carbon $now): bool
+    {
+        $at = ((array) $row->values)['mineAi']['at'] ?? null;
+
+        return $at !== null && Carbon::parse($at, 'Asia/Manila')->lt($now->copy()->subMinutes(15));
+    }
+
+    /** fb:marketplace: the AI reads the listings pages waiting for it. */
+    public static function aiReads(Carbon $now): int
+    {
+        $n = 0;
+        foreach (FbmSetting::whereNotNull('values')->get(['id', 'usersId', 'values']) as $row) {
+            if (! is_array(((array) $row->values)['mineAi'] ?? null)) {
+                continue;
+            }
+            try {
+                self::readWithAi((int) $row->usersId, $now);
+                $n++;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $n;
     }
 
     /**
@@ -660,7 +855,8 @@ class FbmImport
         if (preg_match('/\b(free|libre|walang bayad)\b/iu', $s)) {
             return 0.0;
         }
-        if (! preg_match('/(\d[\d,]*(?:\.\d+)?)\s*([km])?\b/iu', $s, $m)) {
+        // the first price only: "PHP21,000PHP23,000" (the old one beside it) is 21,000
+        if (! preg_match('/(\d[\d,]*(?:\.\d+)?)(?:\s*([km])\b)?/iu', $s, $m)) {
             return null;
         }
         $n = (float) str_replace(',', '', $m[1]);
@@ -816,19 +1012,21 @@ class FbmImport
         $state = $row->importState ?? 'new';
         $n = self::numbers($uid);
         $profile = $state === 'listings' && ! empty(((array) $row->values)['mineProfile']);
+        $aiReading = is_array(((array) $row->values)['mineAi'] ?? null);
         $sketch = ((array) $row->values)['mineSketch'] ?? null;
         if (is_array($sketch) && ! empty($sketch['at'])) {
             $sketch['when'] = Carbon::parse($sketch['at'], 'Asia/Manila')->diffForHumans();
         }
 
         return [
-            'state' => $state, 'stateText' => $profile ? 'Reading your listings on your Marketplace profile' : (self::STATES[$state] ?? $state), 'profilePass' => $profile,
+            'state' => $state, 'stateText' => $aiReading && $state === 'listings' ? 'The AI is reading your listings' : ($profile ? 'Reading your listings on your Marketplace profile' : (self::STATES[$state] ?? $state)),
+            'profilePass' => $profile, 'aiReading' => $aiReading,
             'going' => $state !== 'done',
             'canAgent' => $ss ? self::agentCan($ss) : false, 'needs' => self::MIN_AGENT,
             'startedAt' => optional($row->importStartedAt)->format('M j, g:i A'), 'doneAt' => optional($row->importDoneAt)->format('M j, g:i A'),
             'listingsReadAt' => optional($row->listingsReadAt)->diffForHumans(),
             'note' => $row->importNote, 'counts' => (array) ($row->importCounts ?? []), 'numbers' => $n,
-            'sketch' => is_array($sketch) && ! empty($sketch['cards']) ? $sketch : null,
+            'sketch' => is_array($sketch) && (! empty($sketch['cards']) || ! empty($sketch['ai'])) ? $sketch : null,
         ];
     }
 }

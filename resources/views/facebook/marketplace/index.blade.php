@@ -126,6 +126,7 @@ $(document).ready(function () {
         const left = n.chatsToRead + n.listingsToRead;
         $('#fbmImportSteps').html([
             part(0, 'bx-purchase-tag-alt', 'Your listings', at > 0 || im.state === 'done' ? num(c.listings || 0) + ' on Facebook, ' + num(c.newListings || 0) + ' new here'
+                : im.aiReading ? 'The AI is reading the page, for any listing of yours the extension missed'
                 : im.profilePass ? 'Now your Marketplace profile, for what Your listings did not show' : 'Facebook > Marketplace > Your listings', null),
             part(1, 'bx-chat', 'Your inbox', at > 1 || im.state === 'done' ? num(c.chats || 0) + ' chats, ' + num(c.newChats || 0) + ' new here' : 'Every chat in Marketplace > Inbox (Selling)', null),
             part(2, 'bx-message-detail', 'Each chat and listing', im.state === 'done' ? 'Read: what was written before is kept, nothing answered'
@@ -160,8 +161,14 @@ $(document).ready(function () {
                 + (c.own ? '<span class="badge bg-success">Yours</span> <small class="text-secondary">' + esc(c.why || '') + '</small>' : '<span class="badge bg-light text-dark">Not yours</span>') + '</td></tr>').join('');
             more.push('<details class="mt-3" id="fbmImportSeen"><summary class="text-dark" style="cursor:pointer">What the extension saw on Your listings' + (k.when ? ' (' + esc(k.when) + ')' : '') + ': <b>'
                 + num(k.cardCount) + '</b> card' + (k.cardCount === 1 ? '' : 's') + ', <b>' + num(k.ownCount) + '</b> yours</summary>'
-                + '<div class="table-responsive mt-2"><table class="table table-sm align-middle mb-1"><thead><tr><th class="text-secondary">Card</th><th class="text-secondary">Price</th><th class="text-secondary">Taken as</th></tr></thead><tbody>'
-                + rows + '</tbody></table></div><small class="text-body-secondary">A listing of yours shown as "Not yours", or missing here? Tell us what its card says on Facebook.</small></details>');
+                + (rows ? '<div class="table-responsive mt-2"><table class="table table-sm align-middle mb-1"><thead><tr><th class="text-secondary">Card</th><th class="text-secondary">Price</th><th class="text-secondary">Taken as</th></tr></thead><tbody>'
+                + rows + '</tbody></table></div>' : '<div class="mt-2"></div>')
+                // the AI read the page's words too (Sharer 1.13.4)
+                + (im.aiReading ? '<div class="text-dark small mb-1"><i class="bx bx-loader-alt bx-spin me-1"></i>The AI is reading the page now, for any listing of yours the extension missed.</div>' : '')
+                + (k.ai && !im.aiReading ? '<div class="small mb-1 ' + (k.ai.error ? 'text-danger' : 'text-dark') + '"><i class="bx bx-bot me-1"></i>'
+                    + (k.ai.error ? 'The AI could not read the page: ' + esc(k.ai.error) + '. What the extension read is kept.'
+                        : 'The AI read the page: <b>' + num(k.ai.found) + '</b> listing' + (k.ai.found === 1 ? '' : 's') + ' of yours' + (k.ai.new ? ', <b>' + num(k.ai.new) + '</b> the extension missed (brought in)' : '') + '.') + '</div>' : '')
+                + '<small class="text-body-secondary">A listing of yours shown as "Not yours", or missing here? Tell us what its card says on Facebook.</small></details>');
         }
         if (n.unanswered) {
             more.push('<div class="fbm-note mt-3 d-flex flex-wrap gap-2 align-items-center justify-content-between"><span><i class="bx bx-message-error me-1"></i><b>' + num(n.unanswered) + ' chat' + (n.unanswered === 1 ? '' : 's')

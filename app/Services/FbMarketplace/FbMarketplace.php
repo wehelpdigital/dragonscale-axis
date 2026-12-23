@@ -129,7 +129,8 @@ class FbMarketplace
     public static function saveSettings(int $uid, array $values): array
     {
         $row = self::row($uid);
-        $row->values = array_merge(self::settings($uid), array_intersect_key($values, self::DEFAULTS));
+        // (what the import and the inbox keep there, such as your Facebook id, stays)
+        $row->values = array_merge((array) ($row->values ?? []), self::settings($uid), array_intersect_key($values, self::DEFAULTS));
         $row->save();
 
         return self::settings($uid);

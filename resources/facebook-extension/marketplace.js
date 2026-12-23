@@ -37,12 +37,17 @@
  * 1.13.3: a card is also found by its price (one per card), its photo loaded or not; a seller's
  *          control counts before it fades in, "Active · Listed on ..." counts as your own line;
  *          `seen` lists every card on the page with whether it is yours and why.
+ * 1.13.4: the old price beside a lower one ("PHP21,000 PHP23,000", struck through) is no second
+ *          price (1.13.3 took such a card for two and left it out); Facebook's "Tip: Renew your
+ *          listing?" line is never a title; the price sent is the first one in its line; the page's
+ *          words are sent too (`text`, a crossed-out price as ~~PHP23,000~~), and the AI on DS AXIS
+ *          reads which listings on it are yours, so one the cards here miss still comes in.
  *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
  */
 (() => {
-  const V = 5;
+  const V = 6;
   if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit) return;
@@ -75,6 +80,8 @@
   const AVAIL_BTN = /^(mark as available|mark as in stock|mark available|relist( this item)?|list again|markahan (bilang )?available)$/i;
   const CARD_WORDS = /^(mark as sold|mark as available|mark as in stock|mark out of stock|share|boost listing|boost|promote|renew( listing)?|edit( listing)?|more|see more|delete( listing)?|relist|list again|view listing|i-?share|i-?boost|i-?edit|i-?renew|tingnan|higit pa|mark as pending|mark as unavailable|list in more places|share listing|more options|manage listing|see (listing )?insights|boost listing|promote listing|clicks on listing|\d[\d,.]*\s*k?\s+(clicks?|views?|saves?|messages?|people)( on (your )?listing)?|listing (insights|performance))$/i;
   const LISTED = /^(listed|posted|nai-?lista|ipinost)\b/i;
+  /** Facebook's own lines on a card of Your listings, never its title (1.13.4: "Tip: Renew your listing?"). */
+  const NOT_TITLE = /^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|listed on marketplace|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/i;
   /** 1.13.2: a seller's own controls, on a card of "Your listings" or on the listing's page (never on someone else's listing). */
   const SELLER_BTN = /^(mark as (sold|available|pending|in stock|out of stock|unavailable)|mark (sold|available)|edit( listing)?|boost( listing)?|promote( listing)?|renew( listing)?|relist( this item)?|list again|delete( listing)?|(see )?(listing )?insights|manage listing|more options for .+|i-?edit( ang listing)?|i-?boost|i-?renew|i-?delete|burahin( ang listing)?|markahan(g)? .+)$/i;
   /** The words only your own card says: when and where you listed it, its clicks and views. */
@@ -586,6 +593,8 @@
   }
 
   const priceLine = (lines) => lines.find((l) => PRICE.test(l.replace(/\s+/g, ' '))) || lines.find((l) => /(₱|php)\s?\d/i.test(l) && l.length < 40) || '';
+  /** The price itself from its line: the first one ("PHP21,000" of "PHP21,000PHP23,000"). */
+  const firstPrice = (line) => { const m = String(line).match(/(₱|php|p|\$)\s?\d[\d,]*(\.\d+)?\s?(k|m)?(?![\d,])|\b(free|libre|walang bayad)\b/i); return m ? norm(m[0]) : line; };
 
   /**
    * The listing pictures on the page, and how many of them are inside each element (for telling one
@@ -616,9 +625,22 @@
 
   const isPriceText = (v) => v.length <= 40 && (PRICE.test(v) || /^(₱|php)\s?\d/i.test(v));
 
+  /** A price struck through (the old one beside a lower price): on it or on what holds it in its line (1.13.4). */
+  function struck(el) {
+    for (let x = el, i = 0; x && x !== document.body && i < 6; x = x.parentElement, i++) {
+      if (/^(S|DEL|STRIKE)$/.test(x.tagName)) return true;
+      const st = getComputedStyle(x);
+      if (/line-through/.test(st.textDecorationLine || st.textDecoration || '')) return true;
+      if (i > 0 && !/^inline/.test(st.display)) break;
+    }
+    return false;
+  }
+
   /**
    * The prices on the page (1.13.3), never a struck-through old one, and how many are inside each
-   * element: a card has one price, so a piece with two is already a list of cards.
+   * element: a card has one price, so a piece with two is already a list of cards. 1.13.4: the old
+   * price beside the new one ("PHP21,000 PHP23,000", the user's own listings) is no second price,
+   * struck through by its style, its tag or the element around it, or right beside it in its line.
    */
   function priceCounts() {
     const els = [];
@@ -630,9 +652,10 @@
       // "₱" and "1,500" in pieces of their own
       if (/^(₱|php|p)$/i.test(v) && el) { v = norm(el.textContent); }
       if (!el || !isPriceText(v) || els.includes(el)) continue;
-      if (!inPage(el) || !shown(el)) continue;
-      const st = getComputedStyle(el);
-      if (/line-through/.test(st.textDecorationLine || st.textDecoration || '')) continue;
+      if (!inPage(el) || !shown(el) || struck(el)) continue;
+      // right after another price in the same line: the old price
+      const r = el.getBoundingClientRect();
+      if (els.some((k) => { const q = k.getBoundingClientRect(); return Math.abs(q.top - r.top) < 8 && r.left - q.right > -4 && r.left - q.right < 60; })) continue;
       els.push(el);
     }
     const inside = new Map();
@@ -666,13 +689,13 @@
     const note = lines.find((l) => /(doesn.t follow|commerce polic|not approved|declined|rejected|hindi naaprubahan)/i.test(l)) || '';
     if (note) status = note.slice(0, 60);
     if (!status) status = buttons.some((b) => AVAIL_BTN.test(b)) ? 'Sold' : buttons.some((b) => SOLD_BTN.test(b)) ? 'Active' : '';
-    let title = lines.find((l) => l !== price && !MINE_STATUS.test(l) && !CARD_WORDS.test(l) && !LISTED.test(l) && !OWN_LINE.test(l) && !TIME_LINE.test(l) && !PRICE.test(l)
+    let title = lines.find((l) => l !== price && !NOT_TITLE.test(l) && !MINE_STATUS.test(l) && !CARD_WORDS.test(l) && !LISTED.test(l) && !OWN_LINE.test(l) && !TIME_LINE.test(l) && !PRICE.test(l)
       && !/^[\d\s,.·]+$/.test(l) && l.length >= 2 && l !== note && !buttons.includes(l) && !MINE_STATUS.test(l.split(/\s+·\s+/)[0])) || '';
     const imgs = Array.from(card.querySelectorAll('img')).filter(isPhoto).sort((x, y) => (y.width * y.height) - (x.width * x.height));
     // a card whose words are only its price and buttons: the photo's own description
     if (!title && imgs[0]) title = norm(imgs[0].getAttribute('alt')).replace(/\s+in\s+[^,]+(,\s*[^,]+)?$/i, '');
     const when = lines.find((l) => LISTED.test(l) || /·\s*(listed|nai-?lista)\b/i.test(l)) || '';
-    return { id: id || '', title: title.slice(0, 150), price: price.slice(0, 40), status: status.slice(0, 60), image: imgs[0] ? photoSrc(imgs[0]).slice(0, 2000) : '', when: when.slice(0, 80) };
+    return { id: id || '', title: title.slice(0, 150), price: firstPrice(price).slice(0, 40), status: status.slice(0, 60), image: imgs[0] ? photoSrc(imgs[0]).slice(0, 2000) : '', when: when.slice(0, 80) };
   }
 
   /** Into the list once: by its id, else by its title and price (and not again once one with an id has them). */
@@ -823,6 +846,56 @@
     };
   }
 
+  /**
+   * 1.13.4: the page's words line by line as they are shown, a struck-through old price as
+   * ~~PHP23,000~~, for the AI on DS AXIS (it reads which listings on it are yours, with their price
+   * and status, so one this reader misses still comes in).
+   */
+  function shownLines() {
+    const roots = Array.from(document.querySelectorAll('[role="main"]')).filter((m) => inPage(m) && norm(m.innerText).length > 40);
+    const lines = [];
+    const range = document.createRange();
+    for (const root of (roots.length ? roots : [document.body])) {
+      let line = '';
+      let top = null;
+      let right = 0;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+        const v = norm(t.nodeValue);
+        const el = t.parentElement;
+        if (!v || !el || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(el.tagName) || !inPage(el)) continue;
+        range.selectNodeContents(t);
+        const r = range.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const word = struck(el) ? '~~' + v + '~~' : v;
+        // the same line: the same height on the screen, just after what came before
+        if (top !== null && Math.abs(r.top - top) <= 6 && r.left >= right - 2 && r.left - right <= 24) {
+          line += ' ' + word;
+        } else {
+          if (line) lines.push(line);
+          line = word;
+        }
+        top = r.top;
+        right = r.right;
+      }
+      if (line) lines.push(line);
+    }
+    return lines;
+  }
+
+  /** What was read before and what the page shows now, as one (a list Facebook trims while scrolling included). */
+  function mergeLines(acc, next) {
+    if (!acc.length) return next.slice();
+    const have = new Set(acc);
+    if (next.every((l) => have.has(l))) return acc; // nothing new on the page
+    const key = (a, i) => a.slice(i, i + 8).join('\n');
+    const head = key(next, 0);
+    let at = -1;
+    for (let i = 0; i < acc.length; i++) if (key(acc, i) === head) at = i;
+    if (at >= 0) return next.length >= acc.length - at ? acc.slice(0, at).concat(next) : acc;
+    return acc.concat(['…'], next);
+  }
+
   const NO_LISTINGS = /(you have(n.t| no) (any )?listings|no listings|nothing (for sale|listed)|wala ka pang (listing|ibinebenta)|start selling|create new listing|walang listing)/i;
 
   async function mine(task, steps) {
@@ -845,17 +918,23 @@
     const max = Math.max(1, Math.min(400, Number(task.max) || 300));
     const found = new Map();
     readListings(found, own ? 'own' : 'profile');
+    let words = own ? shownLines() : [];
     let still = 0;
+    let same = 0;
     for (let i = 0; i < 60 && found.size < max; i++) {
       const before = found.size;
+      const had = words.length;
       await scrollList(randInt(600, 1000));
       await pause(1200, 2400);
       readListings(found, own ? 'own' : 'profile');
-      if (found.size === before) { if (++still >= 3) break; } else { still = 0; }
+      if (own && words.join('\n').length < 40000) words = mergeLines(words, shownLines());
+      // 1.13.4: on until neither the cards nor the page's words grow (the AI reads the words)
+      same = words.length === had ? same + 1 : 0;
+      if (found.size === before && (!own || same >= 2)) { if (++still >= 3) break; } else { still = 0; }
     }
     checkLimit();
-    steps.push('Read ' + found.size + ' listing(s) on the ' + what);
-    return { ok: true, result: { listings: Array.from(found.values()).slice(0, max), source, fbUserId: myId(), seen: seenNow(), steps } };
+    steps.push('Read ' + found.size + ' listing(s) on the ' + what + (own ? ' (and ' + words.length + ' lines of its words, for the AI)' : ''));
+    return { ok: true, result: { listings: Array.from(found.values()).slice(0, max), source, fbUserId: myId(), seen: seenNow(), text: words.join('\n').slice(0, 40000), steps } };
   }
 
   /** The words under "Details" / the seller's description: the longest block that is not one of the page's own lines. */
