@@ -78,6 +78,8 @@
  *   (1.13.2, 2026-12-23) only your own listings: a card of Your listings counts with a seller's
  *     control on it (Mark as sold, Edit, Boost...), a page Facebook opened instead (its feed) is not
  *     read, the profile only gives addresses, and a listing's page says whether it is yours
+ *   (1.13.3, 2026-12-23) a card of Your listings also found by its price (its photo loaded or
+ *     not), a seller's control counted before it fades in; every card seen is reported (yours or not)
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters

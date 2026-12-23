@@ -487,7 +487,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_what_is_on_facebook_already_is_brought_in_and_nothing_from_before_is_answered(): void
     {
-        $this->version = '1.13.2';
+        $this->version = '1.13.3';
         $admin = $this->admin();
         $s = $this->paired();
         $this->simpleFlow();
@@ -617,11 +617,11 @@ class FbMarketplaceTest extends StudioTestCase
         $this->paired();
         $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
         $this->travelTo(Carbon::parse('2026-11-25 10:00:00', 'Asia/Manila'));
-        // 1.13.1 also took other sellers' listings from the Marketplace feed: it is told to download 1.13.2
-        $this->version = '1.13.1';
+        // 1.13.2 took only 1 of the user's listings: it is told to download 1.13.3
+        $this->version = '1.13.2';
         $this->assertNull($this->next()['task']);
         $this->assertFalse($this->actingAs($admin)->getJson(route('fb-marketplace.data'))->json('data.status.import.canAgent'));
-        $this->version = '1.13.2';
+        $this->version = '1.13.3';
 
         // 1. Your listings: a card without its address, so the profile is looked at next
         $t1 = $this->nextLater()['task'];
@@ -673,7 +673,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_when_facebook_shows_no_listing_the_import_says_what_the_page_showed_and_reads_them_again_later(): void
     {
-        $this->version = '1.13.2';
+        $this->version = '1.13.3';
         $admin = $this->admin();
         $this->paired();
         $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
@@ -713,8 +713,17 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertSame(['listings', null, 0, null], [$row->importState, $row->importNote, (int) $row->importTries, $row->importDoneAt]);
         $t3 = $this->nextLater()['task'];
         $this->assertSame(['mp_mine', FbmImport::MINE_URL], [$t3['type'], $t3['url']]);
-        $this->report($t3['id'], true, ['listings' => [['id' => '888888', 'title' => 'Kalabaw cart', 'price' => '₱20,000', 'status' => 'Active']]])->assertOk();
+        $this->report($t3['id'], true, ['listings' => [['id' => '888888', 'title' => 'Kalabaw cart', 'price' => '₱20,000', 'status' => 'Active']],
+            'seen' => ['path' => '/marketplace/you/selling', 'cardCount' => 3, 'ownCount' => 1, 'cards' => [
+                ['title' => 'Kalabaw cart', 'price' => '₱20,000', 'own' => true, 'why' => 'control "Mark as sold"', 'lines' => ['Kalabaw cart']],
+                ['title' => 'Sofa set', 'price' => '₱9,000', 'own' => false, 'why' => ''], ['title' => 'Old TV <b>', 'price' => '₱1,000', 'own' => false],
+            ]]])->assertOk();
         $this->assertSame('inbox', $row->fresh()->importState);
+        $this->assertStringContainsString('Your listings read: 1 on Facebook, 1 new here (2 other card(s) on the page were not yours).', (string) FbmLog::where('usersId', $this->uid())->where('kind', 'import')->latest('id')->value('message'));
+        $seenList = $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->json('data.status.import.sketch');
+        $this->assertSame([3, 1, 3, true, 'control "Mark as sold"', false, 'Old TV <b>'], [$seenList['cardCount'], $seenList['ownCount'], count($seenList['cards']),
+            $seenList['cards'][0]['own'], $seenList['cards'][0]['why'], $seenList['cards'][1]['own'], $seenList['cards'][2]['title']]);
+        $this->assertArrayNotHasKey('lines', $seenList['cards'][0]);
         FbmSetting::where('usersId', $this->uid())->update(['importState' => 'done']);
         (require base_path('database/migrations/2026_12_23_920000_fb_marketplace_listings_again.php'))->up();
         $this->assertSame('done', FbmSetting::where('usersId', $this->uid())->value('importState')); // (one that brought some in is left alone)
@@ -731,6 +740,12 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertSame(['listings', null, null], [$row->importState, $row->importCounts, $row->importNote]);
         $this->assertStringContainsString('1 listing(s) brought in from Facebook were taken out', (string) FbmLog::where('usersId', $this->uid())->latest('id')->value('message'));
         $this->assertSame('mp_mine', $this->nextLater()['task']['type']);
+
+        // 1.13.2 took only 1 of the user's listings: every import reads Your listings again (2026_12_23_940000), nothing taken out
+        $kept = FbmListing::create(['usersId' => $this->uid(), 'title' => 'Corn sheller', 'price' => 8000, 'status' => 'listed', 'photos' => [], 'importedAt' => $this->now(), 'delete_status' => 'active']);
+        FbmSetting::where('usersId', $this->uid())->update(['importState' => 'done', 'importStepAt' => null]);
+        (require base_path('database/migrations/2026_12_23_940000_fb_marketplace_listings_read_again.php'))->up();
+        $this->assertSame(['listings', 'active'], [FbmSetting::where('usersId', $this->uid())->value('importState'), $kept->fresh()->delete_status]);
     }
 
     public function test_the_pages_the_inbox_and_the_flows(): void

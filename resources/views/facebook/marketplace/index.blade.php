@@ -153,12 +153,24 @@ $(document).ready(function () {
         $('#fbmImportFacts').html(facts.join(''));
         const more = [];
         if (im.note) { more.push('<div class="alert alert-warning py-2 mt-3 mb-0 text-dark"><i class="bx bx-error me-1"></i>' + esc(im.note) + '</div>'); }
+        if (im.sketch) {
+            // every card the extension saw on Your listings, yours or not (Sharer 1.13.3)
+            const k = im.sketch;
+            const rows = k.cards.map((c) => '<tr><td class="text-dark">' + esc(c.title || '(no title)') + '</td><td class="text-dark text-nowrap">' + esc(c.price || '') + '</td><td>'
+                + (c.own ? '<span class="badge bg-success">Yours</span> <small class="text-secondary">' + esc(c.why || '') + '</small>' : '<span class="badge bg-light text-dark">Not yours</span>') + '</td></tr>').join('');
+            more.push('<details class="mt-3" id="fbmImportSeen"><summary class="text-dark" style="cursor:pointer">What the extension saw on Your listings' + (k.when ? ' (' + esc(k.when) + ')' : '') + ': <b>'
+                + num(k.cardCount) + '</b> card' + (k.cardCount === 1 ? '' : 's') + ', <b>' + num(k.ownCount) + '</b> yours</summary>'
+                + '<div class="table-responsive mt-2"><table class="table table-sm align-middle mb-1"><thead><tr><th class="text-secondary">Card</th><th class="text-secondary">Price</th><th class="text-secondary">Taken as</th></tr></thead><tbody>'
+                + rows + '</tbody></table></div><small class="text-body-secondary">A listing of yours shown as "Not yours", or missing here? Tell us what its card says on Facebook.</small></details>');
+        }
         if (n.unanswered) {
             more.push('<div class="fbm-note mt-3 d-flex flex-wrap gap-2 align-items-center justify-content-between"><span><i class="bx bx-message-error me-1"></i><b>' + num(n.unanswered) + ' chat' + (n.unanswered === 1 ? '' : 's')
                 + ' from before</b> end with the buyer\'s message and no answer yet.</span><span class="d-flex gap-2"><a class="btn btn-sm btn-light" href="' + esc(U.inbox) + '?show=unanswered">See them</a>'
                 + '<button type="button" class="btn btn-sm btn-primary" id="fbmAnswerAll"><i class="bx bx-git-repo-forked me-1"></i>Let a flow answer them</button></span></div>');
         }
+        const seenOpen = $('#fbmImportSeen').prop('open');
         $('#fbmImportMore').html(more.join(''));
+        if (seenOpen) { $('#fbmImportSeen').prop('open', true); }
         $('#fbmImportAgain').prop('disabled', ['listings', 'inbox'].includes(im.state) && ext.can);
     }
     let state = null;

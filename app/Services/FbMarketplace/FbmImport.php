@@ -41,8 +41,10 @@ class FbmImport
     /**
      * 1.13.1: cards found by their photo and price too, what the page showed, your Facebook id.
      * 1.13.2: only your own (1.13.1 also took the Marketplace feed's listings of other sellers).
+     * 1.13.3: a card also found by its price, its photo loaded or not; a seller's control counts
+     * before it fades in; the step lists every card it saw, yours or not (values.mineSketch).
      */
-    public const MIN_AGENT = '1.13.2';
+    public const MIN_AGENT = '1.13.3';
 
     public const MINE_URL = 'https://www.facebook.com/marketplace/you/selling';
 
@@ -298,8 +300,14 @@ class FbmImport
                 $t->forceFill(['listingId' => $id])->save();
             }
         }
+        $sketch = $profile ? null : self::sketch((array) ($result['seen'] ?? []), $now);
+        if ($sketch !== null) {
+            $v['mineSketch'] = $sketch;
+        }
+        $others = $sketch ? max(0, $sketch['cardCount'] - $sketch['ownCount']) : 0;
         $msg = ($profile ? 'Your Marketplace profile read: ' : 'Your listings read: ') . $seen . ' on Facebook, ' . $new . ' new here'
-            . ($changed ? ', ' . $changed . ' changed here to follow Facebook' : '') . '.';
+            . ($changed ? ', ' . $changed . ' changed here to follow Facebook' : '')
+            . ($others ? ' (' . $others . ' other card(s) on the page were not yours)' : '') . '.';
         if ($seen === 0 && $seenText !== '') {
             $msg .= ' What the page showed: ' . $seenText;
         }
@@ -332,6 +340,27 @@ class FbmImport
         }
 
         return $msg;
+    }
+
+    /**
+     * Every card the extension saw on Your listings (1.13.3), yours or not and why, for the Overview:
+     * {at, cardCount, ownCount, cards: [{title, price, own, why}]}, or null from an older extension.
+     */
+    public static function sketch(array $s, Carbon $now): ?array
+    {
+        if (! array_key_exists('cards', $s)) {
+            return null;
+        }
+        $cards = [];
+        foreach (array_slice((array) $s['cards'], 0, 12) as $c) {
+            if (! is_array($c)) {
+                continue;
+            }
+            $one = fn ($k, $n) => mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($c[$k] ?? ''))), 0, $n);
+            $cards[] = ['title' => $one('title', 60), 'price' => $one('price', 30), 'own' => ! empty($c['own']), 'why' => $one('why', 60)];
+        }
+
+        return ['at' => $now->format('Y-m-d H:i:s'), 'cardCount' => max(count($cards), (int) ($s['cardCount'] ?? 0)), 'ownCount' => max(0, (int) ($s['ownCount'] ?? 0)), 'cards' => $cards];
     }
 
     /** What the extension saw on the page, in a line (shown when no listing was found there). */
@@ -787,6 +816,10 @@ class FbmImport
         $state = $row->importState ?? 'new';
         $n = self::numbers($uid);
         $profile = $state === 'listings' && ! empty(((array) $row->values)['mineProfile']);
+        $sketch = ((array) $row->values)['mineSketch'] ?? null;
+        if (is_array($sketch) && ! empty($sketch['at'])) {
+            $sketch['when'] = Carbon::parse($sketch['at'], 'Asia/Manila')->diffForHumans();
+        }
 
         return [
             'state' => $state, 'stateText' => $profile ? 'Reading your listings on your Marketplace profile' : (self::STATES[$state] ?? $state), 'profilePass' => $profile,
@@ -795,6 +828,7 @@ class FbmImport
             'startedAt' => optional($row->importStartedAt)->format('M j, g:i A'), 'doneAt' => optional($row->importDoneAt)->format('M j, g:i A'),
             'listingsReadAt' => optional($row->listingsReadAt)->diffForHumans(),
             'note' => $row->importNote, 'counts' => (array) ($row->importCounts ?? []), 'numbers' => $n,
+            'sketch' => is_array($sketch) && ! empty($sketch['cards']) ? $sketch : null,
         ];
     }
 }
