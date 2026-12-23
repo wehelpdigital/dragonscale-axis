@@ -29,7 +29,7 @@ use RuntimeException;
  * thing once it is done; with them, for each page of the site that gets a section of answers to what people
  * ask (GrowthAnswers), an "Answer what people ask on ..." thing for the desktop app (check: answers). anee.io's
  * and TouristGuide.ph's articles DS AXIS publishes itself (when the batch is switched "Ready to be fixed",
- * or with Publish on the Content growth page), with Undo; every other site's go to the desktop app,
+ * or with Publish in the Action plan), with Undo; every other site's go to the desktop app,
  * which adds them in the site's code (DesktopApp::codeJob hands it the whole article).
  *
  * 2026-12-23 (the user: "all tasks should go into the action plan to write and part of the automation"): an
@@ -280,7 +280,7 @@ final class GrowthPlacer
                 self::publish($c);
                 $n++;
             } catch (\Throwable $e) {
-                // kept on the article (shown on Content growth), so it is not tried again every minute: Publish or Write again
+                // kept on the article (shown on its thing in the Action plan), so it is not tried again every minute: Publish or Write again
                 if (!$c->fresh()->error) {
                     $c->update(['error' => mb_substr($e->getMessage(), 0, 2000)]);
                 }

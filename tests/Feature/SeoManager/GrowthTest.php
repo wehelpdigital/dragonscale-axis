@@ -1034,4 +1034,64 @@ class GrowthTest extends SeoTestCase
         Growth::writePlanned(microtime(true) + 50);
         $this->assertSame([SeoContent::WRITING, 'Add your Claude API key in SEO Manager > Settings: Claude writes the articles.'], [$four->fresh()->status, $four->fresh()->error]);
     }
+
+    public function test_the_articles_are_read_and_acted_on_in_the_action_plan_not_on_content_growth(): void
+    {
+        $this->withClaude();
+        $admin = $this->admin();
+        $site = $this->site('johntugare', 'https://johntugare.com');
+        $week = $this->run_($site, 'done');
+        $week->forceFill(['status' => SeoGrowthRun::DONE, 'finishedAt' => now()])->save();
+        $one = $this->content($site, $week, ['status' => SeoContent::IDEA]);
+        $two = $this->content($site, $week, ['status' => SeoContent::IDEA, 'focusKeyword' => 'website cost philippines', 'title' => 'Website Cost in the Philippines']);
+        SeoGrowthKeyword::create(['usersId' => $admin->id, 'siteId' => $site->id, 'runId' => $week->id, 'keyword' => $one->focusKeyword, 'status' => SeoGrowthKeyword::USED, 'contentId' => $one->id, 'delete_status' => 'active']);
+
+        // Content growth: what is in the action plan, the ideas to tick; no article list or reader of its own
+        $html = $this->actingAs($admin)->get('/seo-growth?siteId=' . $site->id)->assertOk()->getContent();
+        foreach (['In the action plan', 'Ideas waiting', 'id="grInPlan"'] as $see) {
+            $this->assertStringContainsString($see, $html);
+        }
+        $this->assertStringNotContainsString('id="grRead"', $html);
+        $this->assertSame(0, $this->actingAs($admin)->getJson('/seo-growth-data?siteId=' . $site->id)->assertOk()->json('data.inPlan.total'));
+        // an idea not in the plan opens on Content growth
+        $this->actingAs($admin)->get('/seo-growth?content=' . $one->id)->assertOk();
+
+        $this->actingAs($admin)->postJson('/seo-growth-plan', ['ids' => [$one->id, $two->id]])->assertOk();
+        $one->refresh();
+        $two->refresh();
+        $one->update(['status' => SeoContent::WRITTEN, 'page' => ['html' => '<p>Rates.</p>'], 'title' => 'Freelance Web Developer Philippines: Rates']);
+        $d = $this->actingAs($admin)->getJson('/seo-growth-data?siteId=' . $site->id)->assertOk()->json('data.inPlan');
+        $this->assertSame([2, ['writing' => 1, 'written' => 1, 'live' => 0, 'failed' => 0], 'johntugare'], [$d['total'], $d['counts'], $d['business']]);
+        $this->assertSame([$one->batchId, true], [$d['batches'][0]['id'], $d['batches'][0]['open']]);
+        $this->assertStringStartsWith('Batch ', $d['batches'][0]['name']);
+
+        // an old link to the article opens it in the action plan, on its thing
+        $this->actingAs($admin)->get('/seo-growth?content=' . $one->id)
+            ->assertRedirect(route('seo.plans', ['business' => 'johntugare', 'batch' => $one->batchId, 'item' => $one->itemId, 'article' => $one->id]));
+        $page = $this->actingAs($admin)->get(route('seo.plans', ['business' => 'johntugare', 'batch' => $one->batchId, 'item' => $one->itemId, 'article' => $one->id]))->assertOk();
+        $this->assertSame($one->id, $page->viewData('articleId'));
+        $page->assertSee('id="saRead"', false)->assertSee('id="saAgain"', false)->assertSee('seo-growth-content', false);
+        // another admin's link opens nothing of it
+        $this->actingAs($this->admin('other@example.test'))->get('/seo-growth?content=' . $one->id)->assertOk();
+
+        // the action plan has what the buttons need
+        $g = collect($this->actingAs($admin)->getJson('/seo-plans-data?business=johntugare&batchId=' . $one->batchId)->assertOk()->json('data.items'))->firstWhere('id', $one->itemId)['growth'];
+        $this->assertSame(['id' => $one->id, 'status' => SeoContent::WRITTEN, 'format' => 'article', 'kind' => 'guide', 'error' => null], array_intersect_key($g, array_flip(['id', 'status', 'format', 'kind', 'error'])));
+        $this->actingAs($admin)->getJson('/seo-growth-content?id=' . $one->id)->assertOk()->assertJsonPath('data.html', '<p>Rates.</p>');
+        $this->actingAs($admin)->postJson('/seo-growth-rewrite', ['id' => $one->id, 'note' => 'Shorter.'])->assertOk();
+        $this->assertSame(SeoContent::WRITING, $one->fresh()->status);
+        $one->refresh()->update(['status' => SeoContent::WRITTEN, 'page' => ['html' => '<p>Shorter rates.</p>']]);   // written again
+
+        // Skip in the action plan: the article is not written or published, its keyword not suggested again
+        $this->actingAs($admin)->postJson('/seo-plans-item', ['id' => $one->itemId, 'act' => 'skip'])->assertOk()
+            ->assertJsonPath('message', 'Skipped. The article is not written or published, and its keyword is not suggested again.');
+        $this->actingAs($admin)->postJson('/seo-plans-item', ['id' => $two->itemId, 'act' => 'skip'])->assertOk();
+        $this->assertSame([SeoContent::SKIPPED, SeoContent::SKIPPED, SeoGrowthKeyword::OFF], [$one->fresh()->status, $two->fresh()->status, SeoGrowthKeyword::where('contentId', $one->id)->value('status')]);
+        $this->assertSame(0, GrowthPlacer::publishReady(), 'a skipped article is never published');
+        // To do again: back as it was (written: to read; not written yet: DS AXIS writes it)
+        $this->actingAs($admin)->postJson('/seo-plans-item', ['id' => $one->itemId, 'act' => 'reopen'])->assertOk();
+        $this->actingAs($admin)->postJson('/seo-plans-item', ['id' => $two->itemId, 'act' => 'reopen'])->assertOk();
+        $this->assertSame([SeoContent::WRITTEN, SeoContent::WRITING, SeoGrowthKeyword::USED], [$one->fresh()->status, $two->fresh()->status, SeoGrowthKeyword::where('contentId', $one->id)->value('status')]);
+        $this->assertSame([SeoPlanItem::TODO, SeoPlanItem::TODO], [SeoPlanItem::find($one->itemId)->status, SeoPlanItem::find($two->itemId)->status]);
+    }
 }

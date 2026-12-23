@@ -3,6 +3,7 @@
 namespace App\Modules\SeoManager\Services\Growth;
 
 use App\Modules\SeoManager\Models\SeoContent;
+use App\Modules\SeoManager\Models\SeoGrowthKeyword;
 use App\Modules\SeoManager\Models\SeoGrowthRun;
 use App\Modules\SeoManager\Models\SeoPageChange;
 use App\Modules\SeoManager\Models\SeoPlanItem;
@@ -400,14 +401,42 @@ final class Growth
         }
     }
 
-    /** [itemId => {id, status, format, score}] for the action plan page. */
+    /**
+     * [itemId => {id, status, format, kind, score, error}] for the action plan page, where each article is read
+     * and acted on (2026-12-23: Read the article, Publish, Undo, Write again, Skip are there, not on Content growth).
+     */
     public static function forItems(Collection $items): array
     {
         if (!self::ready() || $items->isEmpty()) {
             return [];
         }
 
-        return SeoContent::active()->whereIn('itemId', $items->pluck('id'))->get(['id', 'itemId', 'status', 'format', 'score'])
-            ->mapWithKeys(fn ($c) => [(int) $c->itemId => ['id' => $c->id, 'status' => $c->status, 'format' => $c->format, 'score' => $c->score]])->all();
+        return SeoContent::active()->whereIn('itemId', $items->pluck('id'))->get(['id', 'itemId', 'status', 'format', 'kind', 'score', 'error'])
+            ->mapWithKeys(fn ($c) => [(int) $c->itemId => ['id' => $c->id, 'status' => $c->status, 'format' => $c->format, 'kind' => $c->kind, 'score' => $c->score,
+                'error' => $c->error ? mb_substr($c->error, 0, 300) : null]])->all();
+    }
+
+    /** Its thing in the action plan was skipped: the article is not written or published, and its keyword is not suggested again. */
+    public static function itemSkipped(SeoPlanItem $i): void
+    {
+        if (!self::ready() || $i->writtenBy !== self::BY) {
+            return;
+        }
+        foreach (SeoContent::active()->where('itemId', $i->id)->whereIn('status', [SeoContent::IDEA, SeoContent::WRITING, SeoContent::WRITTEN, SeoContent::FAILED, SeoContent::UNDONE])->get() as $c) {
+            $c->update(['status' => SeoContent::SKIPPED]);
+            SeoGrowthKeyword::where('contentId', $c->id)->update(['status' => SeoGrowthKeyword::OFF, 'why' => 'You skipped its article.']);
+        }
+    }
+
+    /** Its thing is to do again: a skipped article comes back (written already: to read again; else DS AXIS writes it). */
+    public static function itemReopened(SeoPlanItem $i): void
+    {
+        if (!self::ready() || $i->writtenBy !== self::BY) {
+            return;
+        }
+        foreach (SeoContent::active()->where('itemId', $i->id)->where('status', SeoContent::SKIPPED)->get() as $c) {
+            $c->update(['status' => $c->page ? SeoContent::WRITTEN : SeoContent::WRITING, 'error' => null, 'tries' => 0]);
+            SeoGrowthKeyword::where('contentId', $c->id)->where('status', SeoGrowthKeyword::OFF)->update(['status' => SeoGrowthKeyword::USED, 'why' => null]);
+        }
     }
 }

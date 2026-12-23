@@ -7,6 +7,7 @@ use App\Modules\SeoManager\Models\SeoGrowthKeyword;
 use App\Modules\SeoManager\Models\SeoGrowthQuestion;
 use App\Modules\SeoManager\Models\SeoGrowthRun;
 use App\Modules\SeoManager\Models\SeoPageChange;
+use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
@@ -28,9 +29,12 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * SEO Manager > Content growth (/seo-growth): the weekly runs per website (their steps as they go), the
- * keywords found, what people ask, the articles (read each with its checks, Publish, Undo, Write again,
- * Skip), and the settings (the day and time, how many keywords and articles, the numbers a good keyword
- * needs, which websites grow).
+ * keywords found, what people ask, the ideas waiting (ticked and added to the action plan, or skipped),
+ * what is in the action plan (a count per batch, with links), and the settings (the day and time, how many
+ * keywords and articles, the numbers a good keyword needs, which websites grow).
+ * 2026-12-23: the articles themselves are read and acted on in the Action plan (Read the article, Publish,
+ * Undo, Write again, Skip, through content / publish / undo / rewrite here); an old link to one article
+ * (?content=) opens it there.
  */
 class GrowthController extends SeoController
 {
@@ -40,12 +44,15 @@ class GrowthController extends SeoController
             return $this->notInstalled();
         }
         $s = SeoSetting::for($this->uid());
-        $open = $request->content ? $this->mine($request->content) : null;   // "Read the article" from the action plan
+        $open = $request->content ? $this->mine($request->content) : null;
+        if ($open && $open->itemId && $open->batchId && ($site = $this->site($open->siteId))) {
+            // an article in the action plan is read there
+            return redirect()->route('seo.plans', ['business' => $site->businessKey, 'batch' => $open->batchId, 'item' => $open->itemId, 'article' => $open->id]);
+        }
 
         return view('seo::growth', [
             'sites' => $this->sites()->map(fn ($x) => $x->toBrief() + ['growthOn' => (bool) $x->growthOn, 'format' => GrowthContext::format($x)])->values()->all(),
             'siteId' => $open ? (int) $open->siteId : ((int) $request->siteId ?: null),
-            'contentId' => $open?->id,
             'set' => $s->growth(),
             'aiReady' => (new SeoAi($s))->ready(),
             'ubReady' => UbConnect::for($this->uid())->connected(),
@@ -62,7 +69,7 @@ class GrowthController extends SeoController
         }
         $runs = SeoGrowthRun::active()->where('siteId', $site->id)->orderByDesc('id')->limit(12)->get();
         $kw = SeoGrowthKeyword::active()->where('siteId', $site->id);
-        $contents = SeoContent::active()->where('siteId', $site->id)->orderByRaw("CASE status WHEN 'writing' THEN 0 WHEN 'written' THEN 1 WHEN 'idea' THEN 3 ELSE 2 END")
+        $contents = SeoContent::active()->where('siteId', $site->id)->orderByRaw("CASE status WHEN 'writing' THEN 0 WHEN 'idea' THEN 1 WHEN 'written' THEN 2 ELSE 3 END")
             ->orderByDesc('priority')->orderByDesc('id')->limit(200)->get();
 
         return $this->ok('OK', [
@@ -83,8 +90,30 @@ class GrowthController extends SeoController
                 ->get(['keyword', 'volume', 'sd', 'cpc', 'intent', 'place', 'status', 'why', 'seed', 'round', 'contentId'])->all(),
             'questions' => $this->questions($site, $contents),
             'contents' => $contents->map(fn (SeoContent $c) => $this->brief($c))->values()->all(),
+            'inPlan' => $this->inPlan($site),
             'open' => (bool) $runs->first(fn ($r) => $r->open()),
         ]);
+    }
+
+    /**
+     * The website's articles in the action plan, where they are read and acted on: how many are being
+     * written, written, on the website, could not be written; and the batches they are in (newest first).
+     */
+    private function inPlan(SeoSite $site): array
+    {
+        $list = SeoContent::active()->where('siteId', $site->id)->whereNotNull('itemId')->whereNotNull('batchId')
+            ->whereNotIn('status', [SeoContent::SKIPPED, SeoContent::IDEA])->get(['id', 'status', 'batchId']);
+        $group = fn (string $status) => match ($status) {
+            SeoContent::WRITING => 'writing', SeoContent::WRITTEN => 'written', SeoContent::PUBLISHED, SeoContent::PLACED => 'live', default => 'failed',
+        };
+        $count = fn ($rows) => array_merge(['writing' => 0, 'written' => 0, 'live' => 0, 'failed' => 0], $rows->countBy(fn ($c) => $group($c->status))->all());
+        $batches = SeoPlanBatch::active()->forUser($this->uid())->whereIn('id', $list->pluck('batchId')->unique())->orderByDesc('id')->limit(8)->get(['id', 'number', 'label', 'status']);
+        $by = $list->groupBy('batchId');
+
+        return [
+            'total' => $list->count(), 'counts' => $count($list), 'business' => $site->businessKey,
+            'batches' => $batches->map(fn (SeoPlanBatch $b) => ['id' => $b->id, 'name' => $b->name(), 'open' => $b->status === SeoPlanBatch::OPEN, 'counts' => $count($by[$b->id] ?? collect())])->values()->all(),
+        ];
     }
 
     /** What people ask, each with where it is answered: an article or answer page (and how far it is), a page of the site, or left out. */

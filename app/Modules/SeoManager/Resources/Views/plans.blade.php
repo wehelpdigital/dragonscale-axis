@@ -359,11 +359,15 @@
             </form>
         </div>
     </div>
+
+    {{-- An article the content growth wrote: read it, publish it, take it down, write it again (2026-12-23: here, not on Content growth) --}}
+    @include('seo::_article')
 @endsection
 
 @section('script')
 @include('seo::_js')
 @if (!empty($companies))
+@include('seo::_article_js')
 <script>
 (function () {
     'use strict';
@@ -394,7 +398,7 @@
     // batchId: the open batch; null = the newest with work in it, 0 = all closed (then page counts)
     // q and siteId narrow the open batch; itemId: the thing a link points at; stale: an answer that came while somebody was writing
     // ai: the things whose texts the AI is writing again now, itemId => 'Writing 2 of 5…'
-    const st = { business: @json($business), batchId: @json($batchId ?? ($page > 1 ? 0 : null)), page: @json($page), filter: 'all', show: ['todo', 'done'].includes(new URLSearchParams(window.location.search).get('show')) ? new URLSearchParams(window.location.search).get('show') : 'all', q: '', siteId: @json($siteId), itemId: @json($itemId),
+    const st = { business: @json($business), batchId: @json($batchId ?? ($page > 1 ? 0 : null)), page: @json($page), filter: 'all', show: ['todo', 'done'].includes(new URLSearchParams(window.location.search).get('show')) ? new URLSearchParams(window.location.search).get('show') : 'all', q: '', siteId: @json($siteId), itemId: @json($itemId), article: @json($articleId ?? null),
         open: {}, more: {}, groups: {}, shut: {}, groupsFor: null, D: null, seen: '', stale: false, changes: false, ai: {}, timer: null, polls: 0, req: 0 };
     let companies = @json(array_values($companies));
     const day = (d) => d ? new Date(d.replace(' ', 'T') + (d.length > 10 ? '' : 'T00:00:00')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
@@ -544,7 +548,7 @@
                 : '<button type="button" class="btn btn-sm btn-success" id="apBatchDone"' + (b.done ? '' : ' disabled title="Mark at least one thing done first"') + '><i class="bx bx-check-double me-1" aria-hidden="true"></i>Mark the batch done</button>') + '</div></div>' +
             (APP && !done && b.ready ? '<div class="ap-hint"><i class="bx bx-bot" aria-hidden="true"></i><div>' + readyText(b) + '</div></div>' : '') +
             (b.own && !done ? '<div class="ap-hint"><i class="bx bx-user" aria-hidden="true"></i><div>This batch is yours: an analysis does not change it, and the checks put nothing in it.</div></div>' : '') +
-            (b.growth && !done ? '<div class="ap-hint"><i class="bx bx-trending-up" aria-hidden="true"></i><div>DS AXIS writes these new articles by itself, from the keyword research: the week\'s best ideas, and the ideas you added from <a class="text-primary" href="' + esc(R.growth) + '">Content growth</a>. anee.io and TouristGuide.ph articles go on the website once written and this batch is Ready to be fixed (or when you press Publish on Content growth); for other websites the desktop app puts each one in the site\'s code once it is written.</div></div>' : '') +
+            (b.growth && !done ? '<div class="ap-hint"><i class="bx bx-trending-up" aria-hidden="true"></i><div>DS AXIS writes these new articles by itself, from the keyword research: the week\'s best ideas, and the ideas you added from <a class="text-primary" href="' + esc(R.growth) + '">Content growth</a>. Read each one here, and Write again with what should be different. anee.io and TouristGuide.ph articles go on the website once written and this batch is Ready to be fixed (or when you press Publish), with Take it down to undo; for other websites the desktop app puts each one in the site\'s code once it is written.</div></div>' : '') +
             (b.analysis || b.own || b.growth || done || (st.D.plan && st.D.plan.busy) ? '' : '<div class="ap-hint"><i class="bx bx-info-circle" aria-hidden="true"></i><div>This batch has what the checks of the pages found. Press ' + (st.D.last ? 'Analyze again' : 'Analyze everything') + ' to read it together with all the other data, for the full plan.</div></div>') +
             (b.total > 5 || st.q || st.siteId || here.length > 1 ? '<div class="ap-find"><input type="search" class="form-control form-control-sm" id="apQ" placeholder="Search this batch: words, a page, a keyword" aria-label="Search this batch" maxlength="100" value="' + esc(st.q) + '">' +
                 (here.length > 1 || st.siteId ? '<select class="form-select form-select-sm" id="apSite" aria-label="Website"><option value="">All its websites</option>' +
@@ -635,6 +639,24 @@
             (a && a.at && state !== 'not_mine' ? '<small>' + esc(day(a.at)) + '</small>' : '') + '</div>' +
             (can ? '<button type="button" class="btn btn-sm btn-light" data-act="acct-do"><i class="bx bx-revision me-1" aria-hidden="true"></i>' + again + '<span class="visually-hidden"> in ' + esc(acctWhere(i)) + '</span></button>' : '') + '</div>';
     }
+    /* An article the content growth writes: what it is at, and its buttons (read, publish, take down, write again). */
+    const READABLE = ['written', 'published', 'placed', 'undone'];
+    function articleNote(i) {
+        const g = i.growth;
+        if (!g || i.status === 'skipped') { return ''; }
+        if (g.status === 'writing') { return '<div class="ap-from"><i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>DS AXIS is writing it' + (g.format === 'anee' ? ' with anee.io\'s writer' : ' with Claude (research first, then the text)') + ', a step a minute.</div>'; }
+        if (g.status === 'failed' || g.error) { return '<div class="small text-danger mt-1"><i class="bx bx-error-circle me-1" aria-hidden="true"></i>' + esc(g.error || 'It could not be written.') + '</div>'; }
+        return '';
+    }
+    function articleActs(i) {
+        const g = i.growth;
+        if (!g || i.status === 'skipped') { return ''; }
+        const word = g.kind === 'answer' ? 'answer' : 'article';
+        return (READABLE.includes(g.status) ? '<button type="button" class="btn btn-sm btn-primary" data-act="art-read"><i class="bx bx-book-reader me-1" aria-hidden="true"></i>Read the ' + word + '</button>' : '') +
+            (g.status === 'written' && g.format !== 'article' && i.status === 'todo' ? '<button type="button" class="btn btn-sm btn-success" data-act="art-publish"><i class="bx bx-upload me-1" aria-hidden="true"></i>Publish</button>' : '') +
+            (g.status === 'published' ? '<button type="button" class="btn btn-sm btn-light" data-act="art-undo"><i class="bx bx-undo me-1" aria-hidden="true"></i>Take it down</button>' : '') +
+            (['written', 'failed', 'undone'].includes(g.status) ? '<button type="button" class="btn btn-sm btn-light" data-act="art-again"><i class="bx bx-revision me-1" aria-hidden="true"></i>Write again</button>' : '');
+    }
     const writingNow = (id) => st.ai[id] ? '<i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>' + esc(st.ai[id]) : '';
     function itemCard(i, n) {
         const imp = IMPACT[i.impact] || IMPACT.medium;
@@ -659,7 +681,7 @@
             (i.keyword ? '<span class="small text-secondary' + (i.url ? ' ms-2' : '') + '">for the search "' + esc(i.keyword) + '"</span>' : '') +
             (i.status === 'done' && !st.more['w' + i.id] ? '' : (i.what === i.title ? '' : '<p class="ap-what">' + esc(i.what) + '</p>') + (i.why ? '<p class="ap-why"><strong>Why:</strong> ' + esc(i.why) + '</p>' : '') +
                 (i.sourceNames.length ? '<div class="ap-from">From: ' + esc(i.sourceNames.join(', ')) + '</div>' : '')) +
-            (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) + noteBox(i) + (i.acct && i.acct.state !== 'not_mine' ? '' : agentBox(i)) + acctBox(i) + wroteBox(i) +
+            (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + articleNote(i) + checkBox(i) + noteBox(i) + (i.acct && i.acct.state !== 'not_mine' ? '' : agentBox(i)) + acctBox(i) + wroteBox(i) +
             '<div class="ap-acts">' +
             (auto ? '<button type="button" class="btn btn-sm btn-success" data-more="issues" aria-expanded="' + !!st.open[i.id] + '"><i class="bx bx-check-shield me-1" aria-hidden="true"></i>' + (st.open[i.id] ? 'Hide ' : 'See ') + (auto === 1 ? 'the change' : 'the ' + auto + ' changes') + (st.open[i.id] ? '' : ' and approve') + '</button>' : '') +
             (todo && i.acctAbout.length && (!i.acct || (i.acct.state === 'not_mine' && i.agent && i.agent.state === 'not_possible')) ? '<button type="button" class="btn btn-sm btn-primary" data-act="acct-do"><i class="bx bx-cog me-1" aria-hidden="true"></i>' + acctLabel(i) + '</button>' : '') +
@@ -669,7 +691,7 @@
                 '<button type="button" class="btn btn-sm btn-light" data-more="what" aria-expanded="' + !!st.more['w' + i.id] + '"><i class="bx bx-detail me-1" aria-hidden="true"></i>' + (st.more['w' + i.id] ? 'Hide what to do' : 'What to do') + '</button>' : '') +
             (issues.length && others ? '<button type="button" class="btn btn-sm btn-light" data-more="issues" aria-expanded="' + !!st.open[i.id] + '"><i class="bx bx-error-circle me-1" aria-hidden="true"></i>' + (st.open[i.id] ? 'Hide the ' : '') + s(issues.length, 'problem') + (st.open[i.id] ? '' : ' it covers') + '</button>' : '') +
             (i.aiNote || i.status === 'skipped' ? '' : '<button type="button" class="btn btn-sm btn-light" data-act="note"><i class="bx bx-message-square-edit me-1" aria-hidden="true"></i>Add a note for the AI</button>') +
-            (i.growth ? '<a class="btn btn-sm btn-light" href="' + esc(R.growth + '?siteId=' + i.siteId + '&content=' + i.growth.id) + '"><i class="bx bx-book-reader me-1" aria-hidden="true"></i>Read the article</a>' : '') +
+            articleActs(i) +
             '<button type="button" class="btn btn-sm btn-light" data-act="brief"><i class="bx bx-copy me-1" aria-hidden="true"></i>Copy for an AI</button>' +
             (todo && i.own && OWN ? '<button type="button" class="btn btn-sm btn-light" data-act="edit"><i class="bx bx-pencil me-1" aria-hidden="true"></i>Edit</button><button type="button" class="btn btn-sm btn-light" data-act="remove"><i class="bx bx-trash text-danger me-1" aria-hidden="true"></i>Remove</button>' : '') +
             (todo && !i.own ? '<button type="button" class="btn btn-sm btn-light" data-act="skip"><i class="bx bx-hide me-1" aria-hidden="true"></i>Skip</button>' : '') +
@@ -748,6 +770,7 @@
                 redraw();
             }
             if (st.itemId) { goTo(st.itemId); st.itemId = null; }
+            if (st.article) { SeoArticle.read(st.article); st.article = null; }   // a link to one article
             address();
         }).finally(() => { if (mine === st.req) { again(); } });
     }
@@ -768,7 +791,7 @@
         if (!st.batchId && st.page > 1) { u.searchParams.set('page', st.page); } else { u.searchParams.delete('page'); }
         if (st.siteId) { u.searchParams.set('siteId', st.siteId); } else { u.searchParams.delete('siteId'); }
         if (st.show !== 'all') { u.searchParams.set('show', st.show); } else { u.searchParams.delete('show'); }
-        u.searchParams.delete('item');
+        u.searchParams.delete('item'); u.searchParams.delete('article');
         window.history.replaceState(null, '', u.toString());
     }
     /* While something is being analyzed or looked at, the page follows it. */
@@ -892,12 +915,20 @@
         $('.ap-group[data-group="' + k + '"] .ap-group-head').trigger('focus');
     });
 
+    SeoArticle.onChange(() => load());   // published, taken down, written again: the list follows
     const doneModal = new bootstrap.Modal(document.getElementById('apDoneModal'));
     let doing = null;
     $('#apBatches').on('click', '#apItems [data-act]', function () {
         const i = find(this), a = String($(this).data('act')), $b = $(this);
         if (!i) { return; }
         if (a === 'brief') { Seo.copy(i.brief); return; }
+        if (a.indexOf('art-') === 0) {
+            if (!i.growth) { return; }
+            if (a === 'art-read') { SeoArticle.read(i.growth.id); return; }
+            if (a === 'art-again') { SeoArticle.again(i.growth.id); return; }
+            SeoArticle.act(a.slice(4), i.growth.id, this, i.growth.format);
+            return;
+        }
         if (a === 'note') { askNote(i); return; }
         if (a === 'check') { act(R.check, { id: i.id }, $b); return; }
         if (a === 'reopen') { act(R.item, { id: i.id, act: 'reopen' }, $b); return; }
@@ -911,7 +942,7 @@
         if (a === 'agent-retry') { act(R.item, { id: i.id, act: 'agent-retry' }, $b); return; }
         if (a === 'acct-do') { act(R.item, { id: i.id, act: 'acct-do' }, $b).catch(() => {}); return; }
         if (a === 'skip') {
-            Seo.confirm({ title: 'Skip this one?', html: '<strong>' + esc(i.title) + '</strong><span class="d-block mt-2">Later plans leave it out. You can put it back with "To do again".</span>', okText: 'Skip' }).then((y) => { if (y) { act(R.item, { id: i.id, act: 'skip' }, $b); } });
+            Seo.confirm({ title: 'Skip this one?', html: '<strong>' + esc(i.title) + '</strong><span class="d-block mt-2">' + (i.growth ? 'It is not written or published, and its keyword is not suggested again.' : 'Later plans leave it out.') + ' You can put it back with "To do again".</span>', okText: 'Skip' }).then((y) => { if (y) { act(R.item, { id: i.id, act: 'skip' }, $b); } });
             return;
         }
         if (!i.asks) { act(R.item, { id: i.id, act: 'done' }, $b); return; }

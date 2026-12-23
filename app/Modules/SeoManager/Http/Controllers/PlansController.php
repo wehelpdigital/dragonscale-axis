@@ -62,6 +62,7 @@ class PlansController extends SeoController
             'business' => isset($companies[$key]) ? $key : $this->first($companies),
             'batchId' => (int) $request->batch ?: null,
             'itemId' => (int) $request->item ?: null,
+            'articleId' => (int) $request->article ?: null,   // an article to open (old links to Content growth come here)
             'siteId' => $site && count($companies[$key]['sites'] ?? []) > 1 ? $site->id : null,   // shows that website's things only
             'page' => max(1, (int) $request->page),
             'groups' => TaskGroups::brief(),
@@ -409,6 +410,7 @@ class PlansController extends SeoController
                     return $this->fail('Its batch is marked done. Open the batch again first.');
                 }
                 Plans::reopen($i);
+                Growth::itemReopened($i);   // a skipped article comes back with it
 
                 return $this->ok('It is on the to-do list again.');
             case 'skip':
@@ -416,8 +418,9 @@ class PlansController extends SeoController
                     return $this->fail('Only something still to do can be skipped.');
                 }
                 Plans::skip($i, $note);
+                Growth::itemSkipped($i);   // an article: not written or published, its keyword not suggested again
 
-                return $this->ok('Skipped. Later plans leave it out.');
+                return $this->ok($i->writtenBy === Growth::BY ? 'Skipped. The article is not written or published, and its keyword is not suggested again.' : 'Skipped. Later plans leave it out.');
         }
 
         return $this->fail('Nothing to do.');
