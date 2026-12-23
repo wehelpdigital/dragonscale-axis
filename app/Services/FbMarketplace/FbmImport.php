@@ -23,8 +23,9 @@ use Illuminate\Support\Facades\Http;
  *                                 by their address (or title) and follow Facebook (sold there:
  *                                 sold here). Read again once a day while the manager is on.
  *            mm-<uid>  mp_mine   (1.13.1) your Marketplace profile (source "profile"), during the
- *                                 import, when "Your listings" showed none or some without their
- *                                 address: the extension gives your Facebook id (values.fbUserId)
+ *                                 import, when "Your listings" showed some without their address:
+ *                                 the extension gives your Facebook id (values.fbUserId); the
+ *                                 profile only gives addresses (1.13.2: never a listing of its own)
  *   inbox     mx-<uid>  mp_inbox  the whole Marketplace inbox (import: up to 300 chats, its
  *                                 time "2h" / "Dec 5" kept as the chat's last message time)
  *   chats     mt-<id>   mp_thread each chat that was there, read once QUIETLY: no flow answers
@@ -37,8 +38,11 @@ use Illuminate\Support\Facades\Http;
  */
 class FbmImport
 {
-    /** 1.13.1: cards found by their photo and price too, what the page showed, your Facebook id. */
-    public const MIN_AGENT = '1.13.1';
+    /**
+     * 1.13.1: cards found by their photo and price too, what the page showed, your Facebook id.
+     * 1.13.2: only your own (1.13.1 also took the Marketplace feed's listings of other sellers).
+     */
+    public const MIN_AGENT = '1.13.2';
 
     public const MINE_URL = 'https://www.facebook.com/marketplace/you/selling';
 
@@ -203,9 +207,10 @@ class FbmImport
 
     /**
      * mm-<uid>: "Your listings" (or, during the import, your Marketplace profile: source "profile").
-     * When "Your listings" showed none, or some without their address, and the extension gave
-     * your Facebook id, the import looks at your Marketplace profile next (its cards link to each
-     * listing) before the inbox. When neither showed one, what the page showed is the import's note.
+     * When "Your listings" showed some without their address and the extension gave your Facebook
+     * id, the import looks at your Marketplace profile next (its cards link to each listing) before
+     * the inbox, only for those addresses: nothing new comes from it (2026-12-23: what is not on
+     * Your listings is not yours to manage). When none was found, what the page showed is the note.
      */
     public static function reportMine(int $uid, bool $ok, string $code, string $said, array $result, Carbon $now): string
     {
@@ -213,7 +218,6 @@ class FbmImport
         $importing = $row->importState === 'listings';
         $v = (array) $row->values;
         $profile = ! empty($v['mineProfile']) || ($result['source'] ?? '') === 'profile';
-        $where = $profile ? 'your Marketplace profile' : 'Your listings';
         $me = (string) ($result['fbUserId'] ?? '');
         if (preg_match('/^\d{5,20}$/', $me)) {
             $v['fbUserId'] = $me;
@@ -224,11 +228,8 @@ class FbmImport
             $why = $said ?: $code ?: 'it did not open';
             if ($importing && $profile) {
                 // a second look only: on to the inbox
-                unset($v['mineProfile']);
-                $counts = (array) ($row->importCounts ?? []);
-                $row->forceFill(['importState' => 'inbox', 'importTries' => 0,
-                    'importNote' => (int) ($counts['listings'] ?? 0) === 0 ? mb_substr('No listings were found on Facebook: Your listings showed none and your Marketplace profile could not be read (' . $why . ').'
-                        . (($v['mineSeen'] ?? '') !== '' ? ' What Your listings showed: ' . $v['mineSeen'] : ''), 0, 500) : $row->importNote]);
+                unset($v['mineProfile'], $v['mineSeen']);
+                $row->forceFill(['importState' => 'inbox', 'importTries' => 0]);
             } elseif ($importing) {
                 $row->importTries = min(255, $row->importTries + 1);
                 if ($row->importTries >= self::MAX_TRIES || $code === 'not_found') {
@@ -269,6 +270,12 @@ class FbmImport
             $image = self::photoAddress((string) ($r['image'] ?? ''));
             $seen++;
             $l = self::find($uid, $fbId, $title);
+            if (! $l && $profile) {
+                // the profile only gives the address of one read on Your listings
+                $seen--;
+
+                continue;
+            }
             if (! $l) {
                 $l = FbmListing::create([
                     'usersId' => $uid, 'title' => $title, 'price' => $price ?? 0, 'status' => $status, 'photos' => [],
@@ -298,22 +305,20 @@ class FbmImport
         }
         if ($importing) {
             $counts = (array) ($row->importCounts ?? []);
-            $counts = $profile
-                ? array_merge($counts, ['listings' => (int) ($counts['listings'] ?? 0) + $new, 'newListings' => (int) ($counts['newListings'] ?? 0) + $new])
-                : array_merge($counts, ['listings' => $seen, 'newListings' => $new]);
-            $look = ! $profile && ($seen === 0 || $noAddress > 0) && isset($v['fbUserId']);
+            $counts = $profile ? $counts : array_merge($counts, ['listings' => $seen, 'newListings' => $new]);
+            $look = ! $profile && $noAddress > 0 && isset($v['fbUserId']);
             if ($look) {
                 // a second look, on your Marketplace profile, before the inbox
                 $v['mineProfile'] = true;
                 $v['mineSeen'] = mb_substr($seenText, 0, 300);
                 $row->forceFill(['importTries' => 0, 'importCounts' => $counts]);
-                $msg .= ' Your Marketplace profile is looked at next' . ($seen === 0 ? '.' : ' for the address of ' . $noAddress . ' of them.');
+                $msg .= ' Your Marketplace profile is looked at next for the address of ' . $noAddress . ' of them.';
             } else {
                 unset($v['mineProfile']);
                 $note = null;
-                if ((int) $counts['listings'] === 0) {
+                if ((int) ($counts['listings'] ?? 0) === 0) {
                     $shown = $profile && ($v['mineSeen'] ?? '') !== '' ? $v['mineSeen'] : $seenText;
-                    $note = 'No listings were found on Facebook (' . ($profile ? 'Your listings and your Marketplace profile' : 'Your listings') . ' showed none). What Your listings showed: '
+                    $note = 'No listings of yours were found on Facebook (Your listings showed none). What Your listings showed: '
                         . ($shown !== '' ? $shown : 'nothing the extension could tell.');
                 }
                 unset($v['mineSeen']);
@@ -447,6 +452,12 @@ class FbmImport
 
             return 'The page of "' . $l->title . '" could not be read: ' . ($said ?: $code);
         }
+        if (($result['mine'] ?? null) === false && $l->importedAt) {
+            // someone else's listing (its page has a way to message the seller, no seller's controls): not yours to manage
+            self::takeOut($uid, $l, 'its page on Facebook is someone else\'s listing (it has "Message seller")');
+
+            return '"' . $l->title . '" is someone else\'s listing: taken out.';
+        }
         $first = $l->detailsAt === null;
         $l->needsDetails = false;
         $l->detailsAt = $now;
@@ -485,6 +496,21 @@ class FbmImport
         $l->save();
 
         return 'Read "' . $l->title . '"' . ($got ? ': ' . implode(', ', $got) : '') . '.';
+    }
+
+    /** A listing brought in that is not yours: out of DS AXIS, its photos with it, its chats no longer about it. */
+    public static function takeOut(int $uid, FbmListing $l, string $why): void
+    {
+        foreach ((array) $l->photos as $p) {
+            try {
+                StudioStorage::delete($p['path'] ?? null);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        $l->forceFill(['delete_status' => 'deleted', 'photos' => [], 'photoUrls' => null, 'needsDetails' => false, 'detailsStepAt' => null])->save();
+        FbmThread::where('usersId', $uid)->where('listingId', $l->id)->update(['listingId' => null]);
+        FbMarketplace::log($uid, 'import', '"' . mb_substr((string) $l->title, 0, 80) . '" was taken out: ' . $why . '.', null, (int) $l->id);
     }
 
     /** mx-<uid> went: the chats are read next (or, after a few tries, without the inbox). */

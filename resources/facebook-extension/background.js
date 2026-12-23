@@ -75,6 +75,9 @@
  *   (1.13.1, 2026-12-23) mp_mine finds each listing by its photo and price too, says what the
  *     page showed, and (task.source "profile") reads your Marketplace profile when "Your
  *     listings" showed none
+ *   (1.13.2, 2026-12-23) only your own listings: a card of Your listings counts with a seller's
+ *     control on it (Mark as sold, Edit, Boost...), a page Facebook opened instead (its feed) is not
+ *     read, the profile only gives addresses, and a listing's page says whether it is yours
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters

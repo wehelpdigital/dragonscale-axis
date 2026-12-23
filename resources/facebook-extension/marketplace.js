@@ -30,12 +30,16 @@
  * 1.13.1: mp_mine finds each card by its photo and price too (not only its link or its "Mark as
  *          sold" button), on the whole page; it says what the page showed and your Facebook id,
  *          and with task.source "profile" reads your Marketplace profile the same way.
+ * 1.13.2: only your own listings: on Your listings a card counts only with a seller's control
+ *          (Mark as sold, Edit, Boost...), an edit link or its "Listed on" / clicks line; a page
+ *          Facebook opened instead (its feed) is not read; the profile gives only addresses; a
+ *          listing's page says whether it is yours (mp_item: mine).
  *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
  */
 (() => {
-  const V = 3;
+  const V = 4;
   if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit) return;
@@ -68,6 +72,12 @@
   const AVAIL_BTN = /^(mark as available|mark as in stock|mark available|relist( this item)?|list again|markahan (bilang )?available)$/i;
   const CARD_WORDS = /^(mark as sold|mark as available|mark as in stock|mark out of stock|share|boost listing|boost|promote|renew( listing)?|edit( listing)?|more|see more|delete( listing)?|relist|list again|view listing|i-?share|i-?boost|i-?edit|i-?renew|tingnan|higit pa|mark as pending|mark as unavailable|list in more places|share listing|more options|manage listing|see (listing )?insights|boost listing|promote listing|clicks on listing|\d[\d,.]*\s*k?\s+(clicks?|views?|saves?|messages?|people)( on (your )?listing)?|listing (insights|performance))$/i;
   const LISTED = /^(listed|posted|nai-?lista|ipinost)\b/i;
+  /** 1.13.2: a seller's own controls, on a card of "Your listings" or on the listing's page (never on someone else's listing). */
+  const SELLER_BTN = /^(mark as (sold|available|pending|in stock|out of stock|unavailable)|mark (sold|available)|edit( listing)?|boost( listing)?|promote( listing)?|renew( listing)?|relist( this item)?|list again|delete( listing)?|(see )?(listing )?insights|manage listing|more options for .+|i-?edit( ang listing)?|i-?boost|i-?renew|i-?delete|burahin( ang listing)?|markahan(g)? .+)$/i;
+  /** The words only your own card says: when and where you listed it, its clicks and views. */
+  const OWN_LINE = /^(listed|posted|nai-?lista|ipinost)\b|\bclicks? on (your )?listing\b|^\d[\d,.]*\s*k?\s+(clicks?|views?|saves?)\b/i;
+  /** A buyer's way to reach the seller: shown on someone else's listing only. */
+  const BUYER_BTN = /^(message|message seller|send|send message|send seller a message|magpadala ng mensahe|mensahe|i-?message ang nagbebenta)$/i;
   const GONE = /(this listing (is|was) (no longer|not) available|listing (isn.t|is not) available|this content isn.t available|the link you followed may be broken|hindi na available|wala na ang listing)/i;
 
   const pageText = () => norm((document.body && document.body.innerText) || '').slice(0, 6000);
@@ -631,8 +641,26 @@
 
   let lastCard = null;
 
-  function readListings(found) {
+  /** A card of your own (1.13.2): a seller's control on it, a link to edit it, or the words only your own card says. */
+  function ownCard(card) {
+    const seller = (el) => SELLER_BTN.test(norm(said(el))) || SELLER_BTN.test(norm(textOf(el)));
+    return clickables(card).some(seller)
+      || Array.from(card.querySelectorAll('a[href]')).some((a) => seller(a) || /\/marketplace\/(edit|you)\b|[?&]listing_id=/i.test(String(a.getAttribute('href') || '')))
+      || linesOf(card).some((l) => OWN_LINE.test(l));
+  }
+
+  /**
+   * The listings on the page. own (Your listings): only cards of your own, never someone else's that
+   * Facebook shows there too (suggestions, a feed it opened instead). The Marketplace profile: only
+   * cards with their link (DS AXIS only matches them to ones it read on Your listings).
+   */
+  function readListings(found, own) {
     const pc = photoCounts();
+    const take = (card, id) => {
+      if (own ? !ownCard(card) : !id) return;
+      addListing(found, readCard(card, id));
+      lastCard = card;
+    };
     // by their links (each card links to its listing, or to "Edit listing")
     for (const a of Array.from(document.querySelectorAll('a[href]'))) {
       const m = String(a.getAttribute('href') || '').match(ITEM_ANY);
@@ -640,23 +668,17 @@
       const id = m[1] || m[2];
       if (found.has(id)) continue;
       const card = cardOf(a, (el) => idsIn(el).size <= 1 && pc.n(el) <= 1);
-      if (!card) continue;
-      addListing(found, readCard(card, id));
-      lastCard = card;
+      if (card) take(card, id);
     }
     // by their "Mark as sold" / "Mark as available" button
     for (const b of clickables(document.body).filter((x) => inPage(x) && (isSold(x) || isAvail(x)))) {
       const card = cardOf(b, (el) => clickables(el).filter((x) => isSold(x) || isAvail(x)).length <= 1 && idsIn(el).size <= 1 && pc.n(el) <= 1);
-      if (!card) continue;
-      addListing(found, readCard(card, idOf(card)));
-      lastCard = card;
+      if (card) take(card, idOf(card));
     }
     // by their photo: one picture and one price, whatever else the card says
     for (const img of pc.photos) {
       const card = cardOf(img, (el) => pc.n(el) <= 1 && idsIn(el).size <= 1);
-      if (!card) continue;
-      addListing(found, readCard(card, idOf(card)));
-      lastCard = card;
+      if (card) take(card, idOf(card));
     }
   }
 
@@ -718,17 +740,23 @@
       throw new FbError('page_not_loaded', 'The ' + what + ' did not show anything to read.');
     }
     checkLimit();
-    await waitFor(() => { const f = new Map(); readListings(f); return f.size > 0 || NO_LISTINGS.test(pageText().slice(0, 4000)); }, 20000, 800);
+    const own = source === 'selling';
+    await waitFor(() => { const f = new Map(); readListings(f, own); return f.size > 0 || NO_LISTINGS.test(pageText().slice(0, 4000)); }, 20000, 800);
     checkLimit();
+    // 1.13.2: only the page asked for (Facebook may open its Marketplace feed instead: nothing there is yours)
+    const path = location.pathname;
+    if (own ? !/^\/marketplace\/you(\/|$)/i.test(path) : !/^\/marketplace\/profile\/\d+/i.test(path)) {
+      throw new FbError('wrong_page', 'Facebook opened ' + path.slice(0, 80) + ' instead of your ' + what + ': nothing was read there.');
+    }
     const max = Math.max(1, Math.min(400, Number(task.max) || 300));
     const found = new Map();
-    readListings(found);
+    readListings(found, own);
     let still = 0;
     for (let i = 0; i < 60 && found.size < max; i++) {
       const before = found.size;
       await scrollList(randInt(600, 1000));
       await pause(1200, 2400);
-      readListings(found);
+      readListings(found, own);
       if (found.size === before) { if (++still >= 3) break; } else { still = 0; }
     }
     checkLimit();
@@ -794,9 +822,14 @@
       if (photos.length >= 10) break;
     }
     if (!photos.length) thumbs.forEach((th) => add(photoSrc(th)));
-    steps.push('Read the listing' + (desc ? ', its words' : '') + ', ' + photos.length + ' photo(s)');
+    // 1.13.2: yours (a seller's controls) or someone else's (a way to message the seller)
+    const controls = clickables(main).concat(Array.from(main.querySelectorAll('a[href]'))).filter(shown).map((el) => [norm(said(el)), norm(textOf(el))]);
+    const seller = controls.some(([a, t]) => SELLER_BTN.test(a) || SELLER_BTN.test(t));
+    const buyer = controls.some(([a, t]) => BUYER_BTN.test(a) || BUYER_BTN.test(t)) || /\b(send seller a message|message the seller|magpadala ng mensahe sa nagbebenta)\b/i.test(textOf(main).slice(0, 6000));
+    const mine = seller ? true : buyer ? false : null;
+    steps.push('Read the listing' + (desc ? ', its words' : '') + ', ' + photos.length + ' photo(s)' + (mine === false ? '; it is someone else\'s' : ''));
     return { ok: true, result: { title: title.slice(0, 150), price: price.slice(0, 40), condition: condition.slice(0, 60), category: category.slice(0, 80), location: location.slice(0, 120),
-      description: desc, photos: photos.slice(0, 10), steps } };
+      description: desc, photos: photos.slice(0, 10), mine, steps } };
   }
 
   // ---- the step ----
