@@ -84,6 +84,8 @@
  *     PHP23,000") is read (1.13.3 took it for two cards and left it out); Facebook's "Tip: Renew
  *     your listing?" line is never a title; the price sent is the first one in its line; the
  *     page's words are sent too, and the AI on DS AXIS reads them for any listing of yours missed
+ *   (1.13.5, 2026-12-23) every listing photo on Your listings is sent with the words after it, so
+ *     a listing the AI found gets its photo; a card's photo drawn in an svg or as a background counts
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters

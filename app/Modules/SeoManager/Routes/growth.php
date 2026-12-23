@@ -19,4 +19,5 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-growth-skip', [GrowthController::class, 'skip'])->name('seo.growth.skip');
     Route::post('/seo-growth-rewrite', [GrowthController::class, 'rewrite'])->name('seo.growth.rewrite');
     Route::post('/seo-growth-write', [GrowthController::class, 'write'])->name('seo.growth.write');
+    Route::post('/seo-growth-plan', [GrowthController::class, 'plan'])->name('seo.growth.plan');
 });

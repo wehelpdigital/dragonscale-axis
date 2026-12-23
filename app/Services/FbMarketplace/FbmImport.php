@@ -47,8 +47,10 @@ class FbmImport
      * 1.13.4: a card with its old price crossed out beside the new one is read (1.13.3 left it
      * out as two cards), Facebook's "Tip: Renew your listing?" line is never its title, and the
      * page's words come too: the AI reads them for any listing of yours it missed (readWithAi).
+     * 1.13.5: every listing photo on the page with the words right after it (photoFor), so a
+     * listing the AI found, or a card whose photo the extension missed, gets its photo.
      */
-    public const MIN_AGENT = '1.13.4';
+    public const MIN_AGENT = '1.13.5';
 
     /** Facebook's own lines on a card of Your listings, never a listing's title (as marketplace.js's NOT_TITLE). */
     public const NOT_TITLE = '/^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|listed on marketplace|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/iu';
@@ -260,7 +262,8 @@ class FbmImport
 
             return ($profile ? 'Your Marketplace profile' : 'Your listings') . ' could not be read: ' . $why;
         }
-        $got = self::applyRead($uid, (array) ($result['listings'] ?? []), $profile, $now);
+        $photos = $profile ? [] : self::photoList((array) ($result['photos'] ?? []));
+        $got = self::applyRead($uid, (array) ($result['listings'] ?? []), $profile, $now, $photos);
         $sketch = $profile ? null : self::sketch((array) ($result['seen'] ?? []), $now);
         if ($sketch !== null) {
             $v['mineSketch'] = $sketch;
@@ -275,7 +278,7 @@ class FbmImport
         // 1.13.4: on Your listings the AI also reads the page's words (fb:marketplace, a minute or two later), then the import goes on
         $words = $profile ? '' : self::pageWords((string) ($result['text'] ?? ''));
         if ($words !== '' && FbmAi::available()) {
-            $v['mineAi'] = ['at' => $now->format('Y-m-d H:i:s'), 'words' => $words, 'seenText' => mb_substr($seenText, 0, 300)] + $got;
+            $v['mineAi'] = ['at' => $now->format('Y-m-d H:i:s'), 'words' => $words, 'photos' => $photos, 'seenText' => mb_substr($seenText, 0, 300)] + $got;
             $row->values = $v;
             $row->save();
             FbMarketplace::log($uid, 'import', mb_substr($msg . ' The AI reads the page next, for any listing of yours the extension missed.', 0, 1000));
@@ -293,7 +296,7 @@ class FbmImport
     }
 
     /** The listings a read gave: each brought in or matched here. {seen, new, changed, noAddress} */
-    private static function applyRead(int $uid, array $listings, bool $profile, Carbon $now): array
+    private static function applyRead(int $uid, array $listings, bool $profile, Carbon $now, array $photos = []): array
     {
         $seen = 0;
         $new = 0;
@@ -321,6 +324,9 @@ class FbmImport
             $fbStatus = mb_substr(trim((string) ($r['status'] ?? '')), 0, 60);
             $status = self::statusFrom($fbStatus);
             $image = self::photoAddress((string) ($r['image'] ?? ''));
+            if ($image === '') {
+                $image = self::photoFor($title, $photos); // 1.13.5: the photo shown with its title
+            }
             $seen++;
             $l = self::find($uid, $fbId, $title);
             if (! $l && $profile) {
@@ -429,7 +435,7 @@ class FbmImport
             if (! $ai) {
                 throw new RuntimeException('it did not read the page in time');
             }
-            $more = self::applyAi($uid, FbmAi::readListings((string) ($wait['words'] ?? '')), (string) ($wait['words'] ?? ''), $now);
+            $more = self::applyAi($uid, FbmAi::readListings((string) ($wait['words'] ?? '')), (string) ($wait['words'] ?? ''), $now, (array) ($wait['photos'] ?? []));
             $read = array_merge($read, ['found' => $more['found'], 'new' => $more['new']]);
             $got['seen'] = max($got['seen'], $more['found']);
             $got['new'] += $more['new'];
@@ -454,7 +460,7 @@ class FbmImport
     }
 
     /** The AI's listings: each brought in or matched here (by its title). {found, new, changed} */
-    private static function applyAi(int $uid, array $list, string $words, Carbon $now): array
+    private static function applyAi(int $uid, array $list, string $words, Carbon $now, array $photos = []): array
     {
         $page = FbMarketplace::normal(str_replace('~~', ' ', $words));
         $here = FbmListing::active()->forUser($uid)->orderByDesc('id')->limit(600)->get();
@@ -474,9 +480,10 @@ class FbmImport
             $price = self::price((string) ($r['price'] ?? ''));
             $fbStatus = mb_substr(trim((string) ($r['status'] ?? '')), 0, 60);
             $status = self::statusFrom($fbStatus);
+            $image = self::photoFor($title, $photos); // 1.13.5: the AI reads words only: the photo shown with its title
             $l = $here->first(fn ($x) => self::sameTitle(FbMarketplace::normal((string) $x->title), $want));
             if (! $l) {
-                $here->prepend(self::bringIn($uid, $title, $price, $fbStatus, $status, null, '', $now));
+                $here->prepend(self::bringIn($uid, $title, $price, $fbStatus, $status, null, $image, $now));
                 $new++;
 
                 continue;
@@ -484,7 +491,7 @@ class FbmImport
             if ($l->importedAt === null && in_array($l->status, ['draft', 'queued', 'posting'], true)) {
                 continue; // one of ours still waiting to be listed
             }
-            if (self::sync($uid, $l, null, (string) $l->title, $price, $fbStatus, $status, '', $now)) {
+            if (self::sync($uid, $l, null, (string) $l->title, $price, $fbStatus, $status, $image, $now)) {
                 $changed++;
             }
         }
@@ -493,6 +500,55 @@ class FbmImport
         }
 
         return ['found' => $found, 'new' => $new, 'changed' => $changed];
+    }
+
+    /**
+     * The listing photos on Your listings the extension sent (1.13.5): [{src, near}], only Facebook's
+     * own photo servers, near = the words right after each photo (normal()).
+     */
+    public static function photoList(array $in): array
+    {
+        $out = [];
+        foreach (array_slice($in, 0, 200) as $p) {
+            if (! is_array($p)) {
+                continue;
+            }
+            $src = self::photoAddress((string) ($p['src'] ?? ''));
+            if ($src === '') {
+                continue;
+            }
+            $near = [];
+            foreach (array_slice((array) ($p['near'] ?? []), 0, 5) as $w) {
+                $n = FbMarketplace::normal(mb_substr((string) $w, 0, 160));
+                if ($n !== '') {
+                    $near[] = $n;
+                }
+            }
+            if ($near) {
+                $out[] = ['src' => $src, 'near' => $near];
+            }
+        }
+
+        return $out;
+    }
+
+    /** The photo shown right before a listing's title on the page (the first one), else ''. */
+    public static function photoFor(string $title, array $photos): string
+    {
+        $want = FbMarketplace::normal($title);
+        if (mb_strlen($want) < 3) {
+            return '';
+        }
+        foreach ($photos as $p) {
+            foreach (array_slice((array) ($p['near'] ?? []), 0, 4) as $n) {
+                $n = (string) $n;
+                if ($n === $want || self::sameTitle($n, $want) || (mb_strlen($want) >= 12 && str_starts_with($n, mb_substr($want, 0, 60)))) {
+                    return (string) $p['src'];
+                }
+            }
+        }
+
+        return '';
     }
 
     /** The same title: the same words, or one the start of the other (a card cut it short). */

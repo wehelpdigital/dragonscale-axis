@@ -487,7 +487,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_what_is_on_facebook_already_is_brought_in_and_nothing_from_before_is_answered(): void
     {
-        $this->version = '1.13.4';
+        $this->version = '1.13.5';
         $admin = $this->admin();
         $s = $this->paired();
         $this->simpleFlow();
@@ -617,11 +617,11 @@ class FbMarketplaceTest extends StudioTestCase
         $this->paired();
         $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
         $this->travelTo(Carbon::parse('2026-11-25 10:00:00', 'Asia/Manila'));
-        // 1.13.3 took only some of the user's listings (not one with its old price crossed out): it is told to download 1.13.4
-        $this->version = '1.13.3';
+        // 1.13.4 brought in some listings without their photo: it is told to download 1.13.5
+        $this->version = '1.13.4';
         $this->assertNull($this->next()['task']);
         $this->assertFalse($this->actingAs($admin)->getJson(route('fb-marketplace.data'))->json('data.status.import.canAgent'));
-        $this->version = '1.13.4';
+        $this->version = '1.13.5';
 
         // 1. Your listings: a card without its address, so the profile is looked at next
         $t1 = $this->nextLater()['task'];
@@ -673,7 +673,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_when_facebook_shows_no_listing_the_import_says_what_the_page_showed_and_reads_them_again_later(): void
     {
-        $this->version = '1.13.4';
+        $this->version = '1.13.5';
         $admin = $this->admin();
         $this->paired();
         $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
@@ -777,7 +777,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_the_ai_reads_your_listings_words_and_brings_in_the_ones_the_extension_missed(): void
     {
-        $this->version = '1.13.4';
+        $this->version = '1.13.5';
         $this->claude();
         $admin = $this->admin();
         $this->paired();
@@ -804,15 +804,27 @@ class FbMarketplaceTest extends StudioTestCase
             ['title' => 'iPhone 15 Pro Max', 'price' => 'PHP50,000', 'status' => 'Active'], ['title' => 'Tip: Renew your listing?', 'price' => '', 'status' => ''],
             ['title' => 'DC Solar Pump (Branded not Generic, Matibay) 1500w ~ 60m3/h (malakas) 2hp', 'price' => 'PHP21,000', 'status' => ''],
         ]];
-        Http::fake(['api.anthropic.com/*' => Http::sequence()->push($this->answer($ai))->push(['error' => ['message' => 'Overloaded']], 529)]);
+        Http::fake(['api.anthropic.com/*' => Http::sequence()->push($this->answer($ai))->push(['error' => ['message' => 'Overloaded']], 529),
+            'scontent.xx.fbcdn.net/*' => Http::response($this->jpeg(), 200, ['Content-Type' => 'image/jpeg']), '*' => Http::response('nope', 500)]);
+        // every listing photo on the page with the words right after it (1.13.5); the ad preview's photo of the pump comes after the pump's own
+        $photos = [
+            ['src' => 'https://scontent.xx.fbcdn.net/v/pump.jpg', 'near' => ['Tip: Renew your listing?', 'DC Solar Pump (Branded not Generic, Matibay) 1500w ~ 60m3/h (malakas) 2hp', 'PHP21,000', '~~PHP23,000~~']],
+            ['src' => 'https://scontent.xx.fbcdn.net/v/irrigation.jpg', 'near' => ['Solar Pump Irrigation Package Installation (malakas kahit maulap)', 'PHP90,000']],
+            ['src' => 'https://scontent.xx.fbcdn.net/v/mophie.jpg', 'near' => ['Brand New Samsung Mophie Essentials 30w Type C/A Charger (orig price 1200Php)', 'PHP6']],
+            ['src' => 'https://scontent.xx.fbcdn.net/v/onyx.jpg', 'near' => ['Tip: Renew your listing?', 'Android Colored E-Ink Onyx Boox Nova Air 7.8" (Orig Price is 29.8k)']],
+            ['src' => 'https://evil.test/redmagic.jpg', 'near' => ['Gaming Phone - Red Magic 8s Pro - No issues (Orig Price is 53k)']],
+            ['src' => 'https://scontent.xx.fbcdn.net/v/ad.jpg', 'near' => ['DC Solar Pump (Branded not Generic, Matibay) 1500w ~ 60m3/h (malakas) 2hp', 'PHP21,000']],
+        ];
 
         // the extension read 2 of the 6 cards (one with its address) and sends the page's words
         $t1 = $this->next()['task'];
         $this->assertSame('mp_mine', $t1['type']);
-        $this->report($t1['id'], true, ['source' => 'selling', 'fbUserId' => '100012345678', 'text' => $words, 'listings' => [
-            ['id' => '424242', 'title' => 'Brand New Samsung ITFIT T12 Wireless Earbuds (Orig Price 2.8k)', 'price' => 'PHP1,500', 'status' => 'Active'],
+        $this->report($t1['id'], true, ['source' => 'selling', 'fbUserId' => '100012345678', 'text' => $words, 'photos' => $photos, 'listings' => [
+            ['id' => '424242', 'title' => 'Brand New Samsung ITFIT T12 Wireless Earbuds (Orig Price 2.8k)', 'price' => 'PHP1,500', 'status' => 'Active', 'image' => 'https://scontent.xx.fbcdn.net/v/earbuds.jpg'],
             ['title' => 'Android Colored E-Ink Onyx Boox Nova Air 7.8" (Ori', 'price' => 'PHP17,000', 'status' => 'Active'],
         ]])->assertOk();
+        // a card whose photo the extension missed gets the one shown with its title
+        $this->assertSame(['https://scontent.xx.fbcdn.net/v/onyx.jpg'], FbmListing::where('title', 'like', 'Android Colored%')->first()->photoUrls);
         $this->assertSame(2, FbmListing::count());
         $row = FbmSetting::where('usersId', $this->uid())->first();
         $this->assertSame('listings', $row->importState);
@@ -837,6 +849,17 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertSame(20.0, (float) FbmListing::where('title', 'like', 'Gaming Phone%')->value('price'));
         $this->assertSame('424242', FbmListing::where('title', 'like', 'Brand New Samsung ITFIT%')->value('fbListingId'));
         $this->assertSame(1, FbmListing::where('title', 'like', 'Android Colored%')->count()); // the card's cut title is the same listing
+        // the AI's listings got the photo shown with their title (the pump its own, not the ad's; never one off Facebook's servers), downloaded the same minute
+        foreach (['DC Solar Pump%', 'Solar Pump Irrigation%', 'Brand New Samsung Mophie%', 'Android Colored%'] as $like) {
+            $l = FbmListing::where('title', 'like', $like)->first();
+            $this->assertSame([1, 'image/jpeg', null], [count((array) $l->photos), $l->photos[0]['mime'] ?? null, $l->photoUrls], $like);
+        }
+        // (one with its address waits for its own page, which has all its photos)
+        $buds = FbmListing::where('fbListingId', '424242')->first();
+        $this->assertSame([true, ['https://scontent.xx.fbcdn.net/v/earbuds.jpg']], [(bool) $buds->needsDetails, $buds->photoUrls]);
+        Http::assertSent(fn ($r) => $r->url() === 'https://scontent.xx.fbcdn.net/v/pump.jpg');
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'ad.jpg') || str_contains($r->url(), 'evil.test'));
+        $this->assertSame([], (array) FbmListing::where('title', 'like', 'Gaming Phone%')->first()->photos);
         $row->refresh();
         $this->assertArrayNotHasKey('mineAi', (array) $row->values);
         // 6 new here (2 read by the extension, 4 by the AI), 5 without their address: the profile is looked at next, then the inbox
@@ -866,6 +889,16 @@ class FbMarketplaceTest extends StudioTestCase
         $this->next();
         $this->assertStringContainsString('it did not read the page in time', (string) FbmLog::where('usersId', $this->uid())->where('kind', 'error')->latest('id')->value('message'));
         $this->assertSame('mp_inbox', $this->nextLater()['task']['type']);
+
+        // 1.13.4 brought some in without a photo: those imports read Your listings again (2026_12_23_960000); one whose listings all have photos is left alone
+        FbmSetting::where('usersId', $this->uid())->update(['importState' => 'done', 'importStepAt' => null]);
+        (require base_path('database/migrations/2026_12_23_960000_fb_marketplace_listing_photos.php'))->up();
+        $this->assertSame('listings', FbmSetting::where('usersId', $this->uid())->value('importState')); // (the Gaming Phone has none)
+        FbmListing::where('title', 'like', 'Gaming Phone%')->update(['photoUrls' => json_encode(['https://scontent.xx.fbcdn.net/v/rm.jpg'])]);
+        FbmSetting::where('usersId', $this->uid())->update(['importState' => 'done']);
+        (require base_path('database/migrations/2026_12_23_960000_fb_marketplace_listing_photos.php'))->up();
+        $this->assertSame('done', FbmSetting::where('usersId', $this->uid())->value('importState'));
+        $this->assertSame('', FbmImport::photoFor('Something else', FbmImport::photoList($photos)));
     }
 
     public function test_the_pages_the_inbox_and_the_flows(): void

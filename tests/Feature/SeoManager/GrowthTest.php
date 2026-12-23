@@ -21,6 +21,7 @@ use App\Modules\SeoManager\Services\Growth\GrowthPlacer;
 use App\Modules\SeoManager\Services\Growth\GrowthQuestions;
 use App\Modules\SeoManager\Services\Growth\GrowthResearch;
 use App\Modules\SeoManager\Services\Growth\Promote;
+use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\SeoAi;
 use App\Support\RgDb;
 use Carbon\Carbon;
@@ -940,9 +941,10 @@ class GrowthTest extends SeoTestCase
         // Grow now needs Claude
         $this->actingAs($admin)->postJson('/seo-growth-now', ['siteId' => $site->id])->assertStatus(422);
 
-        // write an idea now: it joins the open run, which goes back to writing
+        // an idea of the week still running goes into the action plan with that week's batch, and the run goes back to writing it
         $this->actingAs($admin)->postJson('/seo-growth-write', ['id' => $idea->id])->assertOk();
         $this->assertSame([SeoContent::WRITING, $run->id], [$idea->fresh()->status, $idea->fresh()->runId]);
+        $this->assertSame([$run->fresh()->batchId, 'New article: Freelance Web Developer Philippines'], [$idea->fresh()->batchId, SeoPlanItem::find($idea->fresh()->itemId)->title]);
         $this->withClaude();
         Growth::tick($run->fresh());
         $this->assertSame('write', $run->fresh()->step, 'an idea picked meanwhile is written before the batch is made');
@@ -956,9 +958,80 @@ class GrowthTest extends SeoTestCase
         $idea->update(['status' => SeoContent::IDEA]);
         $this->actingAs($admin)->postJson('/seo-growth-skip', ['id' => $idea->id])->assertOk();
         $this->assertSame([SeoContent::SKIPPED, SeoGrowthKeyword::OFF], [$idea->fresh()->status, SeoGrowthKeyword::where('contentId', $idea->id)->value('status')]);
+        $this->assertSame(SeoPlanItem::SKIPPED, SeoPlanItem::find($idea->fresh()->itemId)->status, 'its thing in the action plan is skipped with it');
 
-        // an article for the desktop app cannot be published from here
+        // an article for the desktop app cannot be published from here (ideas: their own test)
         $art = $this->content($site, $run, ['status' => SeoContent::WRITTEN, 'focusKeyword' => 'web design cebu']);
         $this->actingAs($admin)->postJson('/seo-growth-publish', ['id' => $art->id])->assertStatus(422)->assertJsonPath('message', 'The desktop app adds this article to the website\'s code. Switch its batch to "Ready to be fixed" in the Action plan.');
+    }
+
+    public function test_ideas_picked_on_content_growth_go_into_the_action_plan_where_ds_axis_writes_them(): void
+    {
+        $this->withClaude();
+        $admin = $this->admin();
+        $site = $this->site('johntugare', 'https://johntugare.com');
+        SeoPage::create(['siteId' => $site->id, 'url' => 'https://johntugare.com/services', 'urlHash' => sha1('services'), 'httpStatus' => 200, 'title' => 'Services', 'checkedAt' => now()]);
+        $week = $this->run_($site, 'done');
+        $week->forceFill(['status' => SeoGrowthRun::DONE, 'finishedAt' => now()])->save();
+        $one = $this->content($site, $week, ['status' => SeoContent::IDEA]);
+        $two = $this->content($site, $week, ['status' => SeoContent::IDEA, 'focusKeyword' => 'website cost philippines', 'title' => 'Website Cost in the Philippines']);
+        $three = $this->content($site, $week, ['status' => SeoContent::IDEA, 'focusKeyword' => 'web design cebu', 'title' => 'Web Design in Cebu', 'priority' => 5]);
+        $written = $this->content($site, $week, ['status' => SeoContent::WRITTEN, 'focusKeyword' => 'seo cebu']);
+
+        // the page shows every idea waiting, to tick
+        $d = $this->actingAs($admin)->getJson('/seo-growth-data?siteId=' . $site->id)->assertOk()->json('data');
+        $this->assertSame([SeoContent::IDEA, null], [collect($d['contents'])->firstWhere('id', $one->id)['status'], collect($d['contents'])->firstWhere('id', $one->id)['itemId']]);
+        // nobody else's, and only ideas
+        $this->actingAs($this->admin('other@example.test'))->postJson('/seo-growth-plan', ['ids' => [$one->id]])->assertStatus(422);
+        $this->actingAs($admin)->postJson('/seo-growth-plan', ['ids' => [$written->id]])->assertStatus(422)->assertJsonPath('message', 'Pick an idea that is not in the action plan yet.');
+
+        // two picked, one click: a batch of their own, a "New article" thing each, being written
+        $res = $this->actingAs($admin)->postJson('/seo-growth-plan', ['ids' => [$one->id, $two->id, $one->id]])->assertOk()->json();
+        $this->assertSame(2, $res['data']['added']);
+        $this->assertStringContainsString('2 ideas are in the action plan. DS AXIS writes them there by itself', $res['message']);
+        $one->refresh();
+        $two->refresh();
+        $b = SeoPlanBatch::find($one->batchId);
+        $this->assertSame([Growth::WHO, 'johntugare', SeoPlanBatch::OPEN], [$b->madeBy, $b->businessKey, $b->status]);
+        $this->assertStringStartsWith('Content growth: johntugare.com, ideas you added ', $b->label);
+        $this->assertSame([[$b->id, 'johntugare']], array_map(fn ($x) => [$x['id'], $x['business']], $res['data']['batches']));
+        $items = SeoPlanItem::where('batchId', $b->id)->orderBy('itemOrder')->get();
+        $this->assertSame(['New article: Freelance Web Developer Philippines', 'New article: Website Cost in the Philippines'], $items->pluck('title')->all());
+        $this->assertSame([['new', 'growth', 'new_page', SeoPlanItem::TODO]], $items->map(fn ($i) => [$i->taskGroup, $i->writtenBy, $i->checkRule['type'], $i->status])->unique()->values()->all());
+        $this->assertSame([SeoContent::WRITING, 'article', $items[0]->id, $week->id], [$one->status, $one->format, $one->itemId, $one->runId]);
+        $this->assertSame('growth', SeoKeyword::where('siteId', $site->id)->where('keyword', 'website cost philippines')->value('source'), 'its keyword is tracked');
+        // the action plan shows them being written; the desktop app leaves them until they are written
+        $p = $this->actingAs($admin)->getJson('/seo-plans-data?business=johntugare')->assertOk()->json('data');
+        $this->assertSame(SeoContent::WRITING, collect($p['items'])->firstWhere('id', $items[0]->id)['growth']['status']);
+        $this->assertSame([$items[0]->id, $items[1]->id], Growth::held($items));
+        $this->assertNull(Growth::package($items[0]));
+
+        // one more later: the same open batch
+        $this->actingAs($admin)->postJson('/seo-growth-write', ['id' => $three->id])->assertOk();
+        $this->assertSame($b->id, (int) $three->fresh()->batchId);
+        // skipped in the action plan: never written
+        Plans::skip(SeoPlanItem::find($three->fresh()->itemId));
+
+        // DS AXIS writes them (seo:grow), with no weekly run open
+        $this->claude = ['You research one article' => self::researched(), 'You write one article' => fn ($b, $n) => self::article('freelance web developer philippines')];
+        Plans::skip($items[1]);
+        for ($n = 0; $n < 12 && $one->fresh()->status === SeoContent::WRITING; $n++) {
+            Growth::writePlanned(microtime(true) + 50);
+        }
+        $this->assertSame(SeoContent::WRITTEN, $one->fresh()->status, (string) $one->fresh()->error);
+        $this->assertSame([SeoContent::SKIPPED, SeoContent::SKIPPED], [$two->fresh()->status, $three->fresh()->status]);
+        $this->assertNotEmpty($this->asks('You write one article'));
+        // written: the desktop app gets the whole article with its thing
+        $this->assertSame([], Growth::held(SeoPlanItem::where('id', $items[0]->id)->get()));
+        $this->assertStringContainsString('<h2 id="faq">', Growth::package($items[0]->fresh())['html']);
+
+        // without Claude nothing is written, and it says why
+        $set = SeoSetting::for($admin->id);
+        $set->setAiKey('');
+        $set->save();
+        $four = $this->content($site, $week, ['status' => SeoContent::IDEA, 'focusKeyword' => 'wordpress developer', 'title' => 'WordPress Developer']);
+        $this->actingAs($admin)->postJson('/seo-growth-plan', ['ids' => [$four->id]])->assertOk();
+        Growth::writePlanned(microtime(true) + 50);
+        $this->assertSame([SeoContent::WRITING, 'Add your Claude API key in SEO Manager > Settings: Claude writes the articles.'], [$four->fresh()->status, $four->fresh()->error]);
     }
 }

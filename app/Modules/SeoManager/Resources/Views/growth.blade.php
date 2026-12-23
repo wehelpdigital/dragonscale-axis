@@ -28,6 +28,11 @@
     .gr-art-meta .badge { font-weight: 500; font-size: 12px; }
     .gr-art-angle { color: #2a3042; font-size: 13px; margin: 6px 0 0; white-space: pre-line; }
     .gr-art-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .gr-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid #e9ebf0; border-radius: 8px; background: #f8f9fb; }
+    .gr-pick .form-check { margin: 0; }
+    .gr-art-head { display: flex; gap: 10px; align-items: flex-start; }
+    .gr-art-head .form-check-input { margin-top: 4px; flex: 0 0 auto; width: 1.15em; height: 1.15em; cursor: pointer; }
+    .gr-art.is-picked { border-color: #556ee6; background: #f5f7ff; }
     .gr-table td, .gr-table th { font-size: 13px; color: #191919; vertical-align: top; }
     .gr-table td.gr-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
     .gr-why { color: #555b6d; font-size: 12px; }
@@ -74,7 +79,8 @@
                     <div>
                         <h4 class="card-title mb-1 text-dark">Content growth</h4>
                         <p class="text-secondary small mb-0">Every week DS AXIS finds keywords with real searches and low competition (Ubersuggest's keyword ideas, in rounds, until it has enough), what people ask on Google and AI assistants,
-                            and writes articles for them by the SEO rules (Yoast's checks, titles, descriptions, pictures with alt texts, structured data, meta tags) and for AI answers. They go into the action plan as a batch of their own.</p>
+                            and plans articles for them. What is to be written goes into the <a class="text-primary" href="{{ route('seo.plans') }}">Action plan</a>: the week's best ideas by themselves, and any idea waiting here that you tick and add.
+                            DS AXIS writes each one there by itself, by the SEO rules (Yoast's checks, titles, descriptions, pictures with alt texts, structured data, meta tags) and for AI answers.</p>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#grSettings" aria-expanded="false" aria-controls="grSettings"><i class="bx bx-cog me-1" aria-hidden="true"></i>Settings</button>
@@ -289,10 +295,10 @@
     const R = {
         data: @json(route('seo.growth.data')), content: @json(route('seo.growth.content')), now: @json(route('seo.growth.now')), settings: @json(route('seo.growth.settings')),
         publish: @json(route('seo.growth.publish')), undo: @json(route('seo.growth.undo')), skip: @json(route('seo.growth.skip')), rewrite: @json(route('seo.growth.rewrite')),
-        write: @json(route('seo.growth.write')), plans: @json(route('seo.plans')),
+        write: @json(route('seo.growth.write')), plan: @json(route('seo.growth.plan')), plans: @json(route('seo.plans')),
     };
     const { esc, num } = Seo;
-    const st = { siteId: String($('#grSite').val()), d: null, art: 'now', kw: 'good', timer: null, again: null, open: @json($contentId) };
+    const st = { siteId: String($('#grSite').val()), d: null, art: 'now', kw: 'good', timer: null, again: null, open: @json($contentId), sel: new Set() };
     const STATE = {
         waiting: ['bx-time-five text-secondary', 'Waiting'], running: ['bx-loader-alt bx-spin text-primary', 'Working'], done: ['bx-check-circle text-success', 'Done'],
         skipped: ['bx-minus-circle text-secondary', 'Skipped'], failed: ['bx-error-circle text-danger', 'Stopped'],
@@ -355,11 +361,42 @@
             idea: (c) => c.status === 'idea', all: () => true,
         };
         const list = st.d.contents.filter(F[st.art]);
+        const ideas = st.d.contents.filter((c) => c.status === 'idea');
+        $('#grArtFilter [data-f="idea"]').text('Ideas waiting' + (ideas.length ? ' (' + ideas.length + ')' : ''));
+        // only ideas still waiting can be picked
+        const waiting = new Set(ideas.map((c) => c.id));
+        st.sel.forEach((id) => { if (!waiting.has(id)) { st.sel.delete(id); } });
         if (!list.length) {
-            $('#grArticles').html('<div class="seo-empty py-3"><i class="bx bx-news" aria-hidden="true"></i><p>' + esc(st.art === 'idea' ? 'No ideas waiting.' : st.art === 'live' ? 'No article on the website yet.' : 'Nothing to read or being written now.') + '</p></div>');
+            $('#grArticles').html('<div class="seo-empty py-3"><i class="bx bx-news" aria-hidden="true"></i><p>' + esc(st.art === 'idea' ? 'No ideas waiting.' : st.art === 'live' ? 'No article on the website yet.' : 'Nothing to read or being written now.') + '</p>'
+                + (st.art === 'now' && ideas.length ? '<small class="text-secondary">' + num(ideas.length) + ' idea' + (ideas.length === 1 ? '' : 's') + ' waiting: open "Ideas waiting" to add them to the action plan.</small>' : '') + '</div>');
             return;
         }
-        $('#grArticles').html(list.map(artCard).join(''));
+        const shownIdeas = list.filter((c) => c.status === 'idea');
+        const bar = shownIdeas.length ? '<div class="gr-pick" id="grPick"><div class="form-check"><input class="form-check-input" type="checkbox" id="grPickAll"' + (shownIdeas.every((c) => st.sel.has(c.id)) ? ' checked' : '') + '>'
+            + '<label class="form-check-label text-dark" for="grPickAll">Select all ideas (' + num(shownIdeas.length) + ')</label></div>'
+            + '<span class="small text-secondary" id="grPickCount"></span>'
+            + '<button type="button" class="btn btn-sm btn-primary ms-auto" id="grPickAdd" disabled><i class="bx bx-list-plus me-1" aria-hidden="true"></i>Add to the action plan</button></div>' : '';
+        $('#grArticles').html(bar + list.map(artCard).join(''));
+        pickCount();
+    }
+
+    function pickCount() {
+        const n = st.sel.size;
+        $('#grPickCount').text(n ? n + ' picked' : 'Tick the ideas to write');
+        $('#grPickAdd').prop('disabled', !n).html('<i class="bx bx-list-plus me-1" aria-hidden="true"></i>Add ' + (n ? n + ' ' : '') + 'to the action plan');
+        const ideas = st.d.contents.filter((c) => c.status === 'idea');
+        $('#grPickAll').prop('checked', ideas.length > 0 && ideas.every((c) => st.sel.has(c.id)));
+    }
+
+    /** The picked ideas into the action plan, where DS AXIS writes them. */
+    function addToPlan(ids, btn) {
+        const $b = $(btn).prop('disabled', true);
+        return Seo.post(R.plan, { ids: ids }).then((res) => {
+            ids.forEach((id) => st.sel.delete(id));
+            const b = (res.data.batches || [])[0];
+            toastr.success(res.message + (b ? ' Open the Action plan to see them.' : ''));
+            return load(true);
+        }).catch(() => {}).finally(() => $b.prop('disabled', false));
     }
 
     function artCard(c) {
@@ -368,12 +405,16 @@
         if (['written', 'published', 'placed', 'undone'].includes(c.status)) { acts.push('<button type="button" class="btn btn-sm btn-primary" data-act="read"><i class="bx bx-book-open me-1" aria-hidden="true"></i>Read it</button>'); }
         if (c.status === 'written' && c.format !== 'article') { acts.push('<button type="button" class="btn btn-sm btn-success" data-act="publish"><i class="bx bx-upload me-1" aria-hidden="true"></i>Publish</button>'); }
         if (c.status === 'published') { acts.push('<button type="button" class="btn btn-sm btn-light" data-act="undo"><i class="bx bx-undo me-1" aria-hidden="true"></i>Undo</button>'); }
-        if (c.status === 'idea') { acts.push('<button type="button" class="btn btn-sm btn-primary" data-act="write"><i class="bx bx-pencil me-1" aria-hidden="true"></i>Write it now</button>'); }
+        if (c.status === 'idea') { acts.push('<button type="button" class="btn btn-sm btn-primary" data-act="plan"><i class="bx bx-list-plus me-1" aria-hidden="true"></i>Add to the action plan</button>'); }
+        if (c.itemId && c.batchId) { acts.push('<a class="btn btn-sm btn-light" href="' + esc(R.plans + '?business=' + encodeURIComponent(current().businessKey || '') + '&batch=' + c.batchId) + '"><i class="bx bx-task me-1" aria-hidden="true"></i>In the action plan</a>'); }
         if (['written', 'failed', 'undone'].includes(c.status)) { acts.push('<button type="button" class="btn btn-sm btn-light" data-act="again"><i class="bx bx-revision me-1" aria-hidden="true"></i>Write again</button>'); }
         if (['idea', 'written', 'failed', 'undone'].includes(c.status)) { acts.push('<button type="button" class="btn btn-sm btn-light" data-act="skip"><i class="bx bx-hide me-1" aria-hidden="true"></i>Skip</button>'); }
         if (c.target) { acts.push('<a class="btn btn-sm btn-light" href="' + esc(c.target) + '" target="_blank" rel="noopener"><i class="bx bx-link-external me-1" aria-hidden="true"></i>Open the page</a>'); }
-        return '<div class="gr-art" data-id="' + c.id + '" data-status="' + esc(c.status) + '">' +
-            '<p class="gr-art-title">' + esc(c.title || c.focusKeyword) + '</p>' +
+        const pick = c.status === 'idea';
+        const on = pick && st.sel.has(c.id);
+        return '<div class="gr-art' + (on ? ' is-picked' : '') + '" data-id="' + c.id + '" data-status="' + esc(c.status) + '">' +
+            '<div class="gr-art-head">' + (pick ? '<input class="form-check-input gr-pick-one" type="checkbox" id="grPick' + c.id + '"' + (on ? ' checked' : '') + ' aria-label="Pick: ' + esc(c.title || c.focusKeyword) + '">' : '') +
+            '<' + (pick ? 'label for="grPick' + c.id + '"' : 'p') + ' class="gr-art-title mb-0" style="cursor:' + (pick ? 'pointer' : 'auto') + '">' + esc(c.title || c.focusKeyword) + '</' + (pick ? 'label' : 'p') + '></div>' +
             '<div class="gr-art-meta">' + badge(s) + (c.kind === 'answer' ? '<span class="badge bg-info text-white" title="A short page that answers one question people ask">Answer page</span>' : '') +
                 (c.score !== null ? '<span class="badge bg-light text-dark" title="The checks it passes">Checks ' + c.score + '/100' + (c.fails ? ', ' + c.fails + ' to fix' : '') + '</span>' : '') +
                 '<span>for "' + esc(c.focusKeyword) + '"' + (c.volume ? ', ' + num(c.volume) + ' searches a month' : '') + '</span>' +
@@ -383,7 +424,7 @@
             '</div>' +
             (c.angle ? '<p class="gr-art-angle">' + esc(c.angle) + '</p>' : '') +
             (c.error ? '<div class="small text-danger mt-1"><i class="bx bx-error-circle me-1" aria-hidden="true"></i>' + esc(c.error) + '</div>' : '') +
-            (c.status === 'writing' ? '<div class="small text-secondary mt-1"><i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>Being written' + (c.writer === 'anee' ? ' by anee.io\'s writer' : ' by Claude (research first, then the text)') + '.</div>' : '') +
+            (c.status === 'writing' ? '<div class="small text-secondary mt-1"><i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>In the action plan, being written' + (c.writer === 'anee' ? ' by anee.io\'s writer' : ' by Claude (research first, then the text)') + '.</div>' : '') +
             (acts.length ? '<div class="gr-art-acts">' + acts.join('') + '</div>' : '') + '</div>';
     }
 
@@ -499,10 +540,24 @@
         return run();
     }
 
+    $('#grArticles').on('change', '.gr-pick-one', function () {
+        const id = Number($(this).closest('.gr-art').data('id'));
+        if (this.checked) { st.sel.add(id); } else { st.sel.delete(id); }
+        $(this).closest('.gr-art').toggleClass('is-picked', this.checked);
+        pickCount();
+    });
+    $('#grArticles').on('change', '#grPickAll', function () {
+        const on = this.checked;
+        st.d.contents.filter((c) => c.status === 'idea').forEach((c) => { if (on) { st.sel.add(c.id); } else { st.sel.delete(c.id); } });
+        $('#grArticles .gr-pick-one').prop('checked', on).closest('.gr-art').toggleClass('is-picked', on);
+        pickCount();
+    });
+    $('#grArticles').on('click', '#grPickAdd', function () { if (st.sel.size) { addToPlan(Array.from(st.sel), this); } });
     $('#grArticles').on('click', '[data-act]', function () {
         const id = Number($(this).closest('.gr-art').data('id'));
         const what = $(this).data('act');
         if (what === 'read') { return read(id); }
+        if (what === 'plan') { return addToPlan([id], this); }
         if (what === 'again') { return again(id); }
         act(what, id, this);
     });
@@ -534,6 +589,7 @@
     });
     $('#grSite').on('change', function () {
         st.siteId = String($(this).val());
+        st.sel.clear();
         const u = new URL(window.location.href); u.searchParams.set('siteId', st.siteId); u.searchParams.delete('content'); history.replaceState(null, '', u);
         load();
     });

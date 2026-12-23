@@ -19,6 +19,7 @@ use App\Modules\SeoManager\Services\Plans\PlanMaker;
 use App\Modules\SeoManager\Services\Plans\PlanOwn;
 use App\Modules\SeoManager\Services\Plans\Plans;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -30,6 +31,12 @@ use RuntimeException;
  * and TouristGuide.ph's articles DS AXIS publishes itself (when the batch is switched "Ready to be fixed",
  * or with Publish on the Content growth page), with Undo; every other site's go to the desktop app,
  * which adds them in the site's code (DesktopApp::codeJob hands it the whole article).
+ *
+ * 2026-12-23 (the user: "all tasks should go into the action plan to write and part of the automation"): an
+ * article is a thing in the action plan from the moment it is chosen, before it is written: the week's picks
+ * (toPlan, when the run has sorted what to write) and the ideas the admin adds from Content growth (a
+ * selector, "Add to the action plan"). DS AXIS writes it there: the week's run, else Growth::writePlanned.
+ * The desktop app leaves it until it is written (Growth::held).
  */
 final class GrowthPlacer
 {
@@ -43,22 +50,11 @@ final class GrowthPlacer
         if (($contents->isEmpty() && $onPages->isEmpty()) || !PlanOwn::ready()) {
             return 0;
         }
-        $label = mb_substr('Content growth: ' . $site->name . ', week of ' . Carbon::parse($run->week)->format('j M Y'), 0, 120);
-        $batch = DB::transaction(function () use ($run, $site, $contents, $onPages, $label) {
-            $batch = $run->batchId ? SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->find($run->batchId) : null;
-            if (!$batch) {
-                $batch = PlanMaker::newBatch((int) $run->usersId, $site->businessKey, 0, in_array(GrowthContext::format($site), ['anee', 'tg'], true));
-                $batch->update(['madeBy' => Growth::WHO, 'label' => $label]);
-            }
+        DB::transaction(function () use ($run, $site, $contents, $onPages) {
+            $batch = self::batchFor($site, $run);
             $order = (int) SeoPlanItem::where('batchId', $batch->id)->max('itemOrder');
             foreach ($contents as $c) {
-                $i = SeoPlanItem::create([
-                    'usersId' => $run->usersId, 'planId' => 0, 'batchId' => $batch->id, 'siteId' => $site->id, 'itemOrder' => ++$order, 'taskGroup' => 'new', 'area' => 'content',
-                    'title' => mb_substr(($c->kind === 'answer' ? 'New answer: ' : 'New article: ') . ($c->title ?: $c->focusKeyword), 0, 255), 'what' => self::what($c, $site), 'why' => $c->angle,
-                    'url' => null, 'keyword' => $c->focusKeyword, 'impact' => $c->priority >= 7 ? 'high' : 'medium', 'effort' => 'low',
-                    'issueIds' => [], 'sources' => ['ubersuggest', 'claude'], 'writtenBy' => Growth::BY, 'checkRule' => ['type' => 'new_page', 'value' => mb_substr($c->focusKeyword, 0, 190)],
-                    'status' => SeoPlanItem::TODO, 'delete_status' => 'active',
-                ]);
+                $i = self::item($c, $site, $batch, ++$order);
                 $c->update(['itemId' => $i->id, 'batchId' => $batch->id]);
             }
             // the pages of the site that answer what people ask, a section each
@@ -75,7 +71,8 @@ final class GrowthPlacer
                 SeoGrowthQuestion::whereIn('id', $qs->pluck('id'))->update(['itemId' => $i->id]);
             }
             // TouristGuide.ph's blog page does not send FAQ data yet: once, a thing for the desktop app
-            if ($contents->contains('format', 'tg') && !SeoPlanItem::where('siteId', $site->id)->where('title', self::TG_FAQ)->where('delete_status', 'active')->exists()) {
+            $tg = $contents->contains('format', 'tg') || SeoContent::where('runId', $run->id)->where('format', 'tg')->whereNotNull('itemId')->exists();
+            if ($tg && !SeoPlanItem::where('siteId', $site->id)->where('title', self::TG_FAQ)->where('delete_status', 'active')->exists()) {
                 SeoPlanItem::create([
                     'usersId' => $run->usersId, 'planId' => 0, 'batchId' => $batch->id, 'siteId' => $site->id, 'itemOrder' => ++$order, 'taskGroup' => 'looks', 'area' => 'schema',
                     'title' => self::TG_FAQ, 'what' => 'The blog post page (resources/views/blog/show.blade.php, BlogController::show) shows the questions under "Frequently asked questions" '
@@ -86,20 +83,91 @@ final class GrowthPlacer
                     'checkRule' => ['type' => 'none', 'value' => null], 'status' => SeoPlanItem::TODO, 'delete_status' => 'active',
                 ]);
             }
-
-            return $batch;
         });
-        $run->forceFill(['batchId' => $batch->id])->save();
-        // its keywords are tracked, so their positions are seen from now on
-        foreach ($contents as $c) {
-            if (!SeoKeyword::where('siteId', $site->id)->where('keyword', $c->focusKeyword)->exists()) {
-                SeoKeyword::create(['usersId' => $run->usersId, 'siteId' => $site->id, 'keyword' => $c->focusKeyword, 'volume' => $c->volume,
-                    'difficulty' => SeoGrowthKeyword::where('siteId', $site->id)->where('keyword', $c->focusKeyword)->value('sd'), 'source' => 'growth', 'delete_status' => 'active']);
-            }
-        }
+        self::track($site, $contents);
         Plans::forget((int) $run->usersId);
 
         return $contents->count() + $onPages->count();
+    }
+
+    /**
+     * Articles into the action plan before they are written (2026-12-23): the week's picks ($run), or ideas
+     * the admin added from Content growth. An idea becomes one DS AXIS writes now. Returns how many.
+     */
+    public static function toPlan(SeoSite $site, Collection $contents, ?SeoGrowthRun $run = null): int
+    {
+        $contents = $contents->filter(fn (SeoContent $c) => !$c->itemId && (int) $c->siteId === (int) $site->id
+            && in_array($c->status, [SeoContent::IDEA, SeoContent::WRITING, SeoContent::WRITTEN], true))->values();
+        if ($contents->isEmpty() || !PlanOwn::ready()) {
+            return 0;
+        }
+        $format = GrowthContext::format($site);
+        DB::transaction(function () use ($site, $contents, $run, $format) {
+            $batch = self::batchFor($site, $run);
+            $order = (int) SeoPlanItem::where('batchId', $batch->id)->max('itemOrder');
+            foreach ($contents as $c) {
+                if ($c->status === SeoContent::IDEA) {
+                    $c->forceFill(['status' => SeoContent::WRITING, 'format' => $format, 'tries' => 0, 'error' => null]);
+                }
+                $i = self::item($c, $site, $batch, ++$order);
+                $c->forceFill(['itemId' => $i->id, 'batchId' => $batch->id])->save();
+            }
+        });
+        self::track($site, $contents);
+        Plans::forget((int) $site->usersId);
+
+        return $contents->count();
+    }
+
+    /**
+     * The batch the articles go into: the week's run's own; for ideas the admin adds, the site's open content
+     * batch (the week's, while it is open), else a new one.
+     */
+    private static function batchFor(SeoSite $site, ?SeoGrowthRun $run): SeoPlanBatch
+    {
+        if ($run && $run->batchId && ($b = SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->find($run->batchId))) {
+            return $b;
+        }
+        $name = 'Content growth: ' . $site->name;
+        if (!$run) {
+            $b = SeoPlanBatch::active()->forUser((int) $site->usersId)->where('status', SeoPlanBatch::OPEN)->where('madeBy', Growth::WHO)
+                ->where('businessKey', $site->businessKey)->where('label', 'like', str_replace(['%', '_'], ['\%', '\_'], $name) . ',%')->orderByDesc('id')->first();
+            if ($b) {
+                return $b;
+            }
+        }
+        $b = PlanMaker::newBatch((int) $site->usersId, $site->businessKey, 0, in_array(GrowthContext::format($site), ['anee', 'tg'], true));
+        $b->update(['madeBy' => Growth::WHO, 'label' => mb_substr($name . ($run
+            ? ', week of ' . Carbon::parse($run->week)->format('j M Y')
+            : ', ideas you added ' . Carbon::now('Asia/Manila')->format('j M Y')), 0, 120)]);
+        if ($run) {
+            $run->forceFill(['batchId' => $b->id])->save();
+        }
+
+        return $b;
+    }
+
+    /** An article's "New article" / "New answer" thing. */
+    private static function item(SeoContent $c, SeoSite $site, SeoPlanBatch $batch, int $order): SeoPlanItem
+    {
+        return SeoPlanItem::create([
+            'usersId' => $site->usersId, 'planId' => 0, 'batchId' => $batch->id, 'siteId' => $site->id, 'itemOrder' => $order, 'taskGroup' => 'new', 'area' => 'content',
+            'title' => mb_substr(($c->kind === 'answer' ? 'New answer: ' : 'New article: ') . ($c->title ?: $c->focusKeyword), 0, 255), 'what' => self::what($c, $site), 'why' => $c->angle,
+            'url' => null, 'keyword' => $c->focusKeyword, 'impact' => $c->priority >= 7 ? 'high' : 'medium', 'effort' => 'low',
+            'issueIds' => [], 'sources' => ['ubersuggest', 'claude'], 'writtenBy' => Growth::BY, 'checkRule' => ['type' => 'new_page', 'value' => mb_substr($c->focusKeyword, 0, 190)],
+            'status' => SeoPlanItem::TODO, 'delete_status' => 'active',
+        ]);
+    }
+
+    /** Their keywords are tracked, so their positions are seen from now on. */
+    private static function track(SeoSite $site, Collection $contents): void
+    {
+        foreach ($contents as $c) {
+            if (!SeoKeyword::where('siteId', $site->id)->where('keyword', $c->focusKeyword)->exists()) {
+                SeoKeyword::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'keyword' => $c->focusKeyword, 'volume' => $c->volume,
+                    'difficulty' => SeoGrowthKeyword::where('siteId', $site->id)->where('keyword', $c->focusKeyword)->value('sd'), 'source' => 'growth', 'delete_status' => 'active']);
+            }
+        }
     }
 
     /** The questions GrowthAnswers gave to pages of the site and no thing has yet: url => questions. */
@@ -129,16 +197,18 @@ final class GrowthPlacer
     private static function whatPage(SeoContent $c, SeoSite $site): string
     {
         $searches = $c->volume ? ' (' . number_format($c->volume) . ' searches a month)' : '';
-        if ($c->format === 'article') {
+        if (GrowthContext::format($site) === 'article') {
             return 'Add this new ' . ($c->kind === 'answer' ? 'answer page' : 'article') . ' to ' . $site->name . ' for the search "' . $c->focusKeyword . '"' . $searches . '. Everything is ready in "article": the text as HTML, the title, the description, '
                 . 'the address to use (path), the JSON-LD, the meta / Open Graph / Twitter tags, and the pictures to use (with their alt, title and caption; "shows" says what each should show: '
                 . 'use a picture the site already has that shows it, or leave that picture out). Put it where the site keeps its articles or guides, in its own layout, with a link to it from the list of articles, '
                 . 'and add it to the sitemap. Change no words of the text.';
         }
 
-        return 'DS AXIS wrote this ' . ($c->kind === 'answer' ? 'answer page' : 'article') . ' for the search "' . $c->focusKeyword . '"' . $searches . ' and puts it on '
-            . ($c->format === 'anee' && $c->kind === 'answer' ? 'anee.io\'s Farmers\' questions' : GrowthContext::where($c->format))
-            . ' when this batch is switched "Ready to be fixed", or at once with Publish in SEO Manager > Content growth. Read it there first; Undo takes it down again.';
+        $format = GrowthContext::format($site);
+
+        return 'DS AXIS writes this ' . ($c->kind === 'answer' ? 'answer page' : 'article') . ' for the search "' . $c->focusKeyword . '"' . $searches . ' and puts it on '
+            . ($format === 'anee' && $c->kind === 'answer' ? 'anee.io\'s Farmers\' questions' : GrowthContext::where($format))
+            . ' once it is written and this batch is switched "Ready to be fixed", or at once with Publish in SEO Manager > Content growth. Read it there first; Undo takes it down again.';
     }
 
     // ------------------------------------------------------------------ publishing (anee.io, TouristGuide.ph)
@@ -201,7 +271,7 @@ final class GrowthPlacer
     public static function publishReady(): int
     {
         $n = 0;
-        $ready = SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->where('readyToFix', true)->where('madeBy', Growth::WHO)->pluck('id');
+        $ready = SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->where('readyToFix', true)->pluck('id');
         if ($ready->isEmpty()) {
             return 0;
         }

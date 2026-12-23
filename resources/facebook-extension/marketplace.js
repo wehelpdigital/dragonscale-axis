@@ -42,6 +42,9 @@
  *          listing?" line is never a title; the price sent is the first one in its line; the page's
  *          words are sent too (`text`, a crossed-out price as ~~PHP23,000~~), and the AI on DS AXIS
  *          reads which listings on it are yours, so one the cards here miss still comes in.
+ * 1.13.5: photos: `photos` (every listing photo on Your listings with the words right after it) so
+ *          DS AXIS gives a listing the AI found its photo; a card's photo drawn in an svg or as a
+ *          background counts; a card seen again once its photo loaded gets it.
  *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
@@ -557,6 +560,15 @@
   // to look at your Marketplace profile when "Your listings" shows none (task.source "profile").
 
   const photoSrc = (img) => String(img.currentSrc || img.src || '');
+  /** A listing photo drawn in an svg or as a background (1.13.5): its address on Facebook's photo servers, else ''. */
+  const drawnSrc = (el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 48 || r.height < 48) return '';
+    const raw = el.tagName.toLowerCase() === 'image' ? String(el.getAttribute('href') || el.getAttribute('xlink:href') || '')
+      : (String(el.getAttribute('style') || '').match(/background-image:\s*url\(["']?([^"')]+)/i) || [])[1] || '';
+    const u = raw.replace(/&amp;/g, '&');
+    return /^https:\/\/[^/]*fbcdn\.net\//i.test(u) && !/\/rsrc\.php\//i.test(u) ? u : '';
+  };
   const isPhoto = (img) => /^https:\/\/[^/]*fbcdn\.net\//i.test(photoSrc(img));
   /** A listing's picture: on Facebook's photo servers (not its icons), drawn at least 48 px. */
   const isListingPhoto = (img) => {
@@ -695,7 +707,10 @@
     // a card whose words are only its price and buttons: the photo's own description
     if (!title && imgs[0]) title = norm(imgs[0].getAttribute('alt')).replace(/\s+in\s+[^,]+(,\s*[^,]+)?$/i, '');
     const when = lines.find((l) => LISTED.test(l) || /·\s*(listed|nai-?lista)\b/i.test(l)) || '';
-    return { id: id || '', title: title.slice(0, 150), price: firstPrice(price).slice(0, 40), status: status.slice(0, 60), image: imgs[0] ? photoSrc(imgs[0]).slice(0, 2000) : '', when: when.slice(0, 80) };
+    // 1.13.5: a photo drawn in an svg or as a background counts too
+    let image = imgs[0] ? photoSrc(imgs[0]) : '';
+    if (!image) for (const el of card.querySelectorAll('svg image, [style*="background-image"]')) { image = drawnSrc(el); if (image) break; }
+    return { id: id || '', title: title.slice(0, 150), price: firstPrice(price).slice(0, 40), status: status.slice(0, 60), image: image.slice(0, 2000), when: when.slice(0, 80) };
   }
 
   /** Into the list once: by its id, else by its title and price (and not again once one with an id has them). */
@@ -703,14 +718,16 @@
     if (!r || !r.title) return;
     const tk = 't:' + letters(r.title) + '|' + letters(r.price);
     if (r.id) {
-      if (found.has(r.id)) return;
+      // 1.13.5: seen again with its photo loaded now
+      if (found.has(r.id)) { const v = found.get(r.id); if (!v.image && r.image) v.image = r.image; return; }
       const had = found.get(tk);
       found.delete(tk);
       found.set(r.id, had ? Object.assign({}, had, r, { status: r.status || had.status, image: r.image || had.image }) : r);
       return;
     }
-    for (const v of found.values()) if (v.id && letters(v.title) === letters(r.title) && letters(v.price) === letters(r.price)) return;
+    for (const v of found.values()) if (v.id && letters(v.title) === letters(r.title) && letters(v.price) === letters(r.price)) { if (!v.image && r.image) v.image = r.image; return; }
     if (!found.has(tk)) found.set(tk, r);
+    else if (!found.get(tk).image && r.image) found.get(tk).image = r.image;
   }
 
   let lastCard = null;
@@ -883,6 +900,39 @@
     return lines;
   }
 
+  /**
+   * 1.13.5: every listing photo on Your listings with the words right after it, so DS AXIS gives a
+   * listing the AI found (from the words only) its photo: {src, near: [up to 5 bits of words]}.
+   */
+  function photosNear(into) {
+    const roots = Array.from(document.querySelectorAll('[role="main"]')).filter((m) => inPage(m) && norm(m.innerText).length > 40);
+    const open = [];
+    for (const root of (roots.length ? roots : [document.body])) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.nodeType === 1) {
+          const tag = n.tagName.toLowerCase();
+          let src = '';
+          if (tag === 'img') src = isListingPhoto(n) ? photoSrc(n) : '';
+          else if (tag === 'image' || (n.getAttribute && /background-image/i.test(String(n.getAttribute('style') || '')))) src = drawnSrc(n);
+          if (src && inPage(n) && !into.has(src) && into.size < 200) {
+            const p = { src: src.slice(0, 2000), near: [] };
+            into.set(src, p);
+            open.push(p);
+          }
+          continue;
+        }
+        const v = norm(n.nodeValue);
+        if (v.length < 2 || !n.parentElement || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(n.parentElement.tagName)) continue;
+        for (let i = open.length - 1; i >= 0; i--) {
+          open[i].near.push(v.slice(0, 160));
+          if (open[i].near.length >= 5) open.splice(i, 1);
+        }
+      }
+    }
+    return into;
+  }
+
   /** What was read before and what the page shows now, as one (a list Facebook trims while scrolling included). */
   function mergeLines(acc, next) {
     if (!acc.length) return next.slice();
@@ -919,6 +969,7 @@
     const found = new Map();
     readListings(found, own ? 'own' : 'profile');
     let words = own ? shownLines() : [];
+    const photos = own ? photosNear(new Map()) : new Map();
     let still = 0;
     let same = 0;
     for (let i = 0; i < 60 && found.size < max; i++) {
@@ -928,13 +979,14 @@
       await pause(1200, 2400);
       readListings(found, own ? 'own' : 'profile');
       if (own && words.join('\n').length < 40000) words = mergeLines(words, shownLines());
+      if (own) photosNear(photos);
       // 1.13.4: on until neither the cards nor the page's words grow (the AI reads the words)
       same = words.length === had ? same + 1 : 0;
       if (found.size === before && (!own || same >= 2)) { if (++still >= 3) break; } else { still = 0; }
     }
     checkLimit();
     steps.push('Read ' + found.size + ' listing(s) on the ' + what + (own ? ' (and ' + words.length + ' lines of its words, for the AI)' : ''));
-    return { ok: true, result: { listings: Array.from(found.values()).slice(0, max), source, fbUserId: myId(), seen: seenNow(), text: words.join('\n').slice(0, 40000), steps } };
+    return { ok: true, result: { listings: Array.from(found.values()).slice(0, max), source, fbUserId: myId(), seen: seenNow(), text: words.join('\n').slice(0, 40000), photos: Array.from(photos.values()), steps } };
   }
 
   /** The words under "Details" / the seller's description: the longest block that is not one of the page's own lines. */

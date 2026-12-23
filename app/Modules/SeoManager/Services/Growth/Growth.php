@@ -23,6 +23,10 @@ use RuntimeException;
  * and answers written (AneeWriter for anee.io, ArticleWriter for the others), and one batch of "New article",
  * "New answer" and "Answer what people ask on ..." things in the action plan (GrowthPlacer). Ideas not written this week wait for the next weeks, and every keyword
  * judged is kept, so each week starts where the last one ended: the site grows week by week.
+ * 2026-12-23 (the user: "all tasks should go into the action plan to write and part of the automation"): what is
+ * to be written is in the action plan as soon as it is chosen (GrowthPlacer::toPlan, before the writing), and
+ * the ideas waiting are added there from Content growth (a selector, one click); DS AXIS writes every article in
+ * the action plan by itself (the week's run, else writePlanned), the desktop app taking it once it is written.
  */
 final class Growth
 {
@@ -71,6 +75,11 @@ final class Growth
             }
             self::tick($run);
             $n++;
+        }
+        try {
+            $n += self::writePlanned($start + $seconds);   // the articles in the action plan no run writes (ideas added there, written again)
+        } catch (\Throwable $e) {
+            report($e);
         }
         $n += GrowthPlacer::publishReady();
         try {
@@ -207,6 +216,8 @@ final class Growth
                     report($e);
                     $run->mark('answers', 'skipped', 'Not sorted this week (' . mb_substr($e->getMessage(), 0, 300) . '). The questions wait for next week.');
                 }
+                // what this week writes is in the action plan from now on, being written
+                GrowthPlacer::toPlan($site, SeoContent::active()->where('runId', $run->id)->where('status', SeoContent::WRITING)->whereNull('itemId')->orderByDesc('priority')->get(), $run);
                 $writing = SeoContent::active()->where('runId', $run->id)->where('status', SeoContent::WRITING)->exists();
                 $run->forceFill(['step' => $writing ? 'write' : 'place'])->save();
                 if (!$writing) {
@@ -233,7 +244,9 @@ final class Growth
 
                     return;
                 }
-                $n = GrowthPlacer::place($run, $site);
+                // (with the articles put in when they were picked)
+                $picked = $run->batchId ? SeoContent::active()->where('runId', $run->id)->where('batchId', $run->batchId)->count() : 0;
+                $n = GrowthPlacer::place($run, $site) + $picked;
                 $run->mark('place', $n ? 'done' : 'skipped', $n ? $n . ' new thing' . ($n === 1 ? '' : 's') . ' in the action plan.' : 'Nothing new for the action plan.');
                 $run->forceFill(['step' => 'done', 'status' => SeoGrowthRun::DONE, 'finishedAt' => Carbon::now()])->save();
 
@@ -251,12 +264,66 @@ final class Growth
             } else {
                 (new ArticleWriter($site, $ai))->step($c);
             }
+            self::retitle($c, $site);
         } catch (\Throwable $e) {
             $tries = (int) $c->tries + 1;
             $c->update(['tries' => $tries, 'error' => mb_substr($e->getMessage(), 0, 1000)] + ($tries >= self::TRIES ? ['status' => SeoContent::FAILED] : []));
             if ($tries < self::TRIES) {
                 report($e);
             }
+        }
+    }
+
+    /**
+     * seo:grow: the articles in the action plan that no open run writes (ideas added from Content growth, ones
+     * written again), a step each. One whose thing was skipped or taken out of the plan is not written.
+     */
+    public static function writePlanned(float $until): int
+    {
+        $open = SeoGrowthRun::active()->whereIn('status', [SeoGrowthRun::QUEUED, SeoGrowthRun::RUNNING])->pluck('id')->all();
+        $list = SeoContent::active()->where('status', SeoContent::WRITING)->whereNotNull('itemId')
+            ->where(fn ($q) => $q->whereNull('runId')->orWhereNotIn('runId', $open ?: [0]))->orderBy('id')->limit(6)->get();
+        $n = 0;
+        foreach ($list as $c) {
+            if (microtime(true) > $until) {
+                break;
+            }
+            $item = SeoPlanItem::active()->find($c->itemId);
+            if (!$item || $item->status !== SeoPlanItem::TODO) {
+                $c->update(['status' => SeoContent::SKIPPED, 'error' => null]);   // skipped in the action plan
+                continue;
+            }
+            $site = SeoSite::active()->find($c->siteId);
+            if (!$site) {
+                $c->update(['status' => SeoContent::FAILED, 'error' => 'The website is not in SEO Manager any more.']);
+                continue;
+            }
+            $ai = new SeoAi(SeoSetting::for((int) $c->usersId));
+            if (!$ai->ready()) {
+                $why = 'Add your Claude API key in SEO Manager > Settings: Claude writes the articles.';
+                if ($c->error !== $why) {
+                    $c->update(['error' => $why]);
+                }
+                continue;
+            }
+            $c->format = $c->format ?: GrowthContext::format($site);
+            self::write($c, $site, $ai);
+            $n++;
+        }
+
+        return $n;
+    }
+
+    /** Written: its thing in the action plan takes the article's own title (it was put there with the idea's). */
+    private static function retitle(SeoContent $c, SeoSite $site): void
+    {
+        if ($c->status !== SeoContent::WRITTEN || !$c->itemId) {
+            return;
+        }
+        $item = SeoPlanItem::active()->find($c->itemId);
+        $title = mb_substr(($c->kind === 'answer' ? 'New answer: ' : 'New article: ') . ($c->title ?: $c->focusKeyword), 0, 255);
+        if ($item && $item->status === SeoPlanItem::TODO && $item->title !== $title) {
+            $item->update(['title' => $title]);
         }
     }
 
@@ -280,14 +347,19 @@ final class Growth
 
     // ------------------------------------------------------------------ the desktop app and the action plan
 
-    /** The things DS AXIS publishes itself (anee.io, TouristGuide.ph): the desktop app leaves them. */
+    /**
+     * The things the desktop app leaves: the ones DS AXIS publishes itself (anee.io, TouristGuide.ph), and every
+     * article DS AXIS has not written yet (it comes to the app once it is written, the whole of it).
+     */
     public static function held(Collection $items): array
     {
         if (!self::ready() || $items->isEmpty()) {
             return [];
         }
 
-        return SeoContent::active()->whereIn('itemId', $items->pluck('id'))->whereIn('format', ['anee', 'tg'])->pluck('itemId')->map(fn ($x) => (int) $x)->all();
+        return SeoContent::active()->whereIn('itemId', $items->pluck('id'))
+            ->where(fn ($q) => $q->whereIn('format', ['anee', 'tg'])->orWhereNotIn('status', [SeoContent::WRITTEN, SeoContent::PLACED]))
+            ->pluck('itemId')->map(fn ($x) => (int) $x)->all();
     }
 
     /** The article the desktop app puts in a site's code, for its thing. */

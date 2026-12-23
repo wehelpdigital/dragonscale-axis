@@ -139,7 +139,7 @@ final class Autopilot
             $month = $ids ? SeoContent::active()->whereIn('siteId', $ids)->whereIn('status', [SeoContent::PUBLISHED, SeoContent::PLACED])->where('updated_at', '>=', Carbon::now()->subDays(30))->count() : 0;
             $on = $g['on'] && $g['articles'] > 0 && $sites->contains(fn ($x) => (bool) $x->growthOn);
             $due = Growth::dueAt($g);
-            $job('growth', 'bx-trending-up', 'New articles every week', 'Keyword research in rounds, what people ask, then ' . $g['articles'] . ' article(s) and ' . $g['answers'] . ' answer page(s) a website, written to Yoast\'s rules and for AI answers; questions that belong on a page the site has get a section of answers there.',
+            $job('growth', 'bx-trending-up', 'New articles every week', 'Keyword research in rounds, what people ask, then ' . $g['articles'] . ' article(s) and ' . $g['answers'] . ' answer page(s) a website, each a thing in the action plan from the start and written there by DS AXIS, to Yoast\'s rules and for AI answers; questions that belong on a page the site has get a section of answers there.',
                 !$on ? 'off' : (!$ub ? 'needs' : 'on'), $when($last), $on ? $when($due->lt(Carbon::now('Asia/Manila')) ? $due->copy()->addWeek() : $due) : null,
                 !$ub ? 'Ubersuggest is not connected: the keyword research waits.' : $month . ' article(s) went up in the last 30 days.', !$ub ? ['label' => 'Connect Ubersuggest', 'url' => $settings] : ['label' => 'Content growth', 'url' => route('seo.growth')]);
         }
