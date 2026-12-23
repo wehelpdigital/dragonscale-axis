@@ -18,6 +18,7 @@ use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
+use App\Modules\OutreachEngine\Services\Inbox\MailboxInbox;
 use App\Modules\OutreachEngine\Services\Inbox\Waiting;
 use App\Modules\OutreachEngine\Services\Inbox\WhereItIs;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
@@ -125,10 +126,19 @@ class InboxController extends Controller
             return null;
         }
 
-        return route('outreach.inbox.webhook') . '?s=' . $settings->id . '&token=' . $token;
+        return route('mailbox.webhook') . '?s=' . $settings->id . '&token=' . $token;
     }
 
-    /** The Inbox page. The conversations and threads load over AJAX. */
+    /**
+     * The Inbox's old Lead Finder address (/outreach-inbox, until 2026-12-23): a 302 to
+     * Mailbox > Inbox with the same query (?c=, ?lead=, ?mailbox=).
+     */
+    public function legacy(Request $request)
+    {
+        return redirect()->route('mailbox.index', $request->query());
+    }
+
+    /** The Inbox page (Mailbox > Inbox). The conversations and threads load over AJAX. */
     public function index(Request $request)
     {
         $userId = (int) Auth::id();
@@ -289,6 +299,9 @@ class InboxController extends Controller
                     'status' => (string) $c->status,
                     'source' => (string) $c->source,
                     'sourceLabel' => $labels[$c->source] ?? 'Conversation',
+                    // the module that put it in the Inbox (MailboxInbox)
+                    'module' => $c->moduleKey(),
+                    'moduleLabel' => MailboxInbox::moduleLabel($c->moduleKey()),
                     'note' => (string) $c->note,
                     'flowName' => $c->flowId ? ($flowNames[(int) $c->flowId] ?? null) : null,
                     'movedToFlowName' => $c->movedToFlowId ? ($flowNames[(int) $c->movedToFlowId] ?? null) : null,
@@ -456,6 +469,8 @@ class InboxController extends Controller
                         'status' => (string) $conversation->status,
                         'source' => (string) $conversation->source,
                         'sourceLabel' => OutreachConversation::sourceLabels()[$conversation->source] ?? 'Conversation',
+                        'module' => $conversation->moduleKey(),
+                        'moduleLabel' => MailboxInbox::moduleLabel($conversation->moduleKey()),
                         'note' => (string) $conversation->note,
                         'mailbox' => $key,
                         'mailboxName' => $this->mailboxName($boxes, $key),
@@ -567,7 +582,7 @@ class InboxController extends Controller
                 $why = trim((string) ($sent['error'] ?? ''));
 
                 return response()->json(['success' => false, 'message' => 'Not sent: ' . ($why !== '' ? mb_substr($why, 0, 250) : 'the mail server did not take it.')
-                    . ' Your words are kept here; check the sending details of ' . ($mailbox->isMain() ? 'the main mailbox (Settings > SMTP)' : ($mailbox->company ? $mailbox->company->name : 'this company') . ' (Settings > Companies)') . ', then send again.'], 422);
+                    . ' Your words are kept here; check the sending details of ' . ($mailbox->isMain() ? 'the main mailbox (Mailbox > Settings > Sending)' : ($mailbox->company ? $mailbox->company->name : 'this company') . ' (Mailbox > Settings > Company mailboxes)') . ', then send again.'], 422);
             }
 
             $now = Carbon::now('Asia/Manila');
@@ -661,11 +676,11 @@ class InboxController extends Controller
             }
 
             $notRead = $unread ? ' Replies to ' . implode(', ', $unread) . ' are not read: '
-                . (count($unread) === 1 ? 'it has' : 'they have') . ' no IMAP (reading) details yet (Lead Finder > Settings > '
-                . (in_array('the main mailbox', $unread, true) ? 'IMAP' : 'Companies') . ').' : '';
+                . (count($unread) === 1 ? 'it has' : 'they have') . ' no IMAP (reading) details yet (Mailbox > Settings > '
+                . (in_array('the main mailbox', $unread, true) ? 'Reading' : 'Company mailboxes') . ').' : '';
 
             if ($read === 0) {
-                return response()->json(['success' => false, 'message' => ($unread ? ltrim($notRead) : 'No mailbox can be read yet. Add the IMAP details in Lead Finder > Settings (IMAP, or Companies).')], 422);
+                return response()->json(['success' => false, 'message' => ($unread ? ltrim($notRead) : 'No mailbox can be read yet. Add the reading (IMAP) details in Mailbox > Settings (Reading, or Company mailboxes).')], 422);
             }
 
             $readOk = $read - count($errors);
@@ -824,7 +839,7 @@ class InboxController extends Controller
             $from = $message ?: $log;
 
             $conversation = Conversations::open($userId, (int) $lead->id, $from ? ($from->mailbox ?: 'main') : 'main',
-                $from && $from->companyId ? (int) $from->companyId : null, OutreachConversation::SOURCE_MANUAL);
+                $from && $from->companyId ? (int) $from->companyId : null, OutreachConversation::SOURCE_MANUAL, ['module' => MailboxInbox::MODULE_MAILBOX]);
 
             if (!$conversation) {
                 return response()->json(['success' => false, 'message' => 'The conversation could not be opened.'], 500);
@@ -1327,7 +1342,7 @@ class InboxController extends Controller
         }
 
         if (!$mailbox->smtpReady()) {
-            return [false, $mailbox->label() . ' cannot send yet. Add its SMTP details in Lead Finder > Settings.'];
+            return [false, $mailbox->label() . ' cannot send yet. Add its SMTP details in Mailbox > Settings.'];
         }
 
         if (in_array($lead->outreachStatus, [OutreachLead::OUTREACH_UNSUBSCRIBED, OutreachLead::OUTREACH_BOUNCED], true)

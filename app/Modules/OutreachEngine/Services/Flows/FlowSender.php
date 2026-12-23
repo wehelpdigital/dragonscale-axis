@@ -200,8 +200,8 @@ class FlowSender
 
         if (!$mailbox->smtpReady() || !$mailer->isConfigured()) {
             return ['sent' => false, 'final' => true, 'message' => $mailbox->isMain()
-                ? 'SMTP is not configured. Open Lead Finder > Settings and save a host, username, password and From address.'
-                : $mailbox->label() . ' is not set up to send. Add its SMTP details in Lead Finder > Settings > Companies.'];
+                ? 'SMTP is not configured. Open Mailbox > Settings and save a host, username, password and From address.'
+                : $mailbox->label() . ' is not set up to send. Add its SMTP details in Mailbox > Settings > Company mailboxes.'];
         }
 
         // Claim it, so two overlapping send loops can never both send it.

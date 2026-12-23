@@ -12,6 +12,7 @@ use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
 use App\Modules\OutreachEngine\Services\Inbox\Contacts;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
+use App\Modules\OutreachEngine\Services\Inbox\MailboxInbox;
 use App\Modules\OutreachEngine\Services\Inbox\DmarcReports;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -443,7 +444,7 @@ class InboundProcessor
                 $lead = Contacts::forSender($userId, $email, (string) $last->senderName);
                 OutreachInboundMessage::query()->forUser($userId)->whereIn('id', $theirs->pluck('id')->all())->update(['leadId' => $lead->id]);
                 Conversations::open($userId, (int) $lead->id, $this->mailbox->key, $last->companyId ? (int) $last->companyId : $this->mailbox->companyId(),
-                    OutreachConversation::SOURCE_REPLY, ['at' => $last->receivedAt ? Carbon::parse($last->receivedAt) : null]);
+                    OutreachConversation::SOURCE_REPLY, ['module' => MailboxInbox::MODULE_MAILBOX, 'at' => $last->receivedAt ? Carbon::parse($last->receivedAt) : null]);
                 $taken += $theirs->count();
             } catch (\Throwable $e) {
                 Log::error('[OutreachEngine] Taking Other mail from ' . $email . ' into the Inbox failed: ' . $e->getMessage());

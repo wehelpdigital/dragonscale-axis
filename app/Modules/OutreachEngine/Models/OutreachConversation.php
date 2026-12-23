@@ -6,7 +6,7 @@ use App\Models\BaseModel;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * One conversation in the Lead Finder Inbox: a lead the owner now answers by hand, in one
+ * One conversation in the Mailbox's Inbox (Lead Finder's Inbox until 2026-12-23): a lead the owner now answers by hand, in one
  * mailbox ('main' or 'c{companyId}'). A flow's "Hand over to me" step opens it, and so does
  * a reply the flow does not handle (the flow stopped) or a reply after the flow ended.
  *
@@ -15,6 +15,10 @@ use Illuminate\Support\Facades\Schema;
  *
  * As in a mailbox (2026-12-17): folderId (one of the owner's folders), starred, trashedAt
  * (in the Trash: hidden from every other view until restored; a new reply brings it back).
+ *
+ * module (2026-12-23): the module that put it in the Inbox (Services/Inbox/MailboxInbox):
+ * 'lead_finder', 'mailbox' (opened by the Mailbox itself), or a later module's key. Null on
+ * rows from before; moduleKey() reads those.
  */
 class OutreachConversation extends BaseModel
 {
@@ -31,7 +35,7 @@ class OutreachConversation extends BaseModel
     const SOURCE_COMPOSED = 'composed';  // the owner wrote them a new email from the Inbox
 
     protected $fillable = [
-        'usersId', 'leadId', 'companyId', 'mailbox', 'status', 'folderId', 'starred', 'source', 'flowId', 'runId', 'note',
+        'usersId', 'leadId', 'companyId', 'mailbox', 'status', 'folderId', 'starred', 'source', 'module', 'flowId', 'runId', 'note',
         'handedAt', 'lastMessageAt', 'movedToFlowId', 'movedRunId', 'movedAt', 'doneAt', 'trashedAt', 'delete_status',
     ];
 
@@ -55,6 +59,34 @@ class OutreachConversation extends BaseModel
     ];
 
     protected static ?bool $tableExists = null;
+    protected static ?bool $hasModuleColumn = null;
+
+    /** Whether outreach_conversations.module is there yet (migration 2026_12_23_910000). */
+    public static function hasModuleColumn(): bool
+    {
+        if (self::$hasModuleColumn === null) {
+            try {
+                self::$hasModuleColumn = self::tableExists() && Schema::hasColumn('outreach_conversations', 'module');
+            } catch (\Throwable $e) {
+                self::$hasModuleColumn = false;
+            }
+        }
+
+        return self::$hasModuleColumn;
+    }
+
+    /** The module that put it in: its own column, else (rows from before) Lead Finder for a flow's, the Mailbox for the rest. */
+    public function moduleKey(): string
+    {
+        $module = (string) ($this->attributes['module'] ?? '');
+
+        if ($module !== '') {
+            return $module;
+        }
+
+        return $this->flowId ? \App\Modules\OutreachEngine\Services\Inbox\MailboxInbox::MODULE_LEAD_FINDER
+            : \App\Modules\OutreachEngine\Services\Inbox\MailboxInbox::MODULE_MAILBOX;
+    }
 
     public static function tableExists(): bool
     {

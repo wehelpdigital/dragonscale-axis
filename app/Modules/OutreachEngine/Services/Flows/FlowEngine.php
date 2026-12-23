@@ -15,7 +15,7 @@ use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
-use App\Modules\OutreachEngine\Services\Inbox\Conversations;
+use App\Modules\OutreachEngine\Services\Inbox\MailboxInbox;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use App\Modules\OutreachEngine\Services\TemplateRenderService;
@@ -957,9 +957,12 @@ class FlowEngine
             $lead->update($changes);
         }
 
-        $mailbox = $this->mailboxes()->forFlow($flow);
-        Conversations::open($this->userId, (int) $lead->id, $mailbox->key, $flow->companyId ? (int) $flow->companyId : null,
-            OutreachConversation::SOURCE_HANDOFF, ['flowId' => (int) $flow->id, 'runId' => (int) $run->id, 'note' => $note]);
+        // into the Mailbox's Inbox, through its door for every module
+        MailboxInbox::handOver($this->userId, [
+            'module' => MailboxInbox::MODULE_LEAD_FINDER, 'leadId' => (int) $lead->id,
+            'mailbox' => $this->mailboxes()->forFlow($flow)->key, 'companyId' => $flow->companyId ? (int) $flow->companyId : null,
+            'source' => OutreachConversation::SOURCE_HANDOFF, 'flowId' => (int) $flow->id, 'runId' => (int) $run->id, 'note' => $note,
+        ]);
 
         $name = trim((string) $lead->businessName) ?: (string) $lead->email;
 
@@ -969,7 +972,7 @@ class FlowEngine
         }
 
         if (!empty($data['emailMe'])) {
-            $this->emailOwner($flow, $lead, 'Handed over to you' . ($note !== '' ? ': ' . $note : '') . '. Carry on in the Lead Finder Inbox.');
+            $this->emailOwner($flow, $lead, 'Handed over to you' . ($note !== '' ? ': ' . $note : '') . '. Carry on in Mailbox > Inbox.');
         }
 
         $this->finish($run, OutreachFlowRun::STATUS_DONE, 'Handed over to you' . ($note !== '' ? ': ' . $note : '') . '. Carry on in the Inbox.', $node['id']);
@@ -1013,7 +1016,7 @@ class FlowEngine
         $mailbox = $this->mailboxes()->forFlow($target);
 
         if (!$mailbox->smtpReady()) {
-            return ['ok' => false, 'message' => '"' . $target->name . '" sends from ' . $mailbox->label() . ', which is not set up yet. Add its sending details in Lead Finder > Settings > Companies.'];
+            return ['ok' => false, 'message' => '"' . $target->name . '" sends from ' . $mailbox->label() . ', which is not set up yet. Add its sending details in Mailbox > Settings > Company mailboxes.'];
         }
 
         if (OutreachFlowRun::query()->forUser($this->userId)->where('flowId', $target->id)->where('leadId', $lead->id)->exists()) {
@@ -1116,8 +1119,11 @@ class FlowEngine
                         // so no flow, and no move from the Inbox, emails them again
                         $this->suppress($lead->fresh() ?? $lead, $message);
                     }
-                    Conversations::open($this->userId, (int) $lead->id, $messageMailbox, $message->companyId ? (int) $message->companyId : null,
-                        OutreachConversation::SOURCE_REPLY, ['at' => $message->receivedAt ? Carbon::parse($message->receivedAt) : null]);
+                    MailboxInbox::handOver($this->userId, [
+                        'module' => MailboxInbox::MODULE_LEAD_FINDER, 'leadId' => (int) $lead->id,
+                        'mailbox' => $messageMailbox, 'companyId' => $message->companyId ? (int) $message->companyId : null,
+                        'source' => OutreachConversation::SOURCE_REPLY, 'at' => $message->receivedAt ? Carbon::parse($message->receivedAt) : null,
+                    ]);
                 }
 
                 return;
@@ -1200,8 +1206,12 @@ class FlowEngine
         $this->finish($run, OutreachFlowRun::STATUS_STOPPED, 'They replied at ' . $where . '. The flow stopped so you can answer in the Inbox.');
 
         if ($lead) {
-            Conversations::open($this->userId, (int) $lead->id, $this->mailboxes()->forFlow($flow)->key, $flow->companyId ? (int) $flow->companyId : null,
-                OutreachConversation::SOURCE_REPLY, ['flowId' => (int) $flow->id, 'runId' => (int) $run->id, 'note' => 'Replied while the flow was at ' . $where . '.']);
+            MailboxInbox::handOver($this->userId, [
+                'module' => MailboxInbox::MODULE_LEAD_FINDER, 'leadId' => (int) $lead->id,
+                'mailbox' => $this->mailboxes()->forFlow($flow)->key, 'companyId' => $flow->companyId ? (int) $flow->companyId : null,
+                'source' => OutreachConversation::SOURCE_REPLY, 'flowId' => (int) $flow->id, 'runId' => (int) $run->id,
+                'note' => 'Replied while the flow was at ' . $where . '.',
+            ]);
         }
     }
 
@@ -1412,8 +1422,12 @@ class FlowEngine
                     $this->finish($run, OutreachFlowRun::STATUS_STOPPED, 'You chose not to send the email. The lead is yours in the Inbox.');
 
                     $flow = OutreachFlow::query()->find($run->flowId);
-                    Conversations::open($this->userId, (int) $run->leadId, $this->mailboxes()->forFlow($flow)->key, $flow && $flow->companyId ? (int) $flow->companyId : null,
-                        OutreachConversation::SOURCE_SKIP, ['flowId' => (int) $run->flowId, 'runId' => (int) $run->id, 'note' => 'You chose not to send the flow\'s email.']);
+                    MailboxInbox::handOver($this->userId, [
+                        'module' => MailboxInbox::MODULE_LEAD_FINDER, 'leadId' => (int) $run->leadId,
+                        'mailbox' => $this->mailboxes()->forFlow($flow)->key, 'companyId' => $flow && $flow->companyId ? (int) $flow->companyId : null,
+                        'source' => OutreachConversation::SOURCE_SKIP, 'flowId' => (int) $run->flowId, 'runId' => (int) $run->id,
+                        'note' => 'You chose not to send the flow\'s email.',
+                    ]);
                 }
             }
 

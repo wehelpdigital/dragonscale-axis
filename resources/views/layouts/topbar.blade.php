@@ -60,8 +60,8 @@
 
 
 
-        <!-- Lead Finder: the emails waiting for an answer (Services/Inbox/Waiting), on every page -->
-        @if (\Illuminate\Support\Facades\Route::has('outreach.inbox.waiting'))
+        <!-- Mailbox: the emails waiting for an answer (Services/Inbox/Waiting), on every page -->
+        @if (\Illuminate\Support\Facades\Route::has('mailbox.waiting'))
             @php $lfWaiting = \App\Modules\OutreachEngine\Services\Inbox\Waiting::summary((int) Auth::id()); @endphp
             <div class="dropdown d-inline-block" id="lfWaiting">
                 <button type="button" class="btn header-item noti-icon waves-effect" id="lfWaitingBtn"
@@ -76,13 +76,13 @@
                     </div>
                     <div id="lfWaitingList" style="max-height: 340px; overflow-y: auto;"></div>
                     <div class="p-2 border-top d-grid">
-                        <a class="btn btn-sm btn-link font-size-14 text-center" href="{{ route('outreach.inbox') }}"><i class="mdi mdi-arrow-right-circle me-1"></i>Open the Inbox</a>
+                        <a class="btn btn-sm btn-link font-size-14 text-center" href="{{ route('mailbox.index') }}"><i class="mdi mdi-arrow-right-circle me-1"></i>Open the Inbox</a>
                     </div>
                 </div>
             </div>
             <script>
             (function () {
-                var URL = @json(route('outreach.inbox.waiting'));
+                var URL = @json(route('mailbox.waiting'));
                 var data = @json($lfWaiting);
                 var busy = false;
 

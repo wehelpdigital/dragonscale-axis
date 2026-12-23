@@ -25,7 +25,9 @@ class FbmListing extends BaseModel
     ];
 
     protected $fillable = ['usersId', 'title', 'price', 'category', 'condition', 'description', 'location', 'photos', 'aiNotes', 'flowId',
-        'status', 'listingUrl', 'fbListingId', 'queuedAt', 'stepAt', 'listedAt', 'soldAt', 'tries', 'lastError', 'delete_status'];
+        'status', 'listingUrl', 'fbListingId', 'queuedAt', 'stepAt', 'listedAt', 'soldAt', 'tries', 'lastError', 'delete_status',
+        // brought in from Facebook (2026-12-23): FbMarketplace's import
+        'importedAt', 'fbStatus', 'fbSeenAt', 'needsDetails', 'detailsTries', 'detailsStepAt', 'detailsAt', 'photoUrls'];
 
     protected $casts = [
         'usersId' => 'integer',
@@ -37,6 +39,13 @@ class FbmListing extends BaseModel
         'stepAt' => 'datetime',
         'listedAt' => 'datetime',
         'soldAt' => 'datetime',
+        'importedAt' => 'datetime',
+        'fbSeenAt' => 'datetime',
+        'needsDetails' => 'boolean',
+        'detailsTries' => 'integer',
+        'detailsStepAt' => 'datetime',
+        'detailsAt' => 'datetime',
+        'photoUrls' => 'array',
     ];
 
     public function scopeActive($query)
@@ -49,10 +58,13 @@ class FbmListing extends BaseModel
         return $query->where('usersId', $userId);
     }
 
-    /** "₱1,500" (no centavos when there are none). */
+    /** "₱1,500" (no centavos when there are none); "Free" at 0, as Facebook writes it. */
     public function priceText(): string
     {
         $p = (float) $this->price;
+        if ($p <= 0) {
+            return 'Free';
+        }
 
         return '₱' . number_format($p, fmod($p, 1.0) == 0.0 ? 0 : 2);
     }

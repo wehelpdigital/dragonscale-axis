@@ -1,0 +1,680 @@
+<?php
+
+namespace App\Services\FbMarketplace;
+
+use App\Models\FbmListing;
+use App\Models\FbmSetting;
+use App\Models\FbmThread;
+use App\Models\StudioShareSetting;
+use App\Services\Studio\StudioStorage;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Marketplace manager (2026-12-23): what is on Facebook already, brought into DS AXIS. It
+ * starts by itself the first time the manager is opened (fbm_settings has a row and no
+ * importState) as soon as the Sharer extension 1.13.0 asks for work, and again with
+ * "Check Facebook again" (Overview). Only reading: nothing is typed or pressed on Facebook
+ * but a chat or a listing to open it, so it also goes outside the manager's hours.
+ *
+ *   listings  mm-<uid>  mp_mine   "Your listings": each listing's address, title, price, what
+ *                                 Facebook says about it (Active, Sold...) and its cover photo.
+ *                                 New ones come in (importedAt); ones DS AXIS put up are matched
+ *                                 by their address (or title) and follow Facebook (sold there:
+ *                                 sold here). Read again once a day while the manager is on.
+ *   inbox     mx-<uid>  mp_inbox  the whole Marketplace inbox (import: up to 300 chats, its
+ *                                 time "2h" / "Dec 5" kept as the chat's last message time)
+ *   chats     mt-<id>   mp_thread each chat that was there, read once QUIETLY: no flow answers
+ *                                 what was written before (FbMarketplace::ingest $quiet); a chat
+ *                                 whose last message is the buyer's is marked unanswered for the
+ *                                 admin (answer it, or "Let a flow answer them")
+ *             md-<id>   mp_item   each new listing's page: its words, condition, category, place
+ *                                 and photos (downloaded from Facebook's servers by fb:marketplace)
+ *   done
+ */
+class FbmImport
+{
+    public const MIN_AGENT = '1.13.0';
+
+    public const MINE_URL = 'https://www.facebook.com/marketplace/you/selling';
+
+    public const MAX_TRIES = 3;
+
+    /** "Your listings" is read again this often while the manager is on (sold on Facebook: sold here). */
+    public const SYNC_HOURS = 24;
+
+    /** Photos downloaded from Facebook per minute (fb:marketplace). */
+    public const PHOTOS_PER_RUN = 12;
+
+    public const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+
+    public const STATES = [
+        'new' => 'Starts as soon as the Sharer extension asks for work',
+        'listings' => 'Reading your listings on Facebook',
+        'inbox' => 'Reading your Marketplace inbox',
+        'chats' => 'Reading each chat and listing',
+        'done' => 'Done',
+    ];
+
+    public static function itemUrl(string $fbId): string
+    {
+        return 'https://www.facebook.com/marketplace/item/' . $fbId . '/';
+    }
+
+    public static function agentCan(StudioShareSetting $ss): bool
+    {
+        return version_compare((string) ($ss->agentVersion ?: '0'), self::MIN_AGENT, '>=');
+    }
+
+    /** Something to bring in: the manager was opened (its settings row) and the import is not done. */
+    public static function pending(?FbmSetting $row): bool
+    {
+        return $row !== null && $row->importState !== 'done';
+    }
+
+    /** From the top: the listings, the inbox, then each chat and listing ($who: you = "Check Facebook again"). */
+    public static function start(int $uid, Carbon $now, string $who = 'you'): FbmSetting
+    {
+        $row = FbMarketplace::row($uid);
+        $row->forceFill(['importState' => 'listings', 'importStartedAt' => $now, 'importDoneAt' => null, 'importStepAt' => null, 'importTries' => 0,
+            'importNote' => null, 'importCounts' => null])->save();
+        FbMarketplace::log($uid, 'import', $who === 'you' ? 'You asked to check Facebook again: your listings and chats are read.'
+            : 'Bringing in what is on Facebook already: your listings, then your Marketplace chats.');
+
+        return $row;
+    }
+
+    private static function nothing(): array
+    {
+        return ['task' => null, 'wait' => 900, 'message' => null];
+    }
+
+    /**
+     * The import's next step; once it is done, the day's read of "Your listings" while the
+     * manager is on (in its hours). {task, wait, message, held?}
+     */
+    public static function task(StudioShareSetting $ss, int $uid, array $c, FbmSetting $row, Carbon $now, bool $inHours): array
+    {
+        if (! self::pending($row)) {
+            $due = ! $row->listingsReadAt || $row->listingsReadAt->lt($now->copy()->subHours(self::SYNC_HOURS));
+            if ($c['enabled'] && $inHours && $due && self::agentCan($ss)) {
+                return self::mineTask($uid, $row, $now, 'Reading your Marketplace listings (the day\'s check)');
+            }
+
+            return self::nothing();
+        }
+        if (! self::agentCan($ss)) {
+            return ['task' => null, 'wait' => 900, 'held' => true,
+                'message' => 'Download the Sharer extension again (Studio > Settings) and reload it: version ' . self::MIN_AGENT . ' brings in your Facebook listings and chats.'];
+        }
+        if ($row->importState === null || ! isset(self::STATES[$row->importState])) {
+            $row = self::start($uid, $now, 'first');
+        }
+        if ($row->importState === 'listings') {
+            return self::mineTask($uid, $row, $now, 'Reading your Marketplace listings');
+        }
+        if ($row->importState === 'inbox') {
+            $row->forceFill(['importStepAt' => $now])->save();
+
+            return ['task' => ['id' => 'mx-' . $uid, 'type' => 'mp_inbox', 'url' => FbMarketplace::INBOX_URL, 'max' => 300, 'import' => true],
+                'wait' => 60, 'message' => 'Reading your whole Marketplace inbox'];
+        }
+        // each chat that was there, newest first, then each new listing's page
+        $t = FbmThread::active()->forUser($uid)->where('importRead', true)->where('needsRead', true)->whereNull('stepAt')
+            ->where('readTries', '<', FbMarketplace::MAX_TRIES)->whereNotNull('threadUrl')->orderByDesc('lastMessageAt')->orderBy('id')->first();
+        if ($t) {
+            $t->forceFill(['stepAt' => $now])->save();
+
+            return ['task' => ['id' => 'mt-' . $t->id, 'type' => 'mp_thread', 'url' => $t->threadUrl, 'buyerName' => (string) $t->buyerName],
+                'wait' => 60, 'message' => 'Reading the chat with ' . ($t->buyerName ?: 'a buyer') . ' (from before)'];
+        }
+        $l = FbmListing::active()->forUser($uid)->where('needsDetails', true)->whereNull('detailsStepAt')->where('detailsTries', '<', self::MAX_TRIES)
+            ->whereNotNull('fbListingId')->orderBy('id')->first();
+        if ($l) {
+            $l->forceFill(['detailsStepAt' => $now])->save();
+
+            return ['task' => ['id' => 'md-' . $l->id, 'type' => 'mp_item', 'url' => self::itemUrl((string) $l->fbListingId), 'title' => $l->title],
+                'wait' => 60, 'message' => 'Reading your listing "' . mb_substr($l->title, 0, 60) . '"'];
+        }
+        if (FbmThread::active()->forUser($uid)->where('importRead', true)->where('needsRead', true)->whereNotNull('stepAt')->exists()
+            || FbmListing::active()->forUser($uid)->where('needsDetails', true)->whereNotNull('detailsStepAt')->exists()) {
+            return ['task' => null, 'wait' => 60, 'message' => 'Bringing in your Facebook listings and chats.'];
+        }
+        self::finish($uid, $row, $now);
+
+        return self::nothing();
+    }
+
+    private static function mineTask(int $uid, FbmSetting $row, Carbon $now, string $message): array
+    {
+        $row->forceFill(['importStepAt' => $now])->save();
+
+        return ['task' => ['id' => 'mm-' . $uid, 'type' => 'mp_mine', 'url' => self::MINE_URL, 'max' => 300], 'wait' => 60, 'message' => $message];
+    }
+
+    private static function finish(int $uid, FbmSetting $row, Carbon $now): void
+    {
+        $n = self::numbers($uid);
+        $counts = array_merge((array) ($row->importCounts ?? []), ['unanswered' => $n['unanswered']]);
+        $row->forceFill(['importState' => 'done', 'importDoneAt' => $now, 'importStepAt' => null, 'importTries' => 0, 'importCounts' => $counts])->save();
+        FbMarketplace::log($uid, 'import', 'Brought in from Facebook: ' . (int) ($counts['listings'] ?? 0) . ' listing(s) (' . (int) ($counts['newListings'] ?? 0) . ' new here), '
+            . (int) ($counts['chats'] ?? 0) . ' chat(s) (' . (int) ($counts['newChats'] ?? 0) . ' new here)'
+            . ($n['unanswered'] ? '. ' . $n['unanswered'] . ' chat(s) from before wait for an answer (Inbox > Not answered).' : '.'));
+    }
+
+    /** The import's step was handed out and never reported: tried again, then the next part. */
+    public static function expire(FbmSetting $row): void
+    {
+        $tries = $row->importTries + 1;
+        $row->importStepAt = null;
+        $row->importTries = min(255, $tries);
+        if ($tries >= self::MAX_TRIES && in_array($row->importState, ['listings', 'inbox'], true)) {
+            $row->importNote = ($row->importState === 'listings' ? 'Your listings' : 'Your inbox') . ' could not be read: the extension never said how it went.';
+            $row->importState = $row->importState === 'listings' ? 'inbox' : 'chats';
+            $row->importTries = 0;
+        }
+        $row->save();
+    }
+
+    // ==================== what the extension read ====================
+
+    /** mm-<uid>: "Your listings". */
+    public static function reportMine(int $uid, bool $ok, string $code, string $said, array $result, Carbon $now): string
+    {
+        $row = FbMarketplace::row($uid);
+        $importing = $row->importState === 'listings';
+        $row->forceFill(['importStepAt' => null, 'listingsReadAt' => $now]);
+        if (! $ok) {
+            $why = $said ?: $code ?: 'it did not open';
+            if ($importing) {
+                $row->importTries = min(255, $row->importTries + 1);
+                if ($row->importTries >= self::MAX_TRIES || $code === 'not_found') {
+                    $row->forceFill(['importState' => 'inbox', 'importTries' => 0, 'importNote' => mb_substr('Your listings could not be read: ' . $why, 0, 500)]);
+                }
+            }
+            $row->save();
+            FbMarketplace::log($uid, 'error', 'Your Marketplace listings could not be read: ' . $why);
+
+            return 'Your listings could not be read: ' . $why;
+        }
+        $seen = 0;
+        $new = 0;
+        $changed = 0;
+        $ids = [];
+        foreach (array_slice((array) ($result['listings'] ?? []), 0, 400) as $r) {
+            if (! is_array($r)) {
+                continue;
+            }
+            $title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($r['title'] ?? ''))), 0, 100);
+            if ($title === '') {
+                continue;
+            }
+            $fbId = preg_match('/^\d{5,20}$/', (string) ($r['id'] ?? '')) ? (string) $r['id'] : null;
+            if ($fbId !== null && isset($ids[$fbId])) {
+                continue;
+            }
+            if ($fbId !== null) {
+                $ids[$fbId] = true;
+            }
+            $price = self::price((string) ($r['price'] ?? ''));
+            $fbStatus = mb_substr(trim((string) ($r['status'] ?? '')), 0, 60);
+            $status = self::statusFrom($fbStatus);
+            $image = self::photoAddress((string) ($r['image'] ?? ''));
+            $seen++;
+            $l = self::find($uid, $fbId, $title);
+            if (! $l) {
+                $l = FbmListing::create([
+                    'usersId' => $uid, 'title' => $title, 'price' => $price ?? 0, 'status' => $status, 'photos' => [],
+                    'listingUrl' => $fbId ? self::itemUrl($fbId) : null, 'fbListingId' => $fbId, 'importedAt' => $now, 'fbStatus' => $fbStatus ?: null,
+                    'fbSeenAt' => $now, 'needsDetails' => $fbId !== null, 'photoUrls' => $image !== '' ? [$image] : null,
+                    'lastError' => $status === 'removed' ? mb_substr('Facebook says: ' . $fbStatus, 0, 500) : null, 'delete_status' => 'active',
+                ]);
+                $new++;
+
+                continue;
+            }
+            if (self::sync($uid, $l, $fbId, $title, $price, $fbStatus, $status, $image, $now)) {
+                $changed++;
+            }
+        }
+        // the chats about them
+        foreach (FbmThread::active()->forUser($uid)->whereNull('listingId')->whereNotNull('listingTitle')->limit(500)->get() as $t) {
+            $id = FbMarketplace::matchListing($uid, (string) $t->listingTitle);
+            if ($id) {
+                $t->forceFill(['listingId' => $id])->save();
+            }
+        }
+        if ($importing) {
+            $counts = (array) ($row->importCounts ?? []);
+            $row->forceFill(['importState' => 'inbox', 'importTries' => 0, 'importCounts' => array_merge($counts, ['listings' => $seen, 'newListings' => $new])]);
+        }
+        $row->save();
+        $msg = 'Your listings read: ' . $seen . ' on Facebook, ' . $new . ' new here' . ($changed ? ', ' . $changed . ' changed here to follow Facebook' : '') . '.';
+        if ($new || $changed || $importing) {
+            FbMarketplace::log($uid, 'import', $msg);
+        }
+
+        return $msg;
+    }
+
+    /** A listing already here: by its Facebook address, else (one with none yet) by its title. */
+    private static function find(int $uid, ?string $fbId, string $title): ?FbmListing
+    {
+        if ($fbId !== null) {
+            $l = FbmListing::active()->forUser($uid)->where('fbListingId', $fbId)->orderByDesc('id')->first();
+            if ($l) {
+                return $l;
+            }
+        }
+        $want = FbMarketplace::normal($title);
+
+        // ones brought in before without an address, or ours whose Publish never said where it went (not one waiting to be listed)
+        return FbmListing::active()->forUser($uid)->whereNull('fbListingId')
+            ->where(fn ($q) => $q->whereNotNull('importedAt')->orWhereIn('status', ['needs_you', 'failed', 'listed']))
+            ->orderByDesc('id')->limit(400)->get()->first(fn ($l) => FbMarketplace::normal((string) $l->title) === $want);
+    }
+
+    /**
+     * A listing here follows what Facebook says. Ones brought in follow it in everything; ones
+     * DS AXIS put up only move forward: sold there is sold here, there after an unsure Publish is
+     * listed, but one the admin marked sold or taken down here stays so. True when its status changed.
+     */
+    private static function sync(int $uid, FbmListing $l, ?string $fbId, string $title, ?float $price, string $fbStatus, string $status, string $image, Carbon $now): bool
+    {
+        $imported = $l->importedAt !== null;
+        $before = $l->status;
+        $l->fbStatus = $fbStatus !== '' ? $fbStatus : $l->fbStatus;
+        $l->fbSeenAt = $now;
+        if ($fbId !== null && ! $l->fbListingId) {
+            $l->fbListingId = $fbId;
+            $l->listingUrl = $l->listingUrl ?: self::itemUrl($fbId);
+            if ($imported && ! $l->detailsAt) {
+                $l->needsDetails = true;
+            }
+        }
+        if ($imported) {
+            $l->title = $title;
+            if ($price !== null) {
+                $l->price = $price;
+            }
+            if (! (array) $l->photos && ! (array) $l->photoUrls && $image !== '') {
+                $l->photoUrls = [$image];
+            }
+        }
+        if ($l->status !== 'posting') {
+            switch ($status) {
+                case 'sold':
+                    if ($l->status !== 'sold') {
+                        $l->forceFill(['status' => 'sold', 'soldAt' => $l->soldAt ?? $now]);
+                    }
+                    break;
+                case 'listed':
+                    if (in_array($l->status, ['needs_you', 'failed'], true) || ($imported && in_array($l->status, ['sold', 'removed', 'draft'], true))) {
+                        $l->forceFill(['status' => 'listed', 'listedAt' => $imported ? $l->listedAt : ($l->listedAt ?? $now), 'lastError' => null, 'soldAt' => $imported ? null : $l->soldAt]);
+                    }
+                    break;
+                case 'removed':
+                    if ($imported) {
+                        $l->forceFill(['status' => 'removed', 'lastError' => mb_substr('Facebook says: ' . $fbStatus, 0, 500)]);
+                    } elseif ($l->status === 'listed') {
+                        $l->forceFill(['status' => 'needs_you', 'lastError' => mb_substr('Facebook says: "' . $fbStatus . '". Look at it on Facebook.', 0, 500)]);
+                    }
+                    break;
+                case 'draft':
+                    if ($imported && $l->status !== 'draft') {
+                        $l->status = 'draft';
+                    }
+                    break;
+            }
+        }
+        $l->save();
+        if ($before !== $l->status) {
+            FbMarketplace::log($uid, 'listing', '"' . $l->title . '" is ' . mb_strtolower(FbmListing::STATUSES[$l->status] ?? $l->status) . ' now, as on Facebook'
+                . ($fbStatus !== '' ? ' ("' . $fbStatus . '")' : '') . '.', null, (int) $l->id);
+        }
+
+        return $before !== $l->status;
+    }
+
+    /** md-<listingId>: the listing's own page. */
+    public static function reportItem(int $uid, FbmListing $l, bool $ok, string $code, string $said, array $result, Carbon $now): string
+    {
+        $l->detailsStepAt = null;
+        if (! $ok) {
+            $l->detailsTries = min(255, $l->detailsTries + 1);
+            if ($code === 'not_found') {
+                $l->needsDetails = false;
+                if ($l->importedAt && $l->status === 'listed') {
+                    $l->forceFill(['status' => 'removed', 'fbStatus' => 'Not on Facebook any more', 'lastError' => 'Facebook says the listing is not there any more.']);
+                }
+            } elseif ($l->detailsTries >= self::MAX_TRIES) {
+                $l->needsDetails = false;
+            }
+            $l->save();
+
+            return 'The page of "' . $l->title . '" could not be read: ' . ($said ?: $code);
+        }
+        $first = $l->detailsAt === null;
+        $l->needsDetails = false;
+        $l->detailsAt = $now;
+        $got = [];
+        if ($l->importedAt) {
+            $desc = trim(mb_substr((string) ($result['description'] ?? ''), 0, 5000));
+            if ($desc !== '' && ($first || trim((string) $l->description) === '')) {
+                $l->description = $desc;
+                $got[] = 'its words';
+            }
+            if (! $l->condition && ($cond = self::condition((string) ($result['condition'] ?? '')))) {
+                $l->condition = $cond;
+                $got[] = 'condition';
+            }
+            if (! $l->category && ($cat = self::category((string) ($result['category'] ?? '')))) {
+                $l->category = $cat;
+                $got[] = 'category';
+            }
+            $where = mb_substr(trim((string) ($result['location'] ?? '')), 0, 120);
+            if ($where !== '' && ! $l->location) {
+                $l->location = $where;
+                $got[] = 'place';
+            }
+            $photos = [];
+            foreach (array_slice((array) ($result['photos'] ?? []), 0, 20) as $u) {
+                $a = self::photoAddress((string) $u);
+                if ($a !== '' && ! in_array($a, $photos, true)) {
+                    $photos[] = $a;
+                }
+            }
+            if (! (array) $l->photos && $photos) {
+                $l->photoUrls = array_slice($photos, 0, 10);
+                $got[] = count($l->photoUrls) . ' photo(s)';
+            }
+        }
+        $l->save();
+
+        return 'Read "' . $l->title . '"' . ($got ? ': ' . implode(', ', $got) : '') . '.';
+    }
+
+    /** mx-<uid> went: the chats are read next (or, after a few tries, without the inbox). */
+    public static function inboxRead(FbmSetting $row, bool $ok, string $why, int $seen = 0, int $new = 0): void
+    {
+        $row->importStepAt = null;
+        if (! $ok) {
+            $row->importTries = min(255, $row->importTries + 1);
+            if ($row->importTries >= self::MAX_TRIES) {
+                $row->forceFill(['importState' => 'chats', 'importTries' => 0, 'importNote' => mb_substr('Your inbox could not be read: ' . $why, 0, 500)]);
+            }
+            $row->save();
+
+            return;
+        }
+        $row->forceFill(['importState' => 'chats', 'importTries' => 0, 'importCounts' => array_merge((array) ($row->importCounts ?? []), ['chats' => $seen, 'newChats' => $new])])->save();
+    }
+
+    // ==================== the photos ====================
+
+    /** A photo's address on Facebook's own servers (fbcdn.net), or '' (nothing else is ever downloaded). */
+    public static function photoAddress(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '' || strlen($url) > 2000 || ! preg_match('#^https://#i', $url)) {
+            return '';
+        }
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+        return $host !== '' && ($host === 'fbcdn.net' || str_ends_with($host, '.fbcdn.net')) ? $url : '';
+    }
+
+    /** fb:marketplace, every minute: the photos of the listings brought in, from Facebook's servers. @return int downloaded */
+    public static function fetchPhotos(int $max = self::PHOTOS_PER_RUN): int
+    {
+        $tried = 0;
+        $got = 0;
+        foreach (FbmListing::active()->whereNotNull('photoUrls')->where('needsDetails', false)->orderBy('id')->limit(10)->get() as $l) {
+            $urls = array_values((array) $l->photoUrls);
+            $photos = array_values((array) $l->photos);
+            $left = [];
+            foreach ($urls as $u) {
+                if (count($photos) >= 10) {
+                    break;
+                }
+                if ($tried >= $max) {
+                    $left[] = $u;
+
+                    continue;
+                }
+                $tried++;
+                $p = self::download((int) $l->usersId, (string) $u, count($photos) + 1);
+                if ($p) {
+                    $photos[] = $p;
+                    $got++;
+                }
+            }
+            $l->photos = $photos;
+            $l->photoUrls = $left ?: null;
+            $l->save();
+            if ($tried >= $max) {
+                break;
+            }
+        }
+
+        return $got;
+    }
+
+    /** One photo from Facebook's servers, stored with the listing's own: [path, mime, name, sizeBytes] or null. */
+    private static function download(int $uid, string $url, int $n): ?array
+    {
+        if (self::photoAddress($url) === '') {
+            return null;
+        }
+        try {
+            $r = Http::timeout(20)->connectTimeout(8)->withOptions(['allow_redirects' => false])
+                ->withHeaders(['User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'Accept' => 'image/webp,image/jpeg,image/png,image/*'])
+                ->get($url);
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if (! $r->successful()) {
+            return null;
+        }
+        $bytes = $r->body();
+        $size = strlen($bytes);
+        if ($size < 100 || $size > self::MAX_PHOTO_BYTES) {
+            return null;
+        }
+        // what the bytes are, not what the header says
+        $info = @getimagesizefromstring($bytes);
+        $mime = is_array($info) ? (string) ($info['mime'] ?? '') : '';
+        $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$mime] ?? null;
+        if ($ext === null) {
+            return null;
+        }
+        try {
+            $path = StudioStorage::newPath($uid, $ext, 'marketplace');
+            StudioStorage::putBytes($path, $bytes, $mime);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
+
+        return ['path' => $path, 'mime' => $mime, 'name' => 'facebook-' . $n . '.' . $ext, 'sizeBytes' => $size];
+    }
+
+    // ==================== Facebook's words ====================
+
+    /** "₱1,500", "PHP 1,500", "₱15K", "Free" (null: no price in it). */
+    public static function price(string $text): ?float
+    {
+        $s = trim($text);
+        if ($s === '') {
+            return null;
+        }
+        if (preg_match('/\b(free|libre|walang bayad)\b/iu', $s)) {
+            return 0.0;
+        }
+        if (! preg_match('/(\d[\d,]*(?:\.\d+)?)\s*([km])?\b/iu', $s, $m)) {
+            return null;
+        }
+        $n = (float) str_replace(',', '', $m[1]);
+        if (! empty($m[2])) {
+            $n *= strtolower($m[2]) === 'k' ? 1000 : 1000000;
+        }
+
+        return round(min($n, 100000000), 2);
+    }
+
+    /** What Facebook says about a listing, as a status here: listed, sold, draft or removed. */
+    public static function statusFrom(string $fb): string
+    {
+        $s = mb_strtolower(trim($fb));
+        if ($s === '') {
+            return 'listed';
+        }
+        if (preg_match('/(\bsold\b|naibenta|nabenta|out of stock|ubos na)/u', $s)) {
+            return 'sold';
+        }
+        if (preg_match('/(declined|rejected|not approved|removed|doesn.t follow|hindi naaprubahan|tinanggihan|deleted)/u', $s)) {
+            return 'removed';
+        }
+        if (preg_match('/\bdraft\b/u', $s)) {
+            return 'draft';
+        }
+
+        return 'listed';
+    }
+
+    /** Facebook's condition words ("Used - Like New", "Bago") as a condition here. */
+    public static function condition(string $text): ?string
+    {
+        $s = mb_strtolower(trim($text));
+        if ($s === '') {
+            return null;
+        }
+        if (preg_match('/like new|parang bago|halos bago/u', $s)) {
+            return 'used_like_new';
+        }
+        if (preg_match('/\bfair\b|katamtaman|for parts/u', $s)) {
+            return 'used_fair';
+        }
+        if (preg_match('/\bgood\b|maayos|mabuti/u', $s)) {
+            return 'used_good';
+        }
+        if (preg_match('/\bnew\b|\bbago\b/u', $s)) {
+            return 'new';
+        }
+
+        return preg_match('/\bused\b|gamit/u', $s) ? 'used_good' : null;
+    }
+
+    /** One of Facebook's categories by its words (null when it is not one of them). */
+    public static function category(string $text): ?string
+    {
+        $want = self::catKey($text);
+        if ($want === '') {
+            return null;
+        }
+        foreach (FbmListing::CATEGORIES as $c) {
+            if (self::catKey($c) === $want) {
+                return $c;
+            }
+        }
+
+        return null;
+    }
+
+    private static function catKey(string $s): string
+    {
+        return trim((string) preg_replace('/[^a-z0-9]+/', ' ', str_replace('&', ' and ', mb_strtolower($s))));
+    }
+
+    /**
+     * When a chat's last message was, from the inbox's time ("2h", "3d", "1w", "Yesterday",
+     * "Mon", "Dec 5", "12:30 PM"); null when it cannot tell.
+     */
+    public static function when(string $text, Carbon $now): ?Carbon
+    {
+        $s = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text)));
+        $local = $now->copy()->timezone('Asia/Manila');
+        if ($s === '') {
+            return null;
+        }
+        if (in_array($s, ['now', 'just now', 'ngayon', 'ngayon lang'], true)) {
+            return $local;
+        }
+        if (preg_match('/^(\d{1,3})\s?(s|sec|secs|m|min|mins|h|hr|hrs|d|w|wk|wks|mo|mos|y|yr|yrs)$/', $s, $m)) {
+            $n = (int) $m[1];
+            $unit = $m[2];
+
+            return match (true) {
+                in_array($unit, ['s', 'sec', 'secs'], true) => $local->subSeconds($n),
+                in_array($unit, ['m', 'min', 'mins'], true) => $local->subMinutes($n),
+                in_array($unit, ['h', 'hr', 'hrs'], true) => $local->subHours($n),
+                $unit === 'd' => $local->subDays($n),
+                in_array($unit, ['w', 'wk', 'wks'], true) => $local->subWeeks($n),
+                in_array($unit, ['mo', 'mos'], true) => $local->subMonths($n),
+                default => $local->subYears($n),
+            };
+        }
+        if (in_array($s, ['yesterday', 'kahapon'], true)) {
+            return $local->subDay();
+        }
+        $days = ['sun' => 0, 'mon' => 1, 'tue' => 2, 'wed' => 3, 'thu' => 4, 'fri' => 5, 'sat' => 6, 'lin' => 0, 'lun' => 1, 'mar' => 2, 'miy' => 3, 'huw' => 4, 'biy' => 5, 'sab' => 6];
+        if (preg_match('/^([a-z]{3})[a-z]*$/', $s, $m) && isset($days[$m[1]])) {
+            $back = ($local->dayOfWeek - $days[$m[1]] + 7) % 7;
+
+            return $local->copy()->subDays($back === 0 ? 7 : $back)->setTime(12, 0);
+        }
+        if (preg_match('/^(\d{1,2}):(\d{2})\s?(am|pm)?$/', $s, $m)) {
+            $h = (int) $m[1] % 12 + (($m[3] ?? '') === 'pm' ? 12 : 0);
+            if (($m[3] ?? '') === '') {
+                $h = (int) $m[1];
+            }
+            $at = $local->copy()->setTime(min(23, $h), min(59, (int) $m[2]));
+
+            return $at->gt($local) ? $at->subDay() : $at;
+        }
+        $months = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
+        if (preg_match('/^([a-z]{3})[a-z]*\.? (\d{1,2})(?:,? (\d{4}))?$/', $s, $m) && isset($months[$m[1]])) {
+            $year = isset($m[3]) ? (int) $m[3] : $local->year;
+            if (! checkdate($months[$m[1]], (int) $m[2], $year)) {
+                return null;
+            }
+            $at = Carbon::create($year, $months[$m[1]], (int) $m[2], 12, 0, 0, 'Asia/Manila');
+
+            return ! isset($m[3]) && $at->gt($local) ? $at->subYear() : $at;
+        }
+
+        return null;
+    }
+
+    // ==================== for the pages ====================
+
+    /** How far it is, for the Overview. */
+    public static function numbers(int $uid): array
+    {
+        return [
+            'listings' => FbmListing::active()->forUser($uid)->whereNotNull('importedAt')->count(),
+            'listingsToRead' => FbmListing::active()->forUser($uid)->where('needsDetails', true)->where('detailsTries', '<', self::MAX_TRIES)->count(),
+            'photosToFetch' => FbmListing::active()->forUser($uid)->whereNotNull('photoUrls')->count(),
+            'chats' => FbmThread::active()->forUser($uid)->whereNotNull('importedAt')->count(),
+            'chatsToRead' => FbmThread::active()->forUser($uid)->where('importRead', true)->where('needsRead', true)->where('readTries', '<', FbMarketplace::MAX_TRIES)->count(),
+            'unanswered' => FbmThread::active()->forUser($uid)->where('unanswered', true)->where('status', 'open')->count(),
+        ];
+    }
+
+    public static function state(int $uid, ?StudioShareSetting $ss): array
+    {
+        $row = FbMarketplace::row($uid);
+        $state = $row->importState ?? 'new';
+        $n = self::numbers($uid);
+
+        return [
+            'state' => $state, 'stateText' => self::STATES[$state] ?? $state,
+            'going' => $state !== 'done',
+            'canAgent' => $ss ? self::agentCan($ss) : false, 'needs' => self::MIN_AGENT,
+            'startedAt' => optional($row->importStartedAt)->format('M j, g:i A'), 'doneAt' => optional($row->importDoneAt)->format('M j, g:i A'),
+            'listingsReadAt' => optional($row->listingsReadAt)->diffForHumans(),
+            'note' => $row->importNote, 'counts' => (array) ($row->importCounts ?? []), 'numbers' => $n,
+        ];
+    }
+}

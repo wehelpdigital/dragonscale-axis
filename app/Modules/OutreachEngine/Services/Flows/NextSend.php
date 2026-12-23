@@ -574,8 +574,8 @@ class NextSend
 
         if (!$mailbox->smtpReady()) {
             return $mailbox->isMain()
-                ? 'The main mailbox cannot send yet: add its SMTP in Lead Finder > Settings.'
-                : ($mailbox->company ? $mailbox->company->name : 'The company') . '\'s mailbox cannot send yet: add its SMTP in Lead Finder > Settings > Companies.';
+                ? 'The main mailbox cannot send yet: add its SMTP in Mailbox > Settings.'
+                : ($mailbox->company ? $mailbox->company->name : 'The company') . '\'s mailbox cannot send yet: add its SMTP in Mailbox > Settings > Company mailboxes.';
         }
 
         if (empty($this->settings->sendDaysArray())) {

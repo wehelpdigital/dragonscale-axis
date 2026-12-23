@@ -17,6 +17,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/fb-marketplace', [$c, 'index'])->name('fb-marketplace.index');
     Route::get('/fb-marketplace-data', [$c, 'data'])->name('fb-marketplace.data');
     Route::post('/fb-marketplace-switch', [$c, 'switch'])->name('fb-marketplace.switch');
+    // what is on Facebook already, read again (FbmImport)
+    Route::post('/fb-marketplace-import', [$c, 'import'])->name('fb-marketplace.import');
 
     Route::get('/fb-marketplace-listings', [$c, 'listings'])->name('fb-marketplace.listings');
     Route::get('/fb-marketplace-listings-data', [$c, 'listingsData'])->name('fb-marketplace.listings-data');
@@ -28,6 +30,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/fb-marketplace-inbox-data', [$c, 'inboxData'])->name('fb-marketplace.inbox-data');
     Route::get('/fb-marketplace-thread', [$c, 'thread'])->name('fb-marketplace.thread');
     Route::post('/fb-marketplace-thread-action', [$c, 'threadAction'])->name('fb-marketplace.thread-action');
+    Route::post('/fb-marketplace-threads-start', [$c, 'threadsStart'])->name('fb-marketplace.threads-start');
 
     Route::get('/fb-marketplace-flows', [$c, 'flows'])->name('fb-marketplace.flows');
     Route::get('/fb-marketplace-flows-data', [$c, 'flowsData'])->name('fb-marketplace.flows-data');

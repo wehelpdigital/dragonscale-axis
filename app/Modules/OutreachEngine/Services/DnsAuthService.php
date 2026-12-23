@@ -40,7 +40,7 @@ class DnsAuthService
         $selector = $this->normalizeSelector($dkimSelector);
 
         if ($host === '') {
-            $message = 'No sending domain to check. Save a From address in the SMTP tab first.';
+            $message = 'No sending domain to check. Save a From address in Mailbox > Settings > Sending first.';
 
             return [
                 'spf' => $this->result(false, null, self::STATUS_FAIL, $message),

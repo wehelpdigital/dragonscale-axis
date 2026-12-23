@@ -11,7 +11,9 @@ class FbmThread extends BaseModel
 
     protected $fillable = ['usersId', 'threadKey', 'threadUrl', 'buyerName', 'role', 'listingId', 'listingTitle', 'snippet', 'lastMessageAt',
         'unread', 'needsRead', 'readAt', 'stepAt', 'readTries', 'status', 'handoffReason', 'label', 'flowId', 'runStatus', 'stepId',
-        'stepSince', 'nextAt', 'tries', 'outcome', 'context', 'trail', 'delete_status'];
+        'stepSince', 'nextAt', 'tries', 'outcome', 'context', 'trail', 'delete_status',
+        // there before the manager (2026-12-23): read quietly once; the buyer's last message may wait for an answer
+        'importedAt', 'importRead', 'unanswered'];
 
     protected $casts = [
         'usersId' => 'integer',
@@ -28,6 +30,9 @@ class FbmThread extends BaseModel
         'nextAt' => 'datetime',
         'context' => 'array',
         'trail' => 'array',
+        'importedAt' => 'datetime',
+        'importRead' => 'boolean',
+        'unanswered' => 'boolean',
     ];
 
     public function scopeActive($query)

@@ -755,10 +755,11 @@ $(document).ready(function() {
         seedsSave: '{{ route('outreach.flow.seedsSave') }}',
         spamStart: '{{ route('outreach.flow.spamcheckStart') }}',
         spamStatus: '{{ route('outreach.flow.spamcheckStatus') }}',
-        inbox: '{{ route('outreach.inbox') }}',
+        inbox: '{{ route('mailbox.index') }}',
         scraper: '{{ route('outreach.scraper') }}',
         leads: '{{ route('outreach.leads') }}',
-        settings: '{{ route('outreach.settings') }}'
+        settings: '{{ route('outreach.settings') }}',
+        mailboxSettings: '{{ route('mailbox.settings') }}'
     };
 
     var POLL_MS = 15000;
@@ -1256,13 +1257,13 @@ $(document).ready(function() {
         // the mailboxes the switched-on flows send from: the main one or a company's own
         if (!setup.saved || !setup.smtp) {
             musts.push(setup.noSmtp && setup.noSmtp.length
-                ? 'Add the sending email (SMTP) of ' + esc(setup.noSmtp.join(', ')) + ' in <a href="' + URLS.settings + '">Settings</a> (a company\'s own: Settings &gt; Companies). A flow that is on sends from it.'
-                : 'Add a sending email (SMTP) in <a href="' + URLS.settings + '">Settings</a>: the main one, or a company\'s own in Settings &gt; Companies.');
+                ? 'Add the sending email (SMTP) of ' + esc(setup.noSmtp.join(', ')) + ' in <a href="' + URLS.mailboxSettings + '">Mailbox &gt; Settings</a> (a company\'s own: Company mailboxes). A flow that is on sends from it.'
+                : 'Add a sending email (SMTP) in <a href="' + URLS.mailboxSettings + '">Mailbox &gt; Settings</a>: the main one, or a company\'s own in Company mailboxes.');
         }
         if (!setup.imap) {
             musts.push(setup.noImap && setup.noImap.length
-                ? 'Add the inbox (IMAP) of ' + esc(setup.noImap.join(', ')) + ' in <a href="' + URLS.settings + '">Settings</a>, so replies are seen and stop the emails.'
-                : 'Add your inbox (IMAP) in <a href="' + URLS.settings + '">Settings</a>, so replies are seen and stop the emails.');
+                ? 'Add the inbox (IMAP) of ' + esc(setup.noImap.join(', ')) + ' in <a href="' + URLS.mailboxSettings + '">Mailbox &gt; Settings</a>, so replies are seen and stop the emails.'
+                : 'Add your inbox (IMAP) in <a href="' + URLS.mailboxSettings + '">Mailbox &gt; Settings</a>, so replies are seen and stop the emails.');
         }
         if (setup.flows === 0) {
             musts.push('Make a flow: click <strong>New flow</strong>.');

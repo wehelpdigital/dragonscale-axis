@@ -36,10 +36,12 @@ class VerifyCsrfToken extends Middleware
         // only thing it can do is stop emails to that one person.
         'outreach-unsubscribe',
 
-        // Lead Finder's inbound mail webhook: posted by a mail provider, guarded by
+        // The Mailbox's inbound mail webhook: posted by a mail provider, guarded by
         // a shared secret compared with hash_equals. Its route's withoutMiddleware()
         // names ValidateCsrfToken, which this class does not extend, so it never
-        // took effect.
+        // took effect. /mailbox-webhook since 2026-12-23; the old Lead Finder path
+        // stays for providers set up before.
+        'mailbox-webhook',
         'outreach-inbox-webhook',
 
         // Email flows' public unsubscribe (TouristGuide.ph, Salpakan Generals): the same one-click

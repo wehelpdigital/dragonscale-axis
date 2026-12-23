@@ -801,17 +801,11 @@
                     </ul>
                 </li>
 
-                <!-- Lead Finder Navigation -->
-                @php
-                    // emails waiting for an answer (the top bar's envelope keeps these up to date)
-                    $lfWaitingCount = \Illuminate\Support\Facades\Route::has('outreach.inbox.waiting')
-                        ? \App\Modules\OutreachEngine\Services\Inbox\Waiting::summary((int) Auth::id())['count'] : 0;
-                @endphp
+                <!-- Lead Finder Navigation (its Inbox and mailboxes are the Mailbox entry, in Sales, since 2026-12-23) -->
                 <li class="{{ request()->is('outreach*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('outreach*') ? 'mm-active' : '' }}">
                         <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/lead-finder.svg') }}" alt=""></i>
                         <span key="t-lead-finder">Lead Finder</span>
-                        <span class="badge rounded-pill bg-danger float-end ms-auto me-2{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="Emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
                     </a>
                     <ul class="sub-menu {{ request()->is('outreach*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('outreach*') ? 'true' : 'false' }}">
                         <li class="{{ request()->routeIs('outreach.dashboard') ? 'mm-active' : '' }}">
@@ -848,13 +842,6 @@
                             <a href="{{ route('outreach.templates') }}" class="waves-effect {{ request()->routeIs('outreach.templates') ? 'active' : '' }}">
                                 <i class="bx bx-envelope"></i>
                                 <span key="t-outreach-templates">Templates</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->routeIs('outreach.inbox') ? 'mm-active' : '' }}">
-                            <a href="{{ route('outreach.inbox') }}" class="waves-effect {{ request()->routeIs('outreach.inbox') ? 'active' : '' }}">
-                                <i class="bx bx-envelope-open"></i>
-                                <span key="t-outreach-inbox">Inbox</span>
-                                <span class="badge rounded-pill bg-danger float-end ms-auto{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="Emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
                             </a>
                         </li>
                         <li class="{{ request()->routeIs('outreach.settings') ? 'mm-active' : '' }}">
@@ -951,6 +938,38 @@
                 @endif
 
                 <li class="menu-title sb-section">Sales</li>
+
+                <!-- Mailbox (2026-12-23, out of Lead Finder): the one Inbox every module hands its conversations to
+                     (Services/Inbox/MailboxInbox; Lead Finder's flows today), and its Settings: the main mailbox, the
+                     company mailboxes, DNS & DMARC, the webhook. URLs start /mailbox. -->
+                @if (\Illuminate\Support\Facades\Route::has('mailbox.index'))
+                @php
+                    // emails waiting for an answer (the top bar's envelope keeps these up to date)
+                    $lfWaitingCount = \App\Modules\OutreachEngine\Services\Inbox\Waiting::summary((int) Auth::id())['count'];
+                @endphp
+                <li class="{{ request()->is('mailbox*') ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('mailbox*') ? 'mm-active' : '' }}">
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/mailbox.svg') }}" alt=""></i>
+                        <span key="t-mailbox">Mailbox</span>
+                        <span class="badge rounded-pill bg-danger float-end ms-auto me-2{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="Emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
+                    </a>
+                    <ul class="sub-menu {{ request()->is('mailbox*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('mailbox*') ? 'true' : 'false' }}">
+                        <li class="{{ request()->routeIs('mailbox.index') ? 'mm-active' : '' }}">
+                            <a href="{{ route('mailbox.index') }}" class="waves-effect {{ request()->routeIs('mailbox.index') ? 'active' : '' }}">
+                                <i class="bx bx-envelope-open"></i>
+                                <span key="t-mailbox-inbox">Inbox</span>
+                                <span class="badge rounded-pill bg-danger float-end ms-auto{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="Emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->routeIs('mailbox.settings') ? 'mm-active' : '' }}">
+                            <a href="{{ route('mailbox.settings') }}" class="waves-effect {{ request()->routeIs('mailbox.settings') ? 'active' : '' }}">
+                                <i class="bx bx-cog"></i>
+                                <span key="t-mailbox-settings">Settings</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
 
                 <!-- E-commerce Navigation -->
                 <li class="{{ request()->is('ecom-*') ? 'mm-active' : '' }}">

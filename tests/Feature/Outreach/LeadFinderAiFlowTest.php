@@ -1313,7 +1313,7 @@ class LeadFinderAiFlowTest extends OutreachTestCase
         $this->assertNotNull($events->firstWhere('type', 'opened'));
 
         $conversation = \App\Modules\OutreachEngine\Models\OutreachConversation::query()->where('leadId', $lead->id)->firstOrFail();
-        $entries = collect($this->getJson(route('outreach.inbox.thread', ['conversationId' => $conversation->id]))->assertOk()->json('data.entries'));
+        $entries = collect($this->getJson(route('mailbox.thread', ['conversationId' => $conversation->id]))->assertOk()->json('data.entries'));
         $this->assertSame(2, $entries->firstWhere('type', 'flow')['opens']);
 
         $report = $this->getJson(route('outreach.aiflows.report', ['range' => '7']))->assertOk();

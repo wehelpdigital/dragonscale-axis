@@ -115,7 +115,7 @@
                 map is done it shows the email hunt: the free website check, then the AI research, which you can
                 <strong>Pause</strong> and <strong>Resume</strong> here (it is one switch for all searches). Click a name
                 to rename it. The coloured tags say which companies a search is for (several are fine): new searches are
-                tagged by each company's rule in Settings &gt; Companies, and <i class="bx bx-purchase-tag-alt"></i> changes them.</span>
+                tagged by each company's rule in Mailbox &gt; Settings &gt; Company mailboxes, and <i class="bx bx-purchase-tag-alt"></i> changes them.</span>
             </div>
 
             <div class="table-responsive">

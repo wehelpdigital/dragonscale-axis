@@ -9,6 +9,7 @@ use App\Modules\OutreachEngine\Http\Controllers\FlowEmailsController;
 use App\Modules\OutreachEngine\Http\Controllers\InboxController;
 use App\Modules\OutreachEngine\Http\Controllers\InboxMailController;
 use App\Modules\OutreachEngine\Http\Controllers\LeadsController;
+use App\Modules\OutreachEngine\Http\Controllers\MailboxSettingsController;
 use App\Modules\OutreachEngine\Http\Controllers\OpenController;
 use App\Modules\OutreachEngine\Http\Controllers\ScraperController;
 use App\Modules\OutreachEngine\Http\Controllers\SenderDnsController;
@@ -120,31 +121,23 @@ Route::post('/outreach-batches-resume', [BatchesController::class, 'resume'])->n
 // The companies a search is for (several allowed), set by hand.
 Route::post('/outreach-batches-companies', [BatchesController::class, 'companies'])->name('outreach.batches.companies')->middleware('auth');
 
-// Settings
+// Settings (Lead Finder's own: Google, the verifier, limits, spending, cron). The mailboxes
+// (SMTP, IMAP, companies, DNS & DMARC) are in Mailbox > Settings since 2026-12-23: the old
+// ?tab=smtp|imap|companies links send a 302 there (SettingsController@index).
 Route::get('/outreach-settings', [SettingsController::class, 'index'])->name('outreach.settings')->middleware('auth');
 Route::post('/outreach-settings-save', [SettingsController::class, 'save'])->name('outreach.settings.save')->middleware('auth');
-Route::post('/outreach-settings-test-smtp', [SettingsController::class, 'testSmtp'])->name('outreach.settings.testSmtp')->middleware('auth');
-Route::post('/outreach-settings-test-imap', [SettingsController::class, 'testImap'])->name('outreach.settings.testImap')->middleware('auth');
-Route::post('/outreach-settings-test-dns', [SettingsController::class, 'testDns'])->name('outreach.settings.testDns')->middleware('auth');
 Route::post('/outreach-settings-test-places', [SettingsController::class, 'testPlaces'])->name('outreach.settings.testPlaces')->middleware('auth');
 Route::post('/outreach-settings-test-llm', [SettingsController::class, 'testLlm'])->name('outreach.settings.testLlm')->middleware('auth');
 Route::post('/outreach-settings-test-verifier', [SettingsController::class, 'testVerifier'])->name('outreach.settings.testVerifier')->middleware('auth');
 
-// Settings > Companies: the businesses Lead Finder emails for, each with its own mailbox
-// (or the main one), its slow start and the rule that tags new searches with it.
+// Mailbox > Settings > Company mailboxes: the businesses we email for, each with its own
+// mailbox (or the main one), its slow start and the rule that tags new Lead Finder searches.
 Route::get('/outreach-companies-data', [CompaniesController::class, 'data'])->name('outreach.companies.data')->middleware('auth');
 Route::post('/outreach-companies-save', [CompaniesController::class, 'save'])->name('outreach.companies.save')->middleware('auth');
 Route::post('/outreach-companies-delete', [CompaniesController::class, 'destroy'])->name('outreach.companies.destroy')->middleware('auth');
 Route::post('/outreach-companies-apply-tags', [CompaniesController::class, 'applyTags'])->name('outreach.companies.applyTags')->middleware('auth');
 Route::post('/outreach-companies-test-smtp', [CompaniesController::class, 'testSmtp'])->name('outreach.companies.testSmtp')->middleware(['auth', 'throttle:10,1']);
 Route::post('/outreach-companies-test-imap', [CompaniesController::class, 'testImap'])->name('outreach.companies.testImap')->middleware(['auth', 'throttle:10,1']);
-
-// Settings > "DNS & DMARC" per mailbox (?mailbox=main|c{companyId}): the sending domain's
-// DMARC settings, the records to add (SPF, DMARC) with the steps for its DNS host and mail
-// provider, and a check of what is there now.
-Route::get('/outreach-sender-dns', [SenderDnsController::class, 'show'])->name('outreach.senderDns')->middleware('auth');
-Route::post('/outreach-sender-dns-save', [SenderDnsController::class, 'save'])->name('outreach.senderDns.save')->middleware('auth');
-Route::post('/outreach-sender-dns-check', [SenderDnsController::class, 'check'])->name('outreach.senderDns.check')->middleware(['auth', 'throttle:20,1']);
 
 // Email templates
 Route::get('/outreach-templates', [TemplatesController::class, 'index'])->name('outreach.templates')->middleware('auth');
@@ -154,46 +147,77 @@ Route::post('/outreach-templates-delete', [TemplatesController::class, 'destroy'
 Route::post('/outreach-templates-toggle', [TemplatesController::class, 'toggle'])->name('outreach.templates.toggle')->middleware('auth');
 Route::post('/outreach-templates-preview', [TemplatesController::class, 'preview'])->name('outreach.templates.preview')->middleware('auth');
 
-// Inbox: the conversations carried on by hand, per mailbox (a flow's "Hand over to me"
-// step, replies no flow takes), with moving a lead into another company's flow and the
-// spam scorer behind the reply box.
-Route::get('/outreach-inbox', [InboxController::class, 'index'])->name('outreach.inbox')->middleware('auth');
-Route::get('/outreach-inbox-threads', [InboxController::class, 'threads'])->name('outreach.inbox.threads')->middleware('auth');
-Route::get('/outreach-inbox-thread', [InboxController::class, 'thread'])->name('outreach.inbox.thread')->middleware('auth');
+// ==================== Mailbox (2026-12-23) ====================
+// Its own sidebar entry, outside Lead Finder: one Inbox that every module hands its
+// conversations to (Services/Inbox/MailboxInbox::handOver; Lead Finder's flows do it with
+// their "Hand over to me" step and the replies no flow takes), and Mailbox > Settings where
+// the main mailbox and each company's mailbox are set up and checked. The tables stay
+// outreach_* (outreach_conversations, outreach_inbound_messages, outreach_companies, ...).
+//
+// Inbox: the conversations carried on by hand, per mailbox, with moving a lead into another
+// company's flow and the spam scorer behind the reply box.
+Route::get('/mailbox', [InboxController::class, 'index'])->name('mailbox.index')->middleware('auth');
+Route::get('/mailbox-threads', [InboxController::class, 'threads'])->name('mailbox.threads')->middleware('auth');
+Route::get('/mailbox-thread', [InboxController::class, 'thread'])->name('mailbox.thread')->middleware('auth');
 // The top bar's envelope: how many conversations wait for an answer, and the newest few
-Route::get('/outreach-inbox-waiting', [InboxController::class, 'waiting'])->name('outreach.inbox.waiting')->middleware(['auth', 'throttle:120,1,lf-waiting']);
-Route::post('/outreach-inbox-reply', [InboxController::class, 'reply'])->name('outreach.inbox.reply')->middleware(['auth', 'throttle:20,1']);
-Route::post('/outreach-inbox-fetch', [InboxController::class, 'fetchNow'])->name('outreach.inbox.fetch')->middleware(['auth', 'throttle:10,1,lf-fetch']);
-Route::post('/outreach-inbox-read', [InboxController::class, 'markRead'])->name('outreach.inbox.read')->middleware('auth');
-Route::post('/outreach-inbox-status', [InboxController::class, 'status'])->name('outreach.inbox.status')->middleware('auth');
-Route::post('/outreach-inbox-open', [InboxController::class, 'open'])->name('outreach.inbox.open')->middleware('auth');
-Route::get('/outreach-inbox-move-options', [InboxController::class, 'moveOptions'])->name('outreach.inbox.moveOptions')->middleware('auth');
-Route::post('/outreach-inbox-move', [InboxController::class, 'move'])->name('outreach.inbox.move')->middleware('auth');
+Route::get('/mailbox-waiting', [InboxController::class, 'waiting'])->name('mailbox.waiting')->middleware(['auth', 'throttle:120,1,lf-waiting']);
+Route::post('/mailbox-reply', [InboxController::class, 'reply'])->name('mailbox.reply')->middleware(['auth', 'throttle:20,1']);
+Route::post('/mailbox-fetch', [InboxController::class, 'fetchNow'])->name('mailbox.fetch')->middleware(['auth', 'throttle:10,1,lf-fetch']);
+Route::post('/mailbox-read', [InboxController::class, 'markRead'])->name('mailbox.read')->middleware('auth');
+Route::post('/mailbox-status', [InboxController::class, 'status'])->name('mailbox.status')->middleware('auth');
+Route::post('/mailbox-open', [InboxController::class, 'open'])->name('mailbox.open')->middleware('auth');
+Route::get('/mailbox-move-options', [InboxController::class, 'moveOptions'])->name('mailbox.moveOptions')->middleware('auth');
+Route::post('/mailbox-move', [InboxController::class, 'move'])->name('mailbox.move')->middleware('auth');
 // SpamAssassin (Postmark's free checker) + the sender's DNS, asked a moment after typing stops.
 // A throttle without a name (the third value) shares one count per user with every other
 // unnamed throttle, so the ones asked while typing have their own: typing must never use up
 // the count that Send, Reply or "Missing an answer?" needs.
-Route::post('/outreach-inbox-spamcheck', [InboxController::class, 'spamCheck'])->name('outreach.inbox.spamcheck')->middleware(['auth', 'throttle:30,1,lf-spamcheck']);
+Route::post('/mailbox-spamcheck', [InboxController::class, 'spamCheck'])->name('mailbox.spamcheck')->middleware(['auth', 'throttle:30,1,lf-spamcheck']);
 // The Inbox as a mailbox (2026-12-17): new emails, forwards, folders, bulk actions, Other mail.
-Route::get('/outreach-inbox-contacts', [InboxMailController::class, 'contacts'])->name('outreach.inbox.contacts')->middleware(['auth', 'throttle:120,1,lf-contacts']);
-Route::post('/outreach-inbox-compose', [InboxMailController::class, 'compose'])->name('outreach.inbox.compose')->middleware(['auth', 'throttle:20,1']);
-Route::post('/outreach-inbox-forward', [InboxMailController::class, 'forward'])->name('outreach.inbox.forward')->middleware(['auth', 'throttle:20,1']);
-Route::post('/outreach-inbox-folder-save', [InboxMailController::class, 'folderSave'])->name('outreach.inbox.folderSave')->middleware('auth');
-Route::post('/outreach-inbox-folder-delete', [InboxMailController::class, 'folderDelete'])->name('outreach.inbox.folderDelete')->middleware('auth');
-Route::post('/outreach-inbox-organize', [InboxMailController::class, 'organize'])->name('outreach.inbox.organize')->middleware('auth');
-Route::get('/outreach-inbox-other', [InboxMailController::class, 'other'])->name('outreach.inbox.other')->middleware('auth');
-Route::get('/outreach-inbox-other-thread', [InboxMailController::class, 'otherThread'])->name('outreach.inbox.otherThread')->middleware('auth');
-Route::post('/outreach-inbox-other-claim', [InboxMailController::class, 'otherClaim'])->name('outreach.inbox.otherClaim')->middleware('auth');
-Route::post('/outreach-inbox-other-delete', [InboxMailController::class, 'otherDelete'])->name('outreach.inbox.otherDelete')->middleware('auth');
+Route::get('/mailbox-contacts', [InboxMailController::class, 'contacts'])->name('mailbox.contacts')->middleware(['auth', 'throttle:120,1,lf-contacts']);
+Route::post('/mailbox-compose', [InboxMailController::class, 'compose'])->name('mailbox.compose')->middleware(['auth', 'throttle:20,1']);
+Route::post('/mailbox-forward', [InboxMailController::class, 'forward'])->name('mailbox.forward')->middleware(['auth', 'throttle:20,1']);
+Route::post('/mailbox-folder-save', [InboxMailController::class, 'folderSave'])->name('mailbox.folderSave')->middleware('auth');
+Route::post('/mailbox-folder-delete', [InboxMailController::class, 'folderDelete'])->name('mailbox.folderDelete')->middleware('auth');
+Route::post('/mailbox-organize', [InboxMailController::class, 'organize'])->name('mailbox.organize')->middleware('auth');
+Route::get('/mailbox-other', [InboxMailController::class, 'other'])->name('mailbox.other')->middleware('auth');
+Route::get('/mailbox-other-thread', [InboxMailController::class, 'otherThread'])->name('mailbox.otherThread')->middleware('auth');
+Route::post('/mailbox-other-claim', [InboxMailController::class, 'otherClaim'])->name('mailbox.otherClaim')->middleware('auth');
+Route::post('/mailbox-other-delete', [InboxMailController::class, 'otherDelete'])->name('mailbox.otherDelete')->middleware('auth');
 // "Missing an answer?": every email from one address in each mailbox (read folder, Spam, All
 // Mail), read-only, and what became of it; "Bring it in" takes one in.
-Route::post('/outreach-inbox-look', [InboxMailController::class, 'lookFor'])->name('outreach.inbox.look')->middleware(['auth', 'throttle:6,1,lf-look']);
-Route::post('/outreach-inbox-bring', [InboxMailController::class, 'bringIn'])->name('outreach.inbox.bring')->middleware(['auth', 'throttle:10,1,lf-bring']);
+Route::post('/mailbox-look', [InboxMailController::class, 'lookFor'])->name('mailbox.look')->middleware(['auth', 'throttle:6,1,lf-look']);
+Route::post('/mailbox-bring', [InboxMailController::class, 'bringIn'])->name('mailbox.bring')->middleware(['auth', 'throttle:10,1,lf-bring']);
+
+// Mailbox > Settings: the main mailbox (sending, reading), the company mailboxes (the
+// outreach-companies-* addresses above), the webhook, and each mailbox's DNS & DMARC window
+// (?mailbox=main|c{companyId}: the sending domain's DMARC settings, the records to add (SPF,
+// DMARC) with the steps for its DNS host and mail provider, and a check of what is there now).
+Route::get('/mailbox-settings', [MailboxSettingsController::class, 'index'])->name('mailbox.settings')->middleware('auth');
+Route::post('/mailbox-settings-save', [MailboxSettingsController::class, 'save'])->name('mailbox.settings.save')->middleware('auth');
+Route::post('/mailbox-test-smtp', [SettingsController::class, 'testSmtp'])->name('mailbox.settings.testSmtp')->middleware('auth');
+Route::post('/mailbox-test-imap', [SettingsController::class, 'testImap'])->name('mailbox.settings.testImap')->middleware('auth');
+Route::post('/mailbox-test-dns', [SettingsController::class, 'testDns'])->name('mailbox.settings.testDns')->middleware('auth');
+Route::get('/mailbox-dns', [SenderDnsController::class, 'show'])->name('mailbox.dns')->middleware('auth');
+Route::post('/mailbox-dns-save', [SenderDnsController::class, 'save'])->name('mailbox.dns.save')->middleware('auth');
+Route::post('/mailbox-dns-check', [SenderDnsController::class, 'check'])->name('mailbox.dns.check')->middleware(['auth', 'throttle:20,1']);
+
+// The Inbox's old Lead Finder address (bookmarks, the links in older emails): a 302 to
+// /mailbox with the same query (?c=, ?lead=, ?mailbox=). A controller method, not a closure,
+// so the routes can still be cached.
+Route::get('/outreach-inbox', [InboxController::class, 'legacy'])->name('mailbox.legacyInbox')->middleware('auth');
 
 // Inbound webhook for mail providers that push instead of waiting to be polled.
 // There is no admin session to authenticate against and no CSRF token to
 // present, so the controller compares a shared-secret query parameter with
-// hash_equals before it trusts a single byte of the payload.
+// hash_equals before it trusts a single byte of the payload. /mailbox-webhook is the
+// address Mailbox > Settings shows; /outreach-inbox-webhook stays for providers set up
+// before 2026-12-23. Both paths are in App\Http\Middleware\VerifyCsrfToken::$except.
+Route::post('/mailbox-webhook', [InboxController::class, 'webhook'])
+    ->name('mailbox.webhook')
+    ->withoutMiddleware([
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    ]);
 Route::post('/outreach-inbox-webhook', [InboxController::class, 'webhook'])
     ->name('outreach.inbox.webhook')
     ->withoutMiddleware([

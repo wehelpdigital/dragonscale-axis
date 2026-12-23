@@ -458,8 +458,8 @@ class AiFlowsController extends Controller
 
             if (!$settings->exists || !$mailbox->smtpReady()) {
                 return response()->json(['success' => false, 'message' => $mailbox->isMain()
-                    ? 'Add your sending email (SMTP) in Lead Finder > Settings first.'
-                    : 'This flow sends from ' . $mailbox->label() . '. Add its sending details in Lead Finder > Settings > Companies first.'], 422);
+                    ? 'Add your sending email (SMTP) in Mailbox > Settings first.'
+                    : 'This flow sends from ' . $mailbox->label() . '. Add its sending details in Mailbox > Settings > Company mailboxes first.'], 422);
             }
 
             $graph = FlowGraph::from($flow->graph)->validate($this->validationContext($userId));
@@ -499,7 +499,7 @@ class AiFlowsController extends Controller
             if (!$mailbox->imapReady()) {
                 $notes[] = $mailbox->isMain()
                     ? 'Add your inbox (IMAP) in Settings, or replies will not reach the flow.'
-                    : 'Add ' . $mailbox->label() . '\'s IMAP in Settings > Companies, or replies will not reach the flow.';
+                    : 'Add ' . $mailbox->label() . '\'s IMAP in Mailbox > Settings > Company mailboxes, or replies will not reach the flow.';
             }
 
             if (!$mailbox->isMain()) {
@@ -821,7 +821,7 @@ class AiFlowsController extends Controller
                         'status' => $run->status,
                         'statusLabel' => $handed ? 'Handed to you' : ($labels[$run->status] ?? $run->status),
                         'handed' => $handed,
-                        'inboxUrl' => $handed || ($run->status === OutreachFlowRun::STATUS_STOPPED && $lead) ? route('outreach.inbox', ['lead' => $run->leadId]) : null,
+                        'inboxUrl' => $handed || ($run->status === OutreachFlowRun::STATUS_STOPPED && $lead) ? route('mailbox.index', ['lead' => $run->leadId]) : null,
                         'note' => (string) ($run->isLive() ? $run->note : $run->endReason),
                         'sent' => (int) $run->sentCount,
                         'opened' => $open ? (int) $open->n : 0,
@@ -869,7 +869,7 @@ class AiFlowsController extends Controller
                     'note' => (string) ($run->isLive() ? $run->note : $run->endReason),
                     'live' => $run->isLive(),
                     // Finished: the conversation carries on (or can) in the Inbox.
-                    'inboxUrl' => !$run->isLive() && $lead ? route('outreach.inbox', ['lead' => $run->leadId]) : null,
+                    'inboxUrl' => !$run->isLive() && $lead ? route('mailbox.index', ['lead' => $run->leadId]) : null,
                     'atDecision' => $run->isLive() && ($graph->node($run->currentNodeId)['kind'] ?? '') === 'decision',
                     'branches' => $run->isLive() && $graph->has($run->currentNodeId) ? $graph->branchLabels($run->currentNodeId) : (object) [],
                 ],

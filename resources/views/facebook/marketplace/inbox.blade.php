@@ -21,6 +21,7 @@
                     <div class="card-body p-2">
                         <div class="fbm-chips p-1 mb-2" id="fbmShow" role="group" aria-label="Show">
                             <button type="button" class="fbm-chip is-on" data-show="open">Open</button>
+                            <button type="button" class="fbm-chip" data-show="unanswered" title="Chats from before the manager that end with the buyer's message">Not answered<span class="n" data-count="unanswered"></span></button>
                             <button type="button" class="fbm-chip" data-show="needs_you">Needs you<span class="n" data-count="needs_you"></span></button>
                             <button type="button" class="fbm-chip" data-show="review">To approve<span class="n" data-count="review"></span></button>
                             <button type="button" class="fbm-chip" data-show="in_flow">In a flow<span class="n" data-count="in_flow"></span></button>
@@ -29,6 +30,7 @@
                             <button type="button" class="fbm-chip" data-show="all">All</button>
                         </div>
                         <input type="search" class="form-control form-control-sm mb-2" id="fbmSearch" placeholder="Search buyers, items, words" aria-label="Search the chats">
+                        <div id="fbmBulk"></div>
                         <div class="fbm-list" id="fbmList"></div>
                         <div class="d-flex justify-content-between align-items-center pt-2 small text-secondary" id="fbmPager"></div>
                     </div>
@@ -66,6 +68,8 @@ $(document).ready(function () {
         if (t.queued) { badges.push('<span class="badge bg-info text-white">' + t.queued + ' going</span>'); }
         if (t.label) { badges.push('<span class="badge bg-light text-dark">' + esc(t.label) + '</span>'); }
         if (t.status === 'ignored') { badges.push('<span class="badge bg-light text-dark">Ignored</span>'); }
+        if (t.unanswered) { badges.push('<span class="badge bg-warning text-dark">Not answered</span>'); }
+        if (t.reading) { badges.push('<span class="badge bg-info text-white">Being read</span>'); } else if (t.imported) { badges.push('<span class="badge bg-light text-dark">From before</span>'); }
         const flow = t.step ? (t.run === 'waiting' ? 'Waiting: ' : 'At: ') + t.step : t.outcome ? t.outcome : '';
         return '<button type="button" class="fbm-chat-row' + (t.unread ? ' is-unread' : '') + (t.id === openId ? ' is-open' : '') + '" data-id="' + t.id + '">'
             + '<div class="d-flex gap-2"><span class="fbm-avatar">' + esc(initials(t.buyer)) + '</span><div class="flex-grow-1 min-w-0" style="min-width:0">'
@@ -81,7 +85,10 @@ $(document).ready(function () {
         $.get(U.inboxData, { show: show, q: $('#fbmSearch').val(), page: page }).done(function (res) {
             const d = res.data;
             Object.keys(d.counts).forEach((k) => $('[data-count="' + k + '"]').text(d.counts[k] ? d.counts[k] : ''));
-            $('#fbmList').html(d.threads.length ? d.threads.map(row).join('') : emptyBox('bx-chat', 'No chats here.', show === 'open' ? 'Chats show once the extension has read your Marketplace inbox.' : ''));
+            $('#fbmBulk').html(show === 'unanswered' && d.total ? '<div class="fbm-note small mb-2"><i class="bx bx-info-circle me-1"></i>These chats were there before the manager and end with the buyer\'s message. Answer one here, or '
+                + '<button type="button" class="btn btn-sm btn-primary ms-1" id="fbmAnswerAll"><i class="bx bx-git-repo-forked me-1"></i>Let a flow answer them</button></div>' : '');
+            $('#fbmList').html(d.threads.length ? d.threads.map(row).join('') : emptyBox('bx-chat', 'No chats here.', show === 'open' ? 'Chats show once the extension has read your Marketplace inbox.'
+                : show === 'unanswered' ? 'Every chat from before has an answer, or none was brought in yet (Overview).' : ''));
             $('#fbmPager').html(d.pages > 1 ? '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page - 1) + '"' + (d.page <= 1 ? ' disabled' : '') + '>Newer</button>'
                 + '<span>Page ' + d.page + ' of ' + d.pages + ' · ' + num(d.total) + ' chats</span>'
                 + '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page + 1) + '"' + (d.page >= d.pages ? ' disabled' : '') + '>Older</button>'
@@ -93,7 +100,7 @@ $(document).ready(function () {
         const cls = m.dir === 'in' ? 'in' : 'out' + ({ queued: ' is-waiting', sending: ' is-waiting', review: ' is-review', failed: ' is-bad', unsure: ' is-bad', cancelled: ' is-cancelled' }[m.status] || '');
         const who = m.dir === 'in' ? '' : ({ flow: 'The flow', admin: 'You (here)', facebook: 'You (on Facebook)' }[m.author] || '');
         const state = { queued: 'Goes' + (m.due ? ' at ' + m.due : ' soon'), sending: 'Sending now', review: 'Waits for your approval', failed: 'Not sent', unsure: 'May have gone (the chat is read again)', cancelled: 'Not sent', sent: 'Sent' }[m.status] || '';
-        let meta = [m.dir === 'in' ? esc(chat.buyer) : esc(who), m.dir === 'in' || m.status === 'sent' ? esc(m.at) : esc(state)].filter(Boolean).join(' · ');
+        let meta = [m.dir === 'in' ? esc(chat.buyer) : esc(who), m.imported ? 'before DS AXIS' : m.dir === 'in' || m.status === 'sent' ? esc(m.at) : esc(state)].filter(Boolean).join(' · ');
         if (m.error) { meta += ' · <span class="text-danger">' + esc(m.error) + '</span>'; }
         const acts = [];
         if (m.status === 'review') {
@@ -131,6 +138,8 @@ $(document).ready(function () {
             + '<div class="d-flex gap-2">' + (d.url ? '<a class="btn btn-sm btn-light" href="' + esc(d.url) + '" target="_blank" rel="noopener"><i class="bx bx-link-external me-1"></i>Facebook</a>' : '')
             + '<div class="dropdown"><button class="btn btn-sm btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Chat</button><ul class="dropdown-menu dropdown-menu-end">' + menu + '</ul></div></div></div>'
             + (d.status === 'needs_you' ? '<div class="alert alert-danger py-2 text-dark mb-2"><i class="bx bx-user-voice me-1"></i><strong>Needs you:</strong> ' + esc(d.why || 'handed to you') + '</div>' : '')
+            + (d.unanswered ? '<div class="alert alert-warning py-2 text-dark mb-2"><i class="bx bx-message-error me-1"></i><strong>Not answered yet.</strong> This chat was there before the manager (brought in ' + esc(d.importedAt || '') + ') and ends with the buyer\'s message. Answer below, or put it in a flow (Chat menu).</div>'
+                : d.imported && !d.readAt ? '<div class="fbm-note small mb-2"><i class="bx bx-loader-alt bx-spin me-1"></i>From before the manager: its messages are read at one of the extension\'s next steps.</div>' : '')
             + '<div class="small text-secondary mb-2">' + flowLine + (d.readAt ? ' · read ' + esc(d.readAt) : '') + (d.needsRead ? ' · <span class="text-primary">read again at the next step</span>' : '') + '</div>'
             + '<div class="fbm-msgs" id="fbmMsgs">' + (d.messages.length ? d.messages.map(bubble).join('') : emptyBox('bx-message-dots', 'No messages read yet.', 'They come at the next read of this chat.')) + '</div>'
             + '<form class="mt-2" id="fbmReplyForm"><label for="fbmReply" class="visually-hidden">Your reply</label><div class="d-flex gap-2 align-items-end">'
@@ -168,6 +177,16 @@ $(document).ready(function () {
     }
 
     $('#fbmList').on('click', '.fbm-chat-row', function () { openChat(parseInt($(this).data('id'), 10)); });
+    $('#fbmBulk').on('click', '#fbmAnswerAll', function () {
+        fbmConfirm({ title: 'Let a flow answer them?', text: 'These chats from before go into their reply flow, a couple of minutes apart. Their messages may be days old: read some first.', okText: 'Answer them' })
+            .then(function (ok) {
+                if (!ok) { return; }
+                const $b = $('#fbmAnswerAll');
+                busy($b, true, 'Starting');
+                post(U.threadsStart).done((res) => { toastr.success(res.message, '', { timeOut: 9000 }); loadList(); })
+                    .fail((xhr) => fail(xhr, 'Could not start them.')).always(() => { if ($b.closest('body').length) { busy($b, false); } });
+            });
+    });
     $('#fbmPager').on('click', '[data-page]', function () { page = parseInt($(this).data('page'), 10) || 1; loadList(); });
     $('#fbmShow').on('click', '[data-show]', function () {
         show = String($(this).data('show'));

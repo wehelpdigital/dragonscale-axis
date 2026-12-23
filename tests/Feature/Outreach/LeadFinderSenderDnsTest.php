@@ -64,7 +64,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->google();
         FakeDns::txt('johntugare.test', ['v=spf1 include:_spf.oldhost.test ~all', 'google-site-verification=abc']);
 
-        $data = $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->json('data');
+        $data = $this->getJson(route('mailbox.dns', ['mailbox' => 'main']))->assertOk()->json('data');
         $this->assertSame('johntugare.test', $data['domain']);
         $this->assertSame('google', $data['settings']['mailProvider']);
         $this->assertSame('cloudflare', $data['settings']['dnsHost']);
@@ -77,7 +77,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertStringContainsString('admin.google.com', implode(' ', $data['dkimSteps']));
         $this->assertStringContainsString('show up in its Inbox', $data['reportNote']);
 
-        $res = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk();
+        $res = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk();
         $data = $res->json('data');
         $this->assertNotNull($data['checkedAt']);
         $this->assertSame('pass', $data['check']['dkim']['status']);
@@ -105,7 +105,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertSame('missing', $onMain['dmarc']['state']);
         $this->assertSame('johntugare.test', $onMain['dmarc']['domain']);
 
-        $this->get(route('outreach.settings'))->assertOk()->assertSee('id="senderDnsModal"', false)->assertSee('DNS &amp; DMARC for the main mailbox', false);
+        $this->get(route('mailbox.settings'))->assertOk()->assertSee('id="senderDnsModal"', false)->assertSee('DNS &amp; DMARC for the main mailbox', false);
     }
 
     public function test_a_policy_is_saved_compared_with_the_live_record_and_moved_up_step_by_step(): void
@@ -115,7 +115,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         FakeDns::txt('johntugare.test', ['v=spf1 include:_spf.google.com ~all']);
         FakeDns::txt('_dmarc.johntugare.test', ['v=DMARC1; p=none; rua=mailto:john@johntugare.test']);
 
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertSame('monitoring', $data['summary']['state']);
         $this->assertSame('ok', $this->record($data, 'DMARC')['state']);
         $this->assertSame('ok', $this->record($data, 'SPF')['state']);
@@ -123,7 +123,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertNull($data['stage']['caution']);
 
         // quarantine 25%, reports to their own address
-        $data = $this->postJson(route('outreach.senderDns.save'), [
+        $data = $this->postJson(route('mailbox.dns.save'), [
             'mailbox' => 'main', 'mailProvider' => 'google', 'dnsHost' => 'cloudflare', 'dkimSelector' => '',
             'dmarcPolicy' => 'quarantine', 'dmarcPct' => 25, 'dmarcReportEmail' => 'DMARC@johntugare.test',
         ])->assertOk()->json('data');
@@ -135,13 +135,13 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
 
         // once the record is changed there
         FakeDns::txt('_dmarc.johntugare.test', ['v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc@johntugare.test']);
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertSame('ok', $this->record($data, 'DMARC')['state']);
         $this->assertSame(['state' => 'partial', 'label' => 'DMARC: quarantine 25%', 'tone' => 'success'], $data['summary']);
         $this->assertStringContainsString('raise it to 100%', $data['stage']['now']);
 
         // reports to an address on another domain only arrive if that domain allows it
-        $data = $this->postJson(route('outreach.senderDns.save'), [
+        $data = $this->postJson(route('mailbox.dns.save'), [
             'mailbox' => 'main', 'mailProvider' => 'google', 'dnsHost' => 'cloudflare',
             'dmarcPolicy' => 'reject', 'dmarcPct' => 100, 'dmarcReportEmail' => 'me@gmail.test',
         ])->assertOk()->json('data');
@@ -150,17 +150,17 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
 
         // enforcing while DKIM is missing: a warning
         unset(FakeDns::$records['google._domainkey.johntugare.test']);
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertStringContainsString('DKIM does not pass yet', $data['stage']['caution']);
 
         // refused
         $base = ['mailbox' => 'main', 'mailProvider' => 'google', 'dnsHost' => 'cloudflare', 'dmarcPolicy' => 'none', 'dmarcPct' => 100];
-        $this->postJson(route('outreach.senderDns.save'), ['dmarcPolicy' => 'block'] + $base)->assertStatus(422);
-        $this->postJson(route('outreach.senderDns.save'), ['dmarcPct' => 0] + $base)->assertStatus(422);
-        $this->postJson(route('outreach.senderDns.save'), ['dmarcPct' => 101] + $base)->assertStatus(422);
-        $this->postJson(route('outreach.senderDns.save'), ['dkimSelector' => 'bad selector!'] + $base)->assertStatus(422);
-        $this->postJson(route('outreach.senderDns.save'), ['mailProvider' => 'aol'] + $base)->assertStatus(422);
-        $this->postJson(route('outreach.senderDns.save'), ['dmarcReportEmail' => 'not-an-address'] + $base)->assertStatus(422);
+        $this->postJson(route('mailbox.dns.save'), ['dmarcPolicy' => 'block'] + $base)->assertStatus(422);
+        $this->postJson(route('mailbox.dns.save'), ['dmarcPct' => 0] + $base)->assertStatus(422);
+        $this->postJson(route('mailbox.dns.save'), ['dmarcPct' => 101] + $base)->assertStatus(422);
+        $this->postJson(route('mailbox.dns.save'), ['dkimSelector' => 'bad selector!'] + $base)->assertStatus(422);
+        $this->postJson(route('mailbox.dns.save'), ['mailProvider' => 'aol'] + $base)->assertStatus(422);
+        $this->postJson(route('mailbox.dns.save'), ['dmarcReportEmail' => 'not-an-address'] + $base)->assertStatus(422);
         $this->assertSame(1, OutreachSenderDomain::query()->count());
     }
 
@@ -173,7 +173,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         FakeDns::txt('_dmarc.touristguide.test', ['v=DMARC1; p=none', 'v=DMARC1; p=reject; rua=mailto:a@touristguide.test']);
         FakeDns::txt('hostingermail-b._domainkey.touristguide.test', ['v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA']);
 
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'c' . $co->id])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'c' . $co->id])->assertOk()->json('data');
         $this->assertSame('touristguide.test', $data['domain']);
         $this->assertSame('hostinger', $data['settings']['mailProvider']);
         $this->assertSame('godaddy', $data['settings']['dnsHost']);
@@ -194,22 +194,22 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         // two mailboxes on one domain share the settings
         $this->company('Dragon Scale Games', 'games@touristguide.test');
         $this->assertSame(['Dragon Scale Games <games@touristguide.test>'],
-            $this->getJson(route('outreach.senderDns', ['mailbox' => 'c' . $co->id]))->assertOk()->json('data.sharedWith'));
+            $this->getJson(route('mailbox.dns', ['mailbox' => 'c' . $co->id]))->assertOk()->json('data.sharedWith'));
         $this->assertSame(1, OutreachSenderDomain::query()->count());
-        $this->getJson(route('outreach.senderDns', ['mailbox' => 'c' . OutreachCompany::query()->where('name', 'Dragon Scale Games')->value('id')]))
+        $this->getJson(route('mailbox.dns', ['mailbox' => 'c' . OutreachCompany::query()->where('name', 'Dragon Scale Games')->value('id')]))
             ->assertOk()->assertJsonPath('data.summary.state', 'duplicates');
 
         // a company on the main mailbox opens the main mailbox's domain
         $onMain = $this->company('Friday Tech Tambayan', '', OutreachCompany::MAILBOX_MAIN);
-        $this->getJson(route('outreach.senderDns', ['mailbox' => 'c' . $onMain->id]))->assertOk()
+        $this->getJson(route('mailbox.dns', ['mailbox' => 'c' . $onMain->id]))->assertOk()
             ->assertJsonPath('data.domain', 'johntugare.test')->assertJsonPath('data.onMain', true);
 
         // someone else's company, an unknown key, a mailbox with no address
         $other = $this->company('Ani-Senso', 'hi@anee.test', OutreachCompany::MAILBOX_OWN, $this->admin('other@example.test')->id);
-        $this->getJson(route('outreach.senderDns', ['mailbox' => 'c' . $other->id]))->assertStatus(404);
-        $this->getJson(route('outreach.senderDns', ['mailbox' => 'everything']))->assertStatus(404);
+        $this->getJson(route('mailbox.dns', ['mailbox' => 'c' . $other->id]))->assertStatus(404);
+        $this->getJson(route('mailbox.dns', ['mailbox' => 'everything']))->assertStatus(404);
         OutreachSetting::query()->update(['smtpFromEmail' => null]);
-        $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertStatus(422);
+        $this->getJson(route('mailbox.dns', ['mailbox' => 'main']))->assertStatus(422);
     }
 
     public function test_a_record_already_there_becomes_the_settings_and_is_never_weakened_by_accident(): void
@@ -219,7 +219,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         FakeDns::txt('johntugare.test', ['v=spf1 include:_spf.google.com -all']);
         FakeDns::txt('_dmarc.johntugare.test', ['v=DMARC1; p=reject; pct=60; rua=mailto:reports@johntugare.test!10m,mailto:x@vendor.test; adkim=s']);
 
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertSame('reject', $data['settings']['dmarcPolicy']);
         $this->assertSame(60, $data['settings']['dmarcPct']);
         $this->assertContains(60, $data['percents']);
@@ -228,7 +228,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertSame(['state' => 'partial', 'label' => 'DMARC: reject 60%', 'tone' => 'success'], $data['summary']);
 
         // picking a weaker policy says so
-        $data = $this->postJson(route('outreach.senderDns.save'), [
+        $data = $this->postJson(route('mailbox.dns.save'), [
             'mailbox' => 'main', 'mailProvider' => 'google', 'dnsHost' => 'cloudflare', 'dmarcPolicy' => 'none', 'dmarcPct' => 100,
             'dmarcReportEmail' => 'reports@johntugare.test',
         ])->assertOk()->json('data');
@@ -238,14 +238,14 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertSame('v=DMARC1; p=none; rua=mailto:reports@johntugare.test; adkim=s', $this->record($data, 'DMARC')['value']);
 
         // a later check never overwrites what was picked
-        $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->assertJsonPath('data.settings.dmarcPolicy', 'none');
+        $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->assertJsonPath('data.settings.dmarcPolicy', 'none');
 
         // enforcing with neither SPF nor DKIM passing
         FakeDns::$records = [];
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertSame('missing', $data['summary']['state']);
         FakeDns::txt('_dmarc.johntugare.test', ['v=DMARC1; p=reject']);
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertStringContainsString('nothing of yours passes it yet', $data['stage']['now']);
         $this->assertStringContainsString('SPF and DKIM do not pass yet', $data['stage']['caution']);
     }
@@ -258,7 +258,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         FakeDns::txt('johntugare.test', ['v=spf1 include:_spf.google.com ~all']);
 
         // opened: read at once
-        $data = $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->json('data');
+        $data = $this->getJson(route('mailbox.dns', ['mailbox' => 'main']))->assertOk()->json('data');
         $this->assertNotNull($data['checkedAt']);
         $this->assertSame('missing', $data['summary']['state']);
         $this->assertStringContainsString('No DMARC record found at _dmarc.johntugare.test', $data['check']['dmarc']['message']);
@@ -268,10 +268,10 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
 
         // opened again a minute later: the read is kept
         $this->travel(1)->minutes();
-        $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->assertJsonPath('data.summary.state', 'missing');
+        $this->getJson(route('mailbox.dns', ['mailbox' => 'main']))->assertOk()->assertJsonPath('data.summary.state', 'missing');
 
         // saving reads again
-        $data = $this->postJson(route('outreach.senderDns.save'), [
+        $data = $this->postJson(route('mailbox.dns.save'), [
             'mailbox' => 'main', 'mailProvider' => 'google', 'dnsHost' => 'cloudflare', 'dmarcPolicy' => 'reject', 'dmarcPct' => 100,
             'dmarcReportEmail' => 'john@johntugare.test',
         ])->assertOk()->json('data');
@@ -280,9 +280,9 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
 
         // taken away again: opened after 5 minutes, it reads again
         unset(FakeDns::$records['_dmarc.johntugare.test']);
-        $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->assertJsonPath('data.summary.state', 'enforcing');
+        $this->getJson(route('mailbox.dns', ['mailbox' => 'main']))->assertOk()->assertJsonPath('data.summary.state', 'enforcing');
         $this->travel(6)->minutes();
-        $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->assertJsonPath('data.summary.state', 'missing');
+        $this->getJson(route('mailbox.dns', ['mailbox' => 'main']))->assertOk()->assertJsonPath('data.summary.state', 'missing');
 
         // the company cards read a problem again after 10 minutes
         FakeDns::txt('_dmarc.johntugare.test', ['v=DMARC1; p=reject; rua=mailto:john@johntugare.test']);
@@ -303,7 +303,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         FakeDns::txt('_dmarc.johntugare.test', ['v=DMARC1; p=reject; rua=mailto:hello@johntugare.test']);
         $what = 'MX (where email to johntugare.test goes)';
 
-        $data = $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->json('data');
+        $data = $this->getJson(route('mailbox.dns', ['mailbox' => 'main']))->assertOk()->json('data');
         $this->assertSame('fail', $data['check']['mx']['status']);
         $this->assertStringContainsString('delivered to johntugare.test (103.133.1.1), which is your website\'s address, not the mail server this mailbox reads (mail.johntugare.test, 15.235.219.232)', $data['check']['mx']['message']);
         $mx = $this->record($data, $what);
@@ -315,14 +315,14 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
 
         // changed at the DNS host, but this server's DNS still keeps the old record (80 more minutes)
         FakeDns::$records['johntugare.test'][DNS_MX][0]['ttl'] = 4800;
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertStringEndsWith('Changed it already? DNS keeps the old record for a while: this server reads it again in about 1 hour 20 minutes, and email may go to the old place until DNS everywhere has the new one.', $data['check']['mx']['message']);
         $this->assertSame('a minute', \App\Modules\OutreachEngine\Services\MailRoute::duration(20));
         $this->assertSame('4 hours', \App\Modules\OutreachEngine\Services\MailRoute::duration(14400));
 
         // the MX fixed: saving reads again, nothing flagged
         FakeDns::mx('johntugare.test', ['mail.johntugare.test']);
-        $data = $this->postJson(route('outreach.senderDns.save'), [
+        $data = $this->postJson(route('mailbox.dns.save'), [
             'mailbox' => 'main', 'mailProvider' => 'other', 'dnsHost' => 'other', 'dmarcPolicy' => 'reject', 'dmarcPct' => 100,
             'dmarcReportEmail' => 'hello@johntugare.test',
         ])->assertOk()->json('data');
@@ -333,11 +333,11 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         // the website and the mail on one server (shared hosting): fine
         FakeDns::mx('johntugare.test', ['johntugare.test']);
         FakeDns::a('johntugare.test', ['15.235.219.232']);
-        $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->assertJsonPath('data.check.mx.status', 'pass');
+        $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->assertJsonPath('data.check.mx.status', 'pass');
 
         // an MX that has no address
         FakeDns::mx('johntugare.test', ['mx.gone.test']);
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertSame('fail', $data['check']['mx']['status']);
         $this->assertStringContainsString('mx.gone.test (its MX record), which has no address', $data['check']['mx']['message']);
 
@@ -347,7 +347,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         FakeDns::a('aspmx.l.google.com', ['142.250.4.26']);
         FakeDns::a('imap.gmail.com', ['142.250.4.108']);
         FakeDns::a('johntugare.test', ['103.133.1.1']);
-        $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->assertJsonPath('data.check.mx.status', 'pass');
+        $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->assertJsonPath('data.check.mx.status', 'pass');
     }
 
     public function test_a_server_that_cannot_look_records_up_says_so_instead_of_missing(): void
@@ -355,7 +355,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->mainMailbox();
         FakeDns::$broken = true;
 
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertSame('other', $data['settings']['mailProvider']);
         $this->assertSame('other', $data['settings']['dnsHost']);
         $this->assertSame('unread', $data['summary']['state']);
@@ -377,20 +377,20 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         FakeDns::ns('news.example.com.ph', []);
         FakeDns::ns('example.com.ph', ['dns1.registrar-servers.com']);
         $this->mainMailbox('john@news.example.com.ph');
-        $data = $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->json('data');
+        $data = $this->getJson(route('mailbox.dns', ['mailbox' => 'main']))->assertOk()->json('data');
         $this->assertSame('namecheap', $data['settings']['dnsHost']);
         $this->assertSame('_dmarc.news', $this->record($data, 'DMARC')['name']);
         $this->assertSame('_dmarc.news.example.com.ph', $this->record($data, 'DMARC')['fqdn']);
 
         // another provider: an SPF record that lets no server send is flagged
         FakeDns::txt('news.example.com.ph', ['v=spf1 -all']);
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertSame('other', $data['settings']['mailProvider']);
         $this->assertSame('fix', $this->record($data, 'SPF')['state']);
         $this->assertSame('news', $this->record($data, 'SPF')['name']);
         $this->assertStringContainsString('lets no server send', $this->record($data, 'SPF')['note']);
         FakeDns::txt('news.example.com.ph', ['v=spf1 include:mail.someprovider.test ~all']);
-        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $data = $this->postJson(route('mailbox.dns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertSame('ok', $this->record($data, 'SPF')['state']);
     }
 }

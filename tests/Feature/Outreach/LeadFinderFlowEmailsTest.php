@@ -223,7 +223,7 @@ class LeadFinderFlowEmailsTest extends OutreachTestCase
         $this->assertStringContainsString($one->email, $reply['from']);
         $this->assertSame('Replies', $reply['flow']['name']);
         $this->assertSame($this->logOf($one)->id, $reply['answered']['id']);
-        $this->assertStringEndsWith('/outreach-inbox?lead=' . $one->id, $reply['inbox']);
+        $this->assertStringEndsWith('/mailbox?lead=' . $one->id, $reply['inbox']);
         $this->assertStringContainsString('They asked for a demo.', $reply['outcome']);
         $this->assertSame($unread, \App\Modules\OutreachEngine\Models\OutreachInboundMessage::query()->whereKey($replyId)->value('readAt'), 'reading it here changes nothing');
 
@@ -480,7 +480,7 @@ class LeadFinderFlowEmailsTest extends OutreachTestCase
         // its mailbox cannot send any more: said plainly, nothing sent
         $company->update(['smtpHost' => null]);
         $this->postJson(route('outreach.aiflows.emailTest'), ['id' => $log->id, 'to' => 'me@ours.test'])->assertStatus(422)
-            ->assertJsonPath('message', 'TouristGuide.ph <hello@touristguide.test> cannot send yet. Add its SMTP details in Lead Finder > Settings > Companies.');
+            ->assertJsonPath('message', 'TouristGuide.ph <hello@touristguide.test> cannot send yet. Add its SMTP details in Mailbox > Settings > Company mailboxes.');
         // the company was removed
         $company->update(['smtpHost' => 'smtp.touristguide.test', 'delete_status' => 'deleted']);
         $this->postJson(route('outreach.aiflows.emailTest'), ['id' => $log->id, 'to' => 'me@ours.test'])->assertStatus(422)

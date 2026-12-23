@@ -316,7 +316,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->postJson(route('outreach.flow.sending'), ['enabled' => 0])->assertOk();
         $tg->update(['smtpHost' => null, 'smtpUsername' => null, 'smtpPassword' => null]);
         $this->postJson(route('outreach.flow.sending'), ['enabled' => 1])->assertStatus(422)
-            ->assertJsonPath('message', 'Add a sending email (SMTP) first: the main one in Lead Finder > Settings, or a company\'s own in Settings > Companies.');
+            ->assertJsonPath('message', 'Add a sending email (SMTP) first: the main one in Mailbox > Settings, or a company\'s own in Mailbox > Settings > Company mailboxes.');
     }
 
     public function test_a_companys_flow_sends_from_its_own_mailbox_at_its_own_slow_pace(): void
@@ -381,7 +381,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
 
         $this->actingAs($this->admin())->postJson(route('outreach.aiflows.switch'), ['id' => $flow->id, 'on' => 1])
             ->assertStatus(422)->assertJsonFragment(['success' => false]);
-        $this->assertStringContainsString('Companies', $this->postJson(route('outreach.aiflows.switch'), ['id' => $flow->id, 'on' => 1])->json('message'));
+        $this->assertStringContainsString('Mailbox > Settings > Company mailboxes', $this->postJson(route('outreach.aiflows.switch'), ['id' => $flow->id, 'on' => 1])->json('message'));
 
         $flow->update(['status' => OutreachFlow::STATUS_ON]);
         $this->tick();
@@ -418,16 +418,18 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->assertSame(OutreachConversation::SOURCE_HANDOFF, $conversation->source);
         $this->assertSame((int) $flow->id, (int) $conversation->flowId);
         $this->assertSame('Wants to talk', $conversation->note);
+        // handed over through the Mailbox's door (MailboxInbox), as Lead Finder's
+        $this->assertSame('lead_finder', $conversation->module);
 
         // The Inbox lists it with its unread reply; the flow's email is folded in the thread.
         $this->actingAs($this->admin());
-        $list = $this->getJson(route('outreach.inbox.threads', ['mailbox' => 'main', 'status' => 'open']))->assertOk();
+        $list = $this->getJson(route('mailbox.threads', ['mailbox' => 'main', 'status' => 'open']))->assertOk();
         $list->assertJsonPath('data.threads.0.id', (int) $conversation->id)
             ->assertJsonPath('data.threads.0.sourceLabel', 'Handed to you')
             ->assertJsonPath('data.threads.0.unreadCount', 1)
             ->assertJsonPath('data.counts.mailboxes.main.unread', 1);
 
-        $thread = $this->getJson(route('outreach.inbox.thread', ['conversationId' => $conversation->id]))->assertOk();
+        $thread = $this->getJson(route('mailbox.thread', ['conversationId' => $conversation->id]))->assertOk();
         $types = array_column($thread->json('data.entries'), 'type');
         $this->assertSame(['flow', 'received', 'marker'], $types);
         $this->assertTrue($thread->json('data.compose.canReply'));
@@ -436,7 +438,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
 
         // A reply from the Inbox goes from the same mailbox, threaded, outside the daily limit.
         $logs = OutreachEmailLog::query()->count();
-        $this->postJson(route('outreach.inbox.reply'), [
+        $this->postJson(route('mailbox.reply'), [
             'conversationId' => $conversation->id,
             'subject' => 'Re: Quick question about Sunset Resort 1',
             'body' => "Hi!\n\nTomorrow at 10 works.\n\nJohn",
@@ -452,7 +454,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->assertSame(0, OutreachInboundMessage::query()->unread()->count());
 
         // Done puts it away; their next email opens it again.
-        $this->postJson(route('outreach.inbox.status'), ['conversationId' => $conversation->id, 'status' => 'done'])->assertOk();
+        $this->postJson(route('mailbox.status'), ['conversationId' => $conversation->id, 'status' => 'done'])->assertOk();
         $this->assertSame(OutreachConversation::STATUS_DONE, $conversation->fresh()->status);
         $this->reply($lead, 'Great, talk then.');
         $this->assertSame(OutreachConversation::STATUS_OPEN, $conversation->fresh()->status);
@@ -597,9 +599,9 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
 
         // The Inbox keeps the two mailboxes apart.
         $this->actingAs($this->admin());
-        $ids = array_column($this->getJson(route('outreach.inbox.threads', ['mailbox' => 'c' . $tg->id, 'status' => 'all']))->json('data.threads'), 'id');
+        $ids = array_column($this->getJson(route('mailbox.threads', ['mailbox' => 'c' . $tg->id, 'status' => 'all']))->json('data.threads'), 'id');
         $this->assertSame([(int) $guideConversation->id], $ids);
-        $thread = $this->getJson(route('outreach.inbox.thread', ['conversationId' => $guideConversation->id]))->assertOk();
+        $thread = $this->getJson(route('mailbox.thread', ['conversationId' => $guideConversation->id]))->assertOk();
         $this->assertSame('hello@touristguide.test', $thread->json('data.compose.fromEmail'));
         $this->assertSame(['flow', 'received', 'marker'], array_column($thread->json('data.entries'), 'type'));
     }
@@ -627,15 +629,15 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
 
         // The move list puts TouristGuide's flow first; the flow they went through is out.
         $this->actingAs($this->admin());
-        $flows = collect($this->getJson(route('outreach.inbox.moveOptions', ['conversationId' => $conversation->id]))->assertOk()->json('data.flows'))->keyBy('id');
+        $flows = collect($this->getJson(route('mailbox.moveOptions', ['conversationId' => $conversation->id]))->assertOk()->json('data.flows'))->keyBy('id');
         $this->assertTrue($flows[$tgFlow->id]['suggested']);
         $this->assertSame('c' . $tg->id, $flows[$tgFlow->id]['mailbox']);
         $this->assertTrue($flows[$jtFlow->id]['alreadyRan']);
 
-        $this->postJson(route('outreach.inbox.move'), ['conversationId' => $conversation->id, 'flowId' => $jtFlow->id])
+        $this->postJson(route('mailbox.move'), ['conversationId' => $conversation->id, 'flowId' => $jtFlow->id])
             ->assertStatus(422)->assertJsonFragment(['success' => false]);
 
-        $moved = $this->postJson(route('outreach.inbox.move'), ['conversationId' => $conversation->id, 'flowId' => $tgFlow->id])->assertOk();
+        $moved = $this->postJson(route('mailbox.move'), ['conversationId' => $conversation->id, 'flowId' => $tgFlow->id])->assertOk();
         $this->assertStringContainsString('hello@touristguide.test', $moved->json('message'));
         $this->assertStringContainsString('flow is off', $moved->json('message'));
         $this->assertSame(OutreachConversation::STATUS_MOVED, $conversation->fresh()->status);
@@ -679,17 +681,17 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $conversation = $this->conversation($lead);
         $this->actingAs($this->admin());
 
-        $this->postJson(route('outreach.inbox.move'), ['conversationId' => $conversation->id, 'flowId' => $notReady->id])
+        $this->postJson(route('mailbox.move'), ['conversationId' => $conversation->id, 'flowId' => $notReady->id])
             ->assertStatus(422)->assertJsonFragment(['success' => false]);
 
         OutreachSuppression::record($this->admin()->id, $lead->email, OutreachSuppression::REASON_UNSUBSCRIBED);
-        $this->postJson(route('outreach.inbox.move'), ['conversationId' => $conversation->id, 'flowId' => $tgFlow->id])
+        $this->postJson(route('mailbox.move'), ['conversationId' => $conversation->id, 'flowId' => $tgFlow->id])
             ->assertStatus(422);
-        $this->assertNotNull($this->getJson(route('outreach.inbox.moveOptions', ['conversationId' => $conversation->id]))->json('data.blocked'));
+        $this->assertNotNull($this->getJson(route('mailbox.moveOptions', ['conversationId' => $conversation->id]))->json('data.blocked'));
         $this->assertSame(0, OutreachFlowRun::query()->where('flowId', $tgFlow->id)->count());
 
         // And no reply can go to them from the Inbox either.
-        $this->postJson(route('outreach.inbox.reply'), ['conversationId' => $conversation->id, 'subject' => 'Re: hi', 'body' => 'Hello again'])
+        $this->postJson(route('mailbox.reply'), ['conversationId' => $conversation->id, 'subject' => 'Re: hi', 'body' => 'Hello again'])
             ->assertStatus(422);
         $this->assertSame((int) $mainFlow->id, (int) $conversation->flowId);
     }
@@ -712,7 +714,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->tick();
 
         $this->actingAs($this->admin());
-        $this->postJson(route('outreach.inbox.move'), ['conversationId' => $this->conversation($moved)->id, 'flowId' => $tgFlow->id])->assertOk();
+        $this->postJson(route('mailbox.move'), ['conversationId' => $this->conversation($moved)->id, 'flowId' => $tgFlow->id])->assertOk();
         $run = OutreachFlowRun::query()->where('flowId', $tgFlow->id)->where('leadId', $moved->id)->first();
 
         // They answer John Tugare's old email: TouristGuide's flow stops too.
@@ -731,7 +733,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         // No flow is talking to them any more: "remove us" still puts them on the list.
         $this->reply($handed, 'Actually, please remove us from your list.');
         $this->assertTrue(OutreachSuppression::blocks($this->admin()->id, $handed->email));
-        $this->postJson(route('outreach.inbox.reply'), ['conversationId' => $this->conversation($handed)->id, 'subject' => 'Re: hi', 'body' => 'Sorry to hear that'])
+        $this->postJson(route('mailbox.reply'), ['conversationId' => $this->conversation($handed)->id, 'subject' => 'Re: hi', 'body' => 'Sorry to hear that'])
             ->assertStatus(422);
     }
 
@@ -926,7 +928,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
 
         $this->actingAs($this->admin());
         $payload = ['conversationId' => $conversation->id, 'subject' => 'BIG MONEY OFFER', 'body' => "Hi,\n\nEarn millions in cash with us.\n\nJohn"];
-        $res = $this->postJson(route('outreach.inbox.spamcheck'), $payload)->assertOk();
+        $res = $this->postJson(route('mailbox.spamcheck'), $payload)->assertOk();
 
         $this->assertTrue($res->json('data.assassin.available'));
         $this->assertSame(3.4, $res->json('data.assassin.score'));
@@ -948,12 +950,12 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         });
 
         // The same words are not asked twice.
-        $this->postJson(route('outreach.inbox.spamcheck'), $payload)->assertOk();
+        $this->postJson(route('mailbox.spamcheck'), $payload)->assertOk();
         Http::assertSentCount(1);
 
         // When the checker is down, the page still gets an answer.
         $down = true;
-        $down = $this->postJson(route('outreach.inbox.spamcheck'), array_merge($payload, ['body' => 'Something else entirely, John']))->assertOk();
+        $down = $this->postJson(route('mailbox.spamcheck'), array_merge($payload, ['body' => 'Something else entirely, John']))->assertOk();
         $this->assertFalse($down->json('data.assassin.available'));
         $this->assertNotEmpty($down->json('data.assassin.error'));
     }
@@ -974,10 +976,13 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->assertNotNull($conversation);
 
         $this->actingAs($this->admin());
-        $this->get(route('outreach.inbox'))->assertOk()->assertSee('TouristGuide.ph');
-        $this->get(route('outreach.inbox', ['c' => $conversation->id]))->assertOk();
-        $this->get(route('outreach.inbox', ['lead' => $lead->id]))->assertOk();
-        $this->get(route('outreach.settings'))->assertOk()->assertSee('companyCards', false);
+        $this->get(route('mailbox.index'))->assertOk()->assertSee('TouristGuide.ph');
+        $this->get(route('mailbox.index', ['c' => $conversation->id]))->assertOk();
+        $this->get(route('mailbox.index', ['lead' => $lead->id]))->assertOk();
+        // the company mailboxes are in Mailbox > Settings; Lead Finder's old tab link lands there
+        $this->get(route('mailbox.settings'))->assertOk()->assertSee('companyCards', false);
+        $this->get(route('outreach.settings', ['tab' => 'companies']))->assertRedirect(route('mailbox.settings', ['tab' => 'companies']));
+        $this->get(route('outreach.settings'))->assertOk()->assertDontSee('companyCards', false);
         $this->get(route('outreach.batches'))->assertOk()->assertSee('TouristGuide.ph');
         $this->get(route('outreach.aiflows'))->assertOk();
         $this->get(route('outreach.aiflows.edit', ['id' => $flow->id]))->assertOk()->assertSee('flowCompany', false);

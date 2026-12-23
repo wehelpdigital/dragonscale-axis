@@ -84,8 +84,11 @@ class FbmEngine
         }
     }
 
-    /** Puts the chat at the top of its flow. False when no switched-on flow takes it. */
-    public static function start(FbmThread $t, Carbon $now, ?FbmFlow $flow = null): bool
+    /**
+     * Puts the chat at the top of its flow. False when no switched-on flow takes it. $advance
+     * false: it only goes in, and moves at $now (the minute run), for many chats at once.
+     */
+    public static function start(FbmThread $t, Carbon $now, ?FbmFlow $flow = null, bool $advance = true): bool
     {
         $flow = $flow ?? FbMarketplace::flowFor($t);
         if (! $flow) {
@@ -104,11 +107,13 @@ class FbmEngine
         $ctx['round'] = (int) ($ctx['round'] ?? 0) + 1;
         unset($ctx['before']);
         $t->forceFill(['flowId' => $flow->id, 'runStatus' => 'active', 'stepId' => $first, 'stepSince' => $now, 'nextAt' => $now, 'tries' => 0,
-            'outcome' => null, 'context' => $ctx]);
+            'outcome' => null, 'context' => $ctx, 'unanswered' => false]);
         $t->note('Went into the flow "' . $flow->name . '"', $first);
         $t->save();
         FbMarketplace::log((int) $t->usersId, 'flow', ($t->buyerName ?: 'A buyer') . ' went into "' . $flow->name . '".', (int) $t->id, $t->listingId ? (int) $t->listingId : null);
-        (new self())->advance($t, $now);
+        if ($advance) {
+            (new self())->advance($t, $now);
+        }
 
         return true;
     }

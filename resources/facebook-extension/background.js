@@ -68,6 +68,10 @@
  *                 condition, description, place, then Publish (or left for you to press it)
  *     Facebook's limit messages stop the Marketplace manager for 12 hours (DS AXIS). Only a
  *     listing's form is ever left open for you; the chats' tabs always close.
+ *   (1.13.0, 2026-12-23) what is on Marketplace already, brought into DS AXIS (only reading):
+ *     mp_mine     "Your listings": each listing, its price, what Facebook says (Active, Sold)
+ *     mp_item     one listing's page: its words, condition, category, place, photos
+ *     mp_inbox    with import: the whole inbox, each chat with its time ("2h", "Dec 5")
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -112,15 +116,19 @@ const TIMEOUTS = {
   friend_mine: 7 * MINUTE,
   friend_list: 5 * MINUTE,
   // the Marketplace manager (1.12.0): a listing uploads its photos and fills a long form
-  mp_inbox: 3 * MINUTE,
+  // (1.13.0: the whole inbox when DS AXIS brings in what is there already)
+  mp_inbox: 5 * MINUTE,
   mp_thread: 2 * MINUTE,
   mp_send: 3 * MINUTE,
   mp_list: 8 * MINUTE,
+  // (1.13.0) "Your listings" scrolls through them all; a listing's page looks at each photo
+  mp_mine: 6 * MINUTE,
+  mp_item: 3 * MINUTE,
 };
 /** The friend finder's steps (1.8.0): friends.js, and never a tab left open for the admin. */
 const FRIEND_STEPS = ['friend_scan', 'friend_look', 'friend_add', 'friend_check', 'friend_cancel', 'friend_self', 'friend_mine', 'friend_list'];
-/** The Marketplace manager's steps (1.12.0): marketplace.js. */
-const MARKET_STEPS = ['mp_inbox', 'mp_thread', 'mp_send', 'mp_list'];
+/** The Marketplace manager's steps (1.12.0; mp_mine and mp_item 1.13.0): marketplace.js. */
+const MARKET_STEPS = ['mp_inbox', 'mp_thread', 'mp_send', 'mp_list', 'mp_mine', 'mp_item'];
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
 const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'friend_add', 'friend_cancel', 'mp_send', 'mp_list'];
 const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request', mp_send: 'Send', mp_list: 'Publish' };
@@ -167,6 +175,8 @@ const WHAT = {
   mp_thread: 'Reading a Marketplace chat',
   mp_send: 'Answering a buyer on Marketplace',
   mp_list: 'Listing an item on Marketplace',
+  mp_mine: 'Reading your Marketplace listings',
+  mp_item: 'Reading one of your Marketplace listings',
 };
 
 // ---------------------------------------------------------------------------
@@ -1025,6 +1035,10 @@ function doneText(task, outcome, label) {
       return label + ' — ' + (r.state === 'stale' ? 'not sent: the buyer wrote again (DS AXIS answers the newer words)' : r.already ? 'it was in the chat already from an earlier try' : 'sent');
     case 'mp_list':
       return label + ' — ' + (r.state === 'review' ? 'filled in; the tab waits for you to press Publish' : 'listed');
+    case 'mp_mine':
+      return label + ' — ' + ((r.listings || []).length) + ' listing(s) read';
+    case 'mp_item':
+      return label + ' — ' + (r.description ? 'its words and ' : '') + ((r.photos || []).length) + ' photo(s) read';
     case 'post_metrics': {
       const parts = [['reactions', 'reactions'], ['comments', 'comments'], ['shares', 'shares'], ['views', 'views']]
         .filter(([k]) => typeof r[k] === 'number').map(([k, w]) => r[k] + ' ' + w);

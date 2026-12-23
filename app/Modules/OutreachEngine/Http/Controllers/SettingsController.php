@@ -21,7 +21,10 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Lead Finder settings: every credential and guard rail the module runs on.
+ * Lead Finder settings: every credential and guard rail the module runs on. The mailboxes
+ * (the main one's SMTP and IMAP, the companies' own, DNS & DMARC) are set up in Mailbox >
+ * Settings since 2026-12-23 (MailboxSettingsController, its own sidebar entry); their test
+ * endpoints stay here (testSmtp, testImap, testDns) and saveMailbox() is shared with it.
  *
  * Two rules shape this whole file.
  *
@@ -62,6 +65,12 @@ class SettingsController extends Controller
      */
     public function index(Request $request)
     {
+        // The mailbox tabs moved to Mailbox > Settings (2026-12-23): old links land there.
+        $tab = (string) $request->query('tab', 'google');
+        if (isset(MailboxSettingsController::OLD_TABS[$tab])) {
+            return redirect()->route('mailbox.settings', ['tab' => MailboxSettingsController::OLD_TABS[$tab]]);
+        }
+
         $settings = $this->resolver->forUser((int) Auth::id());
 
         // The view must never touch $settings->smtpPassword and friends directly, so the
@@ -82,10 +91,8 @@ class SettingsController extends Controller
             'effectiveDailyCap' => $settings->effectiveDailyCap(),
             'readingTimes' => array_values((new SendTime($settings))->windows()),
             'sendingDomain' => $dns->domainFromEmail((string) $settings->smtpFromEmail),
-            'webhookToken' => InboxController::webhookToken($settings),
-            'webhookUrl' => InboxController::webhookUrl($settings),
             'cronCommand' => '* * * * * cd ' . base_path() . ' && php artisan schedule:run >> /dev/null 2>&1',
-            'activeTab' => $request->query('tab', 'google'),
+            'activeTab' => $tab,
         ]);
     }
 
@@ -123,21 +130,9 @@ class SettingsController extends Controller
                 'llmApiKey' => 'nullable|string|max:400',
                 'llmModel' => 'nullable|string|max:120',
 
-                'smtpHost' => 'nullable|string|max:255',
-                'smtpPort' => 'nullable|integer|min:1|max:65535',
-                'smtpUsername' => 'nullable|string|max:255',
-                'smtpPassword' => 'nullable|string|max:400',
-                'smtpEncryption' => 'required|in:tls,ssl,none',
-                'smtpFromName' => 'nullable|string|max:255',
-                'smtpFromEmail' => 'nullable|email|max:255',
-
-                'imapHost' => 'nullable|string|max:255',
-                'imapPort' => 'nullable|integer|min:1|max:65535',
-                'imapUsername' => 'nullable|string|max:255',
-                'imapPassword' => 'nullable|string|max:400',
-                'imapEncryption' => 'required|in:ssl,tls,none',
-                'imapFolder' => 'nullable|string|max:120',
-
+                // The main mailbox, only when the request carries it (Mailbox > Settings
+                // posts it there since 2026-12-23; Lead Finder's page no longer has it).
+            ] + self::mailboxRules() + [
                 'dailySendCap' => 'required|integer|min:1|max:' . OutreachSetting::MAX_DAILY_SEND_CAP,
                 'sendWindowStart' => ['required', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/'],
                 'sendWindowEnd' => ['required', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/'],
@@ -177,9 +172,6 @@ class SettingsController extends Controller
                 'aiSearchesPerLead.between' => 'Allow 1 to 5 web searches per lead.',
                 'llmProvider.required' => 'Choose an AI provider.',
                 'llmProvider.in' => 'Choose Claude, OpenAI or Gemini.',
-                'smtpEncryption.in' => 'SMTP encryption must be TLS, SSL or none.',
-                'imapEncryption.in' => 'IMAP encryption must be SSL, TLS or none.',
-                'smtpFromEmail.email' => 'The From address must be a valid email address.',
                 'dailySendCap.required' => 'Set a daily send cap.',
                 'dailySendCap.min' => 'The daily send cap must be at least 1.',
                 'dailySendCap.max' => 'The daily send cap cannot exceed ' . OutreachSetting::MAX_DAILY_SEND_CAP . ' - anything higher gets an account flagged as a spam source.',
@@ -192,7 +184,7 @@ class SettingsController extends Controller
                 'maxDelayMinutes.gte' => 'The maximum delay cannot be shorter than the minimum delay.',
                 'minGridRadiusKm.lte' => 'The smallest grid radius cannot be larger than the default radius.',
                 'warmupStartCap.min' => 'The warm-up starting cap must be at least 1.',
-            ]);
+            ] + self::mailboxMessages());
 
             $validator->after(function ($v) use ($input) {
                 $start = (string) ($input['sendWindowStart'] ?? '');
@@ -227,18 +219,7 @@ class SettingsController extends Controller
             $settings->llmProvider = $request->input('llmProvider');
             $settings->llmModel = $this->nullableString($request->input('llmModel'));
 
-            $settings->smtpHost = $this->nullableString($request->input('smtpHost'));
-            $settings->smtpPort = $request->filled('smtpPort') ? (int) $request->input('smtpPort') : null;
-            $settings->smtpUsername = $this->nullableString($request->input('smtpUsername'));
-            $settings->smtpEncryption = $request->input('smtpEncryption');
-            $settings->smtpFromName = $this->nullableString($request->input('smtpFromName'));
-            $settings->smtpFromEmail = $this->nullableString($request->input('smtpFromEmail'));
-
-            $settings->imapHost = $this->nullableString($request->input('imapHost'));
-            $settings->imapPort = $request->filled('imapPort') ? (int) $request->input('imapPort') : null;
-            $settings->imapUsername = $this->nullableString($request->input('imapUsername'));
-            $settings->imapEncryption = $request->input('imapEncryption');
-            $settings->imapFolder = $this->nullableString($request->input('imapFolder')) ?: 'INBOX';
+            self::fillMailbox($settings, $request);
 
             $settings->dailySendCap = (int) $request->input('dailySendCap');
             $settings->sendWindowStart = $input['sendWindowStart'];
@@ -300,7 +281,7 @@ class SettingsController extends Controller
             if ($settings->outreachEnabled && !$settings->smtpConfigured() && !(new Mailboxes($settings))->anyCanSend()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Outreach cannot be switched on until a mailbox can send: complete the SMTP here (host, username, password and From address), or a company\'s own in Companies.',
+                    'message' => 'Outreach cannot be switched on until a mailbox can send: complete the main mailbox\'s sending details in Mailbox > Settings (host, username, password and From address), or a company\'s own there.',
                 ], 422);
             }
 
@@ -344,6 +325,71 @@ class SettingsController extends Controller
                 'success' => false,
                 'message' => 'An error occurred while saving your settings.',
             ], 500);
+        }
+    }
+
+    /**
+     * The validation rules for the main mailbox's fields, each checked only when the request
+     * carries it ("sometimes"): Lead Finder's own save no longer posts them, and a save that
+     * leaves them out must keep what is stored, never blank it.
+     */
+    public static function mailboxRules(): array
+    {
+        return [
+            'smtpHost' => 'sometimes|nullable|string|max:255',
+            'smtpPort' => 'sometimes|nullable|integer|min:1|max:65535',
+            'smtpUsername' => 'sometimes|nullable|string|max:255',
+            'smtpPassword' => 'sometimes|nullable|string|max:400',
+            'smtpEncryption' => 'sometimes|required|in:tls,ssl,none',
+            'smtpFromName' => 'sometimes|nullable|string|max:255',
+            'smtpFromEmail' => 'sometimes|nullable|email|max:255',
+
+            'imapHost' => 'sometimes|nullable|string|max:255',
+            'imapPort' => 'sometimes|nullable|integer|min:1|max:65535',
+            'imapUsername' => 'sometimes|nullable|string|max:255',
+            'imapPassword' => 'sometimes|nullable|string|max:400',
+            'imapEncryption' => 'sometimes|required|in:ssl,tls,none',
+            'imapFolder' => 'sometimes|nullable|string|max:120',
+        ];
+    }
+
+    public static function mailboxMessages(): array
+    {
+        return [
+            'smtpEncryption.in' => 'SMTP encryption must be TLS, SSL or none.',
+            'imapEncryption.in' => 'IMAP encryption must be SSL, TLS or none.',
+            'smtpFromEmail.email' => 'The From address must be a valid email address.',
+        ];
+    }
+
+    /**
+     * Put the main mailbox's posted fields on the settings row: the sending part when the
+     * request has smtpHost, the reading part when it has imapHost. The passwords are the
+     * caller's (blank = keep the stored one).
+     */
+    public static function fillMailbox(OutreachSetting $settings, Request $request): void
+    {
+        $text = function ($value) {
+            $value = trim((string) $value);
+
+            return $value === '' ? null : $value;
+        };
+
+        if ($request->exists('smtpHost')) {
+            $settings->smtpHost = $text($request->input('smtpHost'));
+            $settings->smtpPort = $request->filled('smtpPort') ? (int) $request->input('smtpPort') : null;
+            $settings->smtpUsername = $text($request->input('smtpUsername'));
+            $settings->smtpEncryption = $request->input('smtpEncryption', $settings->smtpEncryption ?: 'tls');
+            $settings->smtpFromName = $text($request->input('smtpFromName'));
+            $settings->smtpFromEmail = $text($request->input('smtpFromEmail'));
+        }
+
+        if ($request->exists('imapHost')) {
+            $settings->imapHost = $text($request->input('imapHost'));
+            $settings->imapPort = $request->filled('imapPort') ? (int) $request->input('imapPort') : null;
+            $settings->imapUsername = $text($request->input('imapUsername'));
+            $settings->imapEncryption = $request->input('imapEncryption', $settings->imapEncryption ?: 'ssl');
+            $settings->imapFolder = $text($request->input('imapFolder')) ?: 'INBOX';
         }
     }
 
@@ -481,7 +527,7 @@ class SettingsController extends Controller
             $domain = $dns->domainFromEmail($fromEmail);
 
             if ($domain === '') {
-                return $this->testResult(false, 'Add a From address in the SMTP tab first - the sending domain is taken from it.');
+                return $this->testResult(false, 'Add a From address in Mailbox > Settings > Sending first - the sending domain is taken from it.');
             }
 
             $selector = trim((string) $request->input('dkimSelector', ''));

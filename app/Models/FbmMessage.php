@@ -8,7 +8,7 @@ class FbmMessage extends BaseModel
     protected $table = 'fbm_messages';
 
     protected $fillable = ['usersId', 'threadId', 'direction', 'body', 'fingerprint', 'status', 'author', 'stepId', 'dueAt', 'stepAt',
-        'sentAt', 'tries', 'error', 'delete_status'];
+        'sentAt', 'tries', 'error', 'delete_status', 'imported'];
 
     protected $casts = [
         'usersId' => 'integer',
@@ -17,6 +17,7 @@ class FbmMessage extends BaseModel
         'dueAt' => 'datetime',
         'stepAt' => 'datetime',
         'sentAt' => 'datetime',
+        'imported' => 'boolean',
     ];
 
     public function scopeActive($query)

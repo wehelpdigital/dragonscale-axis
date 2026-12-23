@@ -236,7 +236,7 @@ class FlowEmailsController extends Controller
                 'step' => $event ? $this->stepLabel($flow, (string) $event->nodeId) : '',
                 'outcome' => $event ? ($this->outcomes($userId, collect([$event]))[(int) $event->id] ?? '') : '',
                 'answered' => $answered ? ['id' => (int) $answered->id, 'subject' => (string) $answered->subjectUsed, 'sentAt' => self::when($answered->sentAt)] : null,
-                'inbox' => $lead ? route('outreach.inbox', ['lead' => (int) $lead->id]) : route('outreach.inbox'),
+                'inbox' => $lead ? route('mailbox.index', ['lead' => (int) $lead->id]) : route('mailbox.index'),
             ]]]);
         } catch (\Throwable $e) {
             Log::error('[OutreachEngine] Flow reply failed to load: ' . $e->getMessage());
@@ -285,8 +285,8 @@ class FlowEmailsController extends Controller
             $mailer = app()->makeWith(SmtpMailerService::class, ['settings' => $mailbox->settings]);
 
             if (!$mailbox->smtpReady() || !$mailer->isConfigured()) {
-                return response()->json(['success' => false, 'message' => $mailbox->label() . ' cannot send yet. Add its SMTP details in Lead Finder > Settings'
-                    . ($mailbox->isMain() ? ' > SMTP.' : ' > Companies.')], 422);
+                return response()->json(['success' => false, 'message' => $mailbox->label() . ' cannot send yet. Add its SMTP details in Mailbox > Settings'
+                    . ($mailbox->isMain() ? ' > Sending.' : ' > Company mailboxes.')], 422);
             }
 
             if (OutreachSuppression::blocks($userId, $to)) {

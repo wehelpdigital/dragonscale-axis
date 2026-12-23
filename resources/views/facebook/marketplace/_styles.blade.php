@@ -89,6 +89,20 @@
     .fbm-tpl:hover, .fbm-tpl:focus { border-color: var(--fbm-blue); background: var(--bs-tertiary-bg); outline: none; }
     .fbm-builder .card-body { padding: 12px; }
     .fbm-set h6 { color: var(--fbm-ink); font-weight: 600; margin-bottom: 10px; }
+    /* what is on Facebook already, brought in (Overview) */
+    .fbm-dot.is-import { background: linear-gradient(135deg, #34c38f, #1f9d6f); }
+    .fbm-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 767.98px) { .fbm-steps { grid-template-columns: 1fr; } }
+    .fbm-step { border: 1px solid var(--fbm-line); border-radius: 10px; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; background: #fff; }
+    .fbm-step i { font-size: 20px; color: #9aa1ad; margin-top: 1px; }
+    .fbm-step b { display: block; color: var(--fbm-ink); font-size: 13.5px; }
+    .fbm-step small { color: var(--fbm-ink2); font-size: 12.5px; }
+    .fbm-step.is-done i { color: #34c38f; }
+    .fbm-step.is-now { border-color: #9fc1f5; background: var(--fbm-soft); }
+    .fbm-step.is-now i { color: var(--fbm-blue); }
+    .fbm-bar { height: 6px; border-radius: 3px; background: #e6e9ef; overflow: hidden; margin-top: 6px; }
+    .fbm-bar span { display: block; height: 100%; background: var(--fbm-blue); border-radius: 3px; transition: width .4s ease; }
+    .fbm-item .pic .from { position: absolute; right: 10px; top: 10px; }
     .fbm-loading { opacity: .55; transition: opacity .2s; }
     @media (prefers-reduced-motion: reduce) { .fbm-dot.is-on i { animation: none; } }
 </style>

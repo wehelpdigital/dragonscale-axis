@@ -111,12 +111,12 @@ class LeadFinderInboxMailTest extends OutreachTestCase
 
     private function ids(array $query): array
     {
-        return array_column($this->getJson(route('outreach.inbox.threads', $query))->assertOk()->json('data.threads'), 'id');
+        return array_column($this->getJson(route('mailbox.threads', $query))->assertOk()->json('data.threads'), 'id');
     }
 
     private function organize(array $ids, string $action, array $extra = [])
     {
-        return $this->postJson(route('outreach.inbox.organize'), array_merge(['ids' => $ids, 'action' => $action], $extra));
+        return $this->postJson(route('mailbox.organize'), array_merge(['ids' => $ids, 'action' => $action], $extra));
     }
 
     // ==================== writing ====================
@@ -125,7 +125,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
     {
         $this->sendingSettings();
 
-        $this->postJson(route('outreach.inbox.compose'), [
+        $this->postJson(route('mailbox.compose'), [
             'mailbox' => 'main', 'to' => 'Owner@NewPlace.test', 'toName' => 'New Place Inn', 'cc' => 'boss@ours.test',
             'subject' => 'Your listing', 'body' => "Hi,\n\nSee www.touristguide.ph for your page.\n\nJohn",
         ])->assertOk()->assertJsonPath('success', true)->assertJsonPath('data.newContact', true);
@@ -151,7 +151,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertContains((int) $conversation->id, $this->ids(['view' => 'sent']));
         $this->assertContains((int) $conversation->id, $this->ids(['view' => 'inbox']));
 
-        $entry = collect($this->getJson(route('outreach.inbox.thread', ['conversationId' => $conversation->id]))->assertOk()->json('data.entries'))
+        $entry = collect($this->getJson(route('mailbox.thread', ['conversationId' => $conversation->id]))->assertOk()->json('data.entries'))
             ->firstWhere('type', 'reply');
         $this->assertSame('new', $entry['outKind']);
         $this->assertSame('owner@newplace.test', $entry['to']);
@@ -169,34 +169,34 @@ class LeadFinderInboxMailTest extends OutreachTestCase
 
         // a lead from a search, picked in "To": no new contact; it is "contacted" now
         $lead = $this->lead(1);
-        $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => $lead->email, 'leadId' => $lead->id, 'subject' => 'Hello', 'body' => 'Hi there, a question.'])
+        $this->postJson(route('mailbox.compose'), ['mailbox' => 'main', 'to' => $lead->email, 'leadId' => $lead->id, 'subject' => 'Hello', 'body' => 'Hi there, a question.'])
             ->assertOk()->assertJsonPath('data.newContact', false)->assertJsonPath('data.leadId', $lead->id);
         $this->assertSame(OutreachLead::OUTREACH_CONTACTED, $lead->fresh()->outreachStatus);
         $this->assertSame(2, OutreachLead::query()->count());
 
         // a second email to them joins the same conversation
-        $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => $lead->email, 'subject' => 'Again', 'body' => 'One more thing.'])->assertOk();
+        $this->postJson(route('mailbox.compose'), ['mailbox' => 'main', 'to' => $lead->email, 'subject' => 'Again', 'body' => 'One more thing.'])->assertOk();
         $this->assertSame(1, OutreachConversation::query()->where('leadId', $lead->id)->count());
 
         // from a company's own mailbox
         $co = $this->company('TouristGuide');
-        $res = $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'c' . $co->id, 'to' => $lead->email, 'subject' => 'From the guide', 'body' => 'Hello from the guide.'])->assertOk();
+        $res = $this->postJson(route('mailbox.compose'), ['mailbox' => 'c' . $co->id, 'to' => $lead->email, 'subject' => 'From the guide', 'body' => 'Hello from the guide.'])->assertOk();
         $this->assertSame('hello@touristguide.test', end(FakeInboxMailer::$sent)['from']);
         $this->assertSame('c' . $co->id, OutreachConversation::query()->find($res->json('data.conversationId'))->mailbox);
 
         // refused: the do-not-email list, a bad copy, too many copies, a mailbox that cannot send
         OutreachSuppression::create(['usersId' => $this->admin()->id, 'email' => 'gone@away.test', 'reason' => 'unsubscribed', 'delete_status' => 'active']);
         $before = count(FakeInboxMailer::$sent);
-        $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'gone@away.test', 'subject' => 'Hi', 'body' => 'Hello'])->assertStatus(422);
-        $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'a@b.test', 'cc' => 'not-an-address', 'subject' => 'Hi', 'body' => 'Hello'])
+        $this->postJson(route('mailbox.compose'), ['mailbox' => 'main', 'to' => 'gone@away.test', 'subject' => 'Hi', 'body' => 'Hello'])->assertStatus(422);
+        $this->postJson(route('mailbox.compose'), ['mailbox' => 'main', 'to' => 'a@b.test', 'cc' => 'not-an-address', 'subject' => 'Hi', 'body' => 'Hello'])
             ->assertStatus(422)->assertJsonPath('message', '"not-an-address" in Cc is not an email address.');
-        $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'a@b.test', 'cc' => 'a1@x.test, a2@x.test, a3@x.test, a4@x.test, a5@x.test, a6@x.test', 'subject' => 'Hi', 'body' => 'Hello'])
+        $this->postJson(route('mailbox.compose'), ['mailbox' => 'main', 'to' => 'a@b.test', 'cc' => 'a1@x.test, a2@x.test, a3@x.test, a4@x.test, a5@x.test, a6@x.test', 'subject' => 'Hi', 'body' => 'Hello'])
             ->assertStatus(422)->assertJsonPath('message', 'At most 5 addresses in Cc.');
-        $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'c999', 'to' => 'a@b.test', 'subject' => 'Hi', 'body' => 'Hello'])->assertStatus(422);
+        $this->postJson(route('mailbox.compose'), ['mailbox' => 'c999', 'to' => 'a@b.test', 'subject' => 'Hi', 'body' => 'Hello'])->assertStatus(422);
         $this->assertCount($before, FakeInboxMailer::$sent);
 
         // "To" suggestions
-        $this->getJson(route('outreach.inbox.contacts', ['q' => 'sunset']))->assertOk()->assertJsonPath('data.contacts.0.email', $lead->email);
+        $this->getJson(route('mailbox.contacts', ['q' => 'sunset']))->assertOk()->assertJsonPath('data.contacts.0.email', $lead->email);
     }
 
     public function test_a_reply_can_carry_copies(): void
@@ -204,7 +204,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->sendingSettings();
         $conversation = $this->talking($this->lead(1));
 
-        $this->postJson(route('outreach.inbox.reply'), ['conversationId' => $conversation->id, 'subject' => 'Re: Quick question', 'body' => 'It is 1,500 a month.', 'cc' => 'maria@ours.test; boss@ours.test'])
+        $this->postJson(route('mailbox.reply'), ['conversationId' => $conversation->id, 'subject' => 'Re: Quick question', 'body' => 'It is 1,500 a month.', 'cc' => 'maria@ours.test; boss@ours.test'])
             ->assertOk();
 
         $this->assertSame(['maria@ours.test', 'boss@ours.test'], FakeInboxMailer::$sent[0]['cc']);
@@ -220,7 +220,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $conversation = $this->talking($lead, "Do you list resorts in Bauang?\n\nMaria");
         $message = OutreachInboundMessage::query()->inbound()->firstOrFail();
 
-        $this->postJson(route('outreach.inbox.forward'), [
+        $this->postJson(route('mailbox.forward'), [
             'conversationId' => $conversation->id, 'entryId' => 'msg-' . $message->id, 'to' => 'colleague@ours.test', 'note' => 'Can you take this one?',
         ])->assertOk()->assertJsonPath('success', true);
 
@@ -235,11 +235,11 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $forward = OutreachInboundMessage::query()->outbound()->firstOrFail();
         $this->assertSame('forward', $forward->outKind);
         $this->assertSame('colleague@ours.test', $forward->toEmail);
-        $entry = collect($this->getJson(route('outreach.inbox.thread', ['conversationId' => $conversation->id]))->json('data.entries'))->firstWhere('outKind', 'forward');
+        $entry = collect($this->getJson(route('mailbox.thread', ['conversationId' => $conversation->id]))->json('data.entries'))->firstWhere('outKind', 'forward');
         $this->assertSame('colleague@ours.test', $entry['to']);
 
         // the next reply to the lead threads onto their email, never the forward
-        $this->postJson(route('outreach.inbox.reply'), ['conversationId' => $conversation->id, 'subject' => 'Re: Quick question', 'body' => 'Yes we do.'])->assertOk();
+        $this->postJson(route('mailbox.reply'), ['conversationId' => $conversation->id, 'subject' => 'Re: Quick question', 'body' => 'Yes we do.'])->assertOk();
         $reply = FakeInboxMailer::$sent[1];
         $this->assertSame($message->messageId, $reply['inReplyTo']);
         $this->assertNotContains($mail['messageId'], $reply['references']);
@@ -247,7 +247,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         // only this conversation's emails can be forwarded
         $other = $this->talking($this->lead(2), 'Another question');
         $theirs = OutreachInboundMessage::query()->where('leadId', $other->leadId)->firstOrFail();
-        $this->postJson(route('outreach.inbox.forward'), ['conversationId' => $conversation->id, 'entryId' => 'msg-' . $theirs->id, 'to' => 'colleague@ours.test'])
+        $this->postJson(route('mailbox.forward'), ['conversationId' => $conversation->id, 'entryId' => 'msg-' . $theirs->id, 'to' => 'colleague@ours.test'])
             ->assertStatus(404);
     }
 
@@ -257,7 +257,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
     {
         $this->sendingSettings();
 
-        $res = $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'owner@newplace.test', 'subject' => 'Your listing', 'body' => 'Hello there.'])
+        $res = $this->postJson(route('mailbox.compose'), ['mailbox' => 'main', 'to' => 'owner@newplace.test', 'subject' => 'Your listing', 'body' => 'Hello there.'])
             ->assertOk();
         $conversationId = (int) $res->json('data.conversationId');
         $ours = FakeInboxMailer::$sent[0]['messageId'];
@@ -272,17 +272,17 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         ]);
         $this->assertSame((int) $contact->id, (int) $answer->leadId);
         $bodies = array_column(array_filter(
-            $this->getJson(route('outreach.inbox.thread', ['conversationId' => $conversationId]))->assertOk()->json('data.entries'),
+            $this->getJson(route('mailbox.thread', ['conversationId' => $conversationId]))->assertOk()->json('data.entries'),
             function ($e) { return $e['type'] === 'received'; }
         ), 'newPart');
         $this->assertContains('Yes, send the details.', array_map('trim', $bodies));
-        $this->assertSame([], $this->getJson(route('outreach.inbox.other'))->assertOk()->json('data.senders'));
+        $this->assertSame([], $this->getJson(route('mailbox.other'))->assertOk()->json('data.senders'));
 
         // an answer to a forward is the colleague's: their own conversation, not the lead's
         $lead = $this->lead(1);
         $conversation = $this->talking($lead, 'Do you list resorts?');
         $message = OutreachInboundMessage::query()->inbound()->where('leadId', $lead->id)->firstOrFail();
-        $this->postJson(route('outreach.inbox.forward'), ['conversationId' => $conversation->id, 'entryId' => 'msg-' . $message->id, 'to' => 'colleague@ours.test'])
+        $this->postJson(route('mailbox.forward'), ['conversationId' => $conversation->id, 'entryId' => 'msg-' . $message->id, 'to' => 'colleague@ours.test'])
             ->assertOk();
         $forwardId = end(FakeInboxMailer::$sent)['messageId'];
         $theirs = $this->incoming('colleague@ours.test', 'I will call them.', ['subject' => 'Re: Fwd: Re: Quick question', 'inReplyTo' => $forwardId]);
@@ -297,13 +297,13 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $second = $this->lead(2, ['email' => 'tester@gmail.test']);
 
         // written to the second one (picked in To)
-        $conversationId = (int) $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'tester@gmail.test', 'leadId' => $second->id,
+        $conversationId = (int) $this->postJson(route('mailbox.compose'), ['mailbox' => 'main', 'to' => 'tester@gmail.test', 'leadId' => $second->id,
             'subject' => 'Test', 'body' => 'Hello there.'])->assertOk()->json('data.conversationId');
         $ours = FakeInboxMailer::$sent[0]['messageId'];
 
         $answer = $this->incoming('tester@gmail.test', 'Got it.', ['subject' => 'Re: Test', 'inReplyTo' => $ours]);
         $this->assertSame((int) $second->id, (int) $answer->leadId);
-        $this->assertContains('received', array_column($this->getJson(route('outreach.inbox.thread', ['conversationId' => $conversationId]))->json('data.entries'), 'type'));
+        $this->assertContains('received', array_column($this->getJson(route('mailbox.thread', ['conversationId' => $conversationId]))->json('data.entries'), 'type'));
 
         // with nothing to thread on: the one talked with in this mailbox
         $this->assertSame((int) $second->id, (int) $this->incoming('tester@gmail.test', 'One more thing.')->leadId);
@@ -347,7 +347,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
             return new FakeLookImap($params['settings']);
         });
 
-        $conversationId = (int) $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'wehelp@gmail.test', 'subject' => 'Test', 'body' => 'Hello there.'])
+        $conversationId = (int) $this->postJson(route('mailbox.compose'), ['mailbox' => 'main', 'to' => 'wehelp@gmail.test', 'subject' => 'Test', 'body' => 'Hello there.'])
             ->assertOk()->json('data.conversationId');
         $ours = FakeInboxMailer::$sent[0]['messageId'];
         $in = $this->incoming('wehelp@gmail.test', 'It came in.', ['uid' => '11', 'uidValidity' => '1', 'messageId' => 'came@gmail.test', 'inReplyTo' => $ours]);
@@ -366,8 +366,8 @@ class LeadFinderInboxMailTest extends OutreachTestCase
             ['kind' => 'all', 'folder' => '[Gmail]/All Mail', 'uidValidity' => '2', 'messages' => [$mail('900', 'came@gmail.test', $now->copy()->subHour(), 'Re: Test')]],
         ];
 
-        $this->postJson(route('outreach.inbox.look'), ['email' => 'nope'])->assertStatus(422);
-        $data = $this->postJson(route('outreach.inbox.look'), ['email' => 'WeHelp@gmail.test', 'days' => 7])->assertOk()->json('data');
+        $this->postJson(route('mailbox.look'), ['email' => 'nope'])->assertStatus(422);
+        $data = $this->postJson(route('mailbox.look'), ['email' => 'WeHelp@gmail.test', 'days' => 7])->assertOk()->json('data');
 
         $main = collect($data['mailboxes'])->firstWhere('key', 'main');
         $states = collect($main['emails'])->pluck('state', 'subject')->all();
@@ -382,21 +382,21 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertSame('john@johntugare.test', $data['sent'][0]['from']);
 
         // bring in the one from Spam: it joins the conversation
-        $res = $this->postJson(route('outreach.inbox.bring'), ['mailbox' => 'main', 'folder' => 'spam', 'uid' => '40'])->assertOk();
+        $res = $this->postJson(route('mailbox.bring'), ['mailbox' => 'main', 'folder' => 'spam', 'uid' => '40'])->assertOk();
         $this->assertSame('in', $res->json('data.state'));
         $this->assertSame($conversationId, $res->json('data.conversationId'));
         $this->assertStringStartsWith('Brought in.', $res->json('message'));
         $this->assertSame('spam-40', OutreachInboundMessage::query()->where('messageId', 'spam@gmail.test')->value('messageUid'));
-        $this->assertStringStartsWith('It was already in.', $this->postJson(route('outreach.inbox.bring'), ['mailbox' => 'main', 'folder' => 'spam', 'uid' => '40'])->assertOk()->json('message'));
-        $this->postJson(route('outreach.inbox.bring'), ['mailbox' => 'main', 'folder' => 'spam', 'uid' => '41'])->assertStatus(404);
-        $this->postJson(route('outreach.inbox.bring'), ['mailbox' => 'main', 'folder' => 'drafts', 'uid' => '40'])->assertStatus(422);
+        $this->assertStringStartsWith('It was already in.', $this->postJson(route('mailbox.bring'), ['mailbox' => 'main', 'folder' => 'spam', 'uid' => '40'])->assertOk()->json('message'));
+        $this->postJson(route('mailbox.bring'), ['mailbox' => 'main', 'folder' => 'spam', 'uid' => '41'])->assertStatus(404);
+        $this->postJson(route('mailbox.bring'), ['mailbox' => 'main', 'folder' => 'drafts', 'uid' => '40'])->assertStatus(422);
 
         // nothing from an address
         FakeLookImap::$folders = [['kind' => 'inbox', 'folder' => 'INBOX', 'uidValidity' => '1', 'messages' => []]];
-        $main = collect($this->postJson(route('outreach.inbox.look'), ['email' => 'nobody@gmail.test'])->assertOk()->json('data.mailboxes'))->firstWhere('key', 'main');
+        $main = collect($this->postJson(route('mailbox.look'), ['email' => 'nobody@gmail.test'])->assertOk()->json('data.mailboxes'))->firstWhere('key', 'main');
         $this->assertStringContainsString('No email from nobody@gmail.test reached this mailbox', $main['note']);
 
-        $this->get(route('outreach.inbox'))->assertOk()->assertSee('id="lookModal"', false)->assertSee('Missing an answer?');
+        $this->get(route('mailbox.index'))->assertOk()->assertSee('id="lookModal"', false)->assertSee('Missing an answer?');
     }
 
     public function test_check_for_replies_says_what_each_mailbox_saw_and_where_the_newest_emails_are(): void
@@ -405,7 +405,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->app->bind(ImapClientService::class, function ($app, $params) {
             return new FakeCheckImap($params['settings']);
         });
-        $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'wehelp@gmail.test', 'subject' => 'Test', 'body' => 'Hello there.'])->assertOk();
+        $this->postJson(route('mailbox.compose'), ['mailbox' => 'main', 'to' => 'wehelp@gmail.test', 'subject' => 'Test', 'body' => 'Hello there.'])->assertOk();
 
         // a new email from the lead (not an answer), and one from someone who is no lead
         $now = Carbon::now('Asia/Manila');
@@ -416,7 +416,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         FakeCheckImap::$found = 4;
         FakeCheckImap::$messages = [$mail('21', 'wehelp@gmail.test', 'A new email', 5), $mail('22', 'stranger@else.test', 'Who is this', 1)];
 
-        $res = $this->postJson(route('outreach.inbox.fetch'))->assertOk()->assertJsonPath('message', '2 new messages.');
+        $res = $this->postJson(route('mailbox.fetch'))->assertOk()->assertJsonPath('message', '2 new messages.');
         $lines = $res->json('data.lines');
         $this->assertSame('Main mailbox <john@johntugare.test>: 4 emails in INBOX in the last 3 days, 2 new.', $lines[0]);
         $this->assertStringStartsWith('· stranger@else.test "Who is this"', $lines[1]);
@@ -431,7 +431,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         (new Mailboxes($settings))->byKey('main')->recordCheck(null);
         FakeCheckImap::$found = 0;
         FakeCheckImap::$messages = [];
-        $lines = $this->postJson(route('outreach.inbox.fetch'))->assertOk()->json('data.lines');
+        $lines = $this->postJson(route('mailbox.fetch'))->assertOk()->json('data.lines');
         $this->assertSame('Main mailbox <john@johntugare.test>: 0 emails in INBOX in the last 3 days, nothing new.', $lines[0]);
         $this->assertCount(4, $lines); // the two stored still listed
         $this->assertSame('Nothing at all came into INBOX in the last 3 days: mail sent to john@johntugare.test is not reaching it (another folder, or a forward?).', $lines[3]);
@@ -439,13 +439,13 @@ class LeadFinderInboxMailTest extends OutreachTestCase
 
         // it reads another account than the one it sends from
         $settings->update(['imapUsername' => 'me@gmail.test']);
-        $lines = $this->postJson(route('outreach.inbox.fetch'))->assertOk()->json('data.lines');
+        $lines = $this->postJson(route('mailbox.fetch'))->assertOk()->json('data.lines');
         $this->assertStringStartsWith('Main mailbox <john@johntugare.test> (signed in as me@gmail.test): 0 emails', $lines[0]);
         $this->assertStringEndsWith('check that me@gmail.test is the account that gets john@johntugare.test\'s mail.', $lines[3]);
 
         // a sign-in that fails says so
         FakeCheckImap::$error = 'IMAP login failed.';
-        $res = $this->postJson(route('outreach.inbox.fetch'))->assertStatus(422);
+        $res = $this->postJson(route('mailbox.fetch'))->assertStatus(422);
         $this->assertSame(['Main mailbox <john@johntugare.test> (signed in as me@gmail.test): could not check: IMAP login failed.'], $res->json('data.lines'));
         $this->assertStringContainsString('IMAP login failed.', $res->json('message'));
         FakeCheckImap::$error = null;
@@ -468,7 +468,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
             return new FakeLookImap($params['settings']);
         });
         FakeLookImap::$folders = [['kind' => 'inbox', 'folder' => 'INBOX', 'uidValidity' => '1', 'messages' => []]];
-        $main = collect($this->postJson(route('outreach.inbox.look'), ['email' => 'wehelp@gmail.test'])->assertOk()->json('data.mailboxes'))->firstWhere('key', 'main');
+        $main = collect($this->postJson(route('mailbox.look'), ['email' => 'wehelp@gmail.test'])->assertOk()->json('data.mailboxes'))->firstWhere('key', 'main');
         $this->assertStringContainsString('No email from wehelp@gmail.test reached this mailbox', $main['note']);
         $this->assertStringContainsString($flag . ' So no email sent to a johntugare.test address reaches it. Change the MX record to mail.johntugare.test.', $main['note']);
         $this->assertStringNotContainsString('check the answer was sent to that address', $main['note']);
@@ -479,12 +479,12 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         });
         FakeCheckImap::$found = 0;
         FakeCheckImap::$messages = [];
-        $lines = $this->postJson(route('outreach.inbox.fetch'))->assertOk()->json('data.lines');
+        $lines = $this->postJson(route('mailbox.fetch'))->assertOk()->json('data.lines');
         $this->assertStringStartsWith('Answers do not arrive: ' . $flag, $lines[1]);
 
         // fixed: neither says it
         InboxDns::$records['johntugare.test'][DNS_MX][0]['target'] = 'mail.johntugare.test';
-        $lines = $this->postJson(route('outreach.inbox.fetch'))->assertOk()->json('data.lines');
+        $lines = $this->postJson(route('mailbox.fetch'))->assertOk()->json('data.lines');
         $this->assertStringNotContainsString('Answers do not arrive', implode("\n", $lines));
     }
 
@@ -500,12 +500,12 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         ]);
         $co = $this->company('TouristGuide');
 
-        $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'owner@newplace.test', 'subject' => 'Hi', 'body' => 'Hello there.'])
+        $this->postJson(route('mailbox.compose'), ['mailbox' => 'main', 'to' => 'owner@newplace.test', 'subject' => 'Hi', 'body' => 'Hello there.'])
             ->assertOk()->assertJsonPath('success', true)
             ->assertJsonPath('message', fn ($m) => str_contains($m, 'john@johntugare.test has no IMAP (reading) details yet'));
 
         // "Check now" names both, and reads nothing
-        $res = $this->postJson(route('outreach.inbox.fetch'))->assertStatus(422);
+        $res = $this->postJson(route('mailbox.fetch'))->assertStatus(422);
         $this->assertStringContainsString('Replies to the main mailbox, TouristGuide are not read', $res->json('message'));
 
         // the last check of each mailbox is kept: a company's on its row, the main one's in the cache
@@ -524,7 +524,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertNull($co->fresh()->lastFetchError);
 
         // the page carries the mailbox list with it
-        $this->get(route('outreach.inbox'))->assertOk()->assertSee('id="cmpFromNote"', false);
+        $this->get(route('mailbox.index'))->assertOk()->assertSee('id="cmpFromNote"', false);
     }
 
     // ==================== organizing ====================
@@ -536,13 +536,13 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $b = $this->talking($this->lead(2));
         $c = $this->talking($this->lead(3));
 
-        $folder = $this->postJson(route('outreach.inbox.folderSave'), ['name' => 'Hot leads', 'color' => '#f46a6a'])->assertOk()->json('data.id');
-        $this->postJson(route('outreach.inbox.folderSave'), ['name' => 'hot  LEADS'])->assertStatus(422);
-        $this->postJson(route('outreach.inbox.folderSave'), ['name' => 'Bad colour', 'color' => 'red'])->assertStatus(422);
+        $folder = $this->postJson(route('mailbox.folderSave'), ['name' => 'Hot leads', 'color' => '#f46a6a'])->assertOk()->json('data.id');
+        $this->postJson(route('mailbox.folderSave'), ['name' => 'hot  LEADS'])->assertStatus(422);
+        $this->postJson(route('mailbox.folderSave'), ['name' => 'Bad colour', 'color' => 'red'])->assertStatus(422);
 
         $this->organize([$a->id, $b->id], 'folder', ['folderId' => $folder])->assertOk();
         $this->assertEqualsCanonicalizing([$a->id, $b->id], $this->ids(['view' => 'folder', 'folderId' => $folder]));
-        $list = $this->getJson(route('outreach.inbox.threads', ['view' => 'inbox']))->json('data');
+        $list = $this->getJson(route('mailbox.threads', ['view' => 'inbox']))->json('data');
         $this->assertSame(2, $list['folders'][0]['count']);
         $this->assertSame('Hot leads', collect($list['threads'])->firstWhere('id', $a->id)['folderName']);
 
@@ -554,7 +554,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertNotContains($b->id, $this->ids(['view' => 'inbox']));
         $this->assertNotContains($b->id, $this->ids(['view' => 'all']));
         $this->assertSame([$b->id], $this->ids(['view' => 'trash']));
-        $this->assertSame(1, $this->getJson(route('outreach.inbox.threads', ['view' => 'inbox']))->json('data.folders.0.count'));
+        $this->assertSame(1, $this->getJson(route('mailbox.threads', ['view' => 'inbox']))->json('data.folders.0.count'));
         Conversations::open($this->admin()->id, (int) $b->leadId, 'main', null, OutreachConversation::SOURCE_REPLY);
         $this->assertNull($b->fresh()->trashedAt);
         $this->assertContains($b->id, $this->ids(['view' => 'inbox']));
@@ -582,7 +582,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertNotContains($c->id, $this->ids(['view' => 'trash']));
 
         // deleting the folder keeps its conversations
-        $this->postJson(route('outreach.inbox.folderDelete'), ['id' => $folder])->assertOk();
+        $this->postJson(route('mailbox.folderDelete'), ['id' => $folder])->assertOk();
         $this->assertNull($a->fresh()->folderId);
         $this->assertSame('deleted', OutreachInboxFolder::query()->find($folder)->delete_status);
 
@@ -609,14 +609,14 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $ana = OutreachLead::query()->where('email', 'new.client@gmail.test')->firstOrFail();
         $this->assertSame(['Ana Cruz', OutreachLead::OUTREACH_REPLIED, 'inbox'], [$ana->businessName, $ana->outreachStatus, $ana->emailSource]);
         $this->assertSame(2, OutreachInboundMessage::query()->where('leadId', $ana->id)->count());
-        $threads = collect($this->getJson(route('outreach.inbox.threads'))->assertOk()->json('data.threads'));
+        $threads = collect($this->getJson(route('mailbox.threads'))->assertOk()->json('data.threads'));
         $this->assertSame(['Ana Cruz'], $threads->pluck('businessName')->all());   // the DMARC report went to the Trash
         $this->assertSame(2, $threads->firstWhere('businessName', 'Ana Cruz')['unreadCount']);
         $this->assertSame(1, OutreachLead::query()->where('email', 'new.client@gmail.test')->count());
 
         // a bounce that matches no lead stays in Other mail
         $this->assertNull($bounce->leadId);
-        $this->assertSame(['mailer-daemon@mail.test'], collect($this->getJson(route('outreach.inbox.other'))->assertOk()->json('data.senders'))->pluck('email')->all());
+        $this->assertSame(['mailer-daemon@mail.test'], collect($this->getJson(route('mailbox.other'))->assertOk()->json('data.senders'))->pluck('email')->all());
 
         // Other mail stored before this: the next check takes the last 30 days into the Inbox (bounces stay)
         $old = function ($email, $subject, $days) {
@@ -632,9 +632,9 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         });
         FakeCheckImap::$found = 0;
         FakeCheckImap::$messages = [];
-        $this->postJson(route('outreach.inbox.fetch'))->assertOk();
+        $this->postJson(route('mailbox.fetch'))->assertOk();
         $this->assertNotNull($recent->fresh()->leadId);
-        $this->assertContains('Old Sender', collect($this->getJson(route('outreach.inbox.threads'))->json('data.threads'))->pluck('businessName')->all());
+        $this->assertContains('Old Sender', collect($this->getJson(route('mailbox.threads'))->json('data.threads'))->pluck('businessName')->all());
         $this->assertNull($stale->fresh()->leadId);
         $this->assertNull($bounce->fresh()->leadId);
     }
@@ -652,17 +652,17 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $resort = $this->lead(4);
         $this->incoming($resort->email, 'See our report', ['subject' => 'DMARC report for you']);
 
-        $data = $this->getJson(route('outreach.inbox.threads'))->assertOk()->json('data');
+        $data = $this->getJson(route('mailbox.threads'))->assertOk()->json('data');
         $this->assertEqualsCanonicalizing(['Ana Cruz', 'Ben IT', 'Sunset Resort 4'], array_column($data['threads'], 'businessName'));
         $this->assertSame(3, $data['unreadTotal']);
         $this->assertSame(0, $data['unmatchedCount']);
-        $this->assertSame(3, $this->getJson(route('outreach.inbox.waiting'))->json('data.count'));
+        $this->assertSame(3, $this->getJson(route('mailbox.waiting'))->json('data.count'));
 
         // in the Trash, read, and they open
-        $trash = collect($this->getJson(route('outreach.inbox.threads', ['view' => 'trash']))->assertOk()->json('data.threads'));
+        $trash = collect($this->getJson(route('mailbox.threads', ['view' => 'trash']))->assertOk()->json('data.threads'));
         $this->assertEqualsCanonicalizing(['Google DMARC', 'Yahoo', 'Amazon SES'], $trash->pluck('businessName')->all());
         $this->assertSame([0, 0, 0], $trash->pluck('unreadCount')->all());
-        $open = $this->getJson(route('outreach.inbox.thread', ['conversationId' => $trash->firstWhere('businessName', 'Google DMARC')['id']]))->assertOk()->json('data');
+        $open = $this->getJson(route('mailbox.thread', ['conversationId' => $trash->firstWhere('businessName', 'Google DMARC')['id']]))->assertOk()->json('data');
         $this->assertStringContainsString('Report domain: johntugare.test', json_encode($open['entries']));
 
         // no lead, no reply, no unread email anywhere
@@ -693,7 +693,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         FakeCheckImap::$messages = [['uid' => '901', 'uidValidity' => '7', 'from' => 'dmarcreport@microsoft.com', 'fromName' => 'DMARC Aggregate Report', 'messageId' => 'ms1@them.test',
             'subject' => 'Report Domain: johntugare.test Submitter: enterprise.protection.outlook.com', 'text' => 'Attached.', 'date' => Carbon::now('Asia/Manila')->format('Y-m-d H:i:s')]];
 
-        $res = $this->postJson(route('outreach.inbox.fetch'))->assertOk();
+        $res = $this->postJson(route('mailbox.fetch'))->assertOk();
         $this->assertSame(0, $res->json('data.stored'));
         $this->assertStringContainsString('nothing new. 1 DMARC report went to the Trash.', $res->json('message'));
         $this->assertStringContainsString('in the Trash', implode(' ', $res->json('data.lines')));
@@ -723,7 +723,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertSame(3, \App\Modules\OutreachEngine\Services\Inbox\DmarcReports::sweep());
         $this->assertSame(0, \App\Modules\OutreachEngine\Services\Inbox\DmarcReports::sweep());   // again: nothing left to move
 
-        $this->assertEqualsCanonicalizing(['Host', 'Ana'], array_column($this->getJson(route('outreach.inbox.threads'))->json('data.threads'), 'businessName'));
+        $this->assertEqualsCanonicalizing(['Host', 'Ana'], array_column($this->getJson(route('mailbox.threads'))->json('data.threads'), 'businessName'));
         $this->assertCount(2, $this->ids(['view' => 'trash']));
         $this->assertSame('deleted', OutreachLead::query()->find($oldGoogle)->delete_status);
         $this->assertNotSame($oldGoogle, (int) $google->fresh()->leadId);
@@ -746,37 +746,37 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $other('new.client@gmail.test', 'Ana Cruz', 'Hello? Any news?', 'Re: Listing');
         $other('promo@spammy.test', '', 'Buy followers now', 'Promo');
 
-        $senders = collect($this->getJson(route('outreach.inbox.other'))->assertOk()->json('data.senders'));
+        $senders = collect($this->getJson(route('mailbox.other'))->assertOk()->json('data.senders'));
         $this->assertCount(2, $senders);
         $ana = $senders->firstWhere('email', 'new.client@gmail.test');
         $this->assertSame(2, $ana['count']);
         $this->assertSame(2, $ana['unreadCount']);
         $this->assertSame('Ana Cruz', $ana['name']);
-        $this->assertSame(3, $this->getJson(route('outreach.inbox.threads'))->json('data.unmatchedCount'));
+        $this->assertSame(3, $this->getJson(route('mailbox.threads'))->json('data.unmatchedCount'));
 
-        $thread = $this->getJson(route('outreach.inbox.otherThread', ['email' => 'new.client@gmail.test', 'mailbox' => 'main']))->assertOk()->json('data');
+        $thread = $this->getJson(route('mailbox.otherThread', ['email' => 'new.client@gmail.test', 'mailbox' => 'main']))->assertOk()->json('data');
         $this->assertCount(2, $thread['entries']);
         $this->assertSame('Hi, can you list my homestay?', $thread['entries'][0]['body']);
         $this->assertSame(0, OutreachInboundMessage::query()->where('senderEmail', 'new.client@gmail.test')->unread()->count());
 
         // answer Ana: she becomes a contact and her emails a conversation
-        $res = $this->postJson(route('outreach.inbox.otherClaim'), ['email' => 'new.client@gmail.test', 'mailbox' => 'main'])->assertOk();
+        $res = $this->postJson(route('mailbox.otherClaim'), ['email' => 'new.client@gmail.test', 'mailbox' => 'main'])->assertOk();
         $contact = OutreachLead::query()->where('email', 'new.client@gmail.test')->firstOrFail();
         $this->assertSame('Ana Cruz', $contact->businessName);
         $this->assertSame(OutreachLead::OUTREACH_REPLIED, $contact->outreachStatus);
         $this->assertSame(2, OutreachInboundMessage::query()->where('leadId', $contact->id)->count());
         $conversationId = $res->json('data.conversationId');
         $this->assertContains($conversationId, $this->ids(['view' => 'inbox']));
-        $this->assertCount(2, collect($this->getJson(route('outreach.inbox.thread', ['conversationId' => $conversationId]))->json('data.entries'))->where('type', 'received'));
+        $this->assertCount(2, collect($this->getJson(route('mailbox.thread', ['conversationId' => $conversationId]))->json('data.entries'))->where('type', 'received'));
 
         // and a later email from her goes straight to her conversation
         $this->incoming('new.client@gmail.test', 'Thanks!');
         $this->assertSame(3, OutreachInboundMessage::query()->where('leadId', $contact->id)->count());
 
         // delete the promo
-        $this->postJson(route('outreach.inbox.otherDelete'), ['email' => 'promo@spammy.test', 'mailbox' => 'main'])->assertOk();
-        $this->assertCount(0, $this->getJson(route('outreach.inbox.other'))->json('data.senders'));
-        $this->postJson(route('outreach.inbox.otherDelete'), ['email' => 'promo@spammy.test', 'mailbox' => 'main'])->assertStatus(404);
+        $this->postJson(route('mailbox.otherDelete'), ['email' => 'promo@spammy.test', 'mailbox' => 'main'])->assertOk();
+        $this->assertCount(0, $this->getJson(route('mailbox.other'))->json('data.senders'));
+        $this->postJson(route('mailbox.otherDelete'), ['email' => 'promo@spammy.test', 'mailbox' => 'main'])->assertStatus(404);
     }
 
     public function test_the_envelope_counts_what_waits_for_an_answer_until_it_is_answered(): void
@@ -784,7 +784,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         // (the user: "if there's a pending message or new message ... have a notification number icon")
         $this->sendingSettings();
         $waiting = function () {
-            return $this->getJson(route('outreach.inbox.waiting'))->assertOk()->json('data');
+            return $this->getJson(route('mailbox.waiting'))->assertOk()->json('data');
         };
         $this->assertSame(0, $waiting()['count']);
 
@@ -804,11 +804,11 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertStringContainsString('c=' . $second->id, $data['items'][0]['url']);
 
         // read, it still waits for an answer; answered, it does not
-        $this->postJson(route('outreach.inbox.read'), ['conversationId' => $first->id])->assertOk();
+        $this->postJson(route('mailbox.read'), ['conversationId' => $first->id])->assertOk();
         $data = $waiting();
         $this->assertSame(2, $data['count']);
         $this->assertSame(1, $data['unread']);
-        $this->postJson(route('outreach.inbox.reply'), ['conversationId' => $first->id, 'subject' => 'Re: Quick question', 'body' => 'It is 1,500 a month.'])->assertOk();
+        $this->postJson(route('mailbox.reply'), ['conversationId' => $first->id, 'subject' => 'Re: Quick question', 'body' => 'It is 1,500 a month.'])->assertOk();
         $this->assertSame([$second->id], array_column($waiting()['items'], 'conversationId'));
 
         // they write again: it waits again
@@ -816,7 +816,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertSame(2, $waiting()['count']);
 
         // Done and the Trash take one off too
-        $this->postJson(route('outreach.inbox.status'), ['conversationId' => $second->id, 'status' => 'done'])->assertOk();
+        $this->postJson(route('mailbox.status'), ['conversationId' => $second->id, 'status' => 'done'])->assertOk();
         $this->assertSame([$first->id], array_column($waiting()['items'], 'conversationId'));
         $this->organize([$first->id], 'trash')->assertOk();
         $this->assertSame(0, $waiting()['count']);
@@ -824,7 +824,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         // every page shows the number: the top bar's envelope and the sidebar
         $this->incoming($this->lead(3)->email, 'Is there a free trial?');
         $this->assertSame(1, $waiting()['count']);
-        $this->get(route('outreach.inbox'))->assertOk()
+        $this->get(route('mailbox.index'))->assertOk()
             ->assertSee('id="lfWaitingBtn"', false)->assertSee('Waiting for your answer')
             ->assertSee('data-lf-waiting-count title="Emails waiting for your answer">1</span>', false);
     }
@@ -833,7 +833,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
     {
         $this->sendingSettings();
 
-        $this->get(route('outreach.inbox'))->assertOk()
+        $this->get(route('mailbox.index'))->assertOk()
             ->assertSee('New email')->assertSee('Starred')->assertSee('Trash')->assertSee('Other mail')
             ->assertSee('id="composeModal"', false)->assertSee('id="forwardModal"', false)->assertSee('id="folderModal"', false);
     }

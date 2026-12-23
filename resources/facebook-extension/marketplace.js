@@ -19,11 +19,19 @@
  *             condition, description, where; Next; Publish (task.publish), or the form left
  *             filled in for the admin to press Publish ("review").
  *
+ * 1.13.0 (2026-12-23): what is on Facebook already, brought into DS AXIS. Only reading.
+ *  mp_mine    "Your listings" (marketplace/you/selling): each listing's id, title, price, what
+ *             Facebook says about it (Active, Sold...) and its cover photo, scrolling for more.
+ *  mp_item    one listing's own page: its words, condition, category, place and photos (a
+ *             thumbnail is pressed to see each photo large, like a person looking at them).
+ *  mp_inbox   with task.import: the whole inbox (more scrolling), each chat with its time
+ *             ("2h", "Dec 5") for DS AXIS to keep as when its last message was.
+ *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
  */
 (() => {
-  const V = 1;
+  const V = 2;
   if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit) return;
@@ -48,6 +56,15 @@
   const DAY_LINE = /^(today|yesterday|ngayong araw|kahapon|(mon|tue|wed|thu|fri|sat|sun)[a-z]*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(,\s*\d{4})?)(\s+(at|nang|ng)\s+\d{1,2}:\d{2}\s?(am|pm)?)?$|^\d{1,2}:\d{2}\s?(am|pm)?$/i;
   const THREAD = /\/(?:messages\/(?:e2ee\/)?t|marketplace\/t)\/([A-Za-z0-9._-]+)/;
   const ITEM = /\/marketplace\/item\/(\d+)/;
+  /** A listing's id in its links: its page, or "Edit listing" / a seller tool with ?listing_id= (1.13.0). */
+  const ITEM_ANY = /\/marketplace\/item\/(\d{5,20})|[?&](?:listing_id|listingID|product_id)=(\d{5,20})/;
+  const PRICE = /^(₱|php|p|\$)\s?\d[\d,.]*\s?(k|m)?$|^\d[\d,.]*\s?(₱|php)$|^(free|libre|walang bayad)$/i;
+  const MINE_STATUS = /^(active|sold|sold out|pending|out of stock|in stock|draft|expired|renew(ed)?|hidden|declined|rejected|not approved|under review|in review|being reviewed|pending review|removed|naibenta|nabenta|aktibo|ibinebenta|nakabinbin|ubos na)$/i;
+  const SOLD_BTN = /^(mark as sold|mark out of stock|markahan (bilang )?(na )?(naibenta|nabenta)|markahang naibenta)$/i;
+  const AVAIL_BTN = /^(mark as available|mark as in stock|mark available|relist( this item)?|list again|markahan (bilang )?available)$/i;
+  const CARD_WORDS = /^(mark as sold|mark as available|mark as in stock|mark out of stock|share|boost listing|boost|promote|renew( listing)?|edit( listing)?|more|see more|delete( listing)?|relist|list again|view listing|i-?share|i-?boost|i-?edit|i-?renew|tingnan|higit pa|\d[\d,]*\s+(clicks?|views?|saves?)( on listing)?|listing (insights|performance))$/i;
+  const LISTED = /^(listed|posted|nai-?lista|ipinost)\b/i;
+  const GONE = /(this listing (is|was) (no longer|not) available|listing (isn.t|is not) available|this content isn.t available|the link you followed may be broken|hindi na available|wala na ang listing)/i;
 
   const pageText = () => norm((document.body && document.body.innerText) || '').slice(0, 6000);
   /**
@@ -102,9 +119,20 @@
     return el.some((x) => Number(getComputedStyle(x).fontWeight) >= 600);
   }
 
+  /** The row's time ("2h", "Dec 5"): a line of its own, or after a "·" at the end of its last line (1.13.0). */
+  function rowWhen(a) {
+    const all = String(a.innerText || '').split(/\n+/).map(norm).filter(Boolean);
+    const own = all.find((l) => TIME_LINE.test(l));
+    if (own) return own;
+    const last = all[all.length - 1] || '';
+    const m = last.match(/\s+·\s+([^·]{1,16})$/);
+    return m && TIME_LINE.test(norm(m[1])) ? norm(m[1]) : '';
+  }
+
   function readRow(a, role) {
     const t = threadUrl(a);
     if (!t) return null;
+    const when = rowWhen(a);
     const lines = rowLines(a);
     if (!lines.length) return null;
     let name = '';
@@ -122,7 +150,7 @@
     }
     // "Is this still available? · 2h": the time at the end goes
     snippet = snippet.replace(/\s+·\s+[^·]{1,16}$/, (m) => (TIME_LINE.test(norm(m.replace(/^\s+·\s+/, ''))) ? '' : m));
-    return { key: t.key, url: t.url, name: name.slice(0, 160), title: title.slice(0, 200), snippet: snippet.slice(0, 300), unread: rowUnread(a, snippet), role };
+    return { key: t.key, url: t.url, name: name.slice(0, 160), title: title.slice(0, 200), snippet: snippet.slice(0, 300), unread: rowUnread(a, snippet), role, when: when.slice(0, 40) };
   }
 
   async function inbox(task, steps) {
@@ -140,7 +168,9 @@
     const scope = () => mainEl();
     await waitFor(() => threadLinks(scope()).length > 0, 15000, 700);
     checkLimit();
-    const max = Math.max(1, Math.min(80, Number(task.max) || 40));
+    // (1.13.0) the whole inbox when DS AXIS brings in what is there already
+    const max = Math.max(1, Math.min(task.import ? 300 : 80, Number(task.max) || 40));
+    const scrolls = task.import ? 45 : 4;
     const found = new Map();
     const collect = () => {
       for (const a of threadLinks(scope())) {
@@ -152,7 +182,8 @@
     // a few scrolls of the list for the chats further down
     const list = threadLinks(scope())[0];
     const scroller = list ? (function up(el) { while (el && el !== document.body) { if (el.scrollHeight > el.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return el; el = el.parentElement; } return null; })(list) : null;
-    for (let i = 0; i < 4 && found.size < max; i++) {
+    let still = 0;
+    for (let i = 0; i < scrolls && found.size < max; i++) {
       const before = found.size;
       if (scroller) {
         scroller.scrollTop += randInt(500, 900);
@@ -162,7 +193,9 @@
         await pause(1200, 2400);
       }
       collect();
-      if (found.size === before) break;
+      // (the whole inbox: Facebook may take a moment to add the next chats)
+      if (found.size === before && (!task.import || ++still >= 2)) break;
+      if (found.size > before) still = 0;
     }
     steps.push('Read ' + found.size + ' chat(s)');
     return { ok: true, result: { threads: Array.from(found.values()).slice(0, max), steps } };
@@ -493,9 +526,163 @@
     return { ok: true, result: { state: 'listed', listingUrl: m ? 'https://www.facebook.com/marketplace/item/' + m[1] + '/' : null, steps } };
   }
 
+  // ---- what is on Facebook already (1.13.0): "Your listings" and one listing's page ----
+
+  const photoSrc = (img) => String(img.currentSrc || img.src || '');
+  const isPhoto = (img) => /^https:\/\/[^/]*fbcdn\.net\//i.test(photoSrc(img));
+
+  /** The ids in a piece of the page (its links). */
+  function idsIn(el) {
+    const ids = new Set();
+    for (const a of el.querySelectorAll('a[href]')) {
+      const m = String(a.getAttribute('href') || '').match(ITEM_ANY);
+      if (m) ids.add(m[1] || m[2]);
+    }
+    return ids;
+  }
+
+  const priceLine = (lines) => lines.find((l) => PRICE.test(l.replace(/\s+/g, ' '))) || lines.find((l) => /(₱|php)\s?\d/i.test(l) && l.length < 40) || '';
+
+  /** One card of "Your listings": the largest piece around the link that is about this listing only. */
+  function cardOf(start, sameCard) {
+    let el = start;
+    let card = null;
+    for (let i = 0; i < 14 && el && el.parentElement && el.parentElement !== document.body; i++) {
+      const up = el.parentElement;
+      if (!sameCard(up)) break;
+      el = up;
+      const lines = String(el.innerText || '').split(/\n+/).map(norm).filter(Boolean);
+      if (priceLine(lines)) card = el;
+    }
+    return card;
+  }
+
+  function readCard(card, id) {
+    const lines = String(card.innerText || '').split(/\n+/).map(norm).filter(Boolean);
+    const buttons = clickables(card).map((b) => said(b) || textOf(b)).map(norm);
+    const price = priceLine(lines);
+    let status = lines.find((l) => MINE_STATUS.test(l)) || '';
+    const note = lines.find((l) => /(doesn.t follow|commerce polic|not approved|declined|rejected|hindi naaprubahan)/i.test(l)) || '';
+    if (note) status = note.slice(0, 60);
+    if (!status) status = buttons.some((b) => AVAIL_BTN.test(b)) ? 'Sold' : buttons.some((b) => SOLD_BTN.test(b)) ? 'Active' : '';
+    const title = lines.find((l) => l !== price && !MINE_STATUS.test(l) && !CARD_WORDS.test(l) && !LISTED.test(l) && !TIME_LINE.test(l) && !PRICE.test(l)
+      && !/^[\d\s,.·]+$/.test(l) && l.length >= 2 && l !== note) || '';
+    const img = Array.from(card.querySelectorAll('img')).filter(isPhoto).sort((x, y) => (y.width * y.height) - (x.width * x.height))[0];
+    const when = lines.find((l) => LISTED.test(l)) || '';
+    return { id: id || '', title: title.slice(0, 150), price: price.slice(0, 40), status: status.slice(0, 60), image: img ? photoSrc(img).slice(0, 2000) : '', when: when.slice(0, 80) };
+  }
+
+  function readListings(found) {
+    const main = mainEl();
+    // by their links (each card links to its listing, or to "Edit listing")
+    for (const a of Array.from(main.querySelectorAll('a[href]'))) {
+      const m = String(a.getAttribute('href') || '').match(ITEM_ANY);
+      if (!m || !visible(a)) continue;
+      const id = m[1] || m[2];
+      if (found.has(id)) continue;
+      const card = cardOf(a, (el) => { const ids = idsIn(el); return ids.size <= 1; });
+      if (!card) continue;
+      const r = readCard(card, id);
+      if (r.title) found.set(id, r);
+    }
+    // a card with no link of its own: by its "Mark as sold" / "Mark as available" button
+    for (const b of clickables(main).filter((x) => SOLD_BTN.test(norm(said(x) || textOf(x))) || AVAIL_BTN.test(norm(said(x) || textOf(x))))) {
+      const card = cardOf(b, (el) => clickables(el).filter((x) => SOLD_BTN.test(norm(said(x) || textOf(x))) || AVAIL_BTN.test(norm(said(x) || textOf(x)))).length <= 1 && idsIn(el).size <= 1);
+      if (!card) continue;
+      const ids = Array.from(idsIn(card));
+      const r = readCard(card, ids[0] || '');
+      if (!r.title) continue;
+      const k = r.id || ('t:' + letters(r.title) + '|' + letters(r.price));
+      if (!found.has(k)) found.set(k, r);
+    }
+  }
+
+  async function mine(task, steps) {
+    await ready('"Your listings" page');
+    await waitFor(() => { const f = new Map(); readListings(f); return f.size > 0 || /(you have(n.t| no) (any )?listings|no listings|wala ka pang (listing|ibinebenta)|start selling|create new listing)/i.test(textOf(mainEl()).slice(0, 3000)); }, 15000, 800);
+    checkLimit();
+    const max = Math.max(1, Math.min(400, Number(task.max) || 300));
+    const found = new Map();
+    readListings(found);
+    let still = 0;
+    for (let i = 0; i < 60 && found.size < max; i++) {
+      const before = found.size;
+      await glide(randInt(600, 1000));
+      await pause(1200, 2400);
+      readListings(found);
+      if (found.size === before) { if (++still >= 3) break; } else { still = 0; }
+    }
+    checkLimit();
+    steps.push('Read ' + found.size + ' listing(s)');
+    return { ok: true, result: { listings: Array.from(found.values()).slice(0, max), steps } };
+  }
+
+  /** The words under "Details" / the seller's description: the longest block that is not one of the page's own lines. */
+  function description(title, skip) {
+    const blocks = Array.from(mainEl().querySelectorAll('[dir="auto"]')).filter((el) => visible(el) && (!el.parentElement || !el.parentElement.closest('[dir="auto"]')));
+    let best = '';
+    for (const el of blocks) {
+      const t = String(el.innerText || '').replace(/\u00a0/g, ' ').trim();
+      const n = norm(t);
+      if (n.length < 15 || n === norm(title) || skip.some((x) => x && n === norm(x)) || LISTED.test(n) || PRICE.test(n)
+        || /^(send seller a message|is this (still )?available|seller information|seller details|location is approximate|today.s picks|sponsored|similar items)/i.test(n)) continue;
+      if (t.length > best.length) best = t;
+    }
+    return best.replace(/\s*(see less|tingnan ang mas kaunti)$/i, '').slice(0, 5000);
+  }
+
+  async function item(task, steps) {
+    await ready('listing page');
+    if (GONE.test(textOf(mainEl()).slice(0, 2000)) && !mainEl().querySelector('h1')) throw new FbError('not_found', 'Facebook says the listing is not there any more.');
+    await waitFor(() => mainEl().querySelector('h1, [role="heading"]'), 10000, 500);
+    checkLimit();
+    const main = mainEl();
+    const heads = Array.from(main.querySelectorAll('h1, [role="heading"][aria-level="1"]')).filter(visible).map(textOf).filter(Boolean);
+    const title = heads[0] || String(task.title || '');
+    const lines = String(main.innerText || '').split(/\n+/).map(norm).filter(Boolean).slice(0, 400);
+    const at = Math.max(0, lines.findIndex((l) => l === norm(title)));
+    const price = priceLine(lines.slice(at, at + 6)) || priceLine(lines);
+    let condition = '';
+    const ci = lines.findIndex((l) => /^(condition|kondisyon|kalagayan)$/i.test(l));
+    if (ci >= 0 && lines[ci + 1]) condition = lines[ci + 1];
+    if (!condition) { const m = lines.map((l) => l.match(/^(condition|kondisyon|kalagayan)\s*[:·]\s*(.+)$/i)).find(Boolean); if (m) condition = m[2]; }
+    let location = '';
+    const li = lines.map((l) => l.match(/^(?:listed|posted)\b.*?\bin\s+(.+)$/i) || l.match(/^nai-?lista\b.*?\bsa\s+(.+)$/i)).find(Boolean);
+    if (li) location = li[1];
+    const catLink = Array.from(main.querySelectorAll('a[href*="/marketplace/category/"], a[href*="/marketplace/"][href*="/category"]')).filter(visible).map(textOf).find((t) => t && t.length < 60) || '';
+    let category = catLink;
+    if (!category) { const k = lines.findIndex((l) => /^(category|kategorya)$/i.test(l)); if (k >= 0 && lines[k + 1]) category = lines[k + 1]; }
+    // "See more" on the words, like a person
+    const more = clickables(main).find((el) => /^(see more|tingnan pa|higit pa)$/i.test(norm(textOf(el))) && visible(el));
+    if (more) { await humanPress(more); await pause(600, 1200); steps.push('Opened "See more"'); }
+    const desc = description(title, [price, condition, location, category]);
+    // the photos: the large one, then each thumbnail pressed to see it large
+    const photos = [];
+    const add = (src) => { if (src && !photos.includes(src) && /^https:\/\/[^/]*fbcdn\.net\//i.test(src)) photos.push(src); };
+    const big = () => Array.from(main.querySelectorAll('img')).filter((img) => isPhoto(img) && visible(img) && !img.closest('a[href*="/marketplace/item/"]'))
+      .sort((x, y) => (y.width * y.height) - (x.width * x.height))[0] || null;
+    const first = big();
+    if (first) add(photoSrc(first));
+    // (the gallery's thumbnails are at the top and are no links: a picture in a link is another item, a profile...)
+    const thumbs = Array.from(main.querySelectorAll('img')).filter((img) => isPhoto(img) && visible(img) && img.width >= 30 && img.width <= 140 && img.height <= 140
+      && !img.closest('a[href]') && img.getBoundingClientRect().top < Math.max(700, window.innerHeight)).slice(0, 10);
+    for (const th of thumbs) {
+      const target = th.closest('[role="button"], a, button') || th;
+      await humanPress(target);
+      await pause(500, 1100);
+      const b = big();
+      if (b && b !== th) add(photoSrc(b));
+      if (photos.length >= 10) break;
+    }
+    if (!photos.length) thumbs.forEach((th) => add(photoSrc(th)));
+    steps.push('Read the listing' + (desc ? ', its words' : '') + ', ' + photos.length + ' photo(s)');
+    return { ok: true, result: { title: title.slice(0, 150), price: price.slice(0, 40), condition: condition.slice(0, 60), category: category.slice(0, 80), location: location.slice(0, 120),
+      description: desc, photos: photos.slice(0, 10), steps } };
+  }
+
   // ---- the step ----
 
-  const STEPS = { mp_inbox: inbox, mp_thread: thread, mp_send: send, mp_list: list };
+  const STEPS = { mp_inbox: inbox, mp_thread: thread, mp_send: send, mp_list: list, mp_mine: mine, mp_item: item };
 
   async function run(task) {
     const steps = [];

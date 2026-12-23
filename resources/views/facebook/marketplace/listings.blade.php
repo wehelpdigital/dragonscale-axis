@@ -25,6 +25,7 @@
                             <button type="button" class="fbm-chip" data-show="listed">Listed</button>
                             <button type="button" class="fbm-chip" data-show="needs_you">Needs you</button>
                             <button type="button" class="fbm-chip" data-show="sold">Sold</button>
+                            <button type="button" class="fbm-chip" data-show="imported" title="Listings that were on Facebook before the manager">From Facebook</button>
                             <button type="button" class="fbm-chip" data-show="">All</button>
                         </div>
                         <div class="d-flex gap-2">
@@ -129,7 +130,8 @@ $(document).ready(function () {
     let removed = new Set();
 
     function card(l) {
-        const cover = l.photos.length ? l.photos[0].url : null;
+        // (one brought in from Facebook shows its cover there until its photos are downloaded)
+        const cover = l.cover || null;
         const acts = [];
         const btn = (act, icon, label, cls) => '<button type="button" class="btn btn-sm ' + (cls || 'btn-light') + '" data-act="' + act + '" data-id="' + l.id + '"><i class="bx ' + icon + ' me-1"></i>' + esc(label) + '</button>';
         acts.push(btn('edit', 'bx-edit', 'Edit'));
@@ -144,12 +146,15 @@ $(document).ready(function () {
         return '<div class="col-sm-6 col-lg-4 col-xxl-3"><div class="fbm-item">'
             + '<div class="pic' + (cover ? '' : ' is-empty') + '"' + (cover ? ' style="background-image:url(\'' + esc(cover) + '\')"' : '') + '>' + (cover ? '' : '<i class="bx bx-image-alt"></i>')
             + '<span class="badge ' + (STATUS_BADGE[l.status] || 'bg-secondary') + '">' + esc(l.statusText) + '</span>'
-            + (l.photos.length > 1 ? '<span class="count"><i class="bx bx-images"></i> ' + l.photos.length + '</span>' : '') + '</div>'
+            + (l.imported ? '<span class="badge bg-light text-dark from" title="It was on Facebook before the manager">From Facebook</span>' : '')
+            + (l.photos.length > 1 ? '<span class="count"><i class="bx bx-images"></i> ' + l.photos.length + '</span>' : l.photosComing ? '<span class="count"><i class="bx bx-loader-alt bx-spin"></i> photos coming</span>' : '') + '</div>'
             + '<div class="body"><div class="price">' + esc(l.priceText) + '</div><div class="title">' + esc(l.title) + '</div>'
             + '<div class="meta">' + [l.conditionText, l.category, l.location].filter(Boolean).map(esc).join(' · ') + '</div>'
             + '<div class="meta"><i class="bx bx-chat"></i> ' + num(l.chats) + ' chat' + (l.chats === 1 ? '' : 's') + (l.flow ? ' · flow: ' + esc(l.flow) : '')
             + (l.listedAt ? ' · listed ' + esc(l.listedAt) : l.queuedAt && l.status === 'queued' ? ' · waiting since ' + esc(l.queuedAt) : '') + '</div>'
-            + (l.lastError && ['needs_you', 'failed', 'queued'].includes(l.status) ? '<div class="err">' + esc(l.lastError) + '</div>' : '') + '</div>'
+            + (l.fbStatus ? '<div class="meta"><i class="bx bxl-facebook-circle"></i> On Facebook: ' + esc(l.fbStatus) + (l.fbSeen ? ' (read ' + esc(l.fbSeen) + ')' : '') + '</div>' : '')
+            + (l.reading ? '<div class="meta text-primary"><i class="bx bx-loader-alt bx-spin"></i> Its words and photos are read from Facebook at one of the next steps</div>' : '')
+            + (l.lastError && ['needs_you', 'failed', 'queued', 'removed'].includes(l.status) ? '<div class="err">' + esc(l.lastError) + '</div>' : '') + '</div>'
             + '<div class="acts">' + acts.join('') + '</div></div></div>';
     }
 

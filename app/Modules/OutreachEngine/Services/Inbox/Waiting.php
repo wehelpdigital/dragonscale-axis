@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
  * can answer (bounces, no-reply senders, DMARC reports) never counts.
  *
  * The number shows on every page: the top bar's envelope (with the newest few in its menu) and
- * Lead Finder > Inbox in the sidebar. Pages read it kept for KEEP_SECONDS; the envelope asks for
+ * Mailbox > Inbox in the sidebar. Pages read it kept for KEEP_SECONDS; the envelope asks for
  * it fresh every minute (the Inbox page, every time its list loads).
  */
 class Waiting
@@ -153,7 +153,7 @@ class Waiting
                 'snippet' => mb_strlen($m->snippet) > 90 ? mb_substr($m->snippet, 0, 90) . '...' : $m->snippet,
                 'at' => $at ? self::shortTime(Carbon::parse($at)) : '',
                 'unread' => $m->readAt === null,
-                'url' => route('outreach.inbox', ['c' => $w['conversationId']]),
+                'url' => route('mailbox.index', ['c' => $w['conversationId']]),
             ];
         }
 

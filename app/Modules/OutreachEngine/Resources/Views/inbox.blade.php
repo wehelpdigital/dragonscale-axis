@@ -1,6 +1,6 @@
 @extends('layouts.master')
 
-@section('title') Lead Finder Inbox @endsection
+@section('title') Mailbox Inbox @endsection
 
 @section('css')
 <link href="{{ URL::asset('build/libs/toastr/build/toastr.min.css') }}" rel="stylesheet" type="text/css" />
@@ -156,7 +156,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Lead Finder @endslot
+        @slot('li_1') Mailbox @endslot
         @slot('title') Inbox @endslot
     @endcomponent
 
@@ -169,8 +169,8 @@
             <i class="bx bx-error-circle me-2 mt-1"></i>
             <div class="text-dark">
                 No mailbox can read replies yet (IMAP), so answers cannot come in.
-                <a href="{{ route('outreach.settings') }}?tab=imap" class="alert-link">Add the main mailbox's IMAP</a>, or each company's in
-                <a href="{{ route('outreach.settings') }}?tab=companies" class="alert-link">Settings &gt; Companies</a>.
+                <a href="{{ route('mailbox.settings', ['tab' => 'imap']) }}" class="alert-link">Add the main mailbox's IMAP</a>, or each company's in
+                <a href="{{ route('mailbox.settings', ['tab' => 'companies']) }}" class="alert-link">Mailbox &gt; Settings &gt; Company mailboxes</a>.
             </div>
         </div>
     @endif
@@ -181,7 +181,7 @@
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div class="ibx-boxes" id="mailboxPills"></div>
                 <div class="d-flex align-items-center gap-2">
-                    <a href="{{ route('outreach.settings') }}?tab=companies" class="btn btn-sm btn-light" title="Mailboxes and companies"><i class="bx bx-cog"></i></a>
+                    <a href="{{ route('mailbox.settings') }}" class="btn btn-sm btn-light" title="Mailbox settings: the main mailbox and the company mailboxes"><i class="bx bx-cog"></i></a>
                     <button type="button" class="btn btn-sm btn-outline-primary" id="btnLook" title="Look in the mailboxes for an answer that did not come in">
                         <i class="bx bx-search-alt me-1"></i>Missing an answer?
                     </button>
@@ -472,7 +472,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="text-secondary small mb-2">Type the address the answer came from. Each mailbox is searched (the folder Lead Finder reads,
+                    <p class="text-secondary small mb-2">Type the address the answer came from. Each mailbox is searched (the folder the Mailbox reads,
                     Spam, and All Mail) without changing anything, and you see what became of each email from them.</p>
                     <div class="row g-2 align-items-end mb-3">
                         <div class="col-md-7">
@@ -616,29 +616,29 @@ $(document).ready(function () {
     window.LF_WAITING_TITLE = true;   // "(3) Inbox": how many wait for an answer, in this tab's title
 
     var URLS = {
-        threads: '{{ route('outreach.inbox.threads') }}',
-        thread: '{{ route('outreach.inbox.thread') }}',
-        read: '{{ route('outreach.inbox.read') }}',
-        reply: '{{ route('outreach.inbox.reply') }}',
-        fetch: '{{ route('outreach.inbox.fetch') }}',
-        settings: '{{ route('outreach.settings') }}',
-        status: '{{ route('outreach.inbox.status') }}',
-        open: '{{ route('outreach.inbox.open') }}',
-        moveOptions: '{{ route('outreach.inbox.moveOptions') }}',
-        move: '{{ route('outreach.inbox.move') }}',
-        spam: '{{ route('outreach.inbox.spamcheck') }}',
-        contacts: '{{ route('outreach.inbox.contacts') }}',
-        compose: '{{ route('outreach.inbox.compose') }}',
-        forward: '{{ route('outreach.inbox.forward') }}',
-        folderSave: '{{ route('outreach.inbox.folderSave') }}',
-        folderDelete: '{{ route('outreach.inbox.folderDelete') }}',
-        organize: '{{ route('outreach.inbox.organize') }}',
-        other: '{{ route('outreach.inbox.other') }}',
-        otherThread: '{{ route('outreach.inbox.otherThread') }}',
-        otherClaim: '{{ route('outreach.inbox.otherClaim') }}',
-        otherDelete: '{{ route('outreach.inbox.otherDelete') }}',
-        look: '{{ route('outreach.inbox.look') }}',
-        bring: '{{ route('outreach.inbox.bring') }}'
+        threads: '{{ route('mailbox.threads') }}',
+        thread: '{{ route('mailbox.thread') }}',
+        read: '{{ route('mailbox.read') }}',
+        reply: '{{ route('mailbox.reply') }}',
+        fetch: '{{ route('mailbox.fetch') }}',
+        settings: '{{ route('mailbox.settings') }}',
+        status: '{{ route('mailbox.status') }}',
+        open: '{{ route('mailbox.open') }}',
+        moveOptions: '{{ route('mailbox.moveOptions') }}',
+        move: '{{ route('mailbox.move') }}',
+        spam: '{{ route('mailbox.spamcheck') }}',
+        contacts: '{{ route('mailbox.contacts') }}',
+        compose: '{{ route('mailbox.compose') }}',
+        forward: '{{ route('mailbox.forward') }}',
+        folderSave: '{{ route('mailbox.folderSave') }}',
+        folderDelete: '{{ route('mailbox.folderDelete') }}',
+        organize: '{{ route('mailbox.organize') }}',
+        other: '{{ route('mailbox.other') }}',
+        otherThread: '{{ route('mailbox.otherThread') }}',
+        otherClaim: '{{ route('mailbox.otherClaim') }}',
+        otherDelete: '{{ route('mailbox.otherDelete') }}',
+        look: '{{ route('mailbox.look') }}',
+        bring: '{{ route('mailbox.bring') }}'
     };
     var MAILBOXES = @json($mailboxes);
     // the list looks for new email this often (the mailboxes are read every minute)
@@ -948,6 +948,7 @@ $(document).ready(function () {
                   '<div class="d-flex flex-wrap gap-1 my-1">' +
                     '<span class="badge co-chip" style="background:' + esc(t.color) + ';">' + esc(t.companyName || 'Main mailbox') + '</span>' +
                     '<span class="badge bg-light text-dark src-chip"><i class="bx ' + (SOURCE_ICON[t.source] || 'bx-chat') + ' me-1"></i>' + esc(t.sourceLabel) + '</span>' +
+                    moduleChip(t) +
                     (t.folderName && !(view.name === 'folder' && t.folderId === view.folderId) ? '<span class="badge folder-chip text-dark"><span class="ibx-dot" style="background:' + esc(t.folderColor) + ';"></span>' + esc(t.folderName) + '</span>' : '') +
                     (t.status === 'moved' && t.movedToFlowName ? '<span class="badge bg-info text-white src-chip">To ' + esc(t.movedToFlowName) + '</span>' : '') +
                     (t.status === 'done' && view.name !== 'done' ? '<span class="badge bg-success src-chip">Done</span>' : '') +
@@ -1295,7 +1296,7 @@ $(document).ready(function () {
 
         var chips = '<span class="badge co-chip" style="background:' + esc(c.color) + ';" title="' + esc(c.mailboxName) + '">' + esc(c.companyName || 'Main mailbox') + '</span>' +
             '<span class="badge bg-light text-dark src-chip"><i class="bx ' + (SOURCE_ICON[c.source] || 'bx-chat') + ' me-1"></i>' + esc(c.sourceLabel) +
-            (c.flowName ? ' by ' + esc(c.flowName) : '') + '</span>' + (lead.statusBadge || '');
+            (c.flowName ? ' by ' + esc(c.flowName) : '') + '</span>' + moduleChip(c) + (lead.statusBadge || '');
         if (c.status === 'moved') {
             chips += '<span class="badge bg-info text-white src-chip"><i class="bx bx-transfer-alt me-1"></i>Moved to ' + esc(c.movedToFlowName || 'another flow') + '</span>';
         } else if (c.status === 'done') {
@@ -1669,6 +1670,12 @@ $(document).ready(function () {
         composeScore();
         saveComposeDraft();
     });
+
+    // Which module handed the conversation over (MailboxInbox): none for the Mailbox's own.
+    function moduleChip(t) {
+        if (!t || !t.moduleLabel || t.module === 'mailbox') return '';
+        return '<span class="badge bg-light text-dark border src-chip" title="Put in the Inbox by ' + esc(t.moduleLabel) + '"><i class="bx bx-cube me-1"></i>' + esc(t.moduleLabel) + '</span>';
+    }
 
     // Under "From": whether answers to this address will come into the Inbox.
     function fromNote() {

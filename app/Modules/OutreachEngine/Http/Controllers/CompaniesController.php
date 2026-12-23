@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 /**
- * Settings > Companies: which of our businesses (config/outreach.php 'businesses') Lead
+ * Mailbox > Settings > Company mailboxes (Lead Finder > Settings > Companies until 2026-12-23): which of our businesses (config/outreach.php 'businesses') Lead
  * Finder emails for, each with its own mailbox (SMTP to send, IMAP to read the replies,
  * its own daily limit and slow start) or the main one, and the rule that tags new searches
  * with it. A business is picked, never typed in: its name, website and colour come from
@@ -345,7 +345,7 @@ class CompaniesController extends Controller
             }
 
             if ($company->usesMainMailbox()) {
-                return response()->json(['success' => false, 'message' => $company->name . ' sends from the main mailbox. Test it in the SMTP tab.']);
+                return response()->json(['success' => false, 'message' => $company->name . ' sends from the main mailbox. Test it in Mailbox > Settings > Sending.']);
             }
 
             if (!$company->smtpConfigured()) {
@@ -398,7 +398,7 @@ class CompaniesController extends Controller
             }
 
             if ($company->usesMainMailbox()) {
-                return response()->json(['success' => false, 'message' => $company->name . ' reads the main mailbox. Test it in the IMAP tab.']);
+                return response()->json(['success' => false, 'message' => $company->name . ' reads the main mailbox. Test it in Mailbox > Settings > Reading.']);
             }
 
             if (!$company->imapConfigured()) {
@@ -474,7 +474,7 @@ class CompaniesController extends Controller
             'flows' => $flows->map(function ($f) {
                 return ['id' => (int) $f->id, 'name' => (string) $f->name, 'on' => $f->status === OutreachFlow::STATUS_ON];
             })->values(),
-            // DMARC of the domain it sends from, as last checked (Settings > DNS & DMARC)
+            // DMARC of the domain it sends from, as last checked (Mailbox > Settings > DNS & DMARC)
             'dmarc' => self::dmarcOf($c, $userId),
         ];
     }

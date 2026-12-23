@@ -665,7 +665,7 @@ $(document).ready(function() {
                     { value: 'not_interested', label: 'Not interested' },
                     { value: 'unknown', label: 'Unknown' }
                 ] },
-                { type: 'note', text: 'Their conversation opens in the Lead Finder Inbox, in this flow\'s mailbox, and the flow sends them nothing more. From the Inbox you reply, or move them into another flow (for example another company\'s).' }
+                { type: 'note', text: 'Their conversation opens in Mailbox &gt; Inbox, in this flow\'s mailbox, and the flow sends them nothing more. From the Inbox you reply, or move them into another flow (for example another company\'s).' }
             ]
         },
 
@@ -870,9 +870,9 @@ $(document).ready(function() {
         }
         var html = '<i class="bx bx-envelope me-1 text-primary"></i><span class="text-dark">Sends from ' + esc(box.mailbox) + '</span>' +
             (box.ready ? '<span class="text-secondary"> &middot; today up to ' + esc(box.capToday) + ' emails from this mailbox, for all its flows</span>'
-                : ' <span class="badge bg-warning text-dark ms-1">Not set up</span> <a href="{{ route('outreach.settings') }}?tab=' + (id ? 'companies' : 'smtp') + '">Set it up</a>');
+                : ' <span class="badge bg-warning text-dark ms-1">Not set up</span> <a href="{{ route('mailbox.settings') }}?tab=' + (id ? 'companies' : 'smtp') + '">Set it up</a>');
         if (!COMPANIES.length) {
-            html += '<span class="text-secondary"> &middot; to send as anee.io, TouristGuide.ph, Meetly and our other businesses from their own addresses, set them up in <a href="{{ route('outreach.settings') }}?tab=companies">Settings &gt; Companies</a></span>';
+            html += '<span class="text-secondary"> &middot; to send as anee.io, TouristGuide.ph, Meetly and our other businesses from their own addresses, set them up in <a href="{{ route('mailbox.settings', ['tab' => 'companies']) }}">Mailbox &gt; Settings &gt; Company mailboxes</a></span>';
         }
         var weekends = $('input[name=weekends]:checked').val() || 'run';
         if (weekends !== 'run') {

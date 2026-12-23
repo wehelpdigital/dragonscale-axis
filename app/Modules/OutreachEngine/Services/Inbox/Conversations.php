@@ -13,11 +13,15 @@ use Illuminate\Support\Facades\Log;
  * opens the same one again (a "done" or "moved" one becomes "open", one in the Trash comes
  * back), so the owner sees one thread per company they write to. A new email written in the
  * Inbox (SOURCE_COMPOSED) opens one too; its folder and star stay as they were.
+ *
+ * Other modules go through MailboxInbox::handOver (the Mailbox's door, 2026-12-23), which
+ * finds the person and the mailbox and calls this with the module's key ($extra['module']):
+ * kept on a new conversation, and on a handover the newest module's.
  */
 class Conversations
 {
     /**
-     * @param  array{flowId?: ?int, runId?: ?int, note?: ?string, at?: ?Carbon}  $extra
+     * @param  array{module?: ?string, flowId?: ?int, runId?: ?int, note?: ?string, at?: ?Carbon}  $extra
      */
     public static function open(int $userId, int $leadId, string $mailbox, ?int $companyId, string $source, array $extra = []): ?OutreachConversation
     {
@@ -35,9 +39,11 @@ class Conversations
 
             $handed = in_array($source, [OutreachConversation::SOURCE_HANDOFF, OutreachConversation::SOURCE_SKIP, OutreachConversation::SOURCE_MANUAL], true);
             $written = $source === OutreachConversation::SOURCE_COMPOSED;
+            // which module put it in (MailboxInbox); kept only once the column is there
+            $module = OutreachConversation::hasModuleColumn() ? MailboxInbox::moduleKey((string) ($extra['module'] ?? '')) : null;
 
             if (!$conversation) {
-                return OutreachConversation::create([
+                return OutreachConversation::create(($module !== null ? ['module' => $module] : []) + [
                     'usersId' => $userId,
                     'leadId' => $leadId,
                     'companyId' => $companyId ?: null,
@@ -67,11 +73,17 @@ class Conversations
                 $conversation->flowId = $extra['flowId'] ?? $conversation->flowId;
                 $conversation->runId = $extra['runId'] ?? $conversation->runId;
                 $conversation->handedAt = $now;
+                if ($module !== null) {
+                    $conversation->module = $module;
+                }
                 if (isset($extra['note']) && trim((string) $extra['note']) !== '') {
                     $conversation->note = mb_substr(trim((string) $extra['note']), 0, 300);
                 }
             } else {
                 $conversation->lastMessageAt = $now;
+                if ($module !== null && !$conversation->module) {
+                    $conversation->module = $module;
+                }
             }
 
             $conversation->save();

@@ -16,6 +16,7 @@ use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
 use App\Modules\OutreachEngine\Services\Inbox\Contacts;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
+use App\Modules\OutreachEngine\Services\Inbox\MailboxInbox;
 use App\Modules\OutreachEngine\Services\Inbox\WhereItIs;
 use App\Modules\OutreachEngine\Services\Mailbox;
 use App\Modules\OutreachEngine\Services\MailRoute;
@@ -30,7 +31,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * The Lead Finder Inbox as a mailbox (2026-12-17), next to InboxController's conversations:
+ * The Mailbox's Inbox as a mailbox (2026-12-17), next to InboxController's conversations:
  *
  *  - compose(): a new email from any mailbox that can send, to a lead or any address. An
  *    address that is no lead yet becomes one ("contact": emailSource inbox, status contacted,
@@ -190,7 +191,7 @@ class InboxMailController extends Controller
                 'delete_status' => 'active',
             ]);
 
-            $conversation = Conversations::open($userId, (int) $lead->id, $mailbox->key, $mailbox->companyId(), OutreachConversation::SOURCE_COMPOSED, ['at' => $now]);
+            $conversation = Conversations::open($userId, (int) $lead->id, $mailbox->key, $mailbox->companyId(), OutreachConversation::SOURCE_COMPOSED, ['module' => MailboxInbox::MODULE_MAILBOX, 'at' => $now]);
             if ($conversation) {
                 Conversations::touched($conversation, $now);
             }
@@ -203,7 +204,7 @@ class InboxMailController extends Controller
                 'message' => 'Sent to ' . $to . ' from ' . $mailbox->address() . '.'
                     . ($created ? ' They are now a contact in your leads.' : '')
                     // 2026-12-17: answers to a mailbox nothing reads never come in; say so now
-                    . (!$mailbox->imapReady() ? ' Their answer will not show here: ' . $mailbox->address() . ' has no IMAP (reading) details yet (Lead Finder > Settings).' : '')
+                    . (!$mailbox->imapReady() ? ' Their answer will not show here: ' . $mailbox->address() . ' has no IMAP (reading) details yet (Mailbox > Settings).' : '')
                     . ($liveFlow ? ' Note: they are in the flow "' . $liveFlow->name . '" too.' : ''),
                 'data' => ['conversationId' => $conversation ? (int) $conversation->id : null, 'leadId' => (int) $lead->id, 'newContact' => $created],
             ]);
@@ -632,7 +633,7 @@ class InboxMailController extends Controller
                 ->update(['leadId' => $lead->id]);
 
             $conversation = Conversations::open($userId, (int) $lead->id, $mailbox, $first->companyId ? (int) $first->companyId : null,
-                OutreachConversation::SOURCE_REPLY, ['at' => $first->receivedAt ? Carbon::parse($first->receivedAt) : null]);
+                OutreachConversation::SOURCE_REPLY, ['module' => MailboxInbox::MODULE_MAILBOX, 'at' => $first->receivedAt ? Carbon::parse($first->receivedAt) : null]);
 
             return response()->json(['success' => true, 'message' => ($lead->businessName ?: $email) . ' is now a contact. Their emails are in the Inbox.',
                 'data' => ['conversationId' => $conversation ? (int) $conversation->id : null, 'leadId' => (int) $lead->id]]);
@@ -698,7 +699,7 @@ class InboxMailController extends Controller
 
                 if (!$box->imapReady()) {
                     $entry['note'] = 'Not looked in: it has no IMAP (reading) details, so answers to ' . $box->address()
-                        . ' never come into the Inbox. Add them in Lead Finder > Settings.';
+                        . ' never come into the Inbox. Add them in Mailbox > Settings.';
                     $mailboxes[] = $entry;
                     continue;
                 }
@@ -843,7 +844,7 @@ class InboxMailController extends Controller
 
         if ($kind === 'spam') {
             $out['state'] = 'spam';
-            $out['text'] = 'It is in Spam, which Lead Finder does not read. Mark it "Not spam" in your mail (so the next ones land in ' . $read . '), or bring it in now.';
+            $out['text'] = 'It is in Spam, which the Mailbox does not read. Mark it "Not spam" in your mail (so the next ones land in ' . $read . '), or bring it in now.';
         } elseif ($kind === 'all') {
             $out['state'] = 'elsewhere';
             $out['text'] = 'It is in the mailbox but not in ' . $read . ' (archived, or moved by a filter), so it was never read. Bring it in now.';
@@ -946,7 +947,7 @@ class InboxMailController extends Controller
         }
 
         if (!$mailbox->smtpReady()) {
-            return $mailbox->label() . ' cannot send yet. Add its SMTP details in Lead Finder > Settings.';
+            return $mailbox->label() . ' cannot send yet. Add its SMTP details in Mailbox > Settings.';
         }
 
         if (OutreachSuppression::blocks($userId, $to)) {
@@ -961,7 +962,7 @@ class InboxMailController extends Controller
         $why = trim((string) ($sent['error'] ?? ''));
 
         return 'Not sent: ' . ($why !== '' ? mb_substr($why, 0, 250) : 'the mail server did not take it.')
-            . ' Check the sending details of ' . ($mailbox->isMain() ? 'the main mailbox (Settings > SMTP)' : ($mailbox->company ? $mailbox->company->name : 'this company') . ' (Settings > Companies)') . ', then send again.';
+            . ' Check the sending details of ' . ($mailbox->isMain() ? 'the main mailbox (Mailbox > Settings > Sending)' : ($mailbox->company ? $mailbox->company->name : 'this company') . ' (Mailbox > Settings > Company mailboxes)') . ', then send again.';
     }
 
     protected function leadByEmail(int $userId, string $email): ?OutreachLead

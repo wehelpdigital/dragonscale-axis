@@ -5,12 +5,14 @@ namespace App\Console\Commands;
 use App\Models\FbmSetting;
 use App\Services\FbMarketplace\FbMarketplace;
 use App\Services\FbMarketplace\FbmEngine;
+use App\Services\FbMarketplace\FbmImport;
 use Illuminate\Console\Command;
 
 /**
  * Facebook > Marketplace manager, every minute: the chats whose reply flow is due move on
- * (AI replies, decisions, follow-ups: App\Services\FbMarketplace\FbmEngine), and steps the
- * Sharer extension took and never reported are given back.
+ * (AI replies, decisions, follow-ups: App\Services\FbMarketplace\FbmEngine), steps the
+ * Sharer extension took and never reported are given back, and the photos of the listings
+ * brought in from Facebook are downloaded from Facebook's servers (FbmImport, a few a minute).
  */
 class FbMarketplaceCommand extends Command
 {
@@ -34,7 +36,13 @@ class FbMarketplaceCommand extends Command
             }
         }
         $r = (new FbmEngine())->run($now);
-        $this->line('Marketplace manager: ' . $r['moved'] . ' chat(s) moved on.');
+        $photos = 0;
+        try {
+            $photos = FbmImport::fetchPhotos();
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        $this->line('Marketplace manager: ' . $r['moved'] . ' chat(s) moved on' . ($photos ? ', ' . $photos . ' photo(s) brought in from Facebook' : '') . '.');
 
         return self::SUCCESS;
     }

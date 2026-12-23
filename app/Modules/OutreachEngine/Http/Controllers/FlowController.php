@@ -149,7 +149,7 @@ class FlowController extends Controller
             if ($enable && !$mailboxes->anyCanSend()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Add a sending email (SMTP) first: the main one in Lead Finder > Settings, or a company\'s own in Settings > Companies.',
+                    'message' => 'Add a sending email (SMTP) first: the main one in Mailbox > Settings, or a company\'s own in Mailbox > Settings > Company mailboxes.',
                 ], 422);
             }
 

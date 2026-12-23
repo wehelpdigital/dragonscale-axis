@@ -12,6 +12,7 @@ use App\Models\StudioShareSetting;
 use App\Services\FbMarketplace\FbMarketplace;
 use App\Services\FbMarketplace\FbmEngine;
 use App\Services\FbMarketplace\FbmGraph;
+use App\Services\FbMarketplace\FbmImport;
 use App\Services\FbMarketplace\FbmTemplates;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
@@ -34,6 +35,7 @@ class FbMarketplaceTest extends StudioTestCase
     {
         parent::setUp();
         (require base_path('database/migrations/2026_12_23_820000_create_fb_marketplace_tables.php'))->up();
+        (require base_path('database/migrations/2026_12_23_900000_fb_marketplace_import.php'))->up();
         FbMarketplace::forget();
     }
 
@@ -418,9 +420,194 @@ class FbMarketplaceTest extends StudioTestCase
         // a report for a step DS AXIS no longer has, or another user's, is refused
         $this->report('ms-999999', true, ['state' => 'sent'])->assertStatus(404);
         $this->assertTrue(\App\Services\Studio\StudioGroupShares::validTaskId('ml-5'));
-        $this->assertFalse(\App\Services\Studio\StudioGroupShares::validTaskId('mx-5'));
+        $this->assertTrue(\App\Services\Studio\StudioGroupShares::validTaskId('mx-5'));
+        $this->assertFalse(\App\Services\Studio\StudioGroupShares::validTaskId('mq-5'));
         // the command moves the flows
         $this->artisan('fb:marketplace')->assertExitCode(0);
+    }
+
+    /** A tiny real JPEG (what Facebook's photo servers send). */
+    private function jpeg(): string
+    {
+        $im = imagecreatetruecolor(8, 6);
+        ob_start();
+        imagejpeg($im);
+
+        return (string) ob_get_clean();
+    }
+
+    public function test_facebooks_words_are_read_as_dates_prices_statuses_conditions_and_categories(): void
+    {
+        $now = Carbon::parse('2026-11-25 10:00:00', 'Asia/Manila');
+        $this->assertSame('2026-11-25 08:00', FbmImport::when('2h', $now)->format('Y-m-d H:i'));
+        $this->assertSame('2026-11-22', FbmImport::when('3d', $now)->format('Y-m-d'));
+        $this->assertSame('2026-11-11', FbmImport::when('2w', $now)->format('Y-m-d'));
+        $this->assertSame('2026-11-24', FbmImport::when('Yesterday', $now)->format('Y-m-d'));
+        // (a Wednesday: "Mon" is two days back, "Wed" a week back)
+        $this->assertSame('2026-11-23', FbmImport::when('Mon', $now)->format('Y-m-d'));
+        $this->assertSame('2026-11-18', FbmImport::when('Wed', $now)->format('Y-m-d'));
+        $this->assertSame('2026-11-25 08:30', FbmImport::when('8:30 AM', $now)->format('Y-m-d H:i'));
+        $this->assertSame('2026-11-24 21:15', FbmImport::when('9:15 PM', $now)->format('Y-m-d H:i'));
+        $this->assertSame('2026-11-05', FbmImport::when('Nov 5', $now)->format('Y-m-d'));
+        $this->assertSame('2025-12-05', FbmImport::when('Dec 5', $now)->format('Y-m-d'));
+        $this->assertSame('2024-02-29', FbmImport::when('Feb 29, 2024', $now)->format('Y-m-d'));
+        $this->assertNull(FbmImport::when('Active now', $now));
+        $this->assertNull(FbmImport::when('', $now));
+
+        $this->assertSame(15000.0, FbmImport::price('₱15,000'));
+        $this->assertSame(1500.5, FbmImport::price('PHP 1,500.50'));
+        $this->assertSame(15000.0, FbmImport::price('₱15K'));
+        $this->assertSame(0.0, FbmImport::price('Free'));
+        $this->assertNull(FbmImport::price('Price on request'));
+
+        $this->assertSame('listed', FbmImport::statusFrom('Active'));
+        $this->assertSame('listed', FbmImport::statusFrom('Pending'));
+        $this->assertSame('listed', FbmImport::statusFrom('In stock'));
+        $this->assertSame('sold', FbmImport::statusFrom('Sold'));
+        $this->assertSame('sold', FbmImport::statusFrom('Out of stock'));
+        $this->assertSame('draft', FbmImport::statusFrom('Draft'));
+        $this->assertSame('removed', FbmImport::statusFrom("This listing doesn't follow our Commerce Policies"));
+
+        $this->assertSame('used_like_new', FbmImport::condition('Used - Like New'));
+        $this->assertSame('used_good', FbmImport::condition('Used - Good'));
+        $this->assertSame('used_fair', FbmImport::condition('Used - Fair'));
+        $this->assertSame('new', FbmImport::condition('New'));
+        $this->assertNull(FbmImport::condition('Blue'));
+        $this->assertSame('Electronics & computers', FbmImport::category('electronics and computers'));
+        $this->assertSame('Tools', FbmImport::category('Tools'));
+        $this->assertNull(FbmImport::category('Vehicles'));
+
+        // only Facebook's own photo servers are ever downloaded
+        $this->assertNotSame('', FbmImport::photoAddress('https://scontent.fmnl4-1.fna.fbcdn.net/v/t45/a.jpg?_nc=1'));
+        $this->assertSame('', FbmImport::photoAddress('https://fbcdn.net.evil.test/a.jpg'));
+        $this->assertSame('', FbmImport::photoAddress('http://scontent.xx.fbcdn.net/a.jpg'));
+        $this->assertSame('', FbmImport::photoAddress('https://127.0.0.1/a.jpg'));
+    }
+
+    public function test_what_is_on_facebook_already_is_brought_in_and_nothing_from_before_is_answered(): void
+    {
+        $this->version = '1.13.0';
+        $admin = $this->admin();
+        $s = $this->paired();
+        $this->simpleFlow();
+        // a listing of ours whose Publish never said where it went
+        $ours = $this->listing(['title' => 'Hand tractor', 'status' => 'needs_you', 'lastError' => 'Look at your listings.']);
+        // nothing until the manager is opened; then it starts by itself (the manager itself is still off)
+        $this->assertFalse(FbMarketplace::hasWork($s));
+        $data = $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk()->json('data.status.import');
+        $this->assertSame(['new', true, false], [$data['state'], $data['going'], $data['canAgent']]); // its version is known at its first call
+        $this->assertFalse(FbMarketplace::settings($this->uid())['enabled']);
+
+        // 1. "Your listings" (at 10 pm too: only reading, outside the hours)
+        $this->travelTo(Carbon::parse('2026-11-25 22:30:00', 'Asia/Manila'));
+        $t1 = $this->next()['task'];
+        $this->assertSame(['mm-' . $this->uid(), 'mp_mine', FbmImport::MINE_URL], [$t1['id'], $t1['type'], $t1['url']]);
+        $this->report($t1['id'], true, ['listings' => [
+            ['id' => '111111', 'title' => 'Rice thresher', 'price' => '₱15,000', 'status' => 'Active', 'image' => 'https://scontent.fmnl4-1.fna.fbcdn.net/v/t45/cover.jpg?x=1'],
+            ['id' => '222222', 'title' => 'Old bike', 'price' => '₱2,500', 'status' => 'Sold'],
+            ['title' => 'Water pump', 'price' => 'Free', 'status' => 'Active', 'image' => 'https://evil.test/a.jpg'],
+            ['id' => '444444', 'title' => 'Hand tractor', 'price' => '₱45,000', 'status' => 'Active'],
+            ['id' => '111111', 'title' => 'Rice thresher', 'price' => '₱15,000', 'status' => 'Active'],
+            ['id' => '1', 'title' => ''],
+        ]])->assertOk();
+        $rice = FbmListing::where('fbListingId', '111111')->first();
+        $this->assertSame(['listed', 15000.0, 'Active', true], [$rice->status, (float) $rice->price, $rice->fbStatus, (bool) $rice->needsDetails]);
+        $this->assertNotNull($rice->importedAt);
+        $this->assertNull($rice->listedAt); // (an import never counts as today's listings)
+        $this->assertSame('sold', FbmListing::where('fbListingId', '222222')->value('status'));
+        $pump = FbmListing::where('title', 'Water pump')->first();
+        $this->assertSame([0.0, null, false], [(float) $pump->price, $pump->photoUrls, (bool) $pump->needsDetails]);
+        // ours is matched by its title and follows Facebook: listed, with its address
+        $ours->refresh();
+        $this->assertSame(['listed', '444444', null], [$ours->status, $ours->fbListingId, $ours->importedAt]);
+        $this->assertSame(4, FbmListing::count());
+        $this->assertSame('inbox', FbmSetting::where('usersId', $this->uid())->value('importState'));
+
+        // 2. the whole inbox
+        $t2 = $this->nextLater()['task'];
+        $this->assertSame(['mx-' . $this->uid(), 'mp_inbox', true, 300], [$t2['id'], $t2['type'], $t2['import'], $t2['max']]);
+        $this->report($t2['id'], true, ['threads' => [
+            ['key' => '901', 'url' => 'https://www.facebook.com/messages/t/901/', 'name' => 'Maria Santos', 'title' => 'Rice thresher', 'snippet' => 'Last price po?', 'unread' => true, 'role' => 'selling', 'when' => '2h'],
+            ['key' => '902', 'url' => 'https://www.facebook.com/messages/t/902/', 'name' => 'Juan Cruz', 'title' => 'Old bike', 'snippet' => 'You: Sige po', 'unread' => false, 'role' => 'selling', 'when' => 'Nov 5'],
+        ]])->assertOk();
+        $maria = FbmThread::where('threadKey', '901')->first();
+        $this->assertSame([true, true, $rice->id], [(bool) $maria->importRead, (bool) $maria->needsRead, (int) $maria->listingId]);
+        $this->assertSame('2026-11-25 20:32', $maria->lastMessageAt->copy()->timezone('Asia/Manila')->format('Y-m-d H:i')); // "2h" before 22:32
+        $this->assertSame('chats', FbmSetting::where('usersId', $this->uid())->value('importState'));
+
+        // 3. each chat, newest first, read quietly: kept, nothing answered
+        $t3 = $this->nextLater()['task'];
+        $this->assertSame(['mt-' . $maria->id, 'mp_thread'], [$t3['id'], $t3['type']]);
+        $this->report($t3['id'], true, ['name' => 'Maria Santos', 'messages' => [
+            ['from' => 'them', 'text' => 'Available pa po?'], ['from' => 'me', 'text' => 'Yes po'], ['from' => 'them', 'text' => 'Last price po?'],
+        ]])->assertOk();
+        $maria->refresh();
+        $this->assertSame([null, true, false], [$maria->runStatus, (bool) $maria->unanswered, (bool) $maria->importRead]);
+        $this->assertSame(0, FbmMessage::where('threadId', $maria->id)->whereIn('status', ['queued', 'review'])->count());
+        $this->assertSame(3, FbmMessage::where('threadId', $maria->id)->where('imported', true)->whereNull('sentAt')->count());
+        $juan = FbmThread::where('threadKey', '902')->first();
+        $t4 = $this->nextLater()['task'];
+        $this->assertSame('mt-' . $juan->id, $t4['id']);
+        $this->report($t4['id'], true, ['messages' => [['from' => 'them', 'text' => 'Magkano?'], ['from' => 'me', 'text' => 'Sige po']]])->assertOk();
+        $this->assertFalse((bool) $juan->fresh()->unanswered);
+        $this->assertNull($juan->fresh()->runStatus);
+
+        // 4. each new listing's page: its words, condition, category, place and photos
+        $t5 = $this->nextLater()['task'];
+        $this->assertSame(['md-' . $rice->id, 'mp_item', FbmImport::itemUrl('111111')], [$t5['id'], $t5['type'], $t5['url']]);
+        $this->report($t5['id'], true, ['description' => 'Kubota thresher, 2022. Gumagana.', 'condition' => 'Used - Like New', 'category' => 'Tools', 'location' => 'Cabanatuan City',
+            'photos' => ['https://scontent.xx.fbcdn.net/v/1.jpg', 'https://scontent.xx.fbcdn.net/v/2.jpg', 'https://evil.test/3.jpg']])->assertOk();
+        $rice->refresh();
+        $this->assertSame(['Kubota thresher, 2022. Gumagana.', 'used_like_new', 'Tools', 'Cabanatuan City', 2],
+            [$rice->description, $rice->condition, $rice->category, $rice->location, count($rice->photoUrls)]);
+        $t6 = $this->nextLater()['task'];
+        $this->assertSame('md-' . FbmListing::where('fbListingId', '222222')->value('id'), $t6['id']);
+        $this->report($t6['id'], false, [], ['code' => 'not_found', 'message' => 'Facebook says the listing is not there any more.'])->assertOk();
+        $this->assertSame('sold', FbmListing::where('fbListingId', '222222')->value('status'));
+
+        // 5. done: nothing more, and the manager's hours hold again
+        $this->assertNull($this->nextLater()['task']);
+        $row = FbmSetting::where('usersId', $this->uid())->first();
+        $this->assertSame(['done', 4, 2, 1], [$row->importState, (int) $row->importCounts['listings'], (int) $row->importCounts['chats'], (int) $row->importCounts['unanswered']]);
+        $this->assertFalse(FbMarketplace::hasWork($s->fresh()));
+
+        // the photos come from Facebook's servers (never another address)
+        Http::fake(['scontent.xx.fbcdn.net/*' => Http::response($this->jpeg(), 200, ['Content-Type' => 'image/jpeg']), '*' => Http::response('nope', 500)]);
+        $this->artisan('fb:marketplace')->assertExitCode(0);
+        $rice->refresh();
+        $this->assertCount(2, $rice->photos);
+        $this->assertNull($rice->photoUrls);
+        $this->assertSame('image/jpeg', $rice->photos[0]['mime']);
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'evil.test'));
+        $this->actingAs($admin)->get(FbMarketplace::photoUrl($rice, 0))->assertOk();
+
+        // the pages show them: the listing from Facebook, the chat not answered
+        $list = $this->actingAs($admin)->getJson(route('fb-marketplace.listings-data', ['show' => 'imported']))->assertOk()->json('data');
+        $this->assertCount(3, $list['listings']);
+        $this->assertTrue($list['listings'][0]['imported']);
+        $inbox = $this->actingAs($admin)->getJson(route('fb-marketplace.inbox-data', ['show' => 'unanswered']))->assertOk()->json('data');
+        $this->assertSame([1, $maria->id], [$inbox['counts']['unanswered'], $inbox['threads'][0]['id']]);
+        $one = $this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $maria->id]))->assertOk()->json('data');
+        $this->assertSame([true, true, null], [$one['unanswered'], $one['messages'][0]['imported'], $one['messages'][0]['at']]);
+
+        // "Let a flow answer them": into the flow, answered at the next minute
+        $this->travelTo(Carbon::parse('2026-11-26 10:00:00', 'Asia/Manila'));
+        $this->actingAs($admin)->postJson(route('fb-marketplace.threads-start'))->assertOk()->assertJsonPath('data.started', 1);
+        $maria->refresh();
+        $this->assertSame(['active', false], [$maria->runStatus, (bool) $maria->unanswered]);
+        (new FbmEngine())->run($this->now());
+        $this->assertSame('queued', FbmMessage::where('threadId', $maria->id)->where('author', 'flow')->value('status'));
+
+        // "Check Facebook again" reads it all again; once done, a listing sold on Facebook is sold here
+        $this->actingAs($admin)->postJson(route('fb-marketplace.import'))->assertOk();
+        $this->assertSame('listings', FbmSetting::where('usersId', $this->uid())->value('importState'));
+        FbmMessage::where('threadId', $maria->id)->where('author', 'flow')->update(['status' => 'cancelled']);
+        $t7 = $this->nextLater()['task'];
+        $this->assertSame('mp_mine', $t7['type']);
+        $this->report($t7['id'], true, ['listings' => [['id' => '444444', 'title' => 'Hand tractor', 'price' => '₱45,000', 'status' => 'Sold']]])->assertOk();
+        $this->assertSame('sold', $ours->fresh()->status);
+        // (the rice thresher was not in this read: nothing is inferred from what a read did not reach)
+        $this->assertSame('listed', $rice->fresh()->status);
     }
 
     public function test_the_pages_the_inbox_and_the_flows(): void

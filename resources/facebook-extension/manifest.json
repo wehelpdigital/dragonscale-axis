@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DS AXIS Facebook Sharer",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "description": "Shares your companies' Facebook Page posts to your profile and your groups, posts scheduled Studio posts on your Facebook profile and Reddit, finds and joins groups, sends friend requests at a slow pace (people from your groups and your friends' friends lists), reads how posts do (with their comments and who reacted), and runs your Facebook Marketplace (new listings, and answers to buyers by your reply flows), in your signed-in Chrome.",
   "minimum_chrome_version": "116",
   "permissions": ["alarms", "storage", "scripting", "tabs", "notifications", "debugger"],

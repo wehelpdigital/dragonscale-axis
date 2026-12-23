@@ -13,6 +13,7 @@ use App\Services\FbMarketplace\FbMarketplace;
 use App\Services\FbMarketplace\FbmAi;
 use App\Services\FbMarketplace\FbmEngine;
 use App\Services\FbMarketplace\FbmGraph;
+use App\Services\FbMarketplace\FbmImport;
 use App\Services\FbMarketplace\FbmTemplates;
 use App\Services\Studio\StudioStorage;
 use Illuminate\Http\JsonResponse;
@@ -25,7 +26,9 @@ use Illuminate\Support\Facades\Validator;
  * Marketplace by the Sharer extension), Inbox (the Marketplace chats, what the flows wrote,
  * what waits for the admin), Reply flows (the shared flow builder: AI replies, AI decisions,
  * follow-ups, hand-overs) and Settings. The extension's side is FbMarketplace (through
- * /api/studio-share/v1/*), the flows' engine FbmEngine (fb:marketplace, every minute).
+ * /api/studio-share/v1/*), the flows' engine FbmEngine (fb:marketplace, every minute). What is
+ * on Facebook already (listings, chats) is brought in by FbmImport when the manager is first
+ * opened, and again with "Check Facebook again" (import).
  */
 class FbMarketplaceController extends Controller
 {
@@ -49,8 +52,8 @@ class FbMarketplaceController extends Controller
     private function routes(): array
     {
         $out = [];
-        foreach (['index', 'data', 'switch', 'listings', 'listings-data', 'listing-save', 'listing-action', 'listing-write', 'inbox', 'inbox-data',
-            'thread', 'thread-action', 'flows', 'flows-data', 'flow-create', 'flow', 'flow-get', 'flow-check', 'flow-save', 'flow-switch',
+        foreach (['index', 'data', 'switch', 'import', 'listings', 'listings-data', 'listing-save', 'listing-action', 'listing-write', 'inbox', 'inbox-data',
+            'thread', 'thread-action', 'threads-start', 'flows', 'flows-data', 'flow-create', 'flow', 'flow-get', 'flow-check', 'flow-save', 'flow-switch',
             'flow-default', 'flow-copy', 'flow-delete', 'flow-try', 'settings', 'settings-save'] as $r) {
             $out[lcfirst(str_replace(' ', '', ucwords(str_replace('-', ' ', $r))))] = route('fb-marketplace.' . $r);
         }
@@ -147,6 +150,8 @@ class FbMarketplaceController extends Controller
                 'message' => $ss ? $ss->agentMessage : null,
             ],
             'inboxReadAt' => $row->inboxReadAt ? $row->inboxReadAt->diffForHumans() : null,
+            // what is on Facebook already, brought in (FbmImport)
+            'import' => FbmImport::state($uid, $ss),
             'numbers' => [
                 'listed' => FbmListing::active()->forUser($uid)->where('status', 'listed')->count(),
                 'waiting' => FbmListing::active()->forUser($uid)->whereIn('status', ['queued', 'posting'])->count(),
@@ -209,6 +214,26 @@ class FbMarketplaceController extends Controller
             : 'Off: the inbox is not read and the flows wait. Listings you press "List it" on still go.');
     }
 
+    /** Overview > "Check Facebook again": the listings and the whole inbox are read again (nothing is answered). */
+    public function import()
+    {
+        if (! FbMarketplace::installed()) {
+            return $this->fail('The Marketplace manager is not installed on this server yet.', 503);
+        }
+        $uid = $this->uid();
+        $row = FbMarketplace::row($uid);
+        $now = FbMarketplace::now();
+        if (in_array($row->importState, ['listings', 'inbox'], true) && $row->importStepAt && $row->importStepAt->gt($now->copy()->subMinutes(FbMarketplace::STEP_MINUTES))) {
+            return $this->fail('It is reading Facebook right now: wait a few minutes.');
+        }
+        FbmImport::start($uid, $now, 'you');
+        $ss = StudioShareSetting::active()->forUser($uid)->first();
+
+        return $this->ok(['status' => $this->status($uid)], $ss && FbmImport::agentCan($ss)
+            ? 'At the extension\'s next step it reads your listings, then your whole inbox, then each chat and listing that is new here. Nothing is answered.'
+            : 'It starts once the Sharer extension ' . FbmImport::MIN_AGENT . ' asks for work: download it again in Studio > Settings.');
+    }
+
     // ==================== listings ====================
 
     private function listingRow(FbmListing $l, array $flows): array
@@ -218,6 +243,7 @@ class FbMarketplaceController extends Controller
             $photos[] = ['i' => $i, 'url' => FbMarketplace::photoUrl($l, $i), 'name' => (string) ($p['name'] ?? '')];
         }
         $chats = FbmThread::active()->where('listingId', $l->id)->count();
+        $coming = array_values((array) $l->photoUrls);
 
         return [
             'id' => $l->id, 'title' => $l->title, 'price' => (float) $l->price, 'priceText' => $l->priceText(), 'category' => $l->category,
@@ -225,6 +251,9 @@ class FbMarketplaceController extends Controller
             'location' => (string) $l->location, 'aiNotes' => (string) $l->aiNotes, 'flowId' => $l->flowId, 'flow' => $l->flowId ? ($flows[$l->flowId] ?? null) : null,
             'status' => $l->status, 'statusText' => FbmListing::STATUSES[$l->status] ?? $l->status, 'listingUrl' => $l->listingUrl, 'lastError' => $l->lastError,
             'photos' => $photos, 'chats' => $chats,
+            // brought in from Facebook: what Facebook says about it, its cover there until its photos are downloaded
+            'imported' => $l->importedAt !== null, 'fbStatus' => $l->fbStatus, 'fbSeen' => optional($l->fbSeenAt)->diffForHumans(),
+            'cover' => $photos ? $photos[0]['url'] : ($coming[0] ?? null), 'photosComing' => count($coming), 'reading' => (bool) $l->needsDetails,
             'listedAt' => optional($l->listedAt)->format('M j, Y g:i A'), 'soldAt' => optional($l->soldAt)->format('M j, Y'),
             'queuedAt' => optional($l->queuedAt)->format('M j, g:i A'), 'updated' => optional($l->updated_at)->diffForHumans(),
         ];
@@ -240,6 +269,8 @@ class FbMarketplaceController extends Controller
         $show = (string) $request->query('show', '');
         if ($show === 'selling') {
             $q->whereIn('status', ['draft', 'queued', 'posting', 'listed', 'needs_you', 'failed']);
+        } elseif ($show === 'imported') {
+            $q->whereNotNull('importedAt');
         } elseif (array_key_exists($show, FbmListing::STATUSES)) {
             $q->where('status', $show);
         }
@@ -247,7 +278,8 @@ class FbMarketplaceController extends Controller
             $q->where('title', 'like', '%' . $s . '%');
         }
         $flows = FbmFlow::active()->forUser($uid)->pluck('name', 'id')->all();
-        $counts = FbmListing::active()->forUser($uid)->selectRaw('status, COUNT(*) n')->groupBy('status')->pluck('n', 'status');
+        $counts = FbmListing::active()->forUser($uid)->selectRaw('status, COUNT(*) n')->groupBy('status')->pluck('n', 'status')->all();
+        $counts['imported'] = FbmListing::active()->forUser($uid)->whereNotNull('importedAt')->count();
 
         return $this->ok([
             'listings' => $q->orderByRaw("CASE status WHEN 'needs_you' THEN 0 WHEN 'failed' THEN 1 WHEN 'posting' THEN 2 WHEN 'queued' THEN 3 WHEN 'draft' THEN 4 WHEN 'listed' THEN 5 ELSE 6 END")
@@ -419,7 +451,7 @@ class FbMarketplaceController extends Controller
                 $msg = 'Marked as sold. The AI now tells buyers it is sold. (Mark it as sold on Facebook too.)';
                 break;
             case 'unsold':
-                $l->forceFill(['status' => $l->listedAt ? 'listed' : 'draft', 'soldAt' => null])->save();
+                $l->forceFill(['status' => $l->listedAt || $l->importedAt ? 'listed' : 'draft', 'soldAt' => null])->save();
                 $msg = 'Back on sale.';
                 break;
             case 'removed':
@@ -490,6 +522,8 @@ class FbMarketplaceController extends Controller
             'needs_you' => $q->where('status', 'needs_you'),
             'review' => $q->whereIn('id', FbmMessage::active()->forUser($uid)->where('status', 'review')->select('threadId')),
             'in_flow' => $q->whereIn('runStatus', ['active', 'waiting']),
+            // chats from before the manager whose last message is the buyer's (FbmImport)
+            'unanswered' => $q->where('unanswered', true)->where('status', 'open'),
             'ignored' => $q->where('status', 'ignored'),
             'closed' => $q->where('status', 'closed'),
             'all' => null,
@@ -511,6 +545,7 @@ class FbMarketplaceController extends Controller
             'needs_you' => FbmThread::active()->forUser($uid)->where('status', 'needs_you')->count(),
             'review' => FbmMessage::active()->forUser($uid)->where('status', 'review')->distinct('threadId')->count('threadId'),
             'in_flow' => FbmThread::active()->forUser($uid)->whereIn('runStatus', ['active', 'waiting'])->count(),
+            'unanswered' => FbmThread::active()->forUser($uid)->where('unanswered', true)->where('status', 'open')->count(),
         ];
 
         return $this->ok(['total' => $total, 'page' => $page, 'pages' => max(1, (int) ceil($total / 50)), 'counts' => $counts,
@@ -527,6 +562,7 @@ class FbMarketplaceController extends Controller
                     'outcome' => in_array($t->runStatus, ['done', 'stopped'], true) ? $t->outcome : null,
                     'review' => (int) ($review[$t->id] ?? 0), 'queued' => (int) ($queued[$t->id] ?? 0),
                     'at' => optional($t->lastMessageAt)->diffForHumans(), 'url' => $t->threadUrl,
+                    'imported' => $t->importedAt !== null, 'unanswered' => (bool) $t->unanswered && $t->status === 'open', 'reading' => (bool) $t->importRead && (bool) $t->needsRead,
                 ];
             })->values()]);
     }
@@ -555,10 +591,12 @@ class FbMarketplaceController extends Controller
             'outcome' => $t->outcome, 'wouldFlow' => $would ? $would->name : null,
             'flowsOn' => $flows->map(fn ($x) => ['id' => $x->id, 'name' => $x->name])->values(),
             'readAt' => optional($t->readAt)->diffForHumans(), 'needsRead' => (bool) $t->needsRead,
+            'imported' => $t->importedAt !== null, 'importedAt' => optional($t->importedAt)->format('M j, Y'), 'unanswered' => (bool) $t->unanswered && $t->status === 'open',
             'messages' => FbmMessage::active()->where('threadId', $t->id)->orderBy('id')->limit(200)->get()->map(fn ($m) => [
                 'id' => $m->id, 'dir' => $m->direction, 'text' => $m->body, 'status' => $m->status, 'author' => $m->author,
                 'due' => $m->status === 'queued' && $m->dueAt ? $m->dueAt->format('g:i A') : null, 'error' => in_array($m->status, ['failed', 'unsure', 'cancelled'], true) ? $m->error : null,
-                'at' => optional($m->sentAt ?? $m->created_at)->format('M j, g:i A'),
+                // (read from a chat that was there before: Facebook did not say when)
+                'imported' => (bool) $m->imported, 'at' => $m->imported ? null : optional($m->sentAt ?? $m->created_at)->format('M j, g:i A'),
             ])->values(),
             'trail' => array_reverse(array_map(fn ($e) => ['at' => $e['at'] ?? '', 'text' => $e['text'] ?? '', 'step' => $g && ! empty($e['step']) ? $g->label($e['step']) : null],
                 (array) ($t->trail ?? []))),
@@ -613,6 +651,7 @@ class FbMarketplaceController extends Controller
                     return $this->fail('DS AXIS does not have this chat\'s address yet: it is read at the next inbox read.');
                 }
                 $this->stopFlow($t, 'You answered');
+                $t->unanswered = false;
                 FbmMessage::create(['usersId' => $uid, 'threadId' => $t->id, 'direction' => 'out', 'body' => $text, 'fingerprint' => FbMarketplace::fingerprint('out', $text),
                     'status' => 'queued', 'author' => 'admin', 'dueAt' => $now, 'delete_status' => 'active']);
                 $t->note('You wrote: "' . mb_substr($text, 0, 120) . '"');
@@ -673,11 +712,11 @@ class FbMarketplaceController extends Controller
                 break;
             case 'ignore':
                 $this->stopFlow($t, 'You set the chat to be ignored');
-                $t->forceFill(['status' => 'ignored'])->save();
+                $t->forceFill(['status' => 'ignored', 'unanswered' => false])->save();
                 $msg = 'Ignored: no flow answers it, even when they write again.';
                 break;
             case 'close':
-                $t->forceFill(['status' => 'closed', 'handoffReason' => null])->save();
+                $t->forceFill(['status' => 'closed', 'handoffReason' => null, 'unanswered' => false])->save();
                 $msg = 'Done. If they write again, it opens again and the flow answers.';
                 break;
             case 'reopen':
@@ -688,7 +727,8 @@ class FbMarketplaceController extends Controller
                 if (! $t->threadUrl) {
                     return $this->fail('DS AXIS does not have this chat\'s address yet.');
                 }
-                $t->forceFill(['needsRead' => true, 'readTries' => 0])->save();
+                // (one from before that was never read is still read quietly: what was written before is not answered)
+                $t->forceFill(['needsRead' => true, 'readTries' => 0, 'importRead' => $t->importedAt !== null && $t->readAt === null])->save();
                 $msg = 'The chat is read again at the extension\'s next step.';
                 break;
             case 'listing':
@@ -709,6 +749,49 @@ class FbMarketplaceController extends Controller
         FbMarketplace::forgetCount($uid);
 
         return $this->ok($this->threadData($t->fresh()), $msg);
+    }
+
+    /**
+     * Inbox > Not answered > "Let a flow answer them": the chats from before whose last message
+     * is the buyer's go into a flow (the chosen one, else each chat's own), a couple of minutes
+     * apart, so the answers go out one by one like the others.
+     */
+    public function threadsStart(Request $request)
+    {
+        if (! FbMarketplace::installed()) {
+            return $this->fail('The Marketplace manager is not installed on this server yet.', 503);
+        }
+        $uid = $this->uid();
+        $flow = (int) $request->input('flowId', 0) > 0 ? FbmFlow::active()->forUser($uid)->where('isOn', true)->find((int) $request->input('flowId')) : null;
+        if ((int) $request->input('flowId', 0) > 0 && ! $flow) {
+            return $this->fail('That reply flow is not on.');
+        }
+        if (! $flow && ! FbmFlow::active()->forUser($uid)->where('isOn', true)->exists()) {
+            return $this->fail('No reply flow is on. Switch one on in Reply flows first.');
+        }
+        $now = FbMarketplace::now();
+        $started = 0;
+        $none = 0;
+        $threads = FbmThread::active()->forUser($uid)->where('unanswered', true)->where('status', 'open')
+            ->where(fn ($q) => $q->whereNull('runStatus')->orWhereNotIn('runStatus', ['active', 'waiting']))
+            ->orderByDesc('lastMessageAt')->orderByDesc('id')->limit(100)->get();
+        foreach ($threads as $t) {
+            if (FbmEngine::start($t, $now, $flow, false)) {
+                $t->forceFill(['nextAt' => $now->copy()->addMinutes(2 * $started)])->save();
+                $started++;
+            } else {
+                $none++;
+            }
+        }
+        FbMarketplace::forgetCount($uid);
+        if ($started) {
+            FbMarketplace::log($uid, 'flow', $started . ' chat(s) from before went into ' . ($flow ? '"' . $flow->name . '"' : 'their reply flows') . ' (you asked).');
+        }
+
+        return $this->ok(['started' => $started, 'none' => $none], $started
+            ? $started . ' chat(s) went into ' . ($flow ? '"' . $flow->name . '"' : 'their flows') . ': they are answered one by one over the next ' . max(2, 2 * $started) . ' minutes or so'
+                . ($none ? '; ' . $none . ' had no flow that takes them' : '') . '.'
+            : 'No flow that is on takes these chats.');
     }
 
     // ==================== flows ====================

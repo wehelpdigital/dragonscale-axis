@@ -37,6 +37,25 @@
                 </div>
             </div>
 
+            {{-- What is on Facebook already (FbmImport): read once when the manager is first opened, and again on "Check Facebook again" --}}
+            <div class="card" id="fbmImportCard">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap gap-3 align-items-start justify-content-between">
+                        <div class="d-flex gap-3 align-items-start">
+                            <div class="fbm-dot is-import" aria-hidden="true"><i class="bx bx-import"></i></div>
+                            <div>
+                                <h5 class="card-title text-dark mb-1">Your listings and chats on Facebook</h5>
+                                <p class="text-secondary small mb-1" id="fbmImportText">Loading…</p>
+                                <div class="fbm-facts" id="fbmImportFacts"></div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-light" id="fbmImportAgain"><i class="bx bx-refresh me-1"></i>Check Facebook again</button>
+                    </div>
+                    <div class="fbm-steps mt-3" id="fbmImportSteps"></div>
+                    <div id="fbmImportMore"></div>
+                </div>
+            </div>
+
             <div class="row g-3 mb-3" id="fbmTiles"></div>
 
             <div class="row g-3">
@@ -66,6 +85,7 @@
                 <div class="card-body">
                     <h5 class="card-title text-dark mb-3">How it works</h5>
                     <div class="row g-3 small text-dark">
+                        <div class="col-12"><b class="d-block mb-1">0. What is there already</b><span class="text-secondary">The first time you open the manager, the extension reads your Marketplace listings and every chat in your inbox into DS AXIS (only reading: what was written before is never answered by a flow). <b>Check Facebook again</b> reads them again.</span></div>
                         <div class="col-md-6 col-xl-3"><b class="d-block mb-1">1. Listings</b><span class="text-secondary">Add what you sell here (photos, price, words) and press <b>List it</b>: the Sharer extension fills in Marketplace's form in your Chrome and publishes it (or leaves it for you to press Publish, Settings).</span></div>
                         <div class="col-md-6 col-xl-3"><b class="d-block mb-1">2. The inbox</b><span class="text-secondary">While it is on, the extension reads your Marketplace inbox every few minutes and opens each chat with something new.</span></div>
                         <div class="col-md-6 col-xl-3"><b class="d-block mb-1">3. Reply flows</b><span class="text-secondary">A flow answers: AI replies from the listing and your notes, AI decisions (ready to buy, haggling, a question...), follow-ups when they go quiet, and hand-overs to you.</span></div>
@@ -88,7 +108,58 @@
 <script>
 $(document).ready(function () {
 @include('facebook.marketplace._helpers')
-    const LOG_ICON = { inbox: 'bx-envelope', listing: 'bx-purchase-tag-alt', flow: 'bx-git-repo-forked', handoff: 'bx-user-voice', error: 'bx-error-circle', limit: 'bx-block', settings: 'bx-cog' };
+    const LOG_ICON = { inbox: 'bx-envelope', listing: 'bx-purchase-tag-alt', flow: 'bx-git-repo-forked', handoff: 'bx-user-voice', error: 'bx-error-circle', limit: 'bx-block', settings: 'bx-cog', import: 'bx-import' };
+    const ORDER = ['listings', 'inbox', 'chats', 'done'];
+
+    /* The import card: the three parts (your listings, your inbox, each chat and listing), how far, and the chats waiting for an answer. */
+    function renderImport(im, ext) {
+        const n = im.numbers;
+        const c = im.counts || {};
+        const at = ORDER.indexOf(im.state);
+        const part = (i, icon, title, line, bar) => {
+            const cls = im.state === 'done' || (at > i) ? ' is-done' : (at === i ? ' is-now' : '');
+            return '<div class="fbm-step' + cls + '"><i class="bx ' + (cls === ' is-done' ? 'bx-check-circle' : cls === ' is-now' ? 'bx-loader-circle bx-spin' : icon) + '"></i><div class="flex-grow-1">'
+                + '<b>' + esc(title) + '</b><small>' + line + '</small>' + (bar !== null ? '<div class="fbm-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + bar + '"><span style="width:' + bar + '%"></span></div>' : '') + '</div></div>';
+        };
+        const readChats = Math.max(0, (c.chats || n.chats) - n.chatsToRead);
+        const total = Math.max(1, (c.chats || n.chats) + n.listingsToRead);
+        const left = n.chatsToRead + n.listingsToRead;
+        $('#fbmImportSteps').html([
+            part(0, 'bx-purchase-tag-alt', 'Your listings', at > 0 || im.state === 'done' ? num(c.listings || 0) + ' on Facebook, ' + num(c.newListings || 0) + ' new here' : 'Facebook > Marketplace > Your listings', null),
+            part(1, 'bx-chat', 'Your inbox', at > 1 || im.state === 'done' ? num(c.chats || 0) + ' chats, ' + num(c.newChats || 0) + ' new here' : 'Every chat in Marketplace > Inbox (Selling)', null),
+            part(2, 'bx-message-detail', 'Each chat and listing', im.state === 'done' ? 'Read: what was written before is kept, nothing answered'
+                : at === 2 ? esc(num(readChats)) + ' chats read · ' + esc(num(left)) + ' to go' : 'Read once, quietly: no flow answers old messages',
+                at === 2 ? Math.round(100 * (total - left) / total) : null)
+        ].join(''));
+        let text;
+        if (im.state === 'done') {
+            text = 'Brought in on ' + esc(im.doneAt || '') + '. ' + (im.listingsReadAt ? 'Your listings were last read ' + esc(im.listingsReadAt) + ': while the manager is on they are read once a day, so an item sold on Facebook is sold here too.' : '');
+        } else if (!ext.connected) {
+            text = 'It starts by itself once the Sharer extension is connected (Studio &gt; Settings).';
+        } else if (!im.canAgent && ext.version) {
+            text = '<span class="text-danger">Download the Sharer extension again:</span> version ' + esc(im.needs) + ' brings in your listings and chats (yours is ' + esc(ext.version) + '). <a href="' + esc(U.download) + '">Download it</a>, unzip it over the old folder, and press Reload on chrome://extensions.';
+        } else if (im.state === 'new') {
+            text = 'It starts at the extension\'s next step: your listings, then every chat in your Marketplace inbox. It only reads; nothing is answered or changed on Facebook.';
+        } else {
+            text = esc(im.stateText) + '… It only reads, one page at a time like a person, and goes on outside your hours too. Nothing is answered or changed on Facebook.';
+        }
+        $('#fbmImportText').html(text);
+        const facts = [];
+        if (n.listings) { facts.push('<span>From Facebook: <b>' + num(n.listings) + '</b> listing' + (n.listings === 1 ? '' : 's') + '</span>'); }
+        if (n.chats) { facts.push('<span><b>' + num(n.chats) + '</b> chat' + (n.chats === 1 ? '' : 's') + ' from before</span>'); }
+        if (n.photosToFetch) { facts.push('<span>Photos coming for <b>' + num(n.photosToFetch) + '</b> listing' + (n.photosToFetch === 1 ? '' : 's') + '</span>'); }
+        if (im.startedAt && im.state !== 'done') { facts.push('<span>Started <b>' + esc(im.startedAt) + '</b></span>'); }
+        $('#fbmImportFacts').html(facts.join(''));
+        const more = [];
+        if (im.note) { more.push('<div class="alert alert-warning py-2 mt-3 mb-0 text-dark"><i class="bx bx-error me-1"></i>' + esc(im.note) + '</div>'); }
+        if (n.unanswered) {
+            more.push('<div class="fbm-note mt-3 d-flex flex-wrap gap-2 align-items-center justify-content-between"><span><i class="bx bx-message-error me-1"></i><b>' + num(n.unanswered) + ' chat' + (n.unanswered === 1 ? '' : 's')
+                + ' from before</b> end with the buyer\'s message and no answer yet.</span><span class="d-flex gap-2"><a class="btn btn-sm btn-light" href="' + esc(U.inbox) + '?show=unanswered">See them</a>'
+                + '<button type="button" class="btn btn-sm btn-primary" id="fbmAnswerAll"><i class="bx bx-git-repo-forked me-1"></i>Let a flow answer them</button></span></div>');
+        }
+        $('#fbmImportMore').html(more.join(''));
+        $('#fbmImportAgain').prop('disabled', ['listings', 'inbox'].includes(im.state) && ext.can);
+    }
     let state = null;
 
     function render(d) {
@@ -126,6 +197,7 @@ $(document).ready(function () {
         if (s.enabled && !s.flowsOn) { banners.push(box('info', 'bx-git-repo-forked', '<strong>No reply flow is on</strong>, so chats are read and shown in the Inbox but nobody is answered. <a href="' + esc(U.flows) + '">Make one in Reply flows</a>.')); }
         if (!s.ai) { banners.push(box('info', 'bx-bot', '<strong>No AI key is set.</strong> AI replies and AI decisions need one (<a href="' + esc(U.studioSettings) + '">Studio &gt; Settings</a>); written messages work without it.')); }
         $('#fbmBanners').html(banners.join(''));
+        renderImport(s.import, ext);
 
         const n = s.numbers;
         const tile = (icon, value, label, alert, href) => '<div class="col-6 col-md-4 col-xl-2">' + (href ? '<a href="' + esc(href) + '" class="d-block h-100">' : '')
@@ -163,6 +235,29 @@ $(document).ready(function () {
             toastr.success(res.message, '', { timeOut: 8000 });
             load();
         }).fail(function (xhr) { $sw.prop('checked', !on); fail(xhr, 'Could not switch it.'); }).always(() => $sw.prop('disabled', false));
+    });
+
+    $('#fbmImportAgain').on('click', function () {
+        fbmConfirm({ title: 'Check Facebook again?', text: 'The extension reads your Marketplace listings and your whole inbox again: new listings and chats come in, a listing sold on Facebook is marked sold here. It only reads; nothing is answered.', okText: 'Check again' })
+            .then(function (ok) {
+                if (!ok) { return; }
+                const $b = $('#fbmImportAgain');
+                busy($b, true, 'Asking');
+                post(U.import).done((res) => { toastr.success(res.message, '', { timeOut: 8000 }); load(); })
+                    .fail((xhr) => fail(xhr, 'Could not ask for it.')).always(() => busy($b, false));
+            });
+    });
+
+    $('#fbmImportMore').on('click', '#fbmAnswerAll', function () {
+        const n = state && state.import ? state.import.numbers.unanswered : 0;
+        fbmConfirm({ title: 'Let a flow answer them?', text: 'The ' + n + ' chat' + (n === 1 ? '' : 's') + ' from before that end with the buyer\'s message go into their reply flow, a couple of minutes apart. Their messages may be days old: read some first in the Inbox (Not answered).', okText: 'Answer them' })
+            .then(function (ok) {
+                if (!ok) { return; }
+                const $b = $('#fbmAnswerAll');
+                busy($b, true, 'Starting');
+                post(U.threadsStart).done((res) => { toastr.success(res.message, '', { timeOut: 9000 }); load(); })
+                    .fail((xhr) => fail(xhr, 'Could not start them.')).always(() => { if ($b.closest('body').length) { busy($b, false); } });
+            });
     });
 
     $('#fbmResume').on('click', function () {
