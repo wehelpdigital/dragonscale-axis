@@ -27,11 +27,15 @@
  *  mp_inbox   with task.import: the whole inbox (more scrolling), each chat with its time
  *             ("2h", "Dec 5") for DS AXIS to keep as when its last message was.
  *
+ * 1.13.1: mp_mine finds each card by its photo and price too (not only its link or its "Mark as
+ *          sold" button), on the whole page; it says what the page showed and your Facebook id,
+ *          and with task.source "profile" reads your Marketplace profile the same way.
+ *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
  */
 (() => {
-  const V = 2;
+  const V = 3;
   if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit) return;
@@ -59,10 +63,10 @@
   /** A listing's id in its links: its page, or "Edit listing" / a seller tool with ?listing_id= (1.13.0). */
   const ITEM_ANY = /\/marketplace\/item\/(\d{5,20})|[?&](?:listing_id|listingID|product_id)=(\d{5,20})/;
   const PRICE = /^(₱|php|p|\$)\s?\d[\d,.]*\s?(k|m)?$|^\d[\d,.]*\s?(₱|php)$|^(free|libre|walang bayad)$/i;
-  const MINE_STATUS = /^(active|sold|sold out|pending|out of stock|in stock|draft|expired|renew(ed)?|hidden|declined|rejected|not approved|under review|in review|being reviewed|pending review|removed|naibenta|nabenta|aktibo|ibinebenta|nakabinbin|ubos na)$/i;
-  const SOLD_BTN = /^(mark as sold|mark out of stock|markahan (bilang )?(na )?(naibenta|nabenta)|markahang naibenta)$/i;
+  const MINE_STATUS = /^(active|available|unavailable|sold|sold out|pending|out of stock|in stock|draft|expired|renew(ed)?|hidden|declined|rejected|not approved|under review|in review|being reviewed|pending review|removed|scheduled|naibenta|nabenta|aktibo|available pa|ibinebenta|nakabinbin|ubos na)$/i;
+  const SOLD_BTN = /^(mark as sold|mark sold|mark out of stock|mark as out of stock|markahan (bilang )?(na )?(naibenta|nabenta)|markahang naibenta)$/i;
   const AVAIL_BTN = /^(mark as available|mark as in stock|mark available|relist( this item)?|list again|markahan (bilang )?available)$/i;
-  const CARD_WORDS = /^(mark as sold|mark as available|mark as in stock|mark out of stock|share|boost listing|boost|promote|renew( listing)?|edit( listing)?|more|see more|delete( listing)?|relist|list again|view listing|i-?share|i-?boost|i-?edit|i-?renew|tingnan|higit pa|\d[\d,]*\s+(clicks?|views?|saves?)( on listing)?|listing (insights|performance))$/i;
+  const CARD_WORDS = /^(mark as sold|mark as available|mark as in stock|mark out of stock|share|boost listing|boost|promote|renew( listing)?|edit( listing)?|more|see more|delete( listing)?|relist|list again|view listing|i-?share|i-?boost|i-?edit|i-?renew|tingnan|higit pa|mark as pending|mark as unavailable|list in more places|share listing|more options|manage listing|see (listing )?insights|boost listing|promote listing|clicks on listing|\d[\d,.]*\s*k?\s+(clicks?|views?|saves?|messages?|people)( on (your )?listing)?|listing (insights|performance))$/i;
   const LISTED = /^(listed|posted|nai-?lista|ipinost)\b/i;
   const GONE = /(this listing (is|was) (no longer|not) available|listing (isn.t|is not) available|this content isn.t available|the link you followed may be broken|hindi na available|wala na ang listing)/i;
 
@@ -527,79 +531,194 @@
   }
 
   // ---- what is on Facebook already (1.13.0): "Your listings" and one listing's page ----
+  // 1.13.1: the cards are also found by their photo and their price (whatever the words and
+  // buttons around them, and with no link of their own), on the whole page, not only its
+  // first [role="main"]; the step says what the page showed, and your Facebook id for DS AXIS
+  // to look at your Marketplace profile when "Your listings" shows none (task.source "profile").
 
   const photoSrc = (img) => String(img.currentSrc || img.src || '');
   const isPhoto = (img) => /^https:\/\/[^/]*fbcdn\.net\//i.test(photoSrc(img));
+  /** A listing's picture: on Facebook's photo servers (not its icons), drawn at least 48 px. */
+  const isListingPhoto = (img) => {
+    const s = photoSrc(img);
+    if (!/^https:\/\/[^/]*fbcdn\.net\//i.test(s) || /\/rsrc\.php\//i.test(s) || /^https:\/\/static\./i.test(s)) return false;
+    const r = img.getBoundingClientRect();
+    return r.width >= 48 && r.height >= 48;
+  };
+  /** Not in the top bar, a side menu or a box over the page. */
+  const inPage = (el) => !el.closest('[role="banner"], [role="navigation"], [role="complementary"], [role="dialog"]');
+  const isSold = (x) => SOLD_BTN.test(norm(said(x))) || SOLD_BTN.test(norm(textOf(x)));
+  const isAvail = (x) => AVAIL_BTN.test(norm(said(x))) || AVAIL_BTN.test(norm(textOf(x)));
+  const linesOf = (el) => String(el.innerText || '').split(/\n+/).map(norm).filter(Boolean);
 
-  /** The ids in a piece of the page (its links). */
+  /** The ids in a piece of the page (its links, the piece itself when it is one). */
   function idsIn(el) {
     const ids = new Set();
-    for (const a of el.querySelectorAll('a[href]')) {
+    const links = Array.from(el.querySelectorAll('a[href]'));
+    if (el.matches && el.matches('a[href]')) links.push(el);
+    for (const a of links) {
       const m = String(a.getAttribute('href') || '').match(ITEM_ANY);
       if (m) ids.add(m[1] || m[2]);
     }
     return ids;
   }
 
+  /** A card's listing id: a link in it, or the link it is in. */
+  function idOf(card) {
+    const own = Array.from(idsIn(card))[0];
+    if (own) return own;
+    const up = card.parentElement && card.parentElement.closest('a[href]');
+    const m = up ? String(up.getAttribute('href') || '').match(ITEM_ANY) : null;
+    return m ? (m[1] || m[2]) : '';
+  }
+
   const priceLine = (lines) => lines.find((l) => PRICE.test(l.replace(/\s+/g, ' '))) || lines.find((l) => /(₱|php)\s?\d/i.test(l) && l.length < 40) || '';
 
-  /** One card of "Your listings": the largest piece around the link that is about this listing only. */
+  /** The listing photos on the page, and how many of them are inside each element (for telling one card from a list of them). */
+  function photoCounts() {
+    const photos = Array.from(document.images).filter((img) => inPage(img) && isListingPhoto(img));
+    const inside = new Map();
+    for (const img of photos) {
+      for (let el = img.parentElement, i = 0; el && el !== document.body && i < 40; el = el.parentElement, i++) inside.set(el, (inside.get(el) || 0) + 1);
+    }
+    return { photos, n: (el) => inside.get(el) || 0 };
+  }
+
+  /** One card: the largest piece around `start` (itself too) that is about this listing only (sameCard) and has its price. */
   function cardOf(start, sameCard) {
     let el = start;
-    let card = null;
-    for (let i = 0; i < 14 && el && el.parentElement && el.parentElement !== document.body; i++) {
+    let card = sameCard(start) && priceLine(linesOf(start)) ? start : null;
+    for (let i = 0; i < 16 && el && el.parentElement && el.parentElement !== document.body; i++) {
       const up = el.parentElement;
       if (!sameCard(up)) break;
       el = up;
-      const lines = String(el.innerText || '').split(/\n+/).map(norm).filter(Boolean);
-      if (priceLine(lines)) card = el;
+      if (priceLine(linesOf(el))) card = el;
     }
     return card;
   }
 
   function readCard(card, id) {
-    const lines = String(card.innerText || '').split(/\n+/).map(norm).filter(Boolean);
+    const lines = linesOf(card);
     const buttons = clickables(card).map((b) => said(b) || textOf(b)).map(norm);
     const price = priceLine(lines);
-    let status = lines.find((l) => MINE_STATUS.test(l)) || '';
+    let status = lines.find((l) => MINE_STATUS.test(l)) || lines.map((l) => l.split(/\s+·\s+/)[0]).find((l) => MINE_STATUS.test(l)) || '';
     const note = lines.find((l) => /(doesn.t follow|commerce polic|not approved|declined|rejected|hindi naaprubahan)/i.test(l)) || '';
     if (note) status = note.slice(0, 60);
     if (!status) status = buttons.some((b) => AVAIL_BTN.test(b)) ? 'Sold' : buttons.some((b) => SOLD_BTN.test(b)) ? 'Active' : '';
-    const title = lines.find((l) => l !== price && !MINE_STATUS.test(l) && !CARD_WORDS.test(l) && !LISTED.test(l) && !TIME_LINE.test(l) && !PRICE.test(l)
-      && !/^[\d\s,.·]+$/.test(l) && l.length >= 2 && l !== note) || '';
-    const img = Array.from(card.querySelectorAll('img')).filter(isPhoto).sort((x, y) => (y.width * y.height) - (x.width * x.height))[0];
+    let title = lines.find((l) => l !== price && !MINE_STATUS.test(l) && !CARD_WORDS.test(l) && !LISTED.test(l) && !TIME_LINE.test(l) && !PRICE.test(l)
+      && !/^[\d\s,.·]+$/.test(l) && l.length >= 2 && l !== note && !buttons.includes(l)) || '';
+    const imgs = Array.from(card.querySelectorAll('img')).filter(isPhoto).sort((x, y) => (y.width * y.height) - (x.width * x.height));
+    // a card whose words are only its price and buttons: the photo's own description
+    if (!title && imgs[0]) title = norm(imgs[0].getAttribute('alt')).replace(/\s+in\s+[^,]+(,\s*[^,]+)?$/i, '');
     const when = lines.find((l) => LISTED.test(l)) || '';
-    return { id: id || '', title: title.slice(0, 150), price: price.slice(0, 40), status: status.slice(0, 60), image: img ? photoSrc(img).slice(0, 2000) : '', when: when.slice(0, 80) };
+    return { id: id || '', title: title.slice(0, 150), price: price.slice(0, 40), status: status.slice(0, 60), image: imgs[0] ? photoSrc(imgs[0]).slice(0, 2000) : '', when: when.slice(0, 80) };
   }
+
+  /** Into the list once: by its id, else by its title and price (and not again once one with an id has them). */
+  function addListing(found, r) {
+    if (!r || !r.title) return;
+    const tk = 't:' + letters(r.title) + '|' + letters(r.price);
+    if (r.id) {
+      if (found.has(r.id)) return;
+      const had = found.get(tk);
+      found.delete(tk);
+      found.set(r.id, had ? Object.assign({}, had, r, { status: r.status || had.status, image: r.image || had.image }) : r);
+      return;
+    }
+    for (const v of found.values()) if (v.id && letters(v.title) === letters(r.title) && letters(v.price) === letters(r.price)) return;
+    if (!found.has(tk)) found.set(tk, r);
+  }
+
+  let lastCard = null;
 
   function readListings(found) {
-    const main = mainEl();
+    const pc = photoCounts();
     // by their links (each card links to its listing, or to "Edit listing")
-    for (const a of Array.from(main.querySelectorAll('a[href]'))) {
+    for (const a of Array.from(document.querySelectorAll('a[href]'))) {
       const m = String(a.getAttribute('href') || '').match(ITEM_ANY);
-      if (!m || !visible(a)) continue;
+      if (!m || !shown(a) || !inPage(a)) continue;
       const id = m[1] || m[2];
       if (found.has(id)) continue;
-      const card = cardOf(a, (el) => { const ids = idsIn(el); return ids.size <= 1; });
+      const card = cardOf(a, (el) => idsIn(el).size <= 1 && pc.n(el) <= 1);
       if (!card) continue;
-      const r = readCard(card, id);
-      if (r.title) found.set(id, r);
+      addListing(found, readCard(card, id));
+      lastCard = card;
     }
-    // a card with no link of its own: by its "Mark as sold" / "Mark as available" button
-    for (const b of clickables(main).filter((x) => SOLD_BTN.test(norm(said(x) || textOf(x))) || AVAIL_BTN.test(norm(said(x) || textOf(x))))) {
-      const card = cardOf(b, (el) => clickables(el).filter((x) => SOLD_BTN.test(norm(said(x) || textOf(x))) || AVAIL_BTN.test(norm(said(x) || textOf(x)))).length <= 1 && idsIn(el).size <= 1);
+    // by their "Mark as sold" / "Mark as available" button
+    for (const b of clickables(document.body).filter((x) => inPage(x) && (isSold(x) || isAvail(x)))) {
+      const card = cardOf(b, (el) => clickables(el).filter((x) => isSold(x) || isAvail(x)).length <= 1 && idsIn(el).size <= 1 && pc.n(el) <= 1);
       if (!card) continue;
-      const ids = Array.from(idsIn(card));
-      const r = readCard(card, ids[0] || '');
-      if (!r.title) continue;
-      const k = r.id || ('t:' + letters(r.title) + '|' + letters(r.price));
-      if (!found.has(k)) found.set(k, r);
+      addListing(found, readCard(card, idOf(card)));
+      lastCard = card;
+    }
+    // by their photo: one picture and one price, whatever else the card says
+    for (const img of pc.photos) {
+      const card = cardOf(img, (el) => pc.n(el) <= 1 && idsIn(el).size <= 1);
+      if (!card) continue;
+      addListing(found, readCard(card, idOf(card)));
+      lastCard = card;
     }
   }
 
+  /** Down the list: the page, or the list's own scrolling box when the page itself does not move. */
+  async function scrollList(dy) {
+    const y = window.scrollY;
+    await glide(dy);
+    if (Math.abs(window.scrollY - y) > 4) return;
+    for (let el = lastCard; el && el !== document.body; el = el.parentElement) {
+      const st = getComputedStyle(el);
+      if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 20) {
+        const steps = randInt(6, 12);
+        for (let i = 0; i < steps; i++) { el.scrollBy(0, dy / steps); await pause(16, 40); }
+        return;
+      }
+    }
+  }
+
+  /** Your Facebook id (the account signed in here): for DS AXIS to open your Marketplace profile. */
+  function myId() {
+    const c = String(document.cookie || '').match(/(?:^|;\s*)c_user=(\d{5,20})/);
+    if (c) return c[1];
+    for (const s of document.querySelectorAll('script:not([src])')) {
+      const m = String(s.textContent || '').match(/"(?:USER_ID|actorID)":"(\d{5,20})"/);
+      if (m) return m[1];
+    }
+    const a = document.querySelector('a[href*="/marketplace/profile/"]');
+    const p = a && String(a.getAttribute('href')).match(/\/marketplace\/profile\/(\d{5,20})/);
+    return p ? p[1] : '';
+  }
+
+  /** What the page showed, in numbers and its first words: DS AXIS shows it when no listing was found. */
+  function seenNow() {
+    const pc = photoCounts();
+    let links = 0;
+    for (const a of document.querySelectorAll('a[href]')) if (ITEM_ANY.test(String(a.getAttribute('href') || '')) && inPage(a)) links++;
+    const lines = linesOf(document.body);
+    const main = document.querySelector('[role="main"]');
+    return {
+      path: location.pathname.slice(0, 120),
+      mains: document.querySelectorAll('[role="main"]').length,
+      links,
+      photos: pc.photos.length,
+      prices: lines.filter((l) => PRICE.test(l) || (/(₱|php)\s?\d/i.test(l) && l.length < 40)).length,
+      buttons: clickables(document.body).filter((x) => isSold(x) || isAvail(x)).length,
+      heads: Array.from(document.querySelectorAll('h1, h2, [role="heading"]')).filter((h) => shown(h) && inPage(h)).map(textOf).filter(Boolean).slice(0, 6).map((t) => t.slice(0, 60)),
+      words: norm(textOf(main || document.body)).slice(0, 400),
+    };
+  }
+
+  const NO_LISTINGS = /(you have(n.t| no) (any )?listings|no listings|nothing (for sale|listed)|wala ka pang (listing|ibinebenta)|start selling|create new listing|walang listing)/i;
+
   async function mine(task, steps) {
-    await ready('"Your listings" page');
-    await waitFor(() => { const f = new Map(); readListings(f); return f.size > 0 || /(you have(n.t| no) (any )?listings|no listings|wala ka pang (listing|ibinebenta)|start selling|create new listing)/i.test(textOf(mainEl()).slice(0, 3000)); }, 15000, 800);
+    const source = task.source === 'profile' ? 'profile' : 'selling';
+    const what = source === 'profile' ? 'Marketplace profile' : '"Your listings" page';
+    const loaded = await waitFor(() => { gate(); return norm((document.body && document.body.innerText) || '').length > 40; }, 20000, 500);
+    if (!loaded) {
+      gate();
+      throw new FbError('page_not_loaded', 'The ' + what + ' did not show anything to read.');
+    }
+    checkLimit();
+    await waitFor(() => { const f = new Map(); readListings(f); return f.size > 0 || NO_LISTINGS.test(pageText().slice(0, 4000)); }, 20000, 800);
     checkLimit();
     const max = Math.max(1, Math.min(400, Number(task.max) || 300));
     const found = new Map();
@@ -607,14 +726,14 @@
     let still = 0;
     for (let i = 0; i < 60 && found.size < max; i++) {
       const before = found.size;
-      await glide(randInt(600, 1000));
+      await scrollList(randInt(600, 1000));
       await pause(1200, 2400);
       readListings(found);
       if (found.size === before) { if (++still >= 3) break; } else { still = 0; }
     }
     checkLimit();
-    steps.push('Read ' + found.size + ' listing(s)');
-    return { ok: true, result: { listings: Array.from(found.values()).slice(0, max), steps } };
+    steps.push('Read ' + found.size + ' listing(s) on the ' + what);
+    return { ok: true, result: { listings: Array.from(found.values()).slice(0, max), source, fbUserId: myId(), seen: seenNow(), steps } };
   }
 
   /** The words under "Details" / the seller's description: the longest block that is not one of the page's own lines. */

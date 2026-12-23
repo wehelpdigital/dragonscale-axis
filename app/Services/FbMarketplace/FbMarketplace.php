@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\URL;
  *   ml-<listingId>  mp_list    a listing put on Marketplace (photos, title, price, category,
  *                              condition, words, where), published or left for the admin
  *
- * and (1.13.0) what is on Facebook already, brought in once (FbmImport): mm-<userId> mp_mine
+ * and (1.13.0; 1.13.1 also your Marketplace profile) what is on Facebook already, brought in once (FbmImport): mm-<userId> mp_mine
  * ("Your listings", also once a day while on), mx-<userId> mp_inbox (the whole inbox), each
  * chat read quietly (mt-, no flow answers what was written before), md-<listingId> mp_item
  * (a listing's own page: its words and photos).
@@ -525,7 +525,8 @@ class FbMarketplace
         $new = 0;
         $changed = 0;
         $quiet = 0;
-        foreach (array_slice((array) ($result['threads'] ?? []), 0, 80) as $r) {
+        // (the import reads the whole inbox: up to 300 chats; 80 at the regular reads)
+        foreach (array_slice((array) ($result['threads'] ?? []), 0, $import ? 300 : 80) as $r) {
             if (! is_array($r)) {
                 continue;
             }

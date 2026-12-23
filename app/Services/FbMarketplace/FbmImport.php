@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 /**
  * Marketplace manager (2026-12-23): what is on Facebook already, brought into DS AXIS. It
  * starts by itself the first time the manager is opened (fbm_settings has a row and no
- * importState) as soon as the Sharer extension 1.13.0 asks for work, and again with
+ * importState) as soon as the Sharer extension 1.13.1 asks for work, and again with
  * "Check Facebook again" (Overview). Only reading: nothing is typed or pressed on Facebook
  * but a chat or a listing to open it, so it also goes outside the manager's hours.
  *
@@ -22,6 +22,9 @@ use Illuminate\Support\Facades\Http;
  *                                 New ones come in (importedAt); ones DS AXIS put up are matched
  *                                 by their address (or title) and follow Facebook (sold there:
  *                                 sold here). Read again once a day while the manager is on.
+ *            mm-<uid>  mp_mine   (1.13.1) your Marketplace profile (source "profile"), during the
+ *                                 import, when "Your listings" showed none or some without their
+ *                                 address: the extension gives your Facebook id (values.fbUserId)
  *   inbox     mx-<uid>  mp_inbox  the whole Marketplace inbox (import: up to 300 chats, its
  *                                 time "2h" / "Dec 5" kept as the chat's last message time)
  *   chats     mt-<id>   mp_thread each chat that was there, read once QUIETLY: no flow answers
@@ -34,9 +37,15 @@ use Illuminate\Support\Facades\Http;
  */
 class FbmImport
 {
-    public const MIN_AGENT = '1.13.0';
+    /** 1.13.1: cards found by their photo and price too, what the page showed, your Facebook id. */
+    public const MIN_AGENT = '1.13.1';
 
     public const MINE_URL = 'https://www.facebook.com/marketplace/you/selling';
+
+    public static function profileUrl(string $fbUserId): string
+    {
+        return 'https://www.facebook.com/marketplace/profile/' . $fbUserId . '/';
+    }
 
     public const MAX_TRIES = 3;
 
@@ -76,8 +85,10 @@ class FbmImport
     public static function start(int $uid, Carbon $now, string $who = 'you'): FbmSetting
     {
         $row = FbMarketplace::row($uid);
+        $v = (array) $row->values;
+        unset($v['mineProfile'], $v['mineSeen']);
         $row->forceFill(['importState' => 'listings', 'importStartedAt' => $now, 'importDoneAt' => null, 'importStepAt' => null, 'importTries' => 0,
-            'importNote' => null, 'importCounts' => null])->save();
+            'importNote' => null, 'importCounts' => null, 'values' => $v])->save();
         FbMarketplace::log($uid, 'import', $who === 'you' ? 'You asked to check Facebook again: your listings and chats are read.'
             : 'Bringing in what is on Facebook already: your listings, then your Marketplace chats.');
 
@@ -111,6 +122,15 @@ class FbmImport
             $row = self::start($uid, $now, 'first');
         }
         if ($row->importState === 'listings') {
+            $v = (array) $row->values;
+            $me = (string) ($v['fbUserId'] ?? '');
+            if (! empty($v['mineProfile']) && preg_match('/^\d{5,20}$/', $me)) {
+                $row->forceFill(['importStepAt' => $now])->save();
+
+                return ['task' => ['id' => 'mm-' . $uid, 'type' => 'mp_mine', 'url' => self::profileUrl($me), 'max' => 300, 'source' => 'profile'],
+                    'wait' => 60, 'message' => 'Reading your listings on your Marketplace profile'];
+            }
+
             return self::mineTask($uid, $row, $now, 'Reading your Marketplace listings');
         }
         if ($row->importState === 'inbox') {
@@ -169,6 +189,9 @@ class FbmImport
         $row->importStepAt = null;
         $row->importTries = min(255, $tries);
         if ($tries >= self::MAX_TRIES && in_array($row->importState, ['listings', 'inbox'], true)) {
+            $v = (array) $row->values;
+            unset($v['mineProfile']);
+            $row->values = $v;
             $row->importNote = ($row->importState === 'listings' ? 'Your listings' : 'Your inbox') . ' could not be read: the extension never said how it went.';
             $row->importState = $row->importState === 'listings' ? 'inbox' : 'chats';
             $row->importTries = 0;
@@ -178,28 +201,50 @@ class FbmImport
 
     // ==================== what the extension read ====================
 
-    /** mm-<uid>: "Your listings". */
+    /**
+     * mm-<uid>: "Your listings" (or, during the import, your Marketplace profile: source "profile").
+     * When "Your listings" showed none, or some without their address, and the extension gave
+     * your Facebook id, the import looks at your Marketplace profile next (its cards link to each
+     * listing) before the inbox. When neither showed one, what the page showed is the import's note.
+     */
     public static function reportMine(int $uid, bool $ok, string $code, string $said, array $result, Carbon $now): string
     {
         $row = FbMarketplace::row($uid);
         $importing = $row->importState === 'listings';
+        $v = (array) $row->values;
+        $profile = ! empty($v['mineProfile']) || ($result['source'] ?? '') === 'profile';
+        $where = $profile ? 'your Marketplace profile' : 'Your listings';
+        $me = (string) ($result['fbUserId'] ?? '');
+        if (preg_match('/^\d{5,20}$/', $me)) {
+            $v['fbUserId'] = $me;
+        }
+        $seenText = self::seenText((array) ($result['seen'] ?? []));
         $row->forceFill(['importStepAt' => null, 'listingsReadAt' => $now]);
         if (! $ok) {
             $why = $said ?: $code ?: 'it did not open';
-            if ($importing) {
+            if ($importing && $profile) {
+                // a second look only: on to the inbox
+                unset($v['mineProfile']);
+                $counts = (array) ($row->importCounts ?? []);
+                $row->forceFill(['importState' => 'inbox', 'importTries' => 0,
+                    'importNote' => (int) ($counts['listings'] ?? 0) === 0 ? mb_substr('No listings were found on Facebook: Your listings showed none and your Marketplace profile could not be read (' . $why . ').'
+                        . (($v['mineSeen'] ?? '') !== '' ? ' What Your listings showed: ' . $v['mineSeen'] : ''), 0, 500) : $row->importNote]);
+            } elseif ($importing) {
                 $row->importTries = min(255, $row->importTries + 1);
                 if ($row->importTries >= self::MAX_TRIES || $code === 'not_found') {
                     $row->forceFill(['importState' => 'inbox', 'importTries' => 0, 'importNote' => mb_substr('Your listings could not be read: ' . $why, 0, 500)]);
                 }
             }
+            $row->values = $v;
             $row->save();
-            FbMarketplace::log($uid, 'error', 'Your Marketplace listings could not be read: ' . $why);
+            FbMarketplace::log($uid, 'error', ($profile ? 'Your Marketplace profile' : 'Your Marketplace listings') . ' could not be read: ' . $why);
 
-            return 'Your listings could not be read: ' . $why;
+            return ($profile ? 'Your Marketplace profile' : 'Your listings') . ' could not be read: ' . $why;
         }
         $seen = 0;
         $new = 0;
         $changed = 0;
+        $noAddress = 0;
         $ids = [];
         foreach (array_slice((array) ($result['listings'] ?? []), 0, 400) as $r) {
             if (! is_array($r)) {
@@ -215,6 +260,8 @@ class FbmImport
             }
             if ($fbId !== null) {
                 $ids[$fbId] = true;
+            } else {
+                $noAddress++;
             }
             $price = self::price((string) ($r['price'] ?? ''));
             $fbStatus = mb_substr(trim((string) ($r['status'] ?? '')), 0, 60);
@@ -244,17 +291,63 @@ class FbmImport
                 $t->forceFill(['listingId' => $id])->save();
             }
         }
+        $msg = ($profile ? 'Your Marketplace profile read: ' : 'Your listings read: ') . $seen . ' on Facebook, ' . $new . ' new here'
+            . ($changed ? ', ' . $changed . ' changed here to follow Facebook' : '') . '.';
+        if ($seen === 0 && $seenText !== '') {
+            $msg .= ' What the page showed: ' . $seenText;
+        }
         if ($importing) {
             $counts = (array) ($row->importCounts ?? []);
-            $row->forceFill(['importState' => 'inbox', 'importTries' => 0, 'importCounts' => array_merge($counts, ['listings' => $seen, 'newListings' => $new])]);
+            $counts = $profile
+                ? array_merge($counts, ['listings' => (int) ($counts['listings'] ?? 0) + $new, 'newListings' => (int) ($counts['newListings'] ?? 0) + $new])
+                : array_merge($counts, ['listings' => $seen, 'newListings' => $new]);
+            $look = ! $profile && ($seen === 0 || $noAddress > 0) && isset($v['fbUserId']);
+            if ($look) {
+                // a second look, on your Marketplace profile, before the inbox
+                $v['mineProfile'] = true;
+                $v['mineSeen'] = mb_substr($seenText, 0, 300);
+                $row->forceFill(['importTries' => 0, 'importCounts' => $counts]);
+                $msg .= ' Your Marketplace profile is looked at next' . ($seen === 0 ? '.' : ' for the address of ' . $noAddress . ' of them.');
+            } else {
+                unset($v['mineProfile']);
+                $note = null;
+                if ((int) $counts['listings'] === 0) {
+                    $shown = $profile && ($v['mineSeen'] ?? '') !== '' ? $v['mineSeen'] : $seenText;
+                    $note = 'No listings were found on Facebook (' . ($profile ? 'Your listings and your Marketplace profile' : 'Your listings') . ' showed none). What Your listings showed: '
+                        . ($shown !== '' ? $shown : 'nothing the extension could tell.');
+                }
+                unset($v['mineSeen']);
+                $row->forceFill(['importState' => 'inbox', 'importTries' => 0, 'importCounts' => $counts, 'importNote' => $note !== null ? mb_substr($note, 0, 500) : $row->importNote]);
+            }
         }
+        $row->values = $v;
         $row->save();
-        $msg = 'Your listings read: ' . $seen . ' on Facebook, ' . $new . ' new here' . ($changed ? ', ' . $changed . ' changed here to follow Facebook' : '') . '.';
-        if ($new || $changed || $importing) {
-            FbMarketplace::log($uid, 'import', $msg);
+        if ($new || $changed || $importing || $seen === 0) {
+            FbMarketplace::log($uid, $seen === 0 ? 'error' : 'import', mb_substr($msg, 0, 1000));
         }
 
         return $msg;
+    }
+
+    /** What the extension saw on the page, in a line (shown when no listing was found there). */
+    public static function seenText(array $s): string
+    {
+        if (! $s) {
+            return '';
+        }
+        $parts = ['page ' . mb_substr(trim((string) ($s['path'] ?? '')), 0, 120)];
+        $parts[] = (int) ($s['links'] ?? 0) . ' listing links, ' . (int) ($s['photos'] ?? 0) . ' photos, ' . (int) ($s['prices'] ?? 0) . ' prices, '
+            . (int) ($s['buttons'] ?? 0) . ' "Mark as sold" buttons';
+        $heads = array_values(array_filter(array_map(fn ($h) => mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) $h)), 0, 60), array_slice((array) ($s['heads'] ?? []), 0, 6))));
+        if ($heads) {
+            $parts[] = 'headings "' . implode('", "', $heads) . '"';
+        }
+        $words = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($s['words'] ?? ''))), 0, 160);
+        if ($words !== '') {
+            $parts[] = 'its words begin "' . $words . '"';
+        }
+
+        return implode('; ', $parts) . '.';
     }
 
     /** A listing already here: by its Facebook address, else (one with none yet) by its title. */
@@ -667,9 +760,10 @@ class FbmImport
         $row = FbMarketplace::row($uid);
         $state = $row->importState ?? 'new';
         $n = self::numbers($uid);
+        $profile = $state === 'listings' && ! empty(((array) $row->values)['mineProfile']);
 
         return [
-            'state' => $state, 'stateText' => self::STATES[$state] ?? $state,
+            'state' => $state, 'stateText' => $profile ? 'Reading your listings on your Marketplace profile' : (self::STATES[$state] ?? $state), 'profilePass' => $profile,
             'going' => $state !== 'done',
             'canAgent' => $ss ? self::agentCan($ss) : false, 'needs' => self::MIN_AGENT,
             'startedAt' => optional($row->importStartedAt)->format('M j, g:i A'), 'doneAt' => optional($row->importDoneAt)->format('M j, g:i A'),

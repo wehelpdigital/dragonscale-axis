@@ -4,6 +4,7 @@ namespace Tests\Feature\Studio;
 
 use App\Models\FbmFlow;
 use App\Models\FbmListing;
+use App\Models\FbmLog;
 use App\Models\FbmMessage;
 use App\Models\FbmSetting;
 use App\Models\FbmThread;
@@ -486,7 +487,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_what_is_on_facebook_already_is_brought_in_and_nothing_from_before_is_answered(): void
     {
-        $this->version = '1.13.0';
+        $this->version = '1.13.1';
         $admin = $this->admin();
         $s = $this->paired();
         $this->simpleFlow();
@@ -608,6 +609,108 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertSame('sold', $ours->fresh()->status);
         // (the rice thresher was not in this read: nothing is inferred from what a read did not reach)
         $this->assertSame('listed', $rice->fresh()->status);
+    }
+
+    public function test_listings_your_listings_did_not_show_are_looked_for_on_the_marketplace_profile(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
+        $this->travelTo(Carbon::parse('2026-11-25 10:00:00', 'Asia/Manila'));
+        // 1.13.0 found no listing on "Your listings": it is told to download 1.13.1
+        $this->version = '1.13.0';
+        $this->assertNull($this->next()['task']);
+        $this->assertFalse($this->actingAs($admin)->getJson(route('fb-marketplace.data'))->json('data.status.import.canAgent'));
+        $this->version = '1.13.1';
+
+        // 1. "Your listings" shows none: what the page showed is logged, and the profile is next
+        $t1 = $this->nextLater()['task'];
+        $this->assertSame([FbmImport::MINE_URL, null], [$t1['url'], $t1['source'] ?? null]);
+        $this->report($t1['id'], true, ['listings' => [], 'source' => 'selling', 'fbUserId' => '100012345678',
+            'seen' => ['path' => '/marketplace/you/selling', 'links' => 0, 'photos' => 0, 'prices' => 0, 'buttons' => 0, 'heads' => ['Your listings'], 'words' => 'Selling  Your listings Sort by']])->assertOk();
+        $row = FbmSetting::where('usersId', $this->uid())->first();
+        $this->assertSame(['listings', '100012345678', true], [$row->importState, $row->values['fbUserId'], $row->values['mineProfile']]);
+        $this->assertStringContainsString('What the page showed: page /marketplace/you/selling; 0 listing links, 0 photos, 0 prices, 0 "Mark as sold" buttons; headings "Your listings"; its words begin "Selling Your listings Sort by".',
+            (string) FbmLog::where('usersId', $this->uid())->where('kind', 'error')->latest('id')->value('message'));
+        $im = $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->json('data.status.import');
+        $this->assertSame([true, 'Reading your listings on your Marketplace profile'], [$im['profilePass'], $im['stateText']]);
+
+        // 2. the profile: its cards link to each listing
+        $t2 = $this->nextLater()['task'];
+        $this->assertSame(['mm-' . $this->uid(), 'mp_mine', 'profile', 'https://www.facebook.com/marketplace/profile/100012345678/'], [$t2['id'], $t2['type'], $t2['source'], $t2['url']]);
+        $this->report($t2['id'], true, ['source' => 'profile', 'fbUserId' => '100012345678', 'listings' => [
+            ['id' => '555555', 'title' => 'Corn sheller', 'price' => '₱8,000', 'status' => ''],
+            ['id' => '666666', 'title' => 'Seedling trays', 'price' => '₱350', 'status' => 'Sold'],
+        ]])->assertOk();
+        $row->refresh();
+        $this->assertSame(['inbox', 2, 2, null], [$row->importState, (int) $row->importCounts['listings'], (int) $row->importCounts['newListings'], $row->importNote]);
+        $this->assertArrayNotHasKey('mineProfile', (array) $row->values);
+        $corn = FbmListing::where('fbListingId', '555555')->first();
+        $this->assertSame(['listed', true, 8000.0], [$corn->status, (bool) $corn->needsDetails, (float) $corn->price]);
+        $this->assertSame('sold', FbmListing::where('fbListingId', '666666')->value('status'));
+
+        // 3. a card without its address on "Your listings" gets it from the profile ("Check Facebook again")
+        $this->actingAs($admin)->postJson(route('fb-marketplace.import'))->assertOk();
+        $t3 = $this->nextLater()['task'];
+        $this->assertSame(FbmImport::MINE_URL, $t3['url']);
+        $this->report($t3['id'], true, ['source' => 'selling', 'fbUserId' => '100012345678', 'listings' => [
+            ['title' => 'Water pump', 'price' => '₱1,200', 'status' => 'Active'],
+            ['id' => '555555', 'title' => 'Corn sheller', 'price' => '₱8,000', 'status' => 'Active'],
+        ]])->assertOk();
+        $pump = FbmListing::where('title', 'Water pump')->first();
+        $this->assertSame([null, false], [$pump->fbListingId, (bool) $pump->needsDetails]);
+        $this->assertTrue((bool) FbmSetting::where('usersId', $this->uid())->first()->values['mineProfile']);
+        $t4 = $this->nextLater()['task'];
+        $this->assertSame('profile', $t4['source']);
+        $this->report($t4['id'], true, ['source' => 'profile', 'listings' => [
+            ['id' => '777777', 'title' => 'Water pump', 'price' => '₱1,200'], ['id' => '555555', 'title' => 'Corn sheller', 'price' => '₱8,000'],
+        ]])->assertOk();
+        $pump->refresh();
+        $this->assertSame(['777777', true, FbmImport::itemUrl('777777')], [$pump->fbListingId, (bool) $pump->needsDetails, $pump->listingUrl]);
+        $this->assertSame(3, FbmListing::count());
+        $row->refresh();
+        $this->assertSame(['inbox', 2, 1], [$row->importState, (int) $row->importCounts['listings'], (int) $row->importCounts['newListings']]);
+    }
+
+    public function test_when_facebook_shows_no_listing_the_import_says_what_the_page_showed_and_reads_them_again_later(): void
+    {
+        $this->version = '1.13.1';
+        $admin = $this->admin();
+        $this->paired();
+        $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
+        $this->travelTo(Carbon::parse('2026-11-25 10:00:00', 'Asia/Manila'));
+
+        // no Facebook id from the page: no second look; the note says what the page showed
+        $t1 = $this->next()['task'];
+        $this->report($t1['id'], true, ['listings' => [], 'seen' => ['path' => '/marketplace/you/selling', 'links' => 0, 'photos' => 3, 'prices' => 0, 'buttons' => 0, 'heads' => [], 'words' => '']])->assertOk();
+        $row = FbmSetting::where('usersId', $this->uid())->first();
+        $this->assertSame('inbox', $row->importState);
+        $this->assertSame('No listings were found on Facebook (Your listings showed none). What Your listings showed: page /marketplace/you/selling; 0 listing links, 3 photos, 0 prices, 0 "Mark as sold" buttons.', $row->importNote);
+        $this->assertSame($row->importNote, $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->json('data.status.import.note'));
+
+        // the whole inbox: more than 80 chats are kept
+        $t2 = $this->nextLater()['task'];
+        $threads = [];
+        for ($i = 1; $i <= 120; $i++) {
+            $threads[] = ['key' => (string) (5000 + $i), 'url' => 'https://www.facebook.com/messages/t/' . (5000 + $i) . '/', 'name' => 'Buyer ' . $i, 'title' => 'Item ' . $i,
+                'snippet' => 'Hi po', 'unread' => false, 'role' => 'selling', 'when' => '3d'];
+        }
+        $this->report($t2['id'], true, ['threads' => $threads])->assertOk();
+        $this->assertSame(120, FbmThread::count());
+        $this->assertSame('chats', $row->fresh()->importState);
+
+        // an import that brought in no listing reads them again (2026_12_23_920000), then the inbox again
+        (require base_path('database/migrations/2026_12_23_920000_fb_marketplace_listings_again.php'))->up();
+        $row->refresh();
+        $this->assertSame(['listings', null, 0, null], [$row->importState, $row->importNote, (int) $row->importTries, $row->importDoneAt]);
+        $t3 = $this->nextLater()['task'];
+        $this->assertSame(['mp_mine', FbmImport::MINE_URL], [$t3['type'], $t3['url']]);
+        $this->report($t3['id'], true, ['listings' => [['id' => '888888', 'title' => 'Kalabaw cart', 'price' => '₱20,000', 'status' => 'Active']]])->assertOk();
+        $this->assertSame('inbox', $row->fresh()->importState);
+        // (one that brought some in is left alone)
+        FbmSetting::where('usersId', $this->uid())->update(['importState' => 'done']);
+        (require base_path('database/migrations/2026_12_23_920000_fb_marketplace_listings_again.php'))->up();
+        $this->assertSame('done', FbmSetting::where('usersId', $this->uid())->value('importState'));
     }
 
     public function test_the_pages_the_inbox_and_the_flows(): void

@@ -72,6 +72,9 @@
  *     mp_mine     "Your listings": each listing, its price, what Facebook says (Active, Sold)
  *     mp_item     one listing's page: its words, condition, category, place, photos
  *     mp_inbox    with import: the whole inbox, each chat with its time ("2h", "Dec 5")
+ *   (1.13.1, 2026-12-23) mp_mine finds each listing by its photo and price too, says what the
+ *     page showed, and (task.source "profile") reads your Marketplace profile when "Your
+ *     listings" showed none
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters

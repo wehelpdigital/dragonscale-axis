@@ -125,7 +125,8 @@ $(document).ready(function () {
         const total = Math.max(1, (c.chats || n.chats) + n.listingsToRead);
         const left = n.chatsToRead + n.listingsToRead;
         $('#fbmImportSteps').html([
-            part(0, 'bx-purchase-tag-alt', 'Your listings', at > 0 || im.state === 'done' ? num(c.listings || 0) + ' on Facebook, ' + num(c.newListings || 0) + ' new here' : 'Facebook > Marketplace > Your listings', null),
+            part(0, 'bx-purchase-tag-alt', 'Your listings', at > 0 || im.state === 'done' ? num(c.listings || 0) + ' on Facebook, ' + num(c.newListings || 0) + ' new here'
+                : im.profilePass ? 'Now your Marketplace profile, for what Your listings did not show' : 'Facebook > Marketplace > Your listings', null),
             part(1, 'bx-chat', 'Your inbox', at > 1 || im.state === 'done' ? num(c.chats || 0) + ' chats, ' + num(c.newChats || 0) + ' new here' : 'Every chat in Marketplace > Inbox (Selling)', null),
             part(2, 'bx-message-detail', 'Each chat and listing', im.state === 'done' ? 'Read: what was written before is kept, nothing answered'
                 : at === 2 ? esc(num(readChats)) + ' chats read · ' + esc(num(left)) + ' to go' : 'Read once, quietly: no flow answers old messages',
