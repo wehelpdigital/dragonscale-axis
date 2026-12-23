@@ -123,7 +123,9 @@ $(document).ready(function () {
 @include('facebook.marketplace._helpers')
     const MAX = {{ (int) $maxPhotos }};
     const STATUS_BADGE = { draft: 'bg-secondary', queued: 'bg-info text-white', posting: 'bg-info text-white', listed: 'bg-success', needs_you: 'bg-warning text-dark', failed: 'bg-danger', sold: 'bg-dark', removed: 'bg-light text-dark' };
-    let show = 'selling';
+    // (?q=: a chat's listing, from the Inbox: found among all of them)
+    const startQ = new URLSearchParams(location.search).get('q') || '';
+    let show = startQ ? '' : 'selling';
     let items = {};
     let editing = null;   // the listing being edited (null: new)
     let added = [];       // new File objects
@@ -312,6 +314,10 @@ $(document).ready(function () {
     let searchTimer = null;
     $('#fbmSearch').on('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(load, 350); });
 
+    if (startQ) {
+        $('#fbmSearch').val(startQ);
+        $('#fbmShow .fbm-chip').removeClass('is-on').filter('[data-show=""]').addClass('is-on');
+    }
     load();
     setInterval(function () { if (!document.hidden && !$('#itemModal').hasClass('show')) { load(); } }, 60000);
 });

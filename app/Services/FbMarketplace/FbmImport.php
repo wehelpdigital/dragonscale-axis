@@ -54,8 +54,10 @@ class FbmImport
      * listing the AI found, or a card whose photo the extension missed, gets its photo.
      * 1.14.0: the inbox's chats with no address of their own (opened by pressing their row), Messenger's
      * Marketplace chats, what the inbox showed (values.inboxSeen) and the AI reading its words.
+     * 1.14.1: a chat's time is its last message's (1.14.0 took the "19m" on the buyer's picture), and a chat
+     * read says which listing it is about and sends its words when no message could be picked out of it.
      */
-    public const MIN_AGENT = '1.14.0';
+    public const MIN_AGENT = '1.14.1';
 
     /** Facebook's own lines on a card of Your listings, never a listing's title (as marketplace.js's NOT_TITLE). */
     public const NOT_TITLE = '/^(tip\b|ⓘ|renew your listing|keep your listings up to date|marking items as sold|promotion (completed|ended|running|active)|promoted\b|boosted\b|listed on marketplace|this listing (is|was|will)|your listing (is|was|will|has)|we (removed|limited)|needs attention|i-?renew)/iu';
@@ -607,8 +609,72 @@ class FbmImport
                 report($e);
             }
         }
+        // 1.14.1: the chats read with no message picked out of them, by their words
+        foreach (FbmThread::active()->whereNotNull('context->chatAi')->orderBy('id')->limit(10)->get() as $t) {
+            try {
+                self::readChatWithAi($t, $now);
+                $n++;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         return $n;
+    }
+
+    /**
+     * 1.14.1: the AI reads the words of a chat the extension read without picking one message out of it
+     * (Facebook drew it in a way it did not know): each message, the buyer's or yours, in order, and the
+     * item the chat names. Only messages the words show count. Kept like a read of the chat (ingest; a
+     * chat from before quietly). When the AI cannot, the chat says so (context.chatAiError).
+     */
+    public static function readChatWithAi(FbmThread $t, Carbon $now): ?string
+    {
+        $ctx = (array) ($t->context ?? []);
+        $wait = $ctx['chatAi'] ?? null;
+        if (! is_array($wait)) {
+            return null;
+        }
+        unset($ctx['chatAi']);
+        $t->context = $ctx;
+        $t->save();
+        $uid = (int) $t->usersId;
+        $words = (string) ($wait['words'] ?? '');
+        try {
+            $read = FbmAi::readChat($words, (string) $t->buyerName, (string) $t->listingTitle);
+        } catch (\Throwable $e) {
+            $ctx['chatAiError'] = ['at' => $now->format('Y-m-d H:i:s'), 'why' => mb_substr($e->getMessage(), 0, 200)];
+            $t->context = $ctx;
+            $t->save();
+            FbMarketplace::log($uid, 'error', mb_substr('The AI could not read the chat with ' . ($t->buyerName ?: 'a buyer') . ' (' . $e->getMessage() . ').', 0, 1000), (int) $t->id);
+
+            return null;
+        }
+        $page = preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($words));
+        $messages = [];
+        foreach ($read['messages'] as $m) {
+            // only what the chat's words show (never a message the AI made up)
+            $bare = preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower(mb_substr($m['text'], 0, 80)));
+            if ($bare === '' || ! str_contains($page, $bare)) {
+                continue;
+            }
+            $messages[] = $m;
+        }
+        if (! $t->listingId && $read['item'] !== '' && str_contains($page, preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($read['item'])))) {
+            $t->listingTitle = $t->listingTitle ?: mb_substr($read['item'], 0, 200);
+            $t->listingId = FbMarketplace::matchListing($uid, $read['item']);
+            if ($t->listingId && $t->role === 'unsure') {
+                $t->role = 'selling';
+            }
+        }
+        $ctx['readSeen'] = array_merge((array) ($ctx['readSeen'] ?? []), ['messages' => count($messages), 'by' => 'ai']);
+        $t->context = $ctx;
+        $t->save();
+        $news = FbMarketplace::ingest($uid, $t, $messages, $now, ! empty($wait['quiet']));
+        $msg = 'The AI read the chat with ' . ($t->buyerName ?: 'a buyer') . ': ' . count($messages) . ' message(s), ' . $news['in'] . ' new from them.';
+        FbMarketplace::log($uid, 'inbox', $msg, (int) $t->id);
+
+        return $msg;
     }
 
     /**
@@ -648,7 +714,8 @@ class FbmImport
                 $rows[] = ['key' => 'a-' . substr(sha1($name . '|' . FbMarketplace::normal($c['title'])), 0, 20), 'url' => '', 'name' => $c['name'], 'title' => $c['title'],
                     'snippet' => $c['last'], 'when' => $c['when'], 'unread' => $c['unread'], 'role' => $role, 'open' => ['name' => $c['name'], 'title' => $c['title']]];
             }
-            $got = FbMarketplace::takeChats($uid, $rows, $source, $import, $import && ! empty($wait['first']), $now);
+            $since = ! empty($wait['since']) ? Carbon::parse((string) $wait['since'], 'Asia/Manila') : null;
+            $got = FbMarketplace::takeChats($uid, $rows, $source, $import, $import && ! empty($wait['first']), $now, $since);
             $read = array_merge($read, ['found' => $got['taken'], 'new' => $got['new']]);
             $msg = 'The AI read your Marketplace inbox: ' . $got['taken'] . ' chat(s), ' . $got['new'] . ' new here'
                 . ($import ? ($got['quiet'] ? '; ' . $got['quiet'] . ' from before are read one by one (nothing is answered)' : '') : ($got['changed'] ? ', ' . $got['changed'] . ' with something new' : '')) . '.';
@@ -1151,8 +1218,40 @@ class FbmImport
 
             return ! isset($m[3]) && $at->gt($local) ? $at->subYear() : $at;
         }
+        // "12/5", "12/5/25" (month / day / year)
+        if (preg_match('#^(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?$#', $s, $m)) {
+            $year = isset($m[3]) ? ((int) $m[3] < 100 ? 2000 + (int) $m[3] : (int) $m[3]) : $local->year;
+            if (! checkdate((int) $m[1], (int) $m[2], $year)) {
+                return null;
+            }
+            $at = Carbon::create($year, (int) $m[1], (int) $m[2], 12, 0, 0, 'Asia/Manila');
+
+            return ! isset($m[3]) && $at->gt($local) ? $at->subYear() : $at;
+        }
 
         return null;
+    }
+
+    /**
+     * The latest time Facebook's words can mean (1.14.1): "2h" is at least two hours ago, "Yesterday" before
+     * today began, "Mon" / "Dec 5" before that day ended, "5m" / "12:30 PM" within the minute; null when unknown.
+     */
+    public static function whenLatest(string $text, Carbon $now): ?Carbon
+    {
+        $at = self::when($text, $now);
+        if ($at === null) {
+            return null;
+        }
+        $s = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text)));
+        $local = $now->copy()->timezone('Asia/Manila');
+        $latest = match (true) {
+            in_array($s, ['yesterday', 'kahapon'], true) => $local->copy()->startOfDay(),
+            (bool) preg_match('/^[a-z]{3}[a-z]*$/', $s), (bool) preg_match('/^[a-z]{3}[a-z]*\.? \d{1,2}(,? \d{4})?$/', $s), (bool) preg_match('#^\d{1,2}/\d{1,2}#', $s) => $at->copy()->endOfDay(),
+            (bool) preg_match('/^\d{1,3}\s?(s|sec|secs|m|min|mins)$/', $s), (bool) preg_match('/^\d{1,2}:\d{2}/', $s), in_array($s, ['now', 'just now', 'ngayon', 'ngayon lang'], true) => $at->copy()->addMinute(),
+            default => $at->copy(),   // "2h", "3d", "2w", "4mo", "1y": at least that long ago
+        };
+
+        return $latest->gt($local) ? $local : $latest;
     }
 
     // ==================== for the pages ====================

@@ -561,7 +561,7 @@ class FbMarketplaceController extends Controller
                     'next' => in_array($t->runStatus, ['active', 'waiting'], true) && $t->nextAt ? $t->nextAt->format('M j, g:i A') : null,
                     'outcome' => in_array($t->runStatus, ['done', 'stopped'], true) ? $t->outcome : null,
                     'review' => (int) ($review[$t->id] ?? 0), 'queued' => (int) ($queued[$t->id] ?? 0),
-                    'at' => optional($t->lastMessageAt)->diffForHumans(), 'url' => $t->threadUrl,
+                    'at' => optional($t->lastMessageAt)->diffForHumans(), 'atFull' => $t->lastMessageAt ? $t->lastMessageAt->copy()->timezone('Asia/Manila')->format('M j, Y g:i A') : null, 'url' => $t->threadUrl,
                     'imported' => $t->importedAt !== null, 'unanswered' => (bool) $t->unanswered && $t->status === 'open', 'reading' => (bool) $t->importRead && (bool) $t->needsRead,
                 ];
             })->values()]);
@@ -579,11 +579,27 @@ class FbMarketplaceController extends Controller
         $l = $t->listingId ? FbmListing::active()->find($t->listingId) : null;
         $flows = FbmFlow::active()->forUser($t->usersId)->where('isOn', true)->get();
         $would = FbMarketplace::flowFor($t);
+        $ctx = (array) ($t->context ?? []);
+        // (1.14.1) where the chat's read is: waiting (how many before it), the AI reading its words, or why the last one did not work
+        $ahead = $t->needsRead ? FbmThread::active()->forUser($t->usersId)->where('needsRead', true)->where('readTries', '<', FbMarketplace::MAX_TRIES)->where('id', '!=', $t->id)
+            ->where(fn ($q) => $q->where('importRead', '<', (int) $t->importRead)->orWhere(fn ($w) => $w->where('importRead', (int) $t->importRead)
+                ->where('lastMessageAt', $t->importRead ? '>' : '<', $t->lastMessageAt ?? ($t->importRead ? '1970-01-01' : '2999-01-01'))))->count() : 0;
+        $error = is_array($ctx['readError'] ?? null) ? $ctx['readError'] : null;
 
         return [
             'id' => $t->id, 'buyer' => $t->buyerName ?: 'A buyer', 'about' => $t->listingTitle, 'url' => $t->threadUrl ?: (FbMarketplace::canOpen($t) ? FbMarketplace::chatTask($t, '', '')['url'] : null), 'status' => $t->status,
             'statusText' => FbmThread::STATUSES[$t->status] ?? $t->status, 'why' => $t->handoffReason, 'label' => $t->label, 'role' => $t->role,
-            'listing' => $l ? ['id' => $l->id, 'title' => $l->title, 'price' => $l->priceText(), 'status' => FbmListing::STATUSES[$l->status] ?? $l->status, 'url' => $l->listingUrl] : null,
+            'listing' => $l ? ['id' => $l->id, 'title' => $l->title, 'price' => $l->priceText(), 'status' => FbmListing::STATUSES[$l->status] ?? $l->status, 'url' => $l->listingUrl,
+                'photo' => count((array) $l->photos) ? FbMarketplace::photoUrl($l, 0) : null, 'edit' => route('fb-marketplace.listings', ['q' => mb_substr($l->title, 0, 80)])] : null,
+            // (1.14.1) its last line as the inbox shows it, and its time, until (and beside) the chat's own read
+            'snippet' => $t->snippet, 'at' => $t->lastMessageAt ? $t->lastMessageAt->copy()->timezone('Asia/Manila')->format('M j, Y g:i A') : null,
+            'atAgo' => optional($t->lastMessageAt)->diffForHumans(),
+            'readState' => [
+                'waiting' => (bool) $t->needsRead && $t->readTries < FbMarketplace::MAX_TRIES, 'ahead' => $ahead, 'aiReading' => is_array($ctx['chatAi'] ?? null),
+                'aiError' => is_array($ctx['chatAiError'] ?? null) ? (string) ($ctx['chatAiError']['why'] ?? '') : null,
+                'error' => $error ? (string) ($error['why'] ?? '') : null, 'gaveUp' => $error && ! $t->needsRead,
+                'seen' => is_array($ctx['readSeen'] ?? null) ? $ctx['readSeen'] : null, 'byAi' => (($ctx['readSeen'] ?? [])['by'] ?? '') === 'ai',
+            ],
             'listingId' => $t->listingId,
             'flow' => $f ? ['id' => $f->id, 'name' => $f->name, 'on' => (bool) $f->isOn] : null,
             'run' => $t->runStatus, 'step' => $g && in_array($t->runStatus, ['active', 'waiting'], true) ? $g->label($t->stepId) : null,

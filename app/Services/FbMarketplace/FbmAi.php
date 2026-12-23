@@ -16,6 +16,8 @@ use RuntimeException;
  *  - decide(): reads the chat and picks one of the step's choices
  *  - readListings(): reads the words of the seller's "Your listings" page (Sharer 1.13.4) and
  *              lists the seller's own listings on it, with their price and status
+ *  - readInbox(): the chats on the words of the inbox (1.14.0); readChat(): the messages on the
+ *              words of one chat (1.14.1), when the extension could not pick them out itself
  */
 class FbmAi
 {
@@ -161,7 +163,8 @@ class FbmAi
         }
         $system = 'You read the words of a seller\'s Facebook Marketplace inbox (facebook.com/marketplace/inbox, the "Selling" chats, or Messenger\'s "Marketplace" chats), '
             . 'line by line as the page shows them. Each chat shows the other person\'s name, often with the item after a "·" ("Maria Santos · Rice thresher"), '
-            . 'its last message ("You: ..." when the seller wrote it) and when ("2h", "Yesterday", "Dec 5"). '
+            . 'its last message ("You: ..." when the seller wrote it) and when ("2h", "Yesterday", "Dec 5": the time after the last message, as in "Is this still available? · 2w"; '
+            . 'a short time on its own before the name, such as "19m", is when the person was last active on Facebook, never the time of the chat). '
             . 'List EVERY chat on it, in the order shown, each once: name exactly as written; title: the item exactly as written ("" when not shown); '
             . 'last: the last message exactly as written, with its "You: " when shown; when: as written ("" when not shown); unread: true only when the words mark it unread. '
             . 'Leave out: the menus and tabs (Selling, Buying, Inbox, Chats, Marketplace, Notifications), headings, buttons, Facebook\'s notices and tips, '
@@ -181,6 +184,45 @@ class FbmAi
         }
 
         return $out;
+    }
+
+    /**
+     * The messages on the words of one Marketplace chat (1.14.1: when the Sharer extension could not pick them
+     * out of the chat itself), oldest first, each the buyer's ("them") or the seller's ("me"), and the item the
+     * chat names. Only what the words show: the caller checks each message is in them.
+     * @return array{messages: list<array{from: string, text: string}>, item: string}
+     */
+    public static function readChat(string $words, string $buyer, string $title): array
+    {
+        $words = trim($words);
+        if ($words === '') {
+            return ['messages' => [], 'item' => ''];
+        }
+        $system = 'You read the words of ONE Facebook Marketplace chat between a seller (the user: "You") and a buyer, line by line as the page shows them. '
+            . 'Facebook may write "You sent" before the seller\'s messages and "<name> sent" (or the name) before the buyer\'s; the seller\'s own lines may also start with "You:". '
+            . 'At the top there may be the chat\'s header (the buyer\'s name, often with the item after a "·") and the listing card (the item\'s title and price): neither is a message. '
+            . 'List EVERY message in the chat, oldest first, each once: from: "them" for the buyer\'s, "me" for the seller\'s; text: exactly as written. '
+            . 'Leave out: Facebook\'s own lines (times and dates, "Seen", "Delivered", "Sent", "<name> started this chat", "View buyer\'s profile", "You can now message...", '
+            . '"Marked as sold", ratings), buttons and menus, the listing card, the message box ("Aa") and anything that is not a message. When you cannot tell who wrote a message, leave it out. '
+            . 'item: the item the chat is about, exactly as written ("" when the words do not show it). Never invent a message: only what the words show. '
+            . 'Answer ONLY with JSON: {"messages": [{"from": "them", "text": "..."}], "item": "..."}.';
+        $user = 'The buyer: ' . ($buyer !== '' ? $buyer : 'not known') . ($title !== '' ? "\nThe item, as the inbox showed it: " . $title : '') . "\n\nThe chat's words:\n" . mb_substr($words, 0, 12000);
+        $json = MailFlowAi::object(StudioText::complete($system, $user, 4000, 0.0, [], 60, 'low'));
+        if (! isset($json['messages']) || ! is_array($json['messages'])) {
+            throw new RuntimeException('The AI did not answer with the messages.');
+        }
+        $out = [];
+        foreach (array_slice($json['messages'], -40) as $m) {
+            if (! is_array($m) || ! in_array($m['from'] ?? '', ['them', 'me'], true)) {
+                continue;
+            }
+            $text = trim(mb_substr((string) ($m['text'] ?? ''), 0, 4000));
+            if ($text !== '') {
+                $out[] = ['from' => $m['from'], 'text' => $text];
+            }
+        }
+
+        return ['messages' => $out, 'item' => mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($json['item'] ?? ''))), 0, 200)];
     }
 
     /**

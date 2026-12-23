@@ -17,6 +17,7 @@ use App\Services\FbMarketplace\FbmImport;
 use App\Services\FbMarketplace\FbmTemplates;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
@@ -30,7 +31,7 @@ class FbMarketplaceTest extends StudioTestCase
 {
     private string $key = '';
 
-    private string $version = '1.14.0';
+    private string $version = '1.14.1';
 
     protected function setUp(): void
     {
@@ -193,7 +194,7 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertNull($this->next()['task']);
         $r = FbMarketplace::nextTask($s->fresh(), $this->now());
         $this->assertNull($r['task']);
-        $this->assertStringContainsString('1.14.0', $r['message']);
+        $this->assertStringContainsString('1.14.1', $r['message']);
         $this->assertTrue($this->api('GET', '/ping')->json('data.marketplaceEnabled'));
     }
 
@@ -219,8 +220,9 @@ class FbMarketplaceTest extends StudioTestCase
         $maria = FbmThread::where('threadKey', '111')->first();
         $this->assertTrue((bool) $maria->needsRead);
         $this->assertSame($l->id, (int) $maria->listingId);
-        // an old chat from before it was switched on is kept, never answered
-        $this->assertFalse((bool) FbmThread::where('threadKey', '222')->first()->needsRead);
+        // an old chat from before it was switched on is kept, read once quietly (1.14.1), never answered
+        $old = FbmThread::where('threadKey', '222')->first();
+        $this->assertSame([true, true, true], [(bool) $old->needsRead, (bool) $old->importRead, (bool) $old->context['before']]);
 
         // 2. the new chat is read; the buyer wrote, so the flow starts and writes its message
         $t2 = $this->nextLater()['task'];
@@ -246,6 +248,12 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertSame(2, FbmMessage::count()); // what the tab read back is not kept twice
         (new FbmEngine())->run($this->now());
         $this->assertSame('waiting', $maria->fresh()->runStatus);
+        // (the old chat, after the ones with something new: read quietly, nothing answered)
+        $tq = $this->nextLater()['task'];
+        $this->assertSame(['mt-' . $old->id, 'mp_thread'], [$tq['id'], $tq['type']]);
+        $this->report($tq['id'], true, ['messages' => [['from' => 'me', 'text' => 'Salamat po'], ['from' => 'them', 'text' => 'Thanks']]])->assertOk();
+        $old->refresh();
+        $this->assertSame([null, true, false, 0], [$old->runStatus, (bool) $old->unanswered, (bool) $old->importRead, FbmMessage::where('threadId', $old->id)->whereIn('status', ['queued', 'review'])->count()]);
 
         // 4. the buyer answers (the inbox shows it), the chat is read, the flow hands it over
         $this->travel(15)->minutes();
@@ -499,7 +507,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_what_is_on_facebook_already_is_brought_in_and_nothing_from_before_is_answered(): void
     {
-        $this->version = '1.14.0';
+        $this->version = '1.14.1';
         $admin = $this->admin();
         $s = $this->paired();
         $this->simpleFlow();
@@ -629,11 +637,11 @@ class FbMarketplaceTest extends StudioTestCase
         $this->paired();
         $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
         $this->travelTo(Carbon::parse('2026-11-25 10:00:00', 'Asia/Manila'));
-        // an older extension is told to download the one that brings in your listings and chats (1.14.0)
+        // an older extension is told to download the one that brings in your listings and chats (1.14.1)
         $this->version = '1.13.5';
         $this->assertNull($this->next()['task']);
         $this->assertFalse($this->actingAs($admin)->getJson(route('fb-marketplace.data'))->json('data.status.import.canAgent'));
-        $this->version = '1.14.0';
+        $this->version = '1.14.1';
 
         // 1. Your listings: a card without its address, so the profile is looked at next
         $t1 = $this->nextLater()['task'];
@@ -685,7 +693,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_when_facebook_shows_no_listing_the_import_says_what_the_page_showed_and_reads_them_again_later(): void
     {
-        $this->version = '1.14.0';
+        $this->version = '1.14.1';
         $admin = $this->admin();
         $this->paired();
         $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
@@ -789,7 +797,7 @@ class FbMarketplaceTest extends StudioTestCase
 
     public function test_the_ai_reads_your_listings_words_and_brings_in_the_ones_the_extension_missed(): void
     {
-        $this->version = '1.14.0';
+        $this->version = '1.14.1';
         $this->claude();
         $admin = $this->admin();
         $this->paired();
@@ -1069,6 +1077,145 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertSame([[], ['https://scontent.xx.fbcdn.net/v/p1.jpg', 'https://scontent.xx.fbcdn.net/v/p2.jpg'], false], [(array) $cover->photos, $cover->photoUrls, (bool) $cover->needsDetails]);
         FbmImport::reportItem($this->uid(), $full->fresh(), true, '', '', ['photos' => ['https://scontent.xx.fbcdn.net/v/p3.jpg']], $this->now());
         $this->assertSame([2, null], [count((array) $full->fresh()->photos), $full->fresh()->photoUrls]);
+    }
+
+    public function test_chats_on_mysqls_json_their_time_and_order_as_facebook_shows_them_the_item_and_the_ai_reading_a_chat(): void
+    {
+        // 2026-12-23, the user: "the inbox was pulled but i think when i opened it, it did not show the message as well as the item
+        // being referred to. also it is not arrange it says 19 minutes ago on the latest but those are old inbox items"
+        $this->claude();
+        $admin = $this->admin();
+        $this->paired();
+        $this->simpleFlow();
+        $rice = $this->listing(['status' => 'listed', 'fbListingId' => '111111']);
+        $pump = $this->listing(['title' => 'Solar water pump 1500w', 'status' => 'listed', 'fbListingId' => '222222']);
+        $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk();
+        FbMarketplace::row($this->uid())->forceFill(['importState' => 'inbox', 'importStartedAt' => $this->now(), 'listingsReadAt' => $this->now()])->save();
+        // a chat 1.14.0 brought in with the "19m" on the buyer's picture for its time, never read
+        $ana = $this->thread(['threadKey' => 'p-ana', 'threadUrl' => '', 'buyerName' => 'Ana Reyes', 'listingTitle' => null, 'lastMessageAt' => $this->now()->subMinutes(19),
+            'importedAt' => $this->now(), 'needsRead' => true, 'importRead' => true]);
+        // MySQL keeps a JSON column's text with a space after each ":": the LIKE 1.14.0 looked for never matched there, so no such chat was read
+        DB::table('fbm_threads')->where('id', $ana->id)->update(['context' => '{"open": {"name": "Ana Reyes", "title": ""}, "source": "inbox", "before": true}']);
+        $this->assertSame(0, FbmThread::where('context', 'like', '%"open":{"name"%')->count());
+        $this->assertSame([$ana->id], FbMarketplace::openable(FbmThread::query())->pluck('id')->all());
+
+        // 1. the whole inbox: each chat's time as it shows (never "19m"), kept in its order, the newest first
+        $t1 = $this->next()['task'];
+        $this->assertSame('mx-' . $this->uid(), $t1['id']);
+        $this->report($t1['id'], true, ['source' => 'inbox', 'threads' => [
+            ['key' => 'p-juan', 'url' => '', 'name' => 'Juan Dela Cruz', 'title' => '', 'alt' => 'Solar water pump 1500w', 'snippet' => 'Is this still available?', 'unread' => true, 'role' => 'selling', 'when' => '5h', 'open' => ['name' => 'Juan Dela Cruz', 'title' => '']],
+            ['key' => 'p-ana', 'url' => '', 'name' => 'Ana Reyes', 'title' => '', 'snippet' => 'Pwede meet up?', 'role' => 'selling', 'when' => '2w', 'open' => ['name' => 'Ana Reyes', 'title' => '']],
+            ['key' => 'p-ben', 'url' => '', 'name' => 'Ben Cruz', 'title' => 'Rice thresher', 'snippet' => 'You: Sige po', 'role' => 'selling', 'when' => '', 'open' => ['name' => 'Ben Cruz', 'title' => 'Rice thresher']],
+            ['key' => 'p-carlo', 'url' => '', 'name' => 'Carlo Dee', 'title' => 'Old bike', 'snippet' => 'Last price?', 'role' => 'selling', 'when' => 'Nov 20', 'open' => ['name' => 'Carlo Dee', 'title' => 'Old bike']],
+        ]])->assertOk();
+        $juan = FbmThread::where('threadKey', 'p-juan')->first();
+        $ben = FbmThread::where('threadKey', 'p-ben')->first();
+        $carlo = FbmThread::where('threadKey', 'p-carlo')->first();
+        // (the row shows no item, its picture is named after one of your listings)
+        $this->assertSame([$pump->id, 'Solar water pump 1500w', '2026-11-25 05:00'], [(int) $juan->listingId, $juan->listingTitle, $juan->lastMessageAt->copy()->timezone('Asia/Manila')->format('Y-m-d H:i')]);
+        $this->assertSame('2026-11-11 10:00', $ana->fresh()->lastMessageAt->copy()->timezone('Asia/Manila')->format('Y-m-d H:i'));
+        $list = $this->actingAs($admin)->getJson(route('fb-marketplace.inbox-data', ['show' => 'all']))->assertOk()->json('data.threads');
+        $this->assertSame([$juan->id, $ana->id, $ben->id, $carlo->id], array_column($list, 'id'));
+        $this->assertSame(['5 hours ago', '2 weeks ago', 'Nov 11, 2026 10:00 AM'], [$list[0]['at'], $list[1]['at'], $list[1]['atFull']]);
+        $one = $this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $juan->id]))->assertOk()->json('data');
+        // until its read, the chat shows its last line as the inbox shows it, the item, and where its read is
+        $this->assertSame(['Is this still available?', 'Solar water pump 1500w', true, 0, []], [$one['snippet'], $one['listing']['title'], $one['readState']['waiting'], $one['readState']['ahead'], $one['messages']]);
+        $this->assertSame(3, $this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $carlo->id]))->json('data.readState.ahead'));
+
+        // 2. each chat is read, the newest first; it says which listing it is about (the link at its top)
+        $t2 = $this->nextLater()['task'];
+        $this->assertSame(['mt-' . $juan->id, FbMarketplace::INBOX_URL, 'Juan Dela Cruz'], [$t2['id'], $t2['url'], $t2['open']['name']]);
+        $this->report($t2['id'], true, ['url' => '', 'name' => 'Juan Dela Cruz', 'item' => ['id' => '111111', 'title' => 'Rice thresher'], 'top' => ['Juan Dela Cruz', 'Rice thresher', '₱15,000'],
+            'seen' => ['where' => 'box', 'rows' => 3, 'blocks' => 4, 'list' => true],
+            'messages' => [['from' => 'them', 'text' => 'Hi, is this still available?'], ['from' => 'me', 'text' => 'Yes po'], ['from' => 'them', 'text' => 'Is this still available?']]])->assertOk();
+        $juan->refresh();
+        $this->assertSame([$rice->id, 'Rice thresher', '111111', true, 3, null], [(int) $juan->listingId, $juan->listingTitle, $juan->context['itemId'], (bool) $juan->unanswered,
+            FbmMessage::where('threadId', $juan->id)->count(), $juan->runStatus]);
+
+        // 3. a chat whose messages could not be picked out of the page: its first lines name the item, the AI reads its words
+        $t3 = $this->nextLater()['task'];
+        $this->assertSame('mt-' . $ana->id, $t3['id']);
+        $words = implode("\n", ['Ana Reyes', 'Rice thresher', '₱15,000 · Cabanatuan', 'Nov 11, 2026, 9:58 AM', 'Ana Reyes sent', 'Pwede meet up sa Cabanatuan?', 'You sent', 'Opo, sa SM po', 'Ana Reyes sent', 'Pwede meet up?', 'Aa']);
+        $this->report($t3['id'], true, ['url' => 'https://www.facebook.com/messages/t/7001/', 'name' => 'Ana Reyes', 'messages' => [], 'text' => $words,
+            'top' => ['Ana Reyes', 'Rice thresher', '₱15,000 · Cabanatuan'], 'seen' => ['where' => 'box', 'rows' => 0, 'blocks' => 9, 'list' => false]])->assertOk();
+        $ana->refresh();
+        $this->assertSame([$rice->id, 'Rice thresher', '7001', true], [(int) $ana->listingId, $ana->listingTitle, $ana->threadKey, is_array($ana->context['chatAi'] ?? null)]);
+        $one = $this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $ana->id]))->json('data');
+        $this->assertSame([true, false, 'Pwede meet up?', []], [$one['readState']['aiReading'], $one['readState']['waiting'], $one['snippet'], $one['messages']]);
+        Http::fake(['api.anthropic.com/*' => Http::sequence()->push($this->answer(['item' => 'Rice thresher', 'messages' => [
+            ['from' => 'them', 'text' => 'Pwede meet up sa Cabanatuan?'], ['from' => 'me', 'text' => 'Opo, sa SM po'], ['from' => 'them', 'text' => 'Pwede meet up?'],
+            ['from' => 'them', 'text' => 'Bibilhin ko na po'],   // (not in the words: never kept)
+            ['from' => 'someone', 'text' => 'Aa'],
+        ]])), '*' => Http::response('nope', 500)]);
+        $this->assertSame(1, FbmImport::aiReads($this->now()));
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'api.anthropic.com') && str_contains((string) json_encode($r->data()), 'Opo, sa SM po'));
+        $ana->refresh();
+        $this->assertSame([['Pwede meet up sa Cabanatuan?', 'in'], ['Opo, sa SM po', 'out'], ['Pwede meet up?', 'in']],
+            FbmMessage::where('threadId', $ana->id)->orderBy('id')->get()->map(fn ($m) => [$m->body, $m->direction])->all());
+        $this->assertSame([true, null, false], [(bool) $ana->unanswered, $ana->runStatus, isset($ana->context['chatAi'])]);   // (from before: kept, nothing answered)
+        $this->assertTrue($this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $ana->id]))->json('data.readState.byAi'));
+
+        // 4. a read that does not work says why; after the third it stops, until "Read it again"
+        for ($i = 1; $i <= FbMarketplace::MAX_TRIES; $i++) {
+            $t = $this->nextLater()['task'];
+            $this->assertSame('mt-' . $ben->id, $t['id']);
+            $this->report($t['id'], false, [], ['code' => 'page_not_loaded', 'message' => 'The chat with Ben Cruz did not open when its row was pressed.'])->assertOk();
+        }
+        $rs = $this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $ben->id]))->json('data.readState');
+        $this->assertSame([false, true, 'The chat with Ben Cruz did not open when its row was pressed.'], [$rs['waiting'], $rs['gaveUp'], $rs['error']]);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.thread-action'), ['id' => $ben->id, 'action' => 'read'])->assertOk();
+        $t = $this->nextLater()['task'];
+        $this->assertSame('mt-' . $ben->id, $t['id']);
+        $this->report($t['id'], true, ['messages' => [['from' => 'them', 'text' => 'Magkano?'], ['from' => 'me', 'text' => 'Sige po']]])->assertOk();
+        $this->assertNull($ben->fresh()->context['readError'] ?? null);
+        // a chat about none of your listings keeps the item Facebook named
+        $t = $this->nextLater()['task'];
+        $this->assertSame('mt-' . $carlo->id, $t['id']);
+        $this->report($t['id'], true, ['top' => ['Carlo Dee', 'Old bike', '₱2,500'], 'messages' => [['from' => 'them', 'text' => 'Last price?']]])->assertOk();
+        $this->assertSame([null, 'Old bike'], [$carlo->fresh()->listingId, $carlo->fresh()->listingTitle]);
+        $this->assertNull($this->nextLater()['task']);
+        $this->assertSame('done', FbmSetting::where('usersId', $this->uid())->value('importState'));
+
+        // 5. the regular reads: a new chat that came after the last read is answered; one from before that read did not reach is read quietly
+        $this->on();
+        $this->travel(30)->minutes();
+        $t4 = $this->next()['task'];
+        $this->assertSame('mi-' . $this->uid(), $t4['id']);
+        $this->report($t4['id'], true, ['source' => 'inbox', 'threads' => [
+            ['key' => 'p-dina', 'url' => '', 'name' => 'Dina Lopez', 'title' => 'Rice thresher', 'snippet' => 'Available pa po?', 'unread' => true, 'role' => 'selling', 'when' => '2m', 'open' => ['name' => 'Dina Lopez', 'title' => 'Rice thresher']],
+            // (opened by the read: no longer unread on Facebook, nothing new)
+            ['key' => 'p-juan', 'url' => '', 'name' => 'Juan Dela Cruz', 'title' => '', 'snippet' => 'Is this still available?', 'unread' => false, 'role' => 'selling', 'when' => '6h', 'open' => ['name' => 'Juan Dela Cruz', 'title' => '']],
+            ['key' => 'p-ed', 'url' => '', 'name' => 'Ed Santos', 'title' => 'Rice thresher', 'snippet' => 'Hello po', 'unread' => true, 'role' => 'selling', 'when' => '3d', 'open' => ['name' => 'Ed Santos', 'title' => 'Rice thresher']],
+        ]])->assertOk();
+        $dina = FbmThread::where('threadKey', 'p-dina')->first();
+        $ed = FbmThread::where('threadKey', 'p-ed')->first();
+        $this->assertSame([true, false], [(bool) $dina->needsRead, (bool) $dina->importRead]);
+        $this->assertSame([true, true, true], [(bool) $ed->needsRead, (bool) $ed->importRead, (bool) $ed->context['before']]);
+        $t5 = $this->nextLater()['task'];
+        $this->assertSame('mt-' . $dina->id, $t5['id']);
+        $this->report($t5['id'], true, ['messages' => [['from' => 'them', 'text' => 'Available pa po?']]])->assertOk();
+        $this->assertSame(1, FbmMessage::where('threadId', $dina->id)->where('author', 'flow')->count());
+        FbmMessage::where('threadId', $dina->id)->where('author', 'flow')->update(['status' => 'cancelled']);
+        $t6 = $this->nextLater()['task'];
+        $this->assertSame('mt-' . $ed->id, $t6['id']);
+        $this->report($t6['id'], true, ['messages' => [['from' => 'them', 'text' => 'Hello po']]])->assertOk();
+        $this->assertSame([true, null, 0], [(bool) $ed->fresh()->unanswered, $ed->fresh()->runStatus, FbmMessage::where('threadId', $ed->id)->where('author', 'flow')->count()]);
+
+        // 6. every import reads the inbox again for 1.14.1, and every chat with no message read is read again
+        $none = $this->thread(['threadKey' => 'p-none', 'threadUrl' => '', 'buyerName' => 'No Message', 'needsRead' => false, 'readTries' => 3, 'readAt' => $this->now()]);
+        (require base_path('database/migrations/2026_12_23_980000_fb_marketplace_chats_read_again.php'))->up();
+        $row = FbmSetting::where('usersId', $this->uid())->first();
+        $this->assertSame(['inbox', null], [$row->importState, $row->inboxReadAt]);
+        $this->assertSame([true, true, 0], [(bool) $none->fresh()->needsRead, (bool) $none->fresh()->importRead, (int) $none->fresh()->readTries]);
+        $this->assertFalse((bool) $ana->fresh()->needsRead);   // (its messages are in)
+        $this->assertStringContainsString('Sharer extension 1.14.1', (string) FbmLog::where('usersId', $this->uid())->latest('id')->value('message'));
+
+        // Facebook's other times
+        $at = Carbon::parse(self::NOW, 'Asia/Manila');
+        $this->assertSame(['2025-12-05', '2025-12-05', '2026-11-03'], [FbmImport::when('12/5/25', $at)->format('Y-m-d'), FbmImport::when('12/5', $at)->format('Y-m-d'), FbmImport::when('11/3', $at)->format('Y-m-d')]);
+        $this->assertSame(['2026-11-25 00:00', '2026-11-24 23:59', '2026-11-25 08:00', '2026-11-25 09:56'],
+            [FbmImport::whenLatest('Yesterday', $at)->format('Y-m-d H:i'), FbmImport::whenLatest('Tue', $at)->format('Y-m-d H:i'), FbmImport::whenLatest('2h', $at)->format('Y-m-d H:i'), FbmImport::whenLatest('5m', $at)->format('Y-m-d H:i')]);
+        $this->assertNull(FbmImport::whenLatest('', $at));
     }
 
     public function test_the_pages_the_inbox_and_the_flows(): void

@@ -55,12 +55,19 @@
  *          is open, so no personal chat is ever taken). Chat boxes left open are closed first.
  *          The step says what the page showed (`seen`) and, when no row was found or the whole
  *          inbox is brought in, sends the page's words (`text`) for the AI on DS AXIS.
+ * 1.14.1: a row's time is its last message's ("Is this still available? · 2w"), never the "19m" on the
+ *          person's picture (when they were last active: 1.14.0 took that one, so old chats looked new);
+ *          a row's picture name (`alt`) is sent for DS AXIS to find the item by; a chat that is read
+ *          says which listing it is about (`item`: the link to the listing Facebook shows at its top,
+ *          and `top`: its first lines), what the read saw (`seen`), and when no message could be picked
+ *          out of it, the chat's words (`text`) for the AI on DS AXIS to read; the listing card at the
+ *          top of a chat is never taken for a message.
  *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
  */
 (() => {
-  const V = 7;
+  const V = 8;
   if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit) return;
@@ -187,14 +194,29 @@
     return el.some((x) => Number(getComputedStyle(x).fontWeight) >= 600);
   }
 
-  /** The row's time ("2h", "Dec 5"): a line of its own, or after a "·" at the end of its last line (1.13.0). */
+  /**
+   * The row's time ("2h", "Dec 5"): the one after a "·" at the end of a line (its last message's,
+   * "Is this still available? · 2w"), else the last line of its own after the row's first words.
+   * 1.14.1: never a time before them: "19m" on the person's picture is when they were last active.
+   */
   function rowWhen(a) {
     const all = String(a.innerText || '').split(/\n+/).map(norm).filter(Boolean);
-    const own = all.find((l) => TIME_LINE.test(l));
-    if (own) return own;
-    const last = all[all.length - 1] || '';
-    const m = last.match(/\s+·\s+([^·]{1,16})$/);
-    return m && TIME_LINE.test(norm(m[1])) ? norm(m[1]) : '';
+    for (let i = all.length - 1; i >= 0; i--) {
+      const m = all[i].match(/\s+·\s+([^·]{1,16})$/);
+      if (m && TIME_LINE.test(norm(m[1]))) return norm(m[1]);
+    }
+    const first = all.findIndex((l) => !TIME_LINE.test(l));
+    const own = first < 0 ? [] : all.filter((l, i) => i > first && TIME_LINE.test(l));
+    return own.length ? own[own.length - 1] : '';
+  }
+
+  /** 1.14.1: the name of a row's picture (Facebook names an item's photo by the item, at times): one that is not the buyer's name. */
+  function rowAlt(el, name) {
+    for (const img of el.querySelectorAll('img[alt]')) {
+      const a = norm(img.getAttribute('alt'));
+      if (a.length >= 3 && a.length <= 200 && !sameName(a, name) && !/^(profile picture|larawan|photo|image|picture|may be an image|maaaring larawan)/i.test(a)) return a;
+    }
+    return '';
   }
 
   /** A row's buyer, item, last line, time and unread mark ({name, title, snippet, when, unread}), or null. */
@@ -217,7 +239,7 @@
     }
     // "Is this still available? · 2h": the time at the end goes
     snippet = snippet.replace(/\s+·\s+[^·]{1,16}$/, (m) => (TIME_LINE.test(norm(m.replace(/^\s+·\s+/, ''))) ? '' : m));
-    return { name: name.slice(0, 160), title: title.slice(0, 200), snippet: snippet.slice(0, 300), unread: rowUnread(el, snippet), when: when.slice(0, 40) };
+    return { name: name.slice(0, 160), title: title.slice(0, 200), snippet: snippet.slice(0, 300), unread: rowUnread(el, snippet), when: when.slice(0, 40), alt: rowAlt(el, name).slice(0, 200) };
   }
 
   /** (1.13.x's way, kept for DS AXIS's tests) a row that links to its chat. */
@@ -568,10 +590,14 @@
     return parts.length >= 2 ? { name: parts[0], title: parts.slice(1).join(' · ') } : { name: top || known, title: String((task.open && task.open.title) || '') };
   }
 
+  /** The link to the listing a Marketplace chat shows at its top (1.14.1: never a message). */
+  const ITEM_LINK = 'a[href*="/marketplace/item/"]';
+
   /** The text of a message row: its last outermost dir="auto" block, without Facebook's own lines. */
   function bubbleOf(row) {
+    if (row.closest(ITEM_LINK)) return null;
     const blocks = Array.from(row.querySelectorAll('[dir="auto"]')).filter((el) => !el.parentElement || !el.parentElement.closest('[dir="auto"]'))
-      .filter((el) => norm(el.innerText).length > 0 && visible(el) && !el.closest('[contenteditable="true"]'));
+      .filter((el) => norm(el.innerText).length > 0 && visible(el) && !el.closest('[contenteditable="true"]') && !el.closest(ITEM_LINK));
     const real = blocks.filter((el) => {
       const t = norm(el.innerText);
       return !YOU_SENT.test(t) && !DAY_LINE.test(t) && !/^(.{1,80}) (sent|replied|nagpadala)$/i.test(t);
@@ -594,10 +620,8 @@
     return null;
   }
 
-  function readChat(task) {
-    const box = chatScope();
-    const rows = Array.from(box.querySelectorAll('[role="row"]')).filter(visible);
-    const list = rows.length ? rows : deepest(Array.from(box.querySelectorAll('[dir="auto"]')).filter((el) => visible(el) && !el.closest('[contenteditable="true"]'))).map((el) => el.parentElement || el);
+  /** The messages in these rows (or blocks of words), oldest first. */
+  function messagesIn(list, box) {
     const messages = [];
     for (const row of list) {
       const b = bubbleOf(row);
@@ -610,8 +634,56 @@
       if (last && last.from === from && last.text === text) continue;
       messages.push({ from, text: text.slice(0, 4000) });
     }
+    return messages;
+  }
+
+  /**
+   * 1.14.1: the part of the page that is the chat: its small box (or the chat beside the list), else
+   * the page when the page is the chat (its own address, Messenger); null on the inbox page itself.
+   */
+  function chatArea() {
+    if (chatBox && chatBox.isConnected) return chatBox;
+    return pageThread() || isMessenger() ? mainEl() : null;
+  }
+
+  /** 1.14.1: the listing the chat is about: the link to its page at the chat's top ({id, title}), or null. */
+  function chatItem() {
+    const area = chatArea();
+    if (!area) return null;
+    const found = new Map();
+    for (const a of area.querySelectorAll(ITEM_LINK)) {
+      const m = String(a.getAttribute('href') || '').match(ITEM);
+      if (!m || !visible(a)) continue;
+      const words = linesOf(a).concat(norm(ariaOf(a)) ? [norm(ariaOf(a))] : [])
+        .filter((l) => l.length >= 2 && !PRICE.test(l) && !MENU_WORD.test(l) && !MINE_STATUS.test(l) && !/^(view listing|see listing|tingnan( ang listing)?|mark as sold|mark as available)$/i.test(l));
+      const was = found.get(m[1]);
+      if (!was || (!was.title && words[0])) found.set(m[1], { id: m[1], title: (words[0] || '').slice(0, 200) });
+    }
+    // (a buyer may paste the link to another one: the chat's own is the first, at its top)
+    return found.size ? Array.from(found.values())[0] : null;
+  }
+
+  function readChat(task) {
+    const box = chatScope();
+    const rows = Array.from(box.querySelectorAll('[role="row"]')).filter(visible);
+    const blocks = () => deepest(Array.from(box.querySelectorAll('[dir="auto"]')).filter((el) => visible(el) && !el.closest('[contenteditable="true"]') && !el.closest(ITEM_LINK)))
+      .map((el) => el.parentElement || el);
+    let messages = messagesIn(rows.length ? rows : blocks(), box);
+    // 1.14.1: rows with no message picked out of them (Facebook's own rows around the chat): its blocks of words
+    if (!messages.length && rows.length) messages = messagesIn(blocks(), box);
     const h = header(task);
-    return { name: h.name.slice(0, 160), title: h.title.slice(0, 200), messages: messages.slice(-40) };
+    const area = chatArea();
+    const out = {
+      name: h.name.slice(0, 160), title: h.title.slice(0, 200), messages: messages.slice(-40),
+      item: chatItem(),
+      top: area ? linesOf(area).slice(0, 30).map((l) => l.slice(0, 200)) : [],
+      seen: { where: chatBox && chatBox.isConnected ? (chatBox.closest('[role="main"]') ? 'beside' : 'box') : pageThread() ? 'page' : isMessenger() ? 'messenger' : 'inbox',
+        list: !!(box.matches(MSG_BOX) || box.querySelector(MSG_BOX)), rows: rows.length, blocks: box.querySelectorAll('[dir="auto"]').length, path: location.pathname.slice(0, 120) },
+    };
+    // no message picked out: the chat's words, for the AI on DS AXIS to read (only the chat's own: never the inbox page's other chats)
+    const own = area || (box.matches(MSG_BOX) ? box : null);
+    if (!messages.length && own) out.text = linesOf(own).filter((l) => !/^(aa|write a message|sumulat ng mensahe)$/i.test(l)).join('\n').slice(0, 12000);
+    return out;
   }
 
   async function chatReady(task) {

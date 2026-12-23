@@ -86,6 +86,10 @@
     .fbm-msg-meta { font-size: 11.5px; color: var(--fbm-ink2); margin-top: -4px; }
     .fbm-msg-meta.out { align-self: flex-end; text-align: right; }
     .fbm-msg-meta.in { align-self: flex-start; }
+    .fbm-chat-item { display: flex; align-items: center; gap: 12px; border: 1px solid var(--fbm-line); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; background: #fff; flex-wrap: wrap; }
+    .fbm-chat-item img, .fbm-chat-item .ph { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; flex: none; background: var(--fbm-soft); }
+    .fbm-chat-item .ph { display: grid; place-items: center; color: var(--fbm-deep); font-size: 22px; }
+    .fbm-chat-item .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .fbm-trail div { border-left: 2px solid var(--fbm-line); padding: 0 0 .6rem .8rem; font-size: 13px; color: var(--fbm-ink); }
     .fbm-trail div span { display: block; font-size: .74rem; color: var(--fbm-ink2); }
     /* flows */

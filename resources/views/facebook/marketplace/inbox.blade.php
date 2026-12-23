@@ -73,7 +73,7 @@ $(document).ready(function () {
         const flow = t.step ? (t.run === 'waiting' ? 'Waiting: ' : 'At: ') + t.step : t.outcome ? t.outcome : '';
         return '<button type="button" class="fbm-chat-row' + (t.unread ? ' is-unread' : '') + (t.id === openId ? ' is-open' : '') + '" data-id="' + t.id + '">'
             + '<div class="d-flex gap-2"><span class="fbm-avatar">' + esc(initials(t.buyer)) + '</span><div class="flex-grow-1 min-w-0" style="min-width:0">'
-            + '<div class="d-flex justify-content-between gap-2"><span class="who">' + esc(t.buyer) + '</span><small class="text-secondary text-nowrap">' + esc(t.at || '') + '</small></div>'
+            + '<div class="d-flex justify-content-between gap-2"><span class="who">' + esc(t.buyer) + '</span><small class="text-secondary text-nowrap"' + (t.atFull ? ' title="' + esc(t.atFull) + '"' : '') + '>' + esc(t.at || '') + '</small></div>'
             + (t.about ? '<div class="line text-dark">' + esc(t.about) + '</div>' : '')
             + '<div class="line">' + esc(t.why || t.snippet || '') + '</div>'
             + (flow ? '<div class="line"><i class="bx bx-git-repo-forked"></i> ' + esc(flow) + '</div>' : '')
@@ -113,6 +113,53 @@ $(document).ready(function () {
             + (acts.length ? '<div class="d-flex flex-wrap gap-1 justify-content-end mt-1">' + acts.join('') + '</div>' : '') + '</div>';
     }
 
+    /** The item the chat is about: one of your listings (its photo, price and status), else what Facebook named, else not known yet. */
+    function itemCard(d) {
+        if (d.listing) {
+            const l = d.listing;
+            return '<div class="fbm-chat-item">' + (l.photo ? '<img src="' + esc(l.photo) + '" alt="" loading="lazy">' : '<span class="ph"><i class="bx bx-image" aria-hidden="true"></i></span>')
+                + '<div class="flex-grow-1" style="min-width:0"><div class="small text-secondary">This chat is about</div><div class="t text-dark fw-semibold">' + esc(l.title) + '</div>'
+                + '<div class="small text-secondary">' + esc(l.price) + ' · ' + esc(l.status) + '</div></div>'
+                + '<div class="d-flex flex-wrap gap-1">' + (l.url ? '<a class="btn btn-sm btn-light" href="' + esc(l.url) + '" target="_blank" rel="noopener"><i class="bx bxl-facebook-circle me-1"></i>On Facebook</a>' : '')
+                + '<a class="btn btn-sm btn-light" href="' + esc(l.edit) + '"><i class="bx bx-purchase-tag me-1"></i>In Listings</a></div></div>';
+        }
+        const rs = d.readState || {};
+        return '<div class="fbm-chat-item"><span class="ph"><i class="bx bx-package" aria-hidden="true"></i></span><div class="flex-grow-1" style="min-width:0">'
+            + (d.about ? '<div class="small text-secondary">This chat is about</div><div class="t text-dark fw-semibold">' + esc(d.about) + '</div><div class="small text-secondary">Not one of your listings in DS AXIS: pick yours under "This chat is about" below.</div>'
+                : '<div class="t text-dark fw-semibold">Which item: not known yet</div><div class="small text-secondary">' + (rs.waiting || rs.aiReading ? 'It is read from the chat itself at its read.' : 'Facebook did not say. Pick it under "This chat is about" below.') + '</div>')
+            + '</div></div>';
+    }
+
+    /** No message read yet: the chat's last line as the inbox shows it, and where its read is. */
+    function noMessages(d) {
+        const rs = d.readState || {};
+        let html = '';
+        if (d.snippet) {
+            const ours = /^(you|ikaw)\s*:\s*/i.test(d.snippet);
+            html += '<div class="fbm-msg ' + (ours ? 'out' : 'in') + '">' + esc(d.snippet.replace(/^(you|ikaw)\s*:\s*/i, '')) + '</div>'
+                + '<div class="fbm-msg-meta ' + (ours ? 'out' : 'in') + '">' + (ours ? 'You' : esc(d.buyer)) + ' · the last message, as your Facebook inbox shows it' + (d.at ? ' · ' + esc(d.at) : '') + '</div>';
+        }
+        const again = ' <button type="button" class="btn btn-sm btn-light ms-1" data-act="read"><i class="bx bx-refresh me-1"></i>Read it again</button>';
+        let note;
+        if (rs.aiReading) {
+            note = '<div class="fbm-note small"><i class="bx bx-loader-alt bx-spin me-1"></i>The chat was read, but its messages could not be picked out of the page: the AI is reading its words now (a minute or two).</div>';
+        } else if (rs.waiting) {
+            note = '<div class="fbm-note small"><i class="bx bx-loader-alt bx-spin me-1"></i>The whole chat is read at one of the extension\'s next steps'
+                + (rs.ahead ? ' (' + num(rs.ahead) + ' chat' + (rs.ahead === 1 ? '' : 's') + ' before it, about a minute each)' : ' (it is next)') + '.'
+                + (rs.error ? ' The last try did not work: ' + esc(rs.error) : '') + '</div>';
+        } else if (rs.error) {
+            note = '<div class="alert alert-warning py-2 text-dark small mb-0"><i class="bx bx-error me-1"></i>The chat could not be read: ' + esc(rs.error) + again + '</div>';
+        } else if (rs.aiError) {
+            note = '<div class="alert alert-warning py-2 text-dark small mb-0"><i class="bx bx-error me-1"></i>No message could be picked out of the chat, and the AI could not read its words (' + esc(rs.aiError) + ').' + again + '</div>';
+        } else if (rs.seen) {
+            note = '<div class="alert alert-warning py-2 text-dark small mb-0"><i class="bx bx-error me-1"></i>The chat was read, but no message was found in it'
+                + ' (the extension saw ' + num(rs.seen.rows || 0) + ' rows and ' + num(rs.seen.blocks || 0) + ' blocks of words' + (rs.seen.where ? ', ' + esc(rs.seen.where) : '') + ').' + again + '</div>';
+        } else {
+            note = '<div class="fbm-note small"><i class="bx bx-message-dots me-1"></i>No messages read yet. They come at the next read of this chat.</div>';
+        }
+        return html + note;
+    }
+
     function renderChat(d) {
         chat = d;
         const flowLine = d.run && RUN[d.run] ? '<i class="bx bx-git-repo-forked"></i> ' + esc(RUN[d.run]) + (d.flow ? ': "' + esc(d.flow.name) + '"' : '') + (d.step ? ' · ' + esc(d.step) : '') + (d.next ? ' · next ' + esc(d.next) : '')
@@ -134,14 +181,15 @@ $(document).ready(function () {
             '<div class="d-flex flex-wrap gap-2 align-items-start justify-content-between border-bottom pb-2 mb-2">'
             + '<div class="d-flex gap-2 align-items-center"><span class="fbm-avatar">' + esc(initials(d.buyer)) + '</span><div>'
             + '<div class="text-dark fw-semibold">' + esc(d.buyer) + ' <span class="badge ' + (STATUS_BADGE[d.status] || 'bg-secondary') + ' align-middle">' + esc(d.statusText) + '</span>' + (d.label ? ' <span class="badge bg-light text-dark align-middle">' + esc(d.label) + '</span>' : '') + '</div>'
-            + '<div class="small text-secondary">' + (d.listing ? esc(d.listing.title) + ' · ' + esc(d.listing.price) + ' · ' + esc(d.listing.status) : esc(d.about || 'No listing of yours found for this chat')) + '</div></div></div>'
+            + '<div class="small text-secondary">' + (d.atAgo ? '<span title="' + esc(d.at || '') + '">Last message ' + esc(d.atAgo) + '</span>' : (d.about ? esc(d.about) : '')) + '</div></div></div>'
             + '<div class="d-flex gap-2">' + (d.url ? '<a class="btn btn-sm btn-light" href="' + esc(d.url) + '" target="_blank" rel="noopener"><i class="bx bx-link-external me-1"></i>Facebook</a>' : '')
             + '<div class="dropdown"><button class="btn btn-sm btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Chat</button><ul class="dropdown-menu dropdown-menu-end">' + menu + '</ul></div></div></div>'
+            + itemCard(d)
             + (d.status === 'needs_you' ? '<div class="alert alert-danger py-2 text-dark mb-2"><i class="bx bx-user-voice me-1"></i><strong>Needs you:</strong> ' + esc(d.why || 'handed to you') + '</div>' : '')
-            + (d.unanswered ? '<div class="alert alert-warning py-2 text-dark mb-2"><i class="bx bx-message-error me-1"></i><strong>Not answered yet.</strong> This chat was there before the manager (brought in ' + esc(d.importedAt || '') + ') and ends with the buyer\'s message. Answer below, or put it in a flow (Chat menu).</div>'
-                : d.imported && !d.readAt ? '<div class="fbm-note small mb-2"><i class="bx bx-loader-alt bx-spin me-1"></i>From before the manager: its messages are read at one of the extension\'s next steps.</div>' : '')
+            + (d.unanswered ? '<div class="alert alert-warning py-2 text-dark mb-2"><i class="bx bx-message-error me-1"></i><strong>Not answered yet.</strong> This chat was there before the manager (brought in ' + esc(d.importedAt || '') + ') and ends with the buyer\'s message. Answer below, or put it in a flow (Chat menu).</div>' : '')
             + '<div class="small text-secondary mb-2">' + flowLine + (d.readAt ? ' · read ' + esc(d.readAt) : '') + (d.needsRead ? ' · <span class="text-primary">read again at the next step</span>' : '') + '</div>'
-            + '<div class="fbm-msgs" id="fbmMsgs">' + (d.messages.length ? d.messages.map(bubble).join('') : emptyBox('bx-message-dots', 'No messages read yet.', 'They come at the next read of this chat.')) + '</div>'
+            + '<div class="fbm-msgs" id="fbmMsgs">' + (d.messages.length ? d.messages.map(bubble).join('')
+                + (d.readState && d.readState.byAi ? '<div class="fbm-msg-meta in"><i class="bx bx-bot me-1"></i>Read by the AI from the chat\'s words.</div>' : '') : noMessages(d)) + '</div>'
             + '<form class="mt-2" id="fbmReplyForm"><label for="fbmReply" class="visually-hidden">Your reply</label><div class="d-flex gap-2 align-items-end">'
             + '<textarea class="form-control" id="fbmReply" rows="2" maxlength="1000" placeholder="Write a reply: the extension sends it in this chat (the flow then leaves the chat to you)"></textarea>'
             + '<button type="submit" class="btn btn-primary" id="fbmSend"><i class="bx bx-send"></i><span class="visually-hidden">Send</span></button></div></form>'

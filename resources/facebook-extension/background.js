@@ -91,6 +91,9 @@
  *     DS AXIS then opens each chat from its row to read or answer it), and, when the inbox page
  *     shows no chat, Messenger's own "Marketplace" chats in the same tab (task.alsoUrl); what the
  *     page showed and its words are sent, and the AI on DS AXIS reads them when no row was found
+ *   (1.14.1, 2026-12-23) a chat's time is its last message's, never the "19m" on the person's
+ *     picture; a chat read says which listing it is about (the link at its top) and, when no
+ *     message could be picked out of it, sends its words for the AI on DS AXIS
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
