@@ -187,24 +187,18 @@ class RgTouristSpotsController extends Controller
             $file = $request->file('image_upload');
             $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
             $filename = 'spot-' . time() . '-' . Str::random(6) . '.' . $ext;
-            $relativePath = 'rg-media/spots/' . $filename;
-            $absolutePath = $this->frontendStoragePath($relativePath);
-
-            $dir = dirname($absolutePath);
-            if (!is_dir($dir)) mkdir($dir, 0755, true);
-            $file->move($dir, $filename);
-
-            $size = is_file($absolutePath) ? filesize($absolutePath) : $file->getSize();
-            [$w, $h] = @getimagesize($absolutePath) ?: [null, null];
+            // the site's bucket when it is set, else the site's storage/app/public folder
+            $saved = \App\Support\RgFiles::store($file, 'rg-media/spots', $filename);
 
             return RgDb::table('rg_media')->insertGetId([
                 'filename'   => $filename,
-                'path'       => $relativePath,
-                'mime'       => $file->getClientMimeType() ?: 'image/jpeg',
-                'size_bytes' => $size,
+                'path'       => $saved['path'],
+                'mime'       => $saved['mime'] ?: 'image/jpeg',
+                'size_bytes' => $saved['size'],
                 'kind'       => 'image',
-                'width'      => $w,
-                'height'     => $h,
+                'width'      => $saved['width'],
+                'height'     => $saved['height'],
+                'meta_json'  => $saved['meta_json'],
                 'alt'        => $request->input('name'),
                 'caption'    => $request->input('name'),
                 'source'     => 'admin-upload-tourist-spot',
@@ -220,19 +214,6 @@ class RgTouristSpotsController extends Controller
         }
 
         return $current;  // leave unchanged
-    }
-
-    /**
-     * The frontend app owns the storage/app/public dir, but this controller
-     * runs in the mother app. Compute the absolute path to the FRONTEND's
-     * storage so uploads land where the frontend expects them. Falls back to
-     * mother-app storage if the config isn't set.
-     */
-    private function frontendStoragePath(string $relative): string
-    {
-        $cfg = config('services.resort_guru.frontend_storage_path');
-        if ($cfg) return rtrim($cfg, '/\\') . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
-        return storage_path('app/public/' . $relative);
     }
 
     private function keywordOptions()

@@ -138,12 +138,10 @@ class RgAuthorsController extends Controller
     private function resolveAvatarPath(Request $request, ?string $current, string $name): ?string
     {
         if ($request->hasFile('avatar')) {
-            // Note: file upload writes to mother-app storage which is not accessible to the
-            // frontend Apache. Recommended workflow is to paste a DiceBear or external URL.
-            // We accept upload for completeness but the URL approach is preferred.
+            // saved where the site serves /storage from: its bucket when it is set, else its
+            // storage/app/public folder (App\Support\RgFiles)
             $file = $request->file('avatar');
-            $path = $file->store('rg-media/authors', 'public');
-            return $path;
+            return \App\Support\RgFiles::store($file, 'rg-media/authors', \App\Support\RgFiles::safeName($file->getClientOriginalName(), $file->getClientOriginalExtension() ?: 'jpg'))['path'];
         }
         if ($request->input('avatar_url')) {
             return $request->input('avatar_url');

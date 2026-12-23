@@ -32,6 +32,19 @@ return [
 
     'resort_guru' => [
         'frontend_url' => env('RG_FRONTEND_URL', 'http://localhost:8001'),
+        // Where the admin saves the photos and videos it uploads (App\Support\RgFiles): the site's own
+        // Laravel Cloud bucket when it is set here, else the site's storage/app/public folder.
+        // bucket_config takes the site environment's LARAVEL_CLOUD_DISK_CONFIG as it is; the RG_BUCKET_*
+        // keys fill in or override it.
+        'frontend_storage_path' => env('RG_FRONTEND_STORAGE_PATH'),
+        'bucket_config' => env('RG_BUCKET_CONFIG'),
+        'bucket' => [
+            'name' => env('RG_BUCKET_NAME'),
+            'key' => env('RG_BUCKET_KEY'),
+            'secret' => env('RG_BUCKET_SECRET'),
+            'endpoint' => env('RG_BUCKET_ENDPOINT'),
+            'url' => env('RG_BUCKET_URL'),
+        ],
         // shared with the Tourist Guide PH frontend (its RG_MOTHER_INQUIRY_KEY): the key it sends with
         // each "List your business" inquiry. Empty keeps the intake endpoint closed.
         'inquiry_key' => env('RG_INQUIRY_KEY'),

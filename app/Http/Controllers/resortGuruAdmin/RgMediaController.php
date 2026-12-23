@@ -7,7 +7,6 @@ use App\Models\RgMedia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 use App\Support\RgDb;
 
 class RgMediaController extends Controller
@@ -75,25 +74,20 @@ class RgMediaController extends Controller
         $request->validate(['file' => 'required|file|max:51200|mimes:jpg,jpeg,png,gif,webp,svg,mp4,webm,mov']);
         $file = $request->file('file');
         $folder = 'rg-media/uploads/' . date('Y/m');
-        $path = $file->store($folder, 'public');
-        $kind = str_starts_with($file->getMimeType(), 'video/') ? 'video' : 'image';
-
-        $width = null; $height = null;
-        if ($kind === 'image') {
-            try {
-                $info = @getimagesize($file->getRealPath());
-                if ($info) { $width = $info[0]; $height = $info[1]; }
-            } catch (\Throwable $e) {}
-        }
+        // the site's bucket when it is set, else the site's storage/app/public folder (App\Support\RgFiles)
+        $saved = \App\Support\RgFiles::store($file, $folder, \App\Support\RgFiles::safeName($file->getClientOriginalName(), $file->getClientOriginalExtension() ?: 'jpg'));
+        $path = $saved['path'];
+        $kind = str_starts_with($saved['mime'], 'video/') ? 'video' : 'image';
 
         $id = RgDb::table('rg_media')->insertGetId([
             'filename' => $file->getClientOriginalName(),
             'path' => $path,
-            'mime' => $file->getMimeType(),
-            'size_bytes' => $file->getSize(),
+            'mime' => $saved['mime'],
+            'size_bytes' => $saved['size'],
             'kind' => $kind,
-            'width' => $width,
-            'height' => $height,
+            'width' => $saved['width'],
+            'height' => $saved['height'],
+            'meta_json' => $saved['meta_json'],
             'alt' => (string) $request->input('alt', ''),
             'caption' => (string) $request->input('caption', ''),
             'source' => 'admin',
@@ -105,7 +99,7 @@ class RgMediaController extends Controller
             'ok' => true,
             'id' => $id,
             'path' => $path,
-            'url' => Storage::url($path),
+            'url' => self::mediaUrl($path),
             'kind' => $kind,
         ]);
     }
@@ -115,8 +109,13 @@ class RgMediaController extends Controller
         $id = (int) $request->input('id');
         $item = RgDb::table('rg_media')->where('id', $id)->first();
         if (!$item) abort(404);
-        try { Storage::disk('public')->delete($item->path); } catch (\Throwable $e) {}
         RgDb::table('rg_media')->where('id', $id)->delete();
+        // A file this admin put in the site's bucket goes with its row (unless another row still
+        // uses it). Library files in the site's deploy stay: removing one takes a commit there.
+        $meta = json_decode((string) ($item->meta_json ?? ''), true);
+        if (($meta['disk'] ?? '') === 'bucket' && !RgDb::table('rg_media')->where('path', $item->path)->exists()) {
+            \App\Support\RgFiles::delete($item->path);
+        }
         return response()->json(['ok' => true]);
     }
 

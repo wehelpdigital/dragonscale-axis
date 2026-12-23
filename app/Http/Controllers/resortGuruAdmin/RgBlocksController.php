@@ -121,11 +121,9 @@ class RgBlocksController extends Controller
 
     /**
      * Accept a single uploaded file from the builder and:
-     *   1. Persist it to the FRONTEND app's public storage path (NOT the
-     *      mother's storage — the frontend serves /storage and that is
-     *      what the block URLs point at). The target root is taken from
-     *      services.resort_guru.frontend_storage_path config, with a
-     *      sensible XAMPP default so the dev setup works without env.
+     *   1. Save it where the FRONTEND serves /storage from (App\Support\RgFiles: the site's
+     *      bucket when it is set, else the site's storage/app/public folder). The block URLs
+     *      point at /storage/{path} on the site.
      *   2. Register the file in rg_media so the media-library picker
      *      can find it later. Idempotent on path.
      */
@@ -139,45 +137,15 @@ class RgBlocksController extends Controller
         $original = $file->getClientOriginalName();
         $ext = strtolower($file->getClientOriginalExtension() ?: 'bin');
         $filename = $this->safeFilename($original, $ext);
-        $relPath = $folder . '/' . $filename;
 
-        // Resolve the MIME type BEFORE moving the temp upload. After
-        // move_uploaded_file() the temp file no longer exists, so
-        // getMimeType() throws ("Unable to guess the MIME type") and the
-        // whole upload 500s. Guard it and fall back to the extension.
-        $mime = '';
-        try {
-            $mime = (string) ($file->getMimeType() ?: '');
-        } catch (\Throwable $e) {
-            $mime = '';
-        }
-        if ($mime === '') {
-            $mime = in_array($ext, ['mp4', 'webm', 'mov'], true)
-                ? 'video/' . $ext
-                : 'image/' . ($ext === 'jpg' ? 'jpeg' : ($ext ?: 'jpeg'));
-        }
+        $saved = \App\Support\RgFiles::store($file, $folder, $filename);
+        $relPath = $saved['path'];
+        $mime = $saved['mime'];
         $kind = str_starts_with($mime, 'video/') ? 'video' : 'image';
+        $size = $saved['size'];
+        $dimensions = ['width' => $saved['width'], 'height' => $saved['height']];
 
-        $rootDir = $this->frontendStorageRoot();
-        $targetDir = rtrim($rootDir, "/\\") . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $folder);
-        if (!is_dir($targetDir)) {
-            mkdir($targetDir, 0775, true);
-        }
-        $targetPath = $targetDir . DIRECTORY_SEPARATOR . $filename;
-        if (!@move_uploaded_file($file->getRealPath(), $targetPath)) {
-            // Fallback to copy + unlink for non-uploaded files (rare).
-            copy($file->getRealPath(), $targetPath);
-        }
-
-        $size = filesize($targetPath) ?: 0;
-
-        $dimensions = ['width' => null, 'height' => null];
-        if ($kind === 'image' && function_exists('getimagesize')) {
-            $info = @getimagesize($targetPath);
-            if ($info) { $dimensions = ['width' => $info[0], 'height' => $info[1]]; }
-        }
-
-        $url = '/storage/' . $relPath;
+        $url = \App\Support\RgFiles::url($relPath);
 
         // Register in rg_media so the picker library lists it. Skip if a
         // row already exists for this path (idempotent re-uploads).
@@ -197,7 +165,7 @@ class RgBlocksController extends Controller
                     'source'     => 'builder-upload',
                     'credit'     => null,
                     'source_url' => null,
-                    'meta_json'  => null,
+                    'meta_json'  => $saved['meta_json'],
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
@@ -379,19 +347,6 @@ class RgBlocksController extends Controller
             'pages'  => $pages,
             'total'  => $total,
         ]);
-    }
-
-    /**
-     * Where the frontend app expects files to live. Defaults to the
-     * standard XAMPP-side install; override via .env if the frontend
-     * is hosted elsewhere.
-     */
-    private function frontendStorageRoot(): string
-    {
-        return config(
-            'services.resort_guru.frontend_storage_path',
-            'C:\\xampp\\htdocs\\resortguruph\\storage\\app\\public'
-        );
     }
 
     /**

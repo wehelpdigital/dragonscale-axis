@@ -387,8 +387,17 @@ class RgSeoPagesController extends Controller
     public function uploadImage(Request $request)
     {
         $request->validate(['file' => 'required|image|max:5120']);
-        $path = $request->file('file')->store('resort-guru', 'public');
-        return response()->json(['location' => Storage::url($path)]);
+        // saved where the site serves /storage from (App\Support\RgFiles); content keeps the
+        // root-relative /storage/... URL
+        $file = $request->file('file');
+        $saved = \App\Support\RgFiles::store($file, 'rg-media/uploads/' . date('Y/m'), \App\Support\RgFiles::safeName($file->getClientOriginalName(), $file->getClientOriginalExtension() ?: 'jpg'));
+        // in the media library too, so the site knows a photo kept in its bucket
+        RgDb::table('rg_media')->insert([
+            'filename' => $file->getClientOriginalName(), 'path' => $saved['path'], 'mime' => $saved['mime'],
+            'size_bytes' => $saved['size'], 'kind' => 'image', 'width' => $saved['width'], 'height' => $saved['height'],
+            'source' => 'editor-upload', 'meta_json' => $saved['meta_json'], 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        return response()->json(['location' => \App\Support\RgFiles::url($saved['path'])]);
     }
 
     private function uniqueSlug(string $base): string
