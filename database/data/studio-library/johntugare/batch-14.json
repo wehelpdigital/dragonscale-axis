@@ -1,320 +1,193 @@
 [
-  {
-    "key": "johntugare-edu-014",
-    "pillar": "educational",
-    "title": "GEO: what helps a page get used in AI answers",
-    "words": {
-      "label": "GEO BASICS",
-      "headline": "What helps a page get *used in AI answers*",
-      "sub": "A 2023 study: sources, quotes and statistics lifted visibility in AI answers by up to 40%. Keyword stuffing didn't."
+    {
+        "key": "johntugare-v2-edu-014",
+        "pillar": "educational",
+        "title": "SEO, GEO and AIO: three names, one foundation",
+        "words": {
+            "label": "GEO 101",
+            "headline": "SEO ranks you, GEO gets you quoted, AIO gets you *described right*",
+            "sub": "Three names, one foundation: a fast site with clear, true answers. Google still calls all of it SEO."
+        },
+        "thinking": "For Filipino business owners and marketers who now get proposals with three acronyms and no idea what each one buys them. The definitions are John's own, from his SEO, GEO and AIO services page and his November 27, 2026 article \"SEO vs GEO vs AIO: How Philippine Businesses Get Found on Google and in AI Answers\" (AIO is also called AEO there). The balancing fact is Google's own guide to optimizing for generative AI features (last updated December 2, 2026): from Google Search's perspective, optimizing for generative AI search is still SEO, and SEO best practices stay relevant because its AI features are rooted in its core ranking and quality systems. The design is words only on the dark facets page: the headline sets the three jobs side by side and the highlight lands on 'described right', the part most owners have never thought about. {website} goes in the Facebook and LinkedIn captions because the full article is there; we want comments naming the acronym that confuses them most.",
+        "sources": [
+            "https://johntugare.com/insights/seo-geo-aio-philippines",
+            "https://johntugare.com/services/seo-geo-aio",
+            "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: GEO 101. SEO ranks you, GEO gets you quoted, AIO gets you described right. Three names, one foundation: a fast site with clear, true answers. Google still calls all of it SEO.",
+        "captions": {
+            "facebook": "Ang daming bagong acronyms ngayon: SEO, GEO, AEO, AIO. 😅\nNakakalito, pero simple lang talaga.\n\nSEO (search engine optimization): para mag-rank ang website mo sa Google at Bing. Mabilis, nababasa ng crawlers, at tugma sa hinahanap ng customers mo.\n\nGEO (generative engine optimization): para ma-quote at ma-link ka ng AI answers, like ChatGPT, Gemini, Perplexity at AI Overviews ng Google.\n\nAIO (AI optimization, tinatawag din na AEO): para tama ang pagkakakilala ng AI sa business mo. Pangalan, ano ang offer mo, saan ka, at kanino ka bagay.\n\nPero ito 'yung importante: iisa lang ang pundasyon ng tatlo. Mabilis na website, malinaw na sagot sa tanong ng customer, at totoong facts na pare-pareho sa lahat ng profiles mo.\n\nGoogle mismo, sa guide nila na updated nitong December 2026, sinabi na from their perspective, ang pag-optimize para sa generative AI search ay \"still SEO.\"\n\nKaya hindi mo kailangan ng tatlong magkakahiwalay na package. Kailangan mo ng isang malinaw na website.\n\nSinulat ko 'yung buong paliwanag, pati kung ano ang gagawin ngayong quarter, dito: {website}\n\nAlin sa tatlo ang pinaka-nakakalito sa 'yo?",
+            "instagram": "SEO, GEO, AEO, AIO. Ano ba talaga ang pinagkaiba?\n\nSEO: rank on Google and Bing.\nGEO: get quoted and linked in AI answers (ChatGPT, Gemini, Perplexity, AI Overviews).\nAIO, also called AEO: make AI describe your business correctly.\n\nOne foundation for all three: a fast site, pages that answer first, true facts, and the same details on every profile.\n\nEven Google's own guide (December 2026) says optimizing for AI search is still SEO.\n\nSave this for the next time someone offers you three separate packages.\n\n#SEOPhilippines #GEO #AISearch #DigitalMarketingPH #AIforBusiness #MarketingTips",
+            "linkedin": "Three acronyms now show up in almost every marketing proposal: SEO, GEO and AIO. Here is how I define them in my work.\n\n1. SEO, search engine optimization: making your site fast, crawlable and relevant so it ranks on Google and Bing for the searches your customers make.\n2. GEO, generative engine optimization: structuring content and evidence so generative engines such as ChatGPT, Gemini and Perplexity quote and link to you.\n3. AIO, AI optimization (also called AEO, answer engine optimization): making your brand a clear, consistent entity, so AI assistants describe you accurately.\n\nThey are not three separate projects. They share one foundation: a technically healthy site, pages that answer real questions in the first lines, facts you can verify, and the same name, address and description everywhere your business appears.\n\nGoogle's own position is worth knowing. Its guide to optimizing for generative AI features on Search (updated December 2026) says that, from Google Search's perspective, optimizing for generative AI search is still SEO, and that SEO best practices remain relevant because its AI features are rooted in its core ranking and quality systems.\n\nSo my advice to Philippine businesses is simple: be careful with anyone selling GEO as a replacement for the basics. Fix the basics first, then write for the questions your customers actually ask.\n\nI wrote the longer version, with what to do this quarter, on {website}.\n\n#SEO #GEO #AISearch",
+            "x": "SEO gets you ranked. GEO gets you quoted in AI answers. AIO gets AI to describe your business right.\n\nSame foundation for all three: a fast site with clear, true answers. Even Google says optimizing for AI search is still SEO."
+        }
     },
-    "thinking": "For small-business owners, writers and marketers who hear that people now ask ChatGPT, Perplexity or Google's AI instead of clicking links, and wonder what they can do about it. The source is the research paper \"GEO: Generative Engine Optimization\" (Aggarwal and others, arXiv, November 2023, accepted at KDD 2024). Its abstract says GEO methods can boost visibility in generative engine responses by up to 40%; the paper reports that the best methods were citing sources, adding quotations and adding statistics, while keyword stuffing gave little to no improvement. The captions say \"up to\" and \"in their tests\" so nobody reads it as a guarantee, and they add the honest rule that the statistics and sources must be real. GEO is one of the services the site lists, so {website} goes in the LinkedIn caption. The photo is a stack of old, worn books: sources, the thing the study found helps. We want readers to add one real source or number to their most important page.",
-    "sources": [
-      "https://arxiv.org/abs/2311.09735",
-      "https://arxiv.org/html/2311.09735v3"
-    ],
-    "image": {
-      "ref": "wc:37987842",
-      "why": "A stack of old, well-used books: sources and references, which the study found make a page more likely to be used.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "37987842",
-      "title": "Old Books 01",
-      "creator": "Ch. Maderthoner",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Old_Books_01.JPG/1920px-Old_Books_01.JPG",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Old_Books_01.JPG",
-      "width": 1920,
-      "height": 1973,
-      "credit": "Photo: Ch. Maderthoner / Wikimedia Commons (CC0)",
-      "attribution": "\"Old Books 01\" by Ch. Maderthoner, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Old_Books_01.JPG"
+    {
+        "key": "johntugare-v2-opi-014",
+        "pillar": "critical_opinion",
+        "title": "If someone guarantees ChatGPT will recommend you, walk away",
+        "words": {
+            "label": "UNPOPULAR OPINION",
+            "headline": "If someone guarantees ChatGPT will recommend you, *walk away*",
+            "sub": "No one can guarantee what an AI model says. Good work can only make you easier to find, trust and quote."
+        },
+        "thinking": "For owners who are starting to receive 'GEO packages' that promise guaranteed mentions in ChatGPT, Gemini or Google's AI Overviews. This is John's opinion, built on his own principle that no one can guarantee what an AI model says, and on documented facts: OpenAI's help center says ChatGPT search rewrites queries using location and, when Memory is on, saved memories, so answers differ by person; Google's 'Do you need an SEO?' page says 'No one can guarantee a #1 ranking on Google', and its June 2026 guidance on third-party SEO tools says they can't guarantee performance. The design is words only on the dark facets page: the headline names the offer people recognise and the highlight lands on the action, 'walk away'. We want shares to friends about to sign such a deal, and comments from people who have received one.",
+        "sources": [
+            "https://help.openai.com/articles/20001763",
+            "https://developers.google.com/search/docs/fundamentals/do-i-need-seo",
+            "https://developers.google.com/search/docs/fundamentals/third-party-seo"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: UNPOPULAR OPINION. If someone guarantees ChatGPT will recommend you, walk away. No one can guarantee what an AI model says. Good work can only make you easier to find, trust and quote.",
+        "captions": {
+            "facebook": "Unpopular opinion: kapag may nag-offer sa 'yo ng \"guaranteed ChatGPT mention\" o \"guaranteed na lalabas ka sa AI Overviews,\" umalis ka na. 🚩\n\nHindi dahil masama ang GEO. Kailangan 'yan ng bawat business.\nPero walang sinuman ang makakapag-guarantee kung ano ang sasabihin ng isang AI model.\n\nBakit ko nasabi 'yan?\n\n1. Iba-iba ang sagot ng AI. Sinasabi mismo ng OpenAI na ang ChatGPT search ay pwedeng gumamit ng location mo at, kapag naka-on ang Memory, ng mga naaalala nito tungkol sa 'yo.\n2. Nagbabago ang AI systems halos buwan-buwan. Walang outsider na may kontrol doon.\n3. Kahit sa regular na Google, walang guarantee. Sabi mismo ng Google sa page nila tungkol sa pag-hire ng SEO: walang makakapag-guarantee ng number one ranking.\n\nAno ang pwedeng ipangako ng maayos na SEO o GEO specialist?\n- Aayusin ang website mo para mabasa ng Google, Bing at AI crawlers.\n- Isusulat nang malinaw ang sagot sa mga tanong ng customers mo.\n- Susukatin ang resulta, at sasabihin sa 'yo nang tapat kung ano ang gumagana.\n\n'Yan ang trabaho. 'Yung guarantee, sales pitch lang.\n\nMay nag-offer na ba sa 'yo ng ganitong guarantee?",
+            "instagram": "Hot take: a \"guaranteed ChatGPT mention\" is a red flag. 🚩\n\nNo one can guarantee what an AI model says. Answers change with the question, the person asking, even their location and saved memories (OpenAI says this about ChatGPT search).\n\nWhat a good SEO or GEO partner can honestly promise:\n• a site that search and AI crawlers can read\n• clear answers to your customers' real questions\n• honest reports on what changed\n\nThat's the work. The guarantee is just the pitch.\n\nShare this with a friend na pipirma na sana sa ganitong deal.\n\n#GEO #SEOPhilippines #AISearch #DigitalMarketingPH #SmallBusinessPH",
+            "linkedin": "A note for business owners getting \"GEO packages\" in their inbox: if the offer guarantees that ChatGPT, Gemini or Google's AI Overviews will mention or recommend you, I would walk away.\n\nMy reasons:\n\n1. AI answers are not fixed. OpenAI's own help pages say ChatGPT search can rewrite a question using the person's location and, when Memory is on, what it remembers about them. Two customers asking the same thing can see different answers.\n\n2. The systems change constantly. A tactic that seems to work this month can stop next month, and nobody outside the company controls that.\n\n3. Even classic search never had guarantees. Google's page on hiring an SEO says it plainly: no one can guarantee a number one ranking on Google. Its June 2026 guidance on third-party SEO tools adds that they can't guarantee performance.\n\nThis is why one of my working principles is simple: no one can guarantee what an AI model says. I don't promise mentions, and I don't think anyone should.\n\nWhat you can fairly ask for instead: a site that search and AI crawlers can read, pages that answer real customer questions clearly, facts that match across every profile, and honest measurement of what changes.\n\nThat is less exciting than a guarantee. It is also the part that holds up.\n\n#GEO #SEO #AISearch",
+            "x": "If someone guarantees ChatGPT will recommend your business, walk away.\n\nNo one can guarantee what an AI model says. Good work makes you easier to find, trust and quote. That's the only honest promise."
+        }
     },
-    "alt": "A stack of five old leather-bound books with worn spines and red and brown covers on a white background.",
-    "captions": {
-      "facebook": "Marami na ngayong nagtatanong sa AI instead of Googling.\n\n\"Saan may magandang resort sa Pangasinan?\"\n\"Paano mag-alaga ng sili?\"\n\"Anong accounting software ang bagay sa maliit na negosyo?\"\n\nAnd often, the answer is pulled from websites the AI read.\n\nSo the question of many business owners: paano ako mapapasama sa sagot?\n\nMay pangalan na 'yan: GEO, or Generative Engine Optimization.\n\nIn 2023, a research paper tested different ways to make a page show up more in AI answers. What worked best in their tests:\n\n1. Add sources. Saan galing ang sinasabi mo?\n2. Add quotes from people who know the topic.\n3. Add statistics or numbers.\n\nAccording to the paper, visibility went up by as much as 40%.\n\nWhat didn't work? Keyword stuffing. 'Yung paulit-ulit na paglalagay ng keyword. It barely helped.\n\nPero tandaan: the numbers and sources must be real. A made-up statistic will only destroy people's trust in you.\n\nMay source ka bang mailalagay sa pinakamahalagang page ng website mo?",
-      "instagram": "People ask AI now, not just Google. So how does your page end up in the answer?\n\nA 2023 study on GEO (Generative Engine Optimization) found that these helped most in their tests:\n- Citing sources\n- Adding quotes\n- Adding statistics\n\nUp to 40% more visibility. Keyword stuffing? Halos walang epekto.\n\nBasta totoo ang numero at source.\n\nSave this for your next page update.\n\n#geo #seo #aisearch #contentmarketing #websitetips #smallbusinessph #digitalmarketing #negosyotips",
-      "linkedin": "More customers now ask an AI assistant instead of scrolling through search results. That raises a fair question for any business with a website: what makes a page more likely to be used in an AI-generated answer?\n\nA 2023 research paper, \"GEO: Generative Engine Optimization\" (accepted at KDD 2024), tested this directly. Across their benchmark, the methods that worked best were:\n1. Citing sources\n2. Adding relevant quotations\n3. Adding statistics\n\nThe abstract reports visibility gains of up to 40% in generative engine responses. Keyword stuffing, the old trick of repeating a phrase, offered little to no improvement.\n\nThe practical reading for small businesses: write pages that are easy to trust and easy to quote. Say where your facts come from. Use real numbers. Answer the question plainly.\n\nOne caution. The numbers and sources must be real. A made-up statistic may get you quoted once and cost you trust for good.\n\nThis is the kind of work I do under SEO, GEO and AIO:\n{website}\n\n#geo #seo #contentstrategy",
-      "x": "A 2023 GEO study: citing sources, adding quotes and real statistics raised visibility in AI answers by up to 40%.\n\nKeyword stuffing barely helped."
+    {
+        "key": "johntugare-v2-wow-014",
+        "pillar": "amazing_share",
+        "title": "AI Mode, Gemini and ChatGPT each reached 1 billion users in 2026",
+        "words": {
+            "label": "BY THE NUMBERS",
+            "headline": "AI Mode, Gemini and ChatGPT each reached *1 billion users*",
+            "sub": "Official 2026 figures from Google and OpenAI. Many of your customers ask AI before they ask you."
+        },
+        "thinking": "For owners who still think AI search is a niche habit of tech people. Every number is an official company figure from 2026: Google's Q2 2026 earnings remarks (July 22, 2026) say AI Mode has surpassed 1 billion monthly active users since its global expansion and that AI features in Search send billions of clicks to websites every week; Google's Q3 2026 remarks (October 28, 2026) say the Gemini app is now at one billion users; OpenAI's August 31, 2026 post says ChatGPT is available to more than 1 billion weekly active users. The captions say the metrics differ (monthly vs weekly) so nobody adds them up. The design is words only on the dark facets page: the three names lead and the highlight lands on '1 billion users'. We want saves and comments, and owners checking what AI says about their category.",
+        "sources": [
+            "https://blog.google/company-news/inside-google/message-ceo/alphabet-earnings-q2-2026/",
+            "https://blog.google/company-news/inside-google/message-ceo/alphabet-earnings-q3-2026/",
+            "https://openai.com/index/expanding-access-to-ai-with-chatgpt-ads/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: BY THE NUMBERS. AI Mode, Gemini and ChatGPT each reached 1 billion users. Official 2026 figures from Google and OpenAI. Many of your customers ask AI before they ask you.",
+        "captions": {
+            "facebook": "Tatlong numero na dapat alam ng bawat business owner ngayong 2026. 📊\n\nGoogle AI Mode: lampas 1 billion monthly active users (Google, earnings call nila noong July 2026).\nGemini app: one billion users (Google, October 2026).\nChatGPT: more than 1 billion weekly active users (OpenAI, August 2026).\n\nHindi pa kasama diyan ang AI Overviews sa regular na Google search.\n\nNote lang: magkakaiba ang sukatan nila (monthly vs weekly), kaya hindi pwedeng pagsamahin. Pero malinaw ang direksyon.\n\nMarami sa customers mo, nagtatanong na muna sa AI bago pumunta sa Facebook page o website mo.\n\n\"Saan may magandang dental clinic sa Dagupan?\"\n\"Anong accounting software ang bagay sa maliit na negosyo?\"\n\nAng sagot sa mga tanong na 'yan, isang paragraph na lang minsan. Kasama ka ba doon?\n\nGood news: sabi rin ng Google, ang AI features sa Search ay nagpapadala pa rin ng \"billions of clicks to websites every week.\" May traffic pa, pero mas pili na ang mga link.\n\nNa-check mo na ba kung ano ang sinasabi ng AI tungkol sa business mo?",
+            "instagram": "Three official numbers from 2026:\n\n• Google AI Mode: 1B+ monthly active users (Google, July 2026)\n• Gemini app: 1B users (Google, Oct 2026)\n• ChatGPT: 1B+ weekly active users (OpenAI, Aug 2026)\n\nDifferent measures, so don't add them up. But the direction is clear: marami nang customers ang nagtatanong muna sa AI.\n\nThe real question for every business: when AI answers a question about your category, are you in the answer?\n\nSave this for your next marketing meeting.\n\n#AISearch #GEO #DigitalMarketingPH #AIforBusiness #SEOPhilippines #MarketingTips",
+            "linkedin": "Three official numbers from 2026 that every marketing plan should account for:\n\n1. Google AI Mode passed 1 billion monthly active users, according to Google's Q2 2026 earnings remarks (July 2026).\n2. The Gemini app reached one billion users, according to Google's Q3 2026 remarks (October 2026).\n3. ChatGPT serves more than 1 billion weekly active users, according to OpenAI (August 2026).\n\nA caution before anyone builds a slide from this: the metrics differ (monthly vs weekly active users), and the same people use several tools, so the numbers cannot be added together.\n\nWhat the numbers do show is a change in where questions get answered. A customer comparing clinics, suppliers or software can now get a one-paragraph answer before visiting any website.\n\nTwo things I take from this:\n\nFirst, websites still matter. Google says its AI features in Search send billions of clicks to websites every week, and those answers are built from pages the systems can read and trust.\n\nSecond, the work shifts toward being the source. Clear answers, facts you can verify, and consistent business details are what make a page useful to a person and to an AI system.\n\nA practical start: ask the three tools above the top five questions your customers ask, and note who gets named.\n\n#AISearch #GEO #DigitalMarketing",
+            "x": "2026, official numbers: Google AI Mode passed 1B monthly users. The Gemini app hit 1B users. ChatGPT passed 1B weekly users.\n\nDifferent metrics, same message: your customers ask AI first. Are you in the answer?"
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-014",
+        "pillar": "quotes",
+        "title": "Does your website even have the answer?",
+        "words": {
+            "quote": "Before you ask how to get into the AI answer, check if your website even has the answer.",
+            "name": "John Tugare",
+            "quoteType": "original"
+        },
+        "thinking": "An original John Tugare line for owners who want 'AI visibility' but whose sites still say 'PM for details' instead of answering the questions customers ask. It follows John's own advice in his November 2026 SEO vs GEO vs AIO article (answer the question directly in the first sentence, then add detail) and Google's December 2026 guide, which says AI features build answers from helpful pages in its index and that important information should be available in text. The design is the quote alone on the dark facets page in the serif face, short enough to read in three seconds. We want people to open their own service page, look for the answer, and comment with what they found missing.",
+        "sources": [
+            "https://johntugare.com/insights/seo-geo-aio-philippines",
+            "https://developers.google.com/search/docs/fundamentals/gen-ai-attribution-factuality"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “Before you ask how to get into the AI answer, check if your website even has the answer.” (John Tugare)",
+        "captions": {
+            "facebook": "Lahat gusto nang lumabas sa AI answers.\n\nPero bago 'yan, may mas simpleng tanong muna:\nMay sagot ba talaga ang website mo?\n\nHalimbawa, ang tanong ng customer: \"Magkano ang pa-print ng 3x6 na tarpaulin at kailan makukuha?\"\nTapos ang website mo: \"Welcome! We offer quality service. Message us for details.\"\n\nWalang sagot doon na pwedeng i-quote ng AI. Wala ring makukuha ang customer.\n\nAng AI answers ay gawa mula sa mga pages na may malinaw na impormasyon. Sabi ng Google, siguraduhin na ang importanteng info ay nasa text talaga ng page, hindi lang sa picture o sa Messenger.\n\nTry mo ngayon:\n1. Isulat ang 5 tanong na pinakamadalas mong natatanggap sa Messenger.\n2. Hanapin ang sagot sa website mo.\n3. Kung wala, isulat mo. Malinaw, maikli, totoo.\n\nIlan sa 5 ang may sagot na sa site mo?",
+            "instagram": "\"Before you ask how to get into the AI answer, check if your website even has the answer.\"\n\nMost pages say \"Message us for details.\" AI can't quote that. Customers can't use it either.\n\nTry this today: list the 5 questions you get most on Messenger, then look for each answer on your site. Wala? Isulat mo.\n\nSave this and do it this week.\n\n#GEO #AISearch #SEOPhilippines #ContentMarketing #DigitalMarketingPH #SmallBusinessPH",
+            "linkedin": "\"Before you ask how to get into the AI answer, check if your website even has the answer.\"\n\nI keep coming back to this line because it saves a lot of wasted effort.\n\nMany business websites still open with a welcome message and end with \"message us for details.\" The price range, the coverage area, the turnaround time and what is included live only in the owner's head or in old chat replies.\n\nAI answers are assembled from pages that state things clearly. Google's documentation on its AI features says to make sure important information is available in text and kept accurate and up to date. No system can quote an answer that was never written down.\n\nA simple audit I recommend:\n\n1. List the five questions your team answers most often in Messenger, email or calls.\n2. Search your own site for each answer.\n3. Where an answer is missing, write it: direct, short, and true.\n\nThis is not a hack. It is the same work that helps a customer decide at 10 p.m. without waiting for your reply.\n\nHow many of your top five are answered on your site today?\n\n#GEO #ContentStrategy #AISearch",
+            "x": "Before you ask how to get into the AI answer, check if your website even has the answer.\n\n\"Message us for details\" can't be quoted by AI. Or used by a customer."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-014",
+        "pillar": "tips",
+        "title": "Check what AI says about your business once a month",
+        "words": {
+            "label": "AI SEARCH TIPS",
+            "headline": "Ask AI about your business *once a month*",
+            "points": [
+                "Ask ChatGPT, Gemini and Copilot what your business does",
+                "Compare each answer with your real prices and hours",
+                "Fix wrong facts on your own site and profiles first"
+            ]
+        },
+        "thinking": "For owners who have never checked what AI tools say about them, and who would only find out about a wrong price or closed branch from an annoyed customer. The steps follow documented guidance: Google's attribution and factuality page (December 2026) tells site owners to search queries related to their pages, review the AI Overviews and AI Mode answers, use the Feedback link for wrong attribution, and update their own page when its wording is wrong, then ask Google to recrawl; OpenAI's ChatGPT search help says results and citations can be incomplete, outdated or incorrect and tells users to open the cited source. John's November 2026 article also recommends asking the major assistants every month. The design is words only on the dark facets page with three verb-first steps and the highlight on 'once a month', the habit. We want saves and people sharing the most surprising thing an AI said about their business.",
+        "sources": [
+            "https://developers.google.com/search/docs/fundamentals/gen-ai-attribution-factuality",
+            "https://help.openai.com/en/articles/9237897-chatgpt-search",
+            "https://johntugare.com/insights/seo-geo-aio-philippines"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AI SEARCH TIPS. Ask AI about your business once a month. 1. Ask ChatGPT, Gemini and Copilot what your business does. 2. Compare each answer with your real prices and hours. 3. Fix wrong facts on your own site and profiles first.",
+        "captions": {
+            "facebook": "Kailan mo huling tinanong ang AI tungkol sa sarili mong business? 🤔\n\nBaka may customer na nakakita ng lumang presyo o maling oras, at hindi mo alam.\n\nIto ang monthly check na nirerekomenda ko:\n\n1. Itanong sa ChatGPT, Gemini at Copilot: \"Ano ang [business name] sa [city]? Magkano ang services nila? Anong oras sila bukas?\"\n\n2. I-compare ang bawat sagot sa totoong price list, oras at address mo. Tingnan din ang sources na naka-link sa sagot. Doon mo makikita kung saan galing ang maling info.\n\n3. Ayusin muna ang sarili mong website, Google Business Profile at Facebook page. Sabi ng Google, kapag mali o malabo ang wording sa sarili mong page, i-update mo ito at pwede mong ipa-recrawl. May Feedback link din sa ilalim ng AI Overviews kung mali ang pagka-credit.\n\nPaalala: sinasabi mismo ng OpenAI na ang search results at citations ay pwedeng incomplete, outdated o mali. Kaya check lang talaga, regularly.\n\nAno ang pinaka-weird na nasabi ng AI tungkol sa business mo?",
+            "instagram": "Kailan mo huling tinanong ang AI tungkol sa business mo?\n\nMonthly check:\n1. Ask ChatGPT, Gemini and Copilot what your business does, its prices and its hours.\n2. Compare each answer with your real details. Open the sources to see where wrong info came from.\n3. Fix your own website and profiles first. Google says: update your page, then ask for a recrawl.\n\nAI answers can be outdated or wrong (OpenAI says so itself). So check, every month.\n\nSave this and set a reminder.\n\n#AISearch #GEO #SEOPhilippines #SmallBusinessPH #DigitalMarketingPH #AIforBusiness",
+            "linkedin": "Most businesses have never asked an AI assistant about themselves. I think it should be a monthly habit, like checking your bank statement.\n\nHere is the routine I recommend:\n\n1. Ask ChatGPT, Gemini and Microsoft Copilot the questions your customers would ask: what the business does, what it costs, where it is, when it is open. Use the same wording every month so you can compare.\n\n2. Compare each answer with your real details, and open the cited sources. A wrong answer usually traces back to something real: an old directory listing, an outdated page, an old Facebook post.\n\n3. Fix the source you control first. Google's documentation on its AI features is specific here: if the issue is wording on a page you own, update that page; Google picks up the change on its next crawl, and you can ask for a recrawl. If an AI Overview credits the wrong site, use the Feedback link under the answer.\n\nTwo expectations to keep realistic. OpenAI's own help center says ChatGPT search results and citations can be incomplete, outdated or incorrect. And no one can guarantee what an AI model says. What you can control is what your own pages and profiles say.\n\nIf you would like a second pair of eyes on what you find, you can book a discovery call with me.\n\n#AISearch #GEO #BrandReputation",
+            "x": "Monthly habit: ask ChatGPT, Gemini and Copilot what your business does, costs and when it's open.\n\nWrong answer? Open the sources, then fix the page or profile you control first."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-014",
+        "pillar": "stories",
+        "title": "Bard's first ad, a telescope error and $100 billion in market value",
+        "words": {
+            "label": "AI HISTORY",
+            "headline": "One wrong answer in an AI ad, *$100 billion* in market value lost",
+            "sub": "In Feb 2023, Google's Bard ad got a telescope fact wrong. Alphabet shares fell about 8% on Feb 8."
+        },
+        "thinking": "For marketers who publish AI-written claims without checking them. The story, told only from the sources: on February 6, 2023 Sundar Pichai announced Bard and said it was opening to trusted testers; a promotional GIF asked what new discoveries from the James Webb Space Telescope a parent could tell a nine-year-old about, and Bard said the telescope took the very first pictures of a planet outside our solar system; NASA says the first image of an exoplanet was taken by ESO's Very Large Telescope in 2004 (2M1207 b). Al Jazeera reported on February 8, 2023 that Alphabet fell 8 percent to $99.05 and lost more than $100 billion in market value, and quoted Google: 'This highlights the importance of a rigorous testing process'. The design is words only on the dark facets page, with the highlight on '$100 billion' and the sub giving the date and the error. The lesson ties to John's human-in-the-loop principle; we want comments on how teams check AI copy before it goes out.",
+        "sources": [
+            "https://blog.google/technology/ai/bard-google-ai-search-updates/",
+            "https://www.aljazeera.com/economy/2023/2/8/google-shares-tank-8-as-ai-chatbot-bard-flubs-answer-in-ad",
+            "https://science.nasa.gov/resource/2m1207-b-first-image-of-an-exoplanet/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AI HISTORY. One wrong answer in an AI ad, $100 billion in market value lost. In Feb 2023, Google's Bard ad got a telescope fact wrong. Alphabet shares fell about 8% on Feb 8.",
+        "captions": {
+            "facebook": "Isang maling sagot. Mahigit $100 billion na market value ang nawala. 📉\n\nFebruary 6, 2023. In-announce ng Google ang Bard, ang bago nilang AI chatbot.\n\nSa promo nila, may tanong: \"What new discoveries from the James Webb Space Telescope can I tell my 9-year-old about?\"\n\nIsa sa mga sagot ni Bard: ang James Webb daw ang kumuha ng \"very first pictures\" ng planet sa labas ng ating solar system.\n\nMali. Ayon sa NASA, ang unang litrato ng exoplanet ay kuha ng Very Large Telescope sa Chile noong 2004.\n\nNoong February 8, 2023, bumagsak ng mga 8% ang shares ng Alphabet. Mahigit $100 billion na market value ang nawala, ayon sa mga report.\n\nAng sabi ng Google noon: \"This highlights the importance of a rigorous testing process.\"\n\nAng aral para sa ating mga marketer at business owner:\nKung ang Google mismo ay nadulas sa isang AI-written na fact, paano pa ang caption, ad o product page natin na hindi tsinek?\n\nAI drafts, tao ang nagde-decide. Lalo na sa numbers, dates at claims.\n\nSino sa team ninyo ang nagche-check ng AI-written content bago i-post?",
+            "instagram": "One wrong AI answer. More than $100 billion in market value lost.\n\nFeb 2023: Google's first Bard promo said the James Webb telescope took the very first pictures of a planet outside our solar system. NASA says the first exoplanet image was taken in 2004 by the Very Large Telescope in Chile.\n\nOn Feb 8, Alphabet shares fell about 8%.\n\nGoogle's own words: \"This highlights the importance of a rigorous testing process.\"\n\nLesson: AI drafts, a person checks. Lalo na sa numbers at claims.\n\nShare this with the person who approves your posts.\n\n#AIforBusiness #AIHistory #ContentMarketing #DigitalMarketingPH #MarketingTips",
+            "linkedin": "One of the most expensive fact-checking lessons in AI happened in a product ad.\n\nOn February 6, 2023, Google announced Bard, its conversational AI, and said it was opening it to trusted testers first. A short promotional clip showed Bard answering: \"What new discoveries from the James Webb Space Telescope can I tell my 9-year-old about?\"\n\nOne of its answers said the telescope took the very first pictures of a planet outside our solar system. That was wrong. According to NASA, the first image of an exoplanet was taken in 2004 by the European Southern Observatory's Very Large Telescope.\n\nOn February 8, 2023, Alphabet's shares fell about 8 percent, and reports put the loss in market value at more than $100 billion. Google's statement at the time: \"This highlights the importance of a rigorous testing process.\"\n\nWhat I take from it for marketing teams:\n\n1. AI writes wrong facts in the same confident tone as right ones. Tone is not evidence.\n2. Numbers, dates, firsts and superlatives are where errors hide. Check those against a primary source every time.\n3. Put a named person between the AI draft and the publish button. That is the human-in-the-loop guardrail I build into every system.\n\nThe same goes for what AI tools say about your business. Answers can be wrong, so the facts on your own pages need to be right.\n\n#AI #ContentMarketing #AIGovernance",
+            "x": "Feb 2023: Google's first Bard promo said the James Webb telescope took the first photo of a planet outside our solar system. Wrong (that was 2004, per NASA).\n\nAlphabet shares fell about 8% on Feb 8. AI drafts. A person checks."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-014",
+        "pillar": "questions",
+        "title": "When you search on Google now, what do you read first?",
+        "words": {
+            "label": "YOUR TAKE",
+            "headline": "When you search on Google now, what do you *read first*?",
+            "points": [
+                "The AI answer at the top",
+                "The links below it"
+            ]
+        },
+        "thinking": "A simple behaviour question for business owners and marketers, who are searchers too: do they read the AI Overview or skip to the links? Their own answer tells them how their customers might behave. The only facts in the captions are Google's: its AI optimization guide (December 2026) describes AI Overviews and AI Mode as answers built from its Search index with prominent, clickable links to pages that support the response. The design is words only on the dark facets page with two answers to pick; the highlight lands on 'read first'. We want many comments with A or B, and a reason, so the post spreads and gives John real audience insight.",
+        "sources": [
+            "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: YOUR TAKE. When you search on Google now, what do you read first? Choices: The AI answer at the top or The links below it.",
+        "captions": {
+            "facebook": "Quick question lang, pero curious talaga ako. 🙋\n\nKapag nag-Google ka ngayon at may AI Overview sa taas, ano ang una mong binabasa?\n\nA: 'Yung AI answer sa taas\nB: 'Yung mga links sa baba\n\nBakit ko tinatanong? Kasi pareho tayong searcher at business owner.\n\nKung ikaw mismo ay AI answer muna ang binabasa, malamang ganoon din ang customers mo. Ibig sabihin, kailangan malinaw ang sagot sa website mo para may makuha ang AI na tamang info tungkol sa 'yo.\n\nKung links pa rin ang una mong tinitingnan, ano ang nagpapa-click sa 'yo? Ang pangalan ng site? Ang title? Ang reviews?\n\nPara sa Google, ang AI Overviews ay may mga link papunta sa mga pages na sumusuporta sa sagot. Kaya parehong mahalaga ang dalawa.\n\nComment ka ng A o B, tapos sabihin mo kung bakit. Babasahin ko lahat.",
+            "instagram": "Honest answer lang: when you Google something now, what do you read first?\n\nA: The AI answer at the top\nB: The links below it\n\nYour own habit says a lot about your customers' habits. Kung AI answer ang una mong binabasa, malamang ganoon din sila.\n\nComment A or B, and tell me why. 👇\n\n#AISearch #GoogleSearch #DigitalMarketingPH #SEOPhilippines #MarketingTips",
+            "linkedin": "A quick question, and I would value honest answers.\n\nWhen you search on Google now and an AI Overview appears at the top, what do you read first?\n\nA. The AI answer at the top\nB. The links below it\n\nI ask because marketers are searchers too. How we behave is a decent first guess at how our customers behave, and it changes what we should work on.\n\nIf most of us read the AI answer first, then a page's job is to state facts clearly enough to be used in that answer and to be the link worth clicking for the details.\n\nIf most of us still go straight to the links, then titles, site names and reputation still decide the click.\n\nGoogle describes its AI features as answers built from its Search index, with clickable links to pages that support the response. So in practice both matter. But I am curious where your attention goes first.\n\nReply with A or B and one line on why.\n\n#AISearch #SEO #Marketing",
+            "x": "Honest poll: when you Google something now, what do you read first?\n\nA: The AI answer at the top\nB: The links below it\n\nReply A or B."
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-014",
+        "pillar": "myth_fact",
+        "title": "Myth: GEO has replaced SEO",
+        "words": {
+            "label": "MYTH VS FACT",
+            "headline": "Is SEO dead now that *AI answers* exist?",
+            "points": [
+                "GEO replaced SEO. Forget Google rankings and optimize for ChatGPT.",
+                "Google says optimizing for AI search is still SEO; its AI uses core Search ranking (Google, 2026)."
+            ]
+        },
+        "thinking": "For owners who hear that SEO is dead and GEO is the new thing to buy. The fact comes from Google's guide to optimizing for generative AI features on Search (last updated December 2, 2026): 'From Google Search's perspective, optimizing for generative AI search is optimizing for the search experience, and thus still SEO', and its AI features rely on core ranking systems to retrieve pages from the Search index. Other tools also sit on search: OpenAI says ChatGPT search uses third-party search providers as well as content from partners, and Microsoft's documentation says Copilot Chat sends a short query to Bing. The design is words only on the dark facets page: the question as headline with 'AI answers' highlighted, then the myth as people say it and the fact with its source. We want saves and shares to teams who are about to drop their SEO basics.",
+        "sources": [
+            "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
+            "https://openai.com/index/introducing-chatgpt-search/",
+            "https://support.microsoft.com/en-us/microsoft-365-copilot/how-web-search-works-in-microsoft-365-copilot-chat-and-agents"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH VS FACT. Is SEO dead now that AI answers exist? Myth: GEO replaced SEO. Forget Google rankings and optimize for ChatGPT. Fact: Google says optimizing for AI search is still SEO; its AI uses core Search ranking (Google, 2026).",
+        "captions": {
+            "facebook": "\"Patay na ang SEO. GEO na ngayon.\"\n\nNarinig mo na siguro 'to. Pero hindi 'yan ang sinasabi ng facts.\n\nMYTH: Pinalitan na ng GEO ang SEO, kaya kalimutan na ang Google rankings.\n\nFACT: Sa sariling guide ng Google (updated December 2026), sinabi nila na from Google Search's perspective, ang pag-optimize para sa generative AI search ay \"still SEO.\" Ang AI Overviews at AI Mode ay kumukuha ng pages mula sa mismong Search index nila, gamit ang core ranking systems.\n\nHindi lang Google. Sabi ng OpenAI, ang ChatGPT search ay gumagamit ng third-party search providers at content mula sa partners. Ang Copilot ng Microsoft naman ay nagse-search sa Bing.\n\nIbig sabihin: kapag hindi ka makita sa search, mahirap ka ring makita ng AI.\n\nAng totoo, nag-level up lang ang SEO. Mas importante na ngayon ang malinaw na sagot, totoong facts at pare-parehong business details.\n\nTuloy pa rin ba ang SEO work ninyo, o naka-pause dahil sa AI?",
+            "instagram": "MYTH: GEO replaced SEO.\nFACT: Google says optimizing for generative AI search is still SEO (Google's guide, Dec 2026). Its AI features pull pages from the same Search index.\n\nChatGPT search also uses search providers. Copilot uses Bing.\n\nSo if search can't find you, AI will struggle too. SEO didn't die. Lazy SEO did.\n\nSave this for the next \"SEO is dead\" post you see.\n\n#SEO #GEO #AISearch #SEOPhilippines #DigitalMarketingPH #MarketingTips",
+            "linkedin": "Myth: GEO has replaced SEO, so rankings no longer matter.\n\nFact: the companies behind the biggest AI answer tools describe their systems as built on search.\n\n1. Google. Its guide to optimizing for generative AI features (updated December 2026) says that, from Google Search's perspective, optimizing for generative AI search is still SEO. AI Overviews and AI Mode retrieve pages from the Search index using core ranking systems, then show links to the pages that support the answer.\n\n2. OpenAI. Its announcement of ChatGPT search says it uses third-party search providers as well as content provided directly by partners.\n\n3. Microsoft. Its documentation for Copilot Chat says that with web search on, Copilot writes a short query and sends it to Bing.\n\nSo the practical conclusion is not \"SEO or GEO\". It is that a page search systems cannot find, read or trust is unlikely to be used by the AI tools built on them.\n\nWhat has changed is the emphasis: answer-first writing, verifiable facts, and consistent business details now matter more, because a system may lift one passage instead of sending one visit.\n\nSEO isn't dead. Lazy SEO is.\n\n#SEO #GEO #AISearch",
+            "x": "Myth: GEO replaced SEO.\n\nFact: Google says optimizing for AI search is still SEO. ChatGPT search uses search providers. Copilot uses Bing.\n\nIf search can't find you, AI answers will struggle to as well."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-014",
-    "pillar": "critical_opinion",
-    "title": "Frequent discounts teach customers to wait",
-    "words": {
-      "label": "HOT TAKE",
-      "headline": "Frequent discounts *teach your customers to wait*",
-      "sub": "If there's a sale every month, the regular price starts to look like the wrong price. Give other reasons to buy now."
-    },
-    "thinking": "For online sellers and shop owners who run a promo every week because sales slow down without one. This is an opinion, with no study or number claimed: when discounts come too often, customers learn the pattern and hold off until the next sale, so the regular price starts to feel like a mistake and margins shrink. The stance is not anti-discount; it is about using them on purpose (clearing old stock, rewarding loyal customers, a real occasion) and giving other reasons to buy now: a limited batch, a bonus, faster delivery, a clear deadline that is actually kept. The photo is a long rack of jeans with their tags in a shop: stock that sits and waits when buyers hold out for the next sale (it replaces a shop photo dominated by a wedding-dress mannequin, which did not fit the point). We want readers to think about their promo calendar and comment on how often they discount.",
-    "sources": [],
-    "image": {
-      "ref": "wc:22024871",
-      "why": "A long rack of jeans on hangers with their tags: stock sitting on the rack, which is what happens when customers learn to wait for the next sale.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "22024871",
-      "title": "Clothing Rack of Jeans",
-      "creator": "Peter Griffin",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/Clothing_Rack_of_Jeans.jpg/1280px-Clothing_Rack_of_Jeans.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Clothing_Rack_of_Jeans.jpg",
-      "width": 1280,
-      "height": 848,
-      "credit": "Photo: Peter Griffin / Wikimedia Commons (CC0)",
-      "attribution": "\"Clothing Rack of Jeans\" by Peter Griffin, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Clothing_Rack_of_Jeans.jpg"
-    },
-    "alt": "A long row of dark blue jeans hanging on white hangers on a shop rack, with small tags clipped to their waistbands.",
-    "captions": {
-      "facebook": "Every week may sale.\nEvery payday may promo.\nEvery holiday may \"50% off.\"\n\nTapos nagtataka tayo kung bakit walang bumibili sa regular price.\n\nHere's how I see it:\n\nWhen you discount too often, you're teaching your customers to wait.\n\nThink about it from the customer's side. Kung alam niyang may sale ulit next week, bakit siya bibili ngayon?\n\nBefore you know it, your regular price starts to look like the \"wrong\" price. And your profit keeps shrinking.\n\nI'm not saying discounts are bad. They have their place:\n- clearing old stock,\n- rewarding your suki,\n- real occasions.\n\nPero there are other ways to get people to buy now na hindi galing sa bulsa mo:\n1. Limited batch. Kapag ubos, ubos.\n2. A bonus instead of a price cut.\n3. A clear deadline, and stick to it.\n\nUse discounts on purpose. Not because kinakabahan ka sa matumal na linggo.\n\nGaano kadalas kang mag-sale sa negosyo mo?",
-      "instagram": "Hot take: frequent discounts teach your customers to wait.\n\nKung may sale every week, bakit pa sila bibili sa regular price?\n\nBetter reasons to buy now:\n- A limited batch\n- A bonus instead of a price cut\n- A real deadline you actually keep\n\nUse discounts on purpose, not out of panic.\n\nHow often do you run promos? Comment below.\n\n#pricing #smallbusinessph #onlineseller #negosyotips #entrepreneurph #salesstrategy #businesstips",
-      "linkedin": "A habit worth questioning in small business: frequent discounts teach your customers to wait.\n\nWhen a sale arrives every week or every payday, customers learn the pattern. The regular price stops looking like the price and starts looking like a mistake. Purchases shift to promo days, and margins get thinner each time.\n\nI am not against discounts. They have real uses: clearing old stock, rewarding loyal customers, marking a genuine occasion. The problem is the discount used as a reflex whenever a week feels slow.\n\nThere are other ways to give people a reason to buy now that do not come out of your margin:\n1. A limited batch, clearly stated.\n2. A bonus instead of a price cut.\n3. A deadline that you actually keep.\n\nDiscounts work best when they are rare enough to mean something.\n\nHow often does your business run promotions, and has it changed how customers buy?\n\n#pricing #smallbusiness #marketing",
-      "x": "If there's a sale every week, the regular price starts to look like a mistake.\n\nFrequent discounts teach customers to wait."
-    }
-  },
-  {
-    "key": "johntugare-wow-014",
-    "pillar": "amazing_share",
-    "title": "The first .com domain was registered in March 1985",
-    "words": {
-      "label": "INTERNET HISTORY",
-      "headline": "The first .com name was registered *on 15 March 1985*",
-      "sub": "It was symbolics.com, from a computer maker. Sold in 2009 to a domain investment company, it is still registered."
-    },
-    "thinking": "For small-business owners who still run everything on a Facebook page and keep putting off getting their own domain name. The fact, from Wikipedia's article on Symbolics: the symbolics.com domain was originally registered on 15 March 1985, making it the first .com domain in the world; in August 2009 it was sold to a domain name investment company (XF.com Investments), and its status is listed as active. Symbolics was a company that made Lisp machines, computers built for artificial intelligence work, which is a nice link to the AI theme without overstating it. The lesson: the first .com was claimed more than 40 years ago, and your business name may still be free today, so claim it before someone else does. The photo shows a Symbolics 3620 computer at the Computer History Museum, a machine from the same company. We want readers to check whether their business name is still available as a domain.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Symbolics"
-    ],
-    "image": {
-      "ref": "wc:112191987",
-      "why": "A Symbolics 3620 computer in a museum: a machine made by the company that registered the first .com name.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "112191987",
-      "title": "Symbolics 3620 (1)",
-      "creator": "leighklotz",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Symbolics_3620_%281%29.jpg/1920px-Symbolics_3620_%281%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Symbolics_3620_(1).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: leighklotz / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Symbolics 3620 (1)\" by leighklotz, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Symbolics_3620_(1).jpg"
-    },
-    "alt": "A beige 1980s Symbolics computer with a boxy monitor, keyboard and tall dark tower on display in a museum case.",
-    "captions": {
-      "facebook": "Alam mo ba kung ano ang very first .com domain name in the world?\n\nsymbolics.com\n\nIt was registered on March 15, 1985 by Symbolics, a company that made computers. Their computers were used for artificial intelligence research back then. (Oo, may AI na noon pa.)\n\nIn 2009, it was bought by a company that invests in domain names. Until today, registered pa rin.\n\nThat's more than 40 years ago.\n\nPero alam mo ang nakakatuwa? Baka available pa ang name ng negosyo mo as a .com or .ph.\n\nYour Facebook page lives in someone else's house.\nYour own domain is yours.\n\nSo if you don't have one yet, check it now. Bago pa may ibang kumuha.\n\nNa-check mo na ba kung available pa ang name ng negosyo mo?",
-      "instagram": "The world's first .com name: symbolics.com.\n\nRegistered March 15, 1985 by Symbolics, a computer maker whose machines were used for AI research. Sold in 2009, still registered today.\n\nMore than 40 years later, baka available pa ang pangalan ng negosyo mo. Claim it before someone else does.\n\nTag a friend who still doesn't have a domain.\n\n#internethistory #techhistory #domainname #website #smallbusinessph #didyouknow #entrepreneurph",
-      "linkedin": "The first .com domain name ever registered was symbolics.com, on March 15, 1985.\n\nSymbolics was a computer maker whose machines were built for artificial intelligence research, decades before AI became everyday conversation. In 2009, the domain was sold to a domain investment company, and it is still registered today.\n\nMore than 40 years later, many small businesses in the Philippines still operate only through a social media page. That works until the platform changes its rules, the page gets restricted, or a customer searches for you and finds nothing you control.\n\nA domain name is a small cost and a long-term asset. It gives you an email address that matches your business, a home for your website, and a name that no platform can take back.\n\nIf your business name is still available, it may not stay that way.\n\nHave you registered your business name as a domain yet?\n\n#internethistory #website #smallbusiness",
-      "x": "The first .com was registered on March 15, 1985: symbolics.com.\n\nYour business name might still be free. Claim it."
-    }
-  },
-  {
-    "key": "johntugare-quo-014",
-    "pillar": "quotes",
-    "title": "Herbert Simon on information and attention",
-    "words": {
-      "quote": "A wealth of information creates a poverty of attention.",
-      "name": "Herbert A. Simon",
-      "quoteType": "verified"
-    },
-    "thinking": "For business owners and marketers who try to win customers by saying more: longer posts, more products in one graphic, more features on the page. The quote is verified: Wikiquote lists it in its sourced section, from Herbert A. Simon, \"Designing Organizations for an Information-Rich World\" (1971), in Martin Greenberger's Computers, Communication, and the Public Interest, Johns Hopkins Press, pages 40 to 41. Simon was a Nobel-winning economist and an early AI researcher, which suits the brand. His point: information consumes the attention of the people who receive it. Written in 1971, it fits the feed today. The lesson for small businesses: attention is the scarce thing, so say one thing per post, cut what does not help the customer decide, and make the next step obvious. The photo is a huge stack of newspapers: too much to read. We want readers to save the line and trim their next post.",
-    "sources": [
-      "https://en.wikiquote.org/wiki/Herbert_A._Simon"
-    ],
-    "image": {
-      "ref": "wc:83989178",
-      "why": "A tall block of stacked newspapers, far more than anyone could read: information piling up while attention stays the same.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "83989178",
-      "title": "Newspaper Stack (8582618448)",
-      "creator": "Babak Farrokhi",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Newspaper_Stack_%288582618448%29.jpg/1920px-Newspaper_Stack_%288582618448%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Newspaper_Stack_(8582618448).jpg",
-      "width": 1920,
-      "height": 1275,
-      "credit": "Photo: Babak Farrokhi / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Newspaper Stack (8582618448)\" by Babak Farrokhi, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Newspaper_Stack_(8582618448).jpg"
-    },
-    "alt": "A huge cube of stacked, bundled newspapers fills a room with a brick floor, with a small screen fixed to its side.",
-    "captions": {
-      "facebook": "\"A wealth of information creates a poverty of attention.\"\n- Herbert A. Simon, 1971\n\nHerbert Simon, an economist and one of the first AI researchers, wrote that more than 50 years ago.\n\nWala pang Facebook noon. Wala pang TikTok.\n\nPero parang para sa atin ngayon ang sinabi niya.\n\nThe more information there is, the less attention people can give.\n\nSo as a business owner, hindi mo kailangang sabihin ang lahat sa isang post.\n\n1. One message per post.\n2. Remove anything that won't help the customer decide.\n3. Make the next step clear: mag-message, mag-order, mag-book.\n\nShorter. Clearer. Mas maaalala.\n\nIlang message ang nasa huling post mo?",
-      "instagram": "\"A wealth of information creates a poverty of attention.\"\n- Herbert A. Simon, 1971\n\nWritten before social media. Truer now.\n\nYour customers' attention is the scarce thing. So:\n- One message per post\n- Cut what doesn't help them decide\n- Make the next step obvious\n\nSave this for your next post.\n\n#marketingtips #contentmarketing #smallbusinessph #negosyotips #copywriting #attention #quotestoliveby",
-      "linkedin": "\"A wealth of information creates a poverty of attention.\"\n- Herbert A. Simon, \"Designing Organizations for an Information-Rich World\" (1971)\n\nSimon, an economist and one of the early researchers in artificial intelligence, made the point that information consumes the attention of the people who receive it. More information does not mean more understanding. It often means less.\n\nHe wrote this decades before social feeds, and it describes them well.\n\nFor small businesses, the implication is practical. Your customer's attention is the scarce resource, not your content. So:\n1. One clear message per post or page.\n2. Remove anything that does not help the customer decide.\n3. Make the next step obvious.\n\nSaying less, clearly, is often the stronger move.\n\nWhat would you cut from your last post or proposal?\n\n#marketing #communication #smallbusiness",
-      "x": "\"A wealth of information creates a poverty of attention.\" Herbert Simon, 1971.\n\nSay one thing per post."
-    }
-  },
-  {
-    "key": "johntugare-tip-014",
-    "pillar": "tips",
-    "title": "Set a downpayment policy before you need one",
-    "words": {
-      "label": "CASH FLOW TIPS",
-      "headline": "Set a *downpayment policy* before you need one",
-      "points": [
-        "Ask a deposit before buying materials",
-        "Put amount, due date and refund rules in writing",
-        "Same rule for everyone, even kakilala"
-      ]
-    },
-    "thinking": "For freelancers and small makers who work to order: furniture, cakes, custom shirts, websites, events. The tension: they buy materials or block a date, then the customer backs out or disappears, and the loss is theirs. Practical advice with no statistics: ask for a deposit before spending on materials or reserving time, write down the amount, the due date of the balance and what happens if the order is cancelled, and apply the same rule to everyone, including friends and relatives, so nobody feels singled out. The scenario in the caption (a furniture maker named Mang Ben) is clearly marked as an example. No percentage is prescribed, since it depends on the business; no legal advice is given. The photo is a carpenter's workshop with tools and a workbench: custom work, where deposits matter most. We want readers to write their policy this week.",
-    "sources": [],
-    "image": {
-      "ref": "wc:15054262",
-      "why": "A wooden workshop full of tools and a workbench: custom work made to order, where a deposit protects the maker.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "15054262",
-      "title": "Werkstatt eines Schiffszimmerers im Altonaer Museum IMG 5128 edit",
-      "creator": "Christoph Braun",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Werkstatt_eines_Schiffszimmerers_im_Altonaer_Museum_IMG_5128_edit.jpg/1920px-Werkstatt_eines_Schiffszimmerers_im_Altonaer_Museum_IMG_5128_edit.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Werkstatt_eines_Schiffszimmerers_im_Altonaer_Museum_IMG_5128_edit.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Christoph Braun / Wikimedia Commons (CC0)",
-      "attribution": "\"Werkstatt eines Schiffszimmerers im Altonaer Museum IMG 5128 edit\" by Christoph Braun, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Werkstatt_eines_Schiffszimmerers_im_Altonaer_Museum_IMG_5128_edit.jpg"
-    },
-    "alt": "Inside an old wooden carpentry workshop with hand tools on the walls, sawhorses and a long workbench under a window.",
-    "captions": {
-      "facebook": "Example lang 'to.\n\nSi Mang Ben, gumagawa ng custom cabinets.\n\nSomeone orders. He buys the wood right away. Nagsimula na siyang magtrabaho.\n\nTwo weeks later, the customer messages: \"Kuya, 'wag na lang pala.\"\n\nNo downpayment. Walang nakasulat na usapan.\n\nSino ang talo? Si Mang Ben.\n\nIf you do made-to-order, cake man, damit, furniture o website, you need a downpayment policy. And you need it before something like this happens.\n\n1. Ask for a deposit before buying materials or blocking a schedule.\n2. Put it in writing: how much the deposit is, when the balance is due, and what happens if it's cancelled.\n3. One rule for everyone. Kahit kakilala, kahit kamag-anak.\n\nThe third one is the hardest, alam ko. Pero when the rule is the same for everyone, hindi personal ang dating. Patakaran lang talaga.\n\nMay downpayment policy ka na ba?",
-      "instagram": "Made-to-order ka? Set your downpayment policy BEFORE you need it.\n\n- Ask a deposit before buying materials or blocking a date\n- Write down the amount, the balance due date, and the cancellation rules\n- Same rule for everyone, kahit kakilala\n\nHindi personal. Patakaran lang.\n\nSave this and share with a fellow maker.\n\n#cashflow #smallbusinessph #negosyotips #madetoorder #freelancerph #entrepreneurph #businesstips",
-      "linkedin": "If you make things to order, a downpayment policy is not a formality. It is how you avoid funding your customers' change of mind.\n\nThe pattern is common for furniture makers, bakers, printers, event suppliers and freelancers: materials are bought or time is reserved, and then the order is cancelled. Without a deposit, the business absorbs the loss.\n\nThree simple rules:\n1. Collect a deposit before you buy materials or block a date.\n2. Put the terms in writing: the deposit amount, when the balance is due, and what happens if the order is cancelled.\n3. Apply the same rule to everyone, including friends and relatives. A consistent policy is easier to enforce because it is never personal.\n\nThe right amount depends on your costs and your industry. The important part is deciding before the awkward conversation, not during it.\n\nDo you require a deposit for custom work, and how do customers usually respond?\n\n#cashflow #smallbusiness #freelancing",
-      "x": "Made to order? Ask for a deposit before you buy materials.\n\nWrite it down. Same rule for everyone, kahit kakilala."
-    }
-  },
-  {
-    "key": "johntugare-sto-014",
-    "pillar": "stories",
-    "title": "Mercury Drug began with P100 of pills sold one at a time",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "Mercury Drug began with *P100 worth of pills*",
-      "sub": "After the war in 1945, Mariano Que sold medicine in single doses from a pushcart. His second store came only in 1963."
-    },
-    "thinking": "For Filipino small-business owners who feel they started too small or are growing too slowly. The true story, from Wikipedia's article on Mariano Que (citing Rappler and the Philippine Daily Inquirer) and Philstar's 2017 report: in 1945 (Wikipedia says after the war ended, but also gives a 1 March 1945 founding date, so the captions only say 1945 and war-torn Manila), Que bought P100 worth of sulfathiazole pills, sold them in single doses and peddled medicine from a pushcart; he founded Mercury Drug on Bambang Street, Manila, in 1945; the second store opened in 1963; Philstar says the chain later repackaged bulk items into single pieces and sold them individually, and had over 1,000 branches by 2017. Two lessons: sell in the size your customer can afford (tingi), and slow early growth is not failure. The exact founding day differs between sources, so only the year is used. The photo is a heap of plain white tablets, no brands. We want readers to share and comment on what tingi looks like in their business.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Mariano_Que",
-      "https://www.philstar.com/headlines/2017/04/16/1686334/mercury-drug-founder-passes-away-96"
-    ],
-    "image": {
-      "ref": "wc:8707786",
-      "why": "Loose white and yellow tablets heaped together: the kind of medicine Que sold one dose at a time.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "8707786",
-      "title": "Tablets pills medicine medical waste",
-      "creator": "Pöllö",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "3.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Tablets_pills_medicine_medical_waste.jpg/1920px-Tablets_pills_medicine_medical_waste.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Tablets_pills_medicine_medical_waste.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Pöllö / Wikimedia Commons, CC BY 3.0",
-      "attribution": "\"Tablets pills medicine medical waste\" by Pöllö, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:Tablets_pills_medicine_medical_waste.jpg"
-    },
-    "alt": "A close-up of many loose white and pale yellow tablets of different shapes piled together.",
-    "captions": {
-      "facebook": "1945. Wasak ang Manila sa giyera.\n\nPeople needed medicine. Pero konti ang pera ng lahat.\n\nOne man bought P100 worth of sulfathiazole pills. Medicine for infections.\n\nHe didn't sell them by the banig or by the box.\n\nIsa-isa. Per dose. Tingi.\n\nHe sold them from a pushcart.\n\nThat was Mariano Que.\n\nThat same year, he founded Mercury Drug in Bambang, Manila.\n\nAlam mo kung kailan binuksan ang second branch?\n\n1963. Eighteen years later.\n\nBy 2017, they had over 1,000 branches nationwide.\n\nTwo lessons for me:\n\n1. Sell in the size your customer can afford. Kung tingi ang kaya nila, mag-tingi ka.\n2. A slow start isn't failure. Minsan, 'yun ang foundation.\n\nSa negosyo mo, ano ang \"tingi\" version ng binebenta mo?",
-      "instagram": "1945. Mariano Que bought P100 worth of pills and sold them one dose at a time from a pushcart.\n\nThat became Mercury Drug. The second store? 1963. Eighteen years later.\n\nTwo lessons:\n- Sell in the size your customer can afford\n- A slow start is not a failure\n\nShare this with someone who feels they started too small.\n\n#mercurydrug #pinoybusiness #negosyo #entrepreneurph #smallbusinessph #filipinoentrepreneur #businessstory",
-      "linkedin": "In 1945, in war-torn Manila, Mariano Que bought about P100 worth of sulfathiazole pills.\n\nHe did not sell them by the box. He sold them in single doses, and he peddled medicine from a pushcart. That same year, he founded Mercury Drug on Bambang Street.\n\nThe second store opened in 1963, eighteen years later. By 2017, Philstar reported more than 1,000 branches nationwide, and noted that the chain had made a practice of repackaging bulk items into single pieces and selling them individually.\n\nTwo lessons stand out for small businesses today:\n1. Sell in the size your customer can afford. Many Filipino customers buy tingi, not because they want less, but because that is what the budget allows. Meeting them there is a strategy, not a compromise.\n2. Slow early growth is not failure. Eighteen years between the first and second store is a long time, and it did not stop what came after.\n\nWhat is the \"single dose\" version of what you sell?\n\n#entrepreneurship #philippines #smallbusiness",
-      "x": "1945: Mariano Que sold pills one dose at a time from a pushcart. That became Mercury Drug.\n\nSecond store? 1963. Slow is not failure."
-    }
-  },
-  {
-    "key": "johntugare-ask-014",
-    "pillar": "questions",
-    "title": "AI and your work: worried or excited?",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "AI and your work: are you more *worried or excited*?",
-      "points": [
-        "A: Worried, baka mapalitan ako",
-        "B: Excited, mas mapapabilis ako"
-      ]
-    },
-    "thinking": "For freelancers, VAs, employees and small-business owners who keep hearing about AI and are not sure whether it is a threat or a tool. A simple A or B question that lets people say honestly how they feel; no statistics or predictions are claimed. The caption admits both feelings are reasonable and invites people to share what they actually use AI for, which gives the brand real insight into its audience's worries for future posts. It ties to the site's view of AI as a helper with a human in the loop, without selling anything. The photo is a small red wind-up toy robot with googly eyes: friendly rather than scary, which keeps the question open (it replaces a robot-arm photo with a readable government-office poster behind it). We want people to comment A or B and why.",
-    "sources": [],
-    "image": {
-      "ref": "wc:74166113",
-      "why": "A little red wind-up toy robot with googly eyes on a table: AI and automation shown as something friendly and small, which keeps the question open.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "74166113",
-      "title": "Paper Robot (23486287940)",
-      "creator": "Billie Grace Ward",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Paper_Robot_%2823486287940%29.jpg/1920px-Paper_Robot_%2823486287940%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Paper_Robot_(23486287940).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Billie Grace Ward / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Paper Robot (23486287940)\" by Billie Grace Ward, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Paper_Robot_(23486287940).jpg"
-    },
-    "alt": "A small red block-shaped wind-up toy robot with googly eyes and a drawing of a battery on its body, standing on a wooden table.",
-    "captions": {
-      "facebook": "Tanong lang, at sana honest tayo.\n\nWhen you think about AI and your work or business, which do you feel more?\n\nA: Worried. Baka mapalitan ako.\nB: Excited. Mas mapapabilis ang trabaho ko.\n\nWalang maling sagot dito.\n\nIt's normal to worry. Ang daming balita, ang daming opinyon, ang bilis ng changes.\n\nIt's also normal to be excited. Some tasks really get faster with a tool helping you.\n\nAnd it can be both. (Karamihan siguro sa atin, pareho.)\n\nComment ka: A o B? And if you already use AI, para saan?",
-      "instagram": "Honest question:\n\nAI and your work. What do you feel more?\n\nA: Worried, baka mapalitan ako\nB: Excited, mas mapapabilis ako\n\nWalang maling sagot. Puwede ring pareho.\n\nComment A or B, and tell us why.\n\n#ai #futureofwork #freelancerph #virtualassistantph #smallbusinessph #aitools #tanonglang",
-      "linkedin": "An honest question for freelancers, employees and business owners.\n\nWhen you think about AI and your own work, which feeling is stronger?\n\nA: Worried that parts of my job could be replaced\nB: Excited that parts of my work could get faster\n\nBoth reactions make sense. The pace of change is real, and so are the gains when a tool takes over a repetitive task. Many people feel both at once.\n\nYour answer is worth knowing, because it quietly shapes what you are willing to try, what you learn next, and how you plan your work for the coming years.\n\nWhich is it for you, A or B, and what has shaped that view?\n\n#ai #futureofwork #smallbusiness",
-      "x": "AI and your work. Honestly:\n\nA: Worried\nB: Excited\n\nWhich one, and why?"
-    }
-  },
-  {
-    "key": "johntugare-myt-014",
-    "pillar": "myth_fact",
-    "title": "A new habit takes longer than 21 days",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Does a new habit really take *21 days*?",
-      "points": [
-        "It takes 21 days to form a new habit.",
-        "A 2010 UCL study: 66 days on average, from 18 to a predicted 254. One missed day didn't ruin it."
-      ]
-    },
-    "thinking": "For owners and freelancers trying to build a business habit (posting, following up, checking the numbers) who quit when it still feels hard after three weeks. The fact, from the British Psychological Society's Research Digest summary of Lally, van Jaarsveld, Potts and Wardle (2010), \"How are habits formed: Modelling habit formation in the real world\", European Journal of Social Psychology: 96 participants chose a daily behaviour; among those who finished, the average time to reach maximum automaticity was 66 days, ranging from 18 days to a predicted 254 days, and a single missed day had little impact. The post does not claim where the 21-day idea came from, since that was not checked. The lesson: expect about two months, not three weeks, and do not give up after one missed day. The photo is a wooden day calendar. We want readers to restart a habit they dropped.",
-    "sources": [
-      "https://bps.org.uk/research-digest/how-form-habit"
-    ],
-    "image": {
-      "ref": "wc:148932133",
-      "why": "A wooden day-by-day calendar: counting days, which is what the 21-day myth is about.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "148932133",
-      "title": "Manual scrollable wooden wall calendar",
-      "creator": "Amitbalani",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Manual_scrollable_wooden_wall_calendar.jpg/1920px-Manual_scrollable_wooden_wall_calendar.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Manual_scrollable_wooden_wall_calendar.jpg",
-      "width": 1920,
-      "height": 2560,
-      "credit": "Photo: Amitbalani / Wikimedia Commons (CC0)",
-      "attribution": "\"Manual scrollable wooden wall calendar\" by Amitbalani, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Manual_scrollable_wooden_wall_calendar.jpg"
-    },
-    "alt": "A round wooden desk calendar showing the cards Saturday, 13 and May in a close-up.",
-    "captions": {
-      "facebook": "\"21 days lang daw, magiging habit na.\"\n\nSo nag-try ka. Post every day sa page. Or follow up with leads every day.\n\nDay 22. Ang hirap pa rin.\n\nSo tumigil ka. \"Siguro hindi lang talaga para sa akin.\"\n\nTeka lang.\n\nIn 2010, there was a study from University College London. 96 people picked a new behavior to repeat every day.\n\nThe result?\n\nAmong those who finished the study, it took 66 days on average before the habit became automatic. And the range was huge: from 18 days to an estimated 254 days.\n\nAnd here's the best news: missing one day had almost no effect.\n\nSo kung nahihirapan ka pa sa week three, hindi ka bigo. Normal lang 'yan.\n\n1. Expect about two months, not three weeks.\n2. If you miss a day, bumalik kinabukasan. Don't restart from zero.\n3. Make the habit small para mas madaling ulitin.\n\nAnong habit sa negosyo ang sinusubukan mong buuin ngayon?",
-      "instagram": "Myth: 21 days and it's a habit.\n\nFact: In a 2010 UCL study, it took 66 days on average. The range? 18 to a predicted 254 days.\n\nAnd one missed day didn't ruin it.\n\nKaya kung mahirap pa sa week 3, normal lang. Keep going.\n\nSave this for the next time you want to quit.\n\n#habits #productivity #mindset #smallbusinessph #entrepreneurph #mythvsfact #consistency #negosyotips",
-      "linkedin": "\"It takes 21 days to form a habit\" is one of the most repeated lines in self-improvement. The research does not support it.\n\nIn a 2010 study by Phillippa Lally and colleagues at University College London, published in the European Journal of Social Psychology, 96 participants picked a daily behaviour to repeat. Among those who completed the study, the average time to reach maximum automaticity was 66 days. Individual results ranged from 18 days to a predicted 254 days.\n\nOne finding is especially useful: a single missed day had little effect on the habit forming.\n\nWhy this matters for business owners: posting consistently, following up with every lead, reviewing the numbers each week. These are habits, and they often still feel like effort after three weeks. That is not a sign of failure. It is the normal timeline.\n\nPlan for about two months, keep the habit small, and if you miss a day, simply continue the next one.\n\nWhich business habit are you trying to build right now?\n\n#habits #productivity #smallbusiness",
-      "x": "Not 21 days. A 2010 UCL study found habits took 66 days on average, from 18 to a predicted 254.\n\nMissed a day? Keep going."
-    }
-  }
 ]

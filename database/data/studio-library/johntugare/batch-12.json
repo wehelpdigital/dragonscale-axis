@@ -1,318 +1,193 @@
 [
-  {
-    "key": "johntugare-edu-012",
-    "pillar": "educational",
-    "title": "A weekly suki is worth far more than one sale",
-    "words": {
-      "label": "CUSTOMER VALUE",
-      "headline": "A P200-a-week suki is worth *P10,400 a year*",
-      "sub": "Customer lifetime value = what they spend per period x how long they stay. Keep them, and it keeps growing."
+    {
+        "key": "johntugare-v2-edu-012",
+        "pillar": "educational",
+        "title": "E-E-A-T: Google added an E for Experience",
+        "words": {
+            "label": "SEO 101",
+            "headline": "Google added an E for *Experience*",
+            "sub": "Since 2022, Google's rater guidelines ask: did the creator actually use it, visit it, do it? Trust sits at the center."
+        },
+        "thinking": "For owners and writers who keep hearing 'E-E-A-T' and think it is a score to optimise. Why it is true: Google's Search Central blog (Elizabeth Tucker, December 15, 2022) announced 'E-A-T is gaining an E: experience', meaning content that shows actual use of a product, a visit to a place or a person's own experience; the rater guidelines (December 10, 2026 edition) call Trust 'the most important member at the center of the E-E-A-T family'; Google's helpful content page and SEO Starter Guide say E-E-A-T itself isn't a specific ranking factor and that rater data is not used directly in ranking, so the post explains it as what good content shows, not a lever. The LinkedIn caption uses one true fact about John (he runs field trials as a farmer in Pangasinan). The design is words only on the dark facets page, with the highlight on 'Experience'. We want people to list one first-hand detail they could add to a page.",
+        "sources": [
+            "https://developers.google.com/search/blog/2022/12/google-raters-guidelines-e-e-a-t",
+            "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf",
+            "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+            "https://developers.google.com/search/docs/fundamentals/seo-starter-guide"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: SEO 101. Google added an E for Experience. Since 2022, Google's rater guidelines ask: did the creator actually use it, visit it, do it? Trust sits at the center.",
+        "captions": {
+            "facebook": "E-E-A-T. Narinig mo na siguro, pero ano ba talaga 'yan? 🤔\n\nExperience, Expertise, Authoritativeness at Trust.\n\nNoong December 2022, dinagdagan ng Google ng isang E ang dating E-A-T: Experience. Ibig sabihin, tinitingnan kung may first-hand experience ang gumawa ng content. Nagamit mo ba talaga ang produkto? Napuntahan mo ba ang lugar? Ginawa mo ba talaga?\n\nHalimbawa: sino ang mas pagkakatiwalaan mo sa review ng isang resort sa Siargao? 'Yung nag-stay talaga, o 'yung nagbasa lang online?\n\nSa rater guidelines ng Google, ang Trust ang pinakamahalaga sa apat.\n\nPero paalala: sabi mismo ng Google, hindi specific ranking factor ang E-E-A-T. Hindi ito score na puwedeng i-hack. Ito ang mga katangian ng content na gusto ng tao, at gusto ring maipakita ng Google.\n\nPaano ipakita ang experience sa website mo:\n- totoong photos mo, hindi stock\n- sino ang sumulat at bakit siya ang dapat sumulat nito\n- mga detalyeng malalaman mo lang kung ginawa mo talaga\n- malinaw na contact at About page\n\nAnong first-hand detail ang puwede mong idagdag sa page mo ngayon?",
+            "instagram": "Google added an E for Experience. ✍️\n\nE-E-A-T = Experience, Expertise, Authoritativeness, Trust.\nSince December 2022, Google's rater guidelines ask: did the creator actually use it, visit it, do it?\nTrust sits at the center.\n\nNot a score to hack. Google says E-E-A-T itself isn't a ranking factor. It's what good content shows.\n\nShow it with:\n- your own photos\n- who wrote it and why\n- details only a doer would know\n\nSave this for your next blog post.\n\n#EEAT #SEOPhilippines #ContentMarketing #SEOTips #DigitalMarketingPH",
+            "linkedin": "In December 2022, Google added a letter to one of SEO's most quoted acronyms. E-A-T became E-E-A-T, with the new E standing for Experience.\n\nGoogle's announcement described it as content that shows first-hand experience, \"such as with actual use of a product, having actually visited a place or communicating what a person experienced.\" The Search Quality Rater Guidelines, in their December 2026 edition, describe Trust as \"the most important member at the center of the E-E-A-T family.\"\n\nTwo clarifications save teams a lot of wasted effort:\n1. Google says E-E-A-T itself isn't a specific ranking factor. Its SEO Starter Guide lists the idea that it is one under common myths.\n2. Raters don't control rankings. Google says rater data is not used directly in ranking algorithms.\n\nSo E-E-A-T is better treated as a description of content people trust than as a checklist to game. In practice, that means:\n- original photos and examples instead of stock;\n- a clear author, with the reason they are qualified to write the page;\n- details only a practitioner would know;\n- an honest About page and real contact information.\n\nI see this in my own work. When I write about farm technology, the details I trust most come from field trials I run as a farmer in Pangasinan, not from summaries of other articles.\n\nWhat first-hand detail could you add to your most important page?\n\n#SEO #ContentStrategy #EEAT",
+            "x": "E-E-A-T got its extra E in Dec 2022: Experience. Did the creator actually use it, visit it, do it? Google says it isn't a ranking factor itself. It's what trustworthy content shows. Trust sits at the center."
+        }
     },
-    "thinking": "For bakeries, sari-sari stores, carinderias, salons and online sellers who judge each customer by a single transaction and hesitate to spend on keeping regulars happy. The concept: customer lifetime value, which Wharton's executive education site defines as how much a customer is expected to spend with a company over the relationship, calculated as customer value times average customer lifespan. The peso example is plain arithmetic (P200 x 52 weeks = P10,400 a year; P31,200 over three years), and the post notes it is sales, not profit. The insight: a small gesture that keeps a regular is cheap compared with what they are worth. The photo is a bag of pandesal: the classic daily suki purchase. We want owners to compute what their best regular is worth and rethink how they treat them.",
-    "sources": [
-      "https://executiveeducation.wharton.upenn.edu/thought-leadership/wharton-online-insights/why-customer-lifetime-value-matters/"
-    ],
-    "image": {
-      "ref": "wc:81931722",
-      "why": "Fresh pandesal in a paper bag: the small daily purchase a suki makes again and again.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "81931722",
-      "title": "Pan de sal (Philippines) 02",
-      "creator": "Obsidian Soul",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Pan_de_sal_%28Philippines%29_02.jpg/1920px-Pan_de_sal_%28Philippines%29_02.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Pan_de_sal_(Philippines)_02.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Obsidian Soul / Wikimedia Commons (CC0)",
-      "attribution": "\"Pan de sal (Philippines) 02\" by Obsidian Soul, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Pan_de_sal_(Philippines)_02.jpg"
+    {
+        "key": "johntugare-v2-opi-012",
+        "pillar": "critical_opinion",
+        "title": "AI isn't the problem: publishing at scale without value is",
+        "words": {
+            "label": "HOT TAKE",
+            "headline": "AI isn't the problem. *Mass-made pages* that help no one are",
+            "sub": "Google judges the content, not the tool. Its 2024 scaled content abuse policy targets pages made only to rank."
+        },
+        "thinking": "For marketers split between 'AI content is banned' panic and '1,000 AI posts a month' hype. John's stand, with reasons: Google's February 8, 2023 guidance (Danny Sullivan and Chris Nelson) says 'Appropriate use of AI or automation is not against our guidelines'; Google's March 5, 2024 post announced the scaled content abuse policy, which the spam policies page (updated November 2026) defines as many pages generated mainly to manipulate rankings and not help users, 'no matter how it's created', with 'using generative AI tools or other similar tools to generate many pages without adding value for users' as an example; the helpful content page asks creators to consider who, how and why, including disclosure where readers would expect it. The design is words only on the dark facets page; the highlight 'Mass-made pages' names the real problem. We want debate in the comments.",
+        "sources": [
+            "https://developers.google.com/search/blog/2023/02/google-search-and-ai-content",
+            "https://developers.google.com/search/blog/2024/03/core-update-spam-policies",
+            "https://developers.google.com/search/docs/essentials/spam-policies",
+            "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: HOT TAKE. AI isn't the problem. Mass-made pages that help no one are. Google judges the content, not the tool. Its 2024 scaled content abuse policy targets pages made only to rank.",
+        "captions": {
+            "facebook": "Hot take: hindi AI ang problema. Ang problema ay ang paggawa ng daan-daang page na walang naitutulong sa tao.\n\nDalawang bagay ang sinabi ng Google na madalas mapaghalo:\n\n1. Noong 2023: \"Appropriate use of AI or automation is not against our guidelines.\"\nIbig sabihin, puwede kang gumamit ng AI sa pagsulat.\n\n2. Noong March 2024, naglabas sila ng spam policy na \"scaled content abuse\": maraming page na ginawa para lang mag-rank, hindi para tumulong, \"no matter how it's created.\" Kasama sa halimbawa ang paggamit ng generative AI para gumawa ng maraming page na walang dagdag na value.\n\nKaya sa tingin ko, mali ang dalawang extreme:\n- \"Bawal ang AI content\" = hindi totoo\n- \"Gumawa tayo ng 1,000 AI posts this month\" = delikado\n\nAng approach ko: AI drafts, a person decides.\n- Gamitin ang AI para sa outline, draft at pag-ayos ng grammar\n- Tao ang magdadagdag ng experience, totoong halimbawa at pag-check ng facts\n- Mas mabuting 10 page na talagang useful kaysa 500 na pare-pareho\n\nIkaw, saang side ka? O sa gitna rin? 👇",
+            "instagram": "Hot take: AI isn't the problem.\nMass-made pages that help no one are.\n\nGoogle, 2023: \"Appropriate use of AI or automation is not against our guidelines.\"\nGoogle, 2024: new \"scaled content abuse\" policy against many pages made mainly to rank, \"no matter how it's created.\"\n\nMy rule: AI drafts, a person decides.\n10 genuinely useful pages beat 500 copy-paste ones.\n\nAgree? Disagree? Sabihin mo sa comments 👇\n\n#AIContent #SEOPhilippines #ContentMarketing #AIforBusiness #DigitalMarketingPH #SEOTips",
+            "linkedin": "I think the AI content debate is aimed at the wrong target. The risk is not the tool. It is publishing at scale without adding value.\n\nGoogle has been consistent on both halves of this:\n\n1. In February 2023, Google wrote that \"Appropriate use of AI or automation is not against our guidelines.\" Its focus, it said, is on the quality of content rather than how it is produced.\n\n2. In March 2024, Google introduced a spam policy on scaled content abuse: many pages generated \"for the primary purpose of manipulating search rankings and not helping users,\" which it applies \"no matter how it's created.\" One listed example is using generative AI tools to generate many pages without adding value for users.\n\nSo \"AI content is banned\" is wrong, and \"let's publish 1,000 AI pages this month\" is a real risk.\n\nThe operating model I use with teams:\n- AI drafts, a person decides. AI is fast at outlines, first drafts and editing.\n- People add what AI can't: first-hand experience, real examples, judgment and fact-checking.\n- Volume follows quality, never the other way round.\n- Where readers would reasonably expect it, say how AI was used, as Google's helpful content guidance suggests.\n\nTen pages that genuinely answer your customers will do more for a business than five hundred that rephrase each other.\n\n#AI #ContentStrategy #SEO",
+            "x": "AI isn't the problem. Google (2023): \"Appropriate use of AI or automation is not against our guidelines.\" Its 2024 scaled content abuse policy targets mass pages made only to rank. AI drafts, a person decides."
+        }
     },
-    "alt": "Several freshly baked pandesal bread rolls dusted with crumbs, piled in a brown paper bag.",
-    "captions": {
-      "facebook": "Example: si Aling Nena, suki mo, bumibili ng P200 worth of bread sa'yo every week.\n\nMaliit lang 'yan, 'di ba? P200.\n\nPero let's look further:\nP200 x 52 weeks = P10,400 a year.\nIf she stays your suki for three years: P31,200.\n\nThat's called customer lifetime value. Simple lang ang formula: how much she spends per period, times how long she keeps buying from you.\n\n(Sales 'yan, hindi pa profit. Pero malinaw ang point.)\n\nSo kapag nagreklamo si Aling Nena dahil sunog ang tinapay, it's not P200 on the line. P31,200.\n\nKaya sulit:\n- The extra pandesal once in a while.\n- Remembering her name.\n- Fixing it fast kapag may mali.\n\nNew customers are great. Pero ang suki na nananatili, that's where a business grows.\n\nMagkano kaya ang halaga ng pinakamatagal mong suki?",
-      "instagram": "A P200-a-week suki is worth P10,400 a year. Over three years, P31,200.\n\nCustomer lifetime value = what they spend per period x how long they stay.\n\nThat's sales, not profit, but the point stands: a small gesture to keep a regular is cheap compared with what they're worth.\n\nWhat's your longest-running suki worth?\n\n#customerloyalty #suki #smallbusinessph #negosyotips #entrepreneurph #customerservice #sarisaristore",
-      "linkedin": "Many small businesses evaluate customers one transaction at a time. Customer lifetime value is a better lens.\n\nWharton's executive education site describes it simply: how much a customer is expected to spend with a company over the whole relationship, calculated as customer value multiplied by the average customer lifespan.\n\nA local example. A regular who spends P200 a week is worth P10,400 a year. If they stay for three years, that is P31,200 in sales from one person. Those are revenue figures, not profit, but they change how you see everyday decisions.\n\nA complaint from that customer is not a P200 problem. A small gesture of thanks, remembering their name, or fixing a mistake quickly are not costs; they protect a relationship worth tens of thousands.\n\nThree practical uses of the idea:\n1. Estimate the value of your typical regular customer.\n2. Compare it with what you spend to win a new customer.\n3. Decide how much effort and budget retention deserves.\n\nWhat would your best regular customer be worth over three years?\n\n#customerretention #smallbusiness #marketing",
-      "x": "A P200-a-week suki = P10,400 a year. P31,200 over three years.\n\nTreat every regular like the number they really are."
+    {
+        "key": "johntugare-v2-wow-012",
+        "pillar": "amazing_share",
+        "title": "robots.txt began in 1994 and became an official standard only in 2022",
+        "words": {
+            "label": "WEB HISTORY",
+            "headline": "robots.txt began in 1994. It became *a standard in 2022*",
+            "sub": "Martijn Koster wrote it after crawlers overwhelmed his site. For 28 years it ran without being an official standard."
+        },
+        "thinking": "For marketers and developers who use robots.txt every day without knowing its story. The facts: Google's Search Central blog (July 1, 2019) says that in 1994 Martijn Koster, a webmaster himself, created the initial standard after crawlers were overwhelming his site, that the protocol was never turned into an official Internet standard, that Google submitted it to the IETF with the original author, and that about half a billion websites rely on it; RFC 9309, 'Robots Exclusion Protocol (REP)', was published in September 2022 by M. Koster, G. Illyes, H. Zeller and L. Sassman, and says 'These rules are not a form of access authorization.' The design is words only on the dark facets page, with the highlight on 'a standard in 2022'. We want shares from developers and a check that private files aren't protected only by robots.txt.",
+        "sources": [
+            "https://developers.google.com/search/blog/2019/07/rep-id",
+            "https://www.rfc-editor.org/rfc/rfc9309.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: WEB HISTORY. robots.txt began in 1994. It became a standard in 2022. Martijn Koster wrote it after crawlers overwhelmed his site. For 28 years it ran without being an official standard.",
+        "captions": {
+            "facebook": "Alam mo ba na ang robots.txt ay nagsimula sa isang webmaster na naiinis na? 😅\n\n1994. Si Martijn Koster, isang webmaster, ay gumawa ng simpleng rules para sa crawlers. Bakit? Ayon sa Google, dahil \"overwhelming\" na ng crawlers ang site niya.\n\nAng robots.txt ay simpleng text file sa website mo. Sinasabi nito sa crawlers kung saan sila puwede at hindi puwedeng pumunta.\n\nAng nakakagulat: halos 28 taon itong ginamit ng buong web nang hindi opisyal na internet standard. Sabi ng Google noong 2019, mga kalahating bilyong website ang umaasa dito.\n\nNoong 2019, nakipagtulungan ang Google kay Koster at sa iba para isulat ito nang maayos at isumite sa IETF. Noong September 2022, lumabas na ito bilang RFC 9309. Si Koster mismo ang isa sa mga author.\n\nMay isang linya sa RFC na dapat tandaan ng bawat may website:\n\"These rules are not a form of access authorization.\"\n\nIbig sabihin, hindi security ang robots.txt. Kung may private files ka, password ang kailangan, hindi robots.txt.\n\nNa-check mo na ba ang robots.txt ng site mo? I-type mo lang ang yourdomain.com/robots.txt.",
+            "instagram": "robots.txt started in 1994. It became an official standard in 2022.\n\nMartijn Koster created it after crawlers were overwhelming his site. For almost 28 years, the web ran on it without it being an official internet standard.\n\nIn 2022 it became RFC 9309, with Koster as one of the authors.\n\nOne line from the RFC worth remembering: \"These rules are not a form of access authorization.\"\n\nrobots.txt is not security. Use passwords for private files.\n\n#WebHistory #TechnicalSEO #SEOPhilippines #WebDevelopment #DigitalMarketingPH",
+            "linkedin": "A piece of web history that every site owner benefits from knowing.\n\nIn 1994, Martijn Koster, a webmaster himself, created the first rules for what became robots.txt, because crawlers were overwhelming his site. Search engines adopted it, and it became one of the web's most basic tools.\n\nWhat surprises most people: for nearly three decades it was never an official internet standard. In 2019, Google wrote that about half a billion websites relied on the Robots Exclusion Protocol, and that it had worked with the original author, other search engines and webmasters to document it and submit it to the IETF.\n\nIn September 2022, it was published as RFC 9309, \"Robots Exclusion Protocol (REP).\" The authors are M. Koster, G. Illyes, H. Zeller and L. Sassman. The original author got to finish what he started.\n\nOne sentence in the RFC deserves to be better known: \"These rules are not a form of access authorization.\"\n\nThat has practical consequences:\n1. robots.txt asks well-behaved crawlers not to fetch certain URLs. It does not lock anything.\n2. Anything private, such as client files, staging sites or internal price lists, needs real access control.\n3. Check yours today at yourdomain.com/robots.txt.\n\n#TechnicalSEO #WebDevelopment #WebHistory",
+            "x": "robots.txt began in 1994, when Martijn Koster's site was overwhelmed by crawlers. It became an official standard only in 2022 (RFC 9309), which says: \"These rules are not a form of access authorization.\" Not security."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-012",
+        "pillar": "quotes",
+        "title": "Danny Sullivan on what Google's core updates reward",
+        "words": {
+            "quote": "We suggest focusing on ensuring you're offering the best content you can. That's what our algorithms seek to reward.",
+            "name": "Danny Sullivan",
+            "quoteType": "verified"
+        },
+        "thinking": "A verified quote from Danny Sullivan, Google's Public Liaison for Search, in his Google Search Central blog post 'What webmasters should know about Google's core updates' (August 1, 2019); we checked the wording on the live post. The same post says 'There's nothing wrong with pages that may perform less well in a core update' and that pages that drop after a core update 'don't have anything wrong to fix'. For owners whose traffic drops after a Google update, it is a calm answer to panic: assess the content honestly rather than chase quick fixes. The design is the quote alone on the dark facets page. We want saves and comments from people who have lived through a traffic drop.",
+        "sources": [
+            "https://developers.google.com/search/blog/2019/08/core-updates"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “We suggest focusing on ensuring you're offering the best content you can. That's what our algorithms seek to reward.” (Danny Sullivan)",
+        "captions": {
+            "facebook": "Bumaba ang traffic mo pagkatapos ng Google update? Bago ka mag-panic, basahin mo 'to:\n\n\"We suggest focusing on ensuring you're offering the best content you can. That's what our algorithms seek to reward.\"\n\nSinulat 'yan ni Danny Sullivan ng Google noong 2019, sa post nila tungkol sa core updates.\n\nSa parehong post, may dalawa pang linya na nakakapagpakalma:\n- \"There's nothing wrong with pages that may perform less well in a core update.\"\n- Ang pages na bumaba ay hindi raw nangangahulugang may sira na kailangang ayusin.\n\nIbig sabihin, hindi ka pinaparusahan. Mas may page lang na mas na-reward.\n\nKaya imbes na palitan lahat ng title o bumili ng \"recovery package\", gawin ito:\n1. Tingnan kung aling pages ang bumaba sa Search Console\n2. Itanong nang tapat: ito ba talaga ang pinakamagandang sagot sa tanong ng tao?\n3. Tingnan ang mga page na nasa itaas mo ngayon. Ano ang meron sila na wala sa'yo?\n\nMabagal itong sagot. Pero ito ang totoong gumagana.\n\nNaranasan mo na bang bumaba ang traffic pagkatapos ng update? Ano ang ginawa mo?",
+            "instagram": "\"We suggest focusing on ensuring you're offering the best content you can. That's what our algorithms seek to reward.\"\n\nDanny Sullivan, Google, 2019, on core updates.\n\nTraffic dropped after an update? Same post: \"There's nothing wrong with pages that may perform less well in a core update.\"\n\nSo don't panic-fix. Ask honestly: is this the best answer to the searcher's question?\n\nSave this for the next update. 💾\n\n#GoogleUpdates #SEOPhilippines #ContentMarketing #SEOTips #DigitalMarketingPH",
+            "linkedin": "\"We suggest focusing on ensuring you're offering the best content you can. That's what our algorithms seek to reward.\"\n\nDanny Sullivan wrote this in August 2019, in Google's post \"What webmasters should know about Google's core updates.\" I return to it every time I see traffic move after an update.\n\nThe same post makes two points that are easy to miss in a panic:\n1. \"There's nothing wrong with pages that may perform less well in a core update.\"\n2. Pages that drop after a core update \"don't have anything wrong to fix.\"\n\nThat reframes the problem. A core update reassesses content broadly. A drop usually means other pages are now judged more helpful for those searches, not that you broke a rule.\n\nSo the useful response is diagnosis, not a scramble:\n- Identify which pages and queries dropped, using Search Console.\n- Compare your page honestly with what now ranks above it.\n- Improve the substance: accuracy, depth, first-hand detail, clarity.\n- Be wary of anyone selling a quick \"recovery\".\n\nIt is slower than a trick. It is also the only approach I have seen hold up across many updates.\n\n#SEO #GoogleUpdates #ContentStrategy",
+            "x": "\"We suggest focusing on ensuring you're offering the best content you can. That's what our algorithms seek to reward.\" Danny Sullivan, Google, 2019. Traffic dropped after an update? Diagnose, don't panic-fix."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-012",
+        "pillar": "tips",
+        "title": "Three Google Business Profile fixes customers notice",
+        "words": {
+            "label": "LOCAL SEO",
+            "headline": "Three Business Profile fixes *customers notice*",
+            "points": [
+                "Pick the most specific category that says what you are",
+                "Post real photos of your place, team and products",
+                "Reply to reviews briefly, like a person, not an ad"
+            ]
+        },
+        "thinking": "For local businesses whose Google Business Profile was set up once and never touched again. Why it is true: Google's Business Profile guidelines say to choose the fewest categories, as specific as possible but representative of the main business, completing the sentence 'This business IS a' rather than 'HAS a'; Google's local ranking page says complete and accurate info helps, that photos and videos tell the business's story, and that more reviews and positive ratings can help local ranking; Google's review tips say to keep replies short, be conversational, not promotional, that a mix of positive and negative feedback often feels more trustworthy, and that customers can be asked through a link or QR code; Google's contribution policy bars paid or incentivised reviews. The design is words only on the dark facets page with three steps and the highlight on 'customers notice'. We want saves and owners fixing one thing today.",
+        "sources": [
+            "https://support.google.com/business/answer/3038177?hl=en",
+            "https://support.google.com/business/answer/7091?hl=en",
+            "https://support.google.com/business/answer/3474122?hl=en",
+            "https://support.google.com/contributionpolicy/answer/7400114?hl=en"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: LOCAL SEO. Three Business Profile fixes customers notice. 1. Pick the most specific category that says what you are. 2. Post real photos of your place, team and products. 3. Reply to reviews briefly, like a person, not an ad.",
+        "captions": {
+            "facebook": "May Google Business Profile ka na. Pero kailan mo huling binuksan? 📍\n\nTatlong fix na mapapansin agad ng customers mo, base sa guidelines ng Google:\n\n1. Ayusin ang category\nPiliin ang pinaka-specific na category na naglalarawan kung ANO ka, hindi kung ano ang MERON ka. Sabi ng Google, dapat kumpleto ang pangungusap na \"This business IS a...\". Halimbawa: kung motel ka na may pool, \"Motel\" ang category, hindi \"Swimming pool\". Kaunti lang dapat, pero tama.\n\n2. Mag-post ng totoong photos\n'Yung lugar mo, ang team mo, ang mga produkto mo. Hindi stock photos. Sabi ng Google, dito mo maikukuwento ang business mo.\n\n3. Sagutin ang reviews, maikli at parang tao\nPayo ng Google: huwag gawing promo ang reply. Huwag pare-parehong \"Thank you!\" sa lahat. Sagutin ang tanong, banggitin ang detalye. At okay lang may ilang negative review. Sabi ng Google, mas kapani-paniwala ang halo ng positive at negative.\n\nBonus: gumawa ng review link o QR code para madaling mag-review ang customers. Pero huwag magbayad o magbigay ng discount kapalit ng review. Bawal 'yan sa policy ng Google.\n\nAlin dito ang aayusin mo ngayong araw?",
+            "instagram": "3 Google Business Profile fixes customers notice:\n\n1. Category: the most specific one that says what you ARE, not what you HAVE. A motel with a pool is a \"Motel\".\n2. Photos: real ones of your place, team and products.\n3. Review replies: short, human, not promotional.\n\nBonus: share a review link or QR code. Never pay or give discounts for reviews. Google's policies don't allow it.\n\nSave this and fix one today. 📍\n\n#GoogleBusinessProfile #LocalSEO #SEOPhilippines #SmallBusinessPH #DigitalMarketingPH #MarketingTips",
+            "linkedin": "For many local businesses, the Google Business Profile is the first thing a customer sees, often before the website. Three fixes make a visible difference, and each comes straight from Google's guidance.\n\n1. Choose the right category. Google asks for the fewest categories that describe your core business, as specific as possible. Its test is whether the category completes the sentence \"This business IS a,\" not \"this business HAS a.\" In Google's own example, a motel with an onsite pool is a Motel, not a Swimming Pool.\n\n2. Add real photos and keep them current. Google describes photos and videos as a way to show customers what you offer and tell the story of your business. Your actual premises, team and products do that far better than stock images.\n\n3. Reply to reviews like a person. Google's tips: keep replies short, focus on reviews where you can add a helpful update or answer a question, and be conversational, not promotional. Google also notes that a mix of positive and negative feedback often feels more trustworthy.\n\nOn getting more reviews, Google suggests sharing a review link or QR code. Its contribution policies prohibit paid reviews and incentives such as discounts or free goods, so ask, but never buy.\n\nGoogle's local ranking page adds that more reviews and positive ratings can help local ranking. The real reason to do this well, though, is the customer reading your profile today.\n\n#LocalSEO #GoogleBusinessProfile #SmallBusiness",
+            "x": "3 Business Profile fixes: the most specific category (what you ARE, not what you HAVE), real photos of your place and team, and short human replies to reviews. Ask via link or QR code. Never pay for reviews."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-012",
+        "pillar": "stories",
+        "title": "J.C. Penney ranked first for 'dresses' until Google stepped in",
+        "words": {
+            "label": "TRUE STORY",
+            "headline": "J.C. Penney ranked first for 'dresses'. Then *Google stepped in*",
+            "sub": "In 2011, The New York Times found thousands of links on unrelated sites. Within hours of Google acting, rankings fell."
+        },
+        "thinking": "For owners who hire an SEO agency and never ask how the links are built. The story, from David Segal's New York Times report 'The Dirty Little Secrets of Search' (February 2011, as reprinted by NBC News): J.C. Penney ranked first for searches like 'dresses', 'bedding', 'area rugs' and 'skinny jeans'; a consultant found 2,015 pages with phrases like 'casual dresses' linking to its dresses page, mostly on sites unrelated to clothing; Google's Matt Cutts said 'I can confirm that this violates our guidelines' and Google began a 'manual action'; 'Samsonite carry on luggage' went from No. 1 to No. 71 within two hours and 'living room furniture' from No. 1 to No. 68; Penney said it did not authorize and was not aware of the links, and fired its search firm, SearchDex. We tell only what the report says. The design is words only on the dark facets page, with the highlight on 'Google stepped in'. We want owners to ask their agencies one question.",
+        "sources": [
+            "https://www.nytimes.com/2011/02/13/business/13search.html",
+            "https://www.nbcnews.com/news/amp/wbna41564143"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TRUE STORY. J.C. Penney ranked first for 'dresses'. Then Google stepped in. In 2011, The New York Times found thousands of links on unrelated sites. Within hours of Google acting, rankings fell.",
+        "captions": {
+            "facebook": "Sa loob ng ilang buwan, kasama ang holiday season ng 2010, number 1 ang J.C. Penney sa Google para sa \"dresses\", \"bedding\", \"area rugs\", \"skinny jeans\" at marami pang iba. Ang galing, 'di ba? Hanggang sa may nag-imbestiga. 🕵️\n\nAyon sa report ng The New York Times noong February 2011, may consultant na nakahanap ng 2,015 pages na may links tulad ng \"casual dresses\" at \"little black dress\" papunta sa dresses page ng J.C. Penney. Karamihan sa mga site na 'yon, walang kinalaman sa damit.\n\nNang ipakita ito sa Google, sinabi ni Matt Cutts: \"I can confirm that this violates our guidelines.\" Nagsimula ang Google ng \"manual action\".\n\nAng bilis ng bagsak:\n- \"Samsonite carry on luggage\": mula No. 1, naging No. 71 sa loob ng dalawang oras\n- \"living room furniture\": mula No. 1, naging No. 68\n\nSabi ng J.C. Penney, hindi nila in-authorize at hindi nila alam ang mga links. Tinanggal nila ang SEO firm nila.\n\nAng lesson para sa atin:\nKahit agency ang gumawa, ang brand mo ang tatamaan.\n\nKaya kung may SEO agency ka, itanong mo ito: \"Paano ninyo kinukuha ang links papunta sa site namin?\" Kung hindi malinaw ang sagot, ingat.\n\nNatanong mo na ba 'yan sa SEO provider mo?",
+            "instagram": "J.C. Penney was No. 1 on Google for \"dresses\", \"bedding\", \"skinny jeans\" and more.\n\nThen The New York Times (2011) found 2,015 pages with links like \"casual dresses\" pointing to its site, mostly on unrelated websites.\n\nGoogle took manual action. \"Samsonite carry on luggage\" fell from No. 1 to No. 71 in two hours.\n\nPenney said it didn't know. It still took the hit.\n\nLesson: ask your agency how they build links.\n\nHave you asked yours? 👇\n\n#SEOPhilippines #SEOHistory #LinkBuilding #DigitalMarketingPH #MarketingLessons",
+            "linkedin": "In February 2011, The New York Times published \"The Dirty Little Secrets of Search,\" by David Segal. It remains one of the clearest lessons in SEO risk I know.\n\nFor months, J.C. Penney had ranked first on Google for searches like \"dresses,\" \"bedding,\" \"area rugs\" and \"skinny jeans.\" A consultant working with the Times found 2,015 pages with phrases like \"casual dresses\" and \"little black dress\" linking to Penney's dresses page. Most of the sites had little to do with clothing.\n\nWhen the Times shared its findings, Google's Matt Cutts said: \"I can confirm that this violates our guidelines.\" Google began what it calls a \"manual action.\" According to the report, \"Samsonite carry on luggage\" fell from No. 1 to No. 71 within two hours, and \"living room furniture\" from No. 1 to No. 68.\n\nJ.C. Penney said it \"did not authorize, and we were not involved with or aware of, the posting of the links,\" and it fired its search consulting firm.\n\nThree lessons I draw from it:\n1. Responsibility doesn't transfer. An agency can build the links, but your brand absorbs the consequences.\n2. Rankings built on manipulation can disappear in hours.\n3. The right question to ask any SEO provider is simple: \"How exactly do you get links to our site?\" A vague answer is an answer.\n\n#SEO #DigitalMarketing #RiskManagement",
+            "x": "2011: J.C. Penney was No. 1 on Google for \"dresses\" and more. The NYT found 2,015 pages of links on unrelated sites. Google acted; one ranking fell from No. 1 to No. 71 in two hours. Ask your agency how they build links."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-012",
+        "pillar": "questions",
+        "title": "Fast and plain or slow and beautiful: which website would you keep?",
+        "words": {
+            "label": "THIS OR THAT",
+            "headline": "Fast and plain, or *slow and beautiful*? Which site would you keep?",
+            "points": [
+                "Fast and plain, loads in a blink",
+                "Slow and beautiful, worth the wait"
+            ]
+        },
+        "thinking": "For owners choosing between a heavy, animated website and a lighter one, often for customers on mobile data. The question is a real trade-off that people argue about, so it invites comments. The fact in the captions is the 2020 'Milliseconds Make Millions' study by Deloitte and 55, commissioned by Google: across 37 European and US brands and over 30 million sessions, a 0.1-second improvement in mobile site speed was linked to 8.4% more conversions for retail sites and 10.1% for travel sites; the captions keep its scope honest (big brands, abroad, an observational study). John's view at the end: you rarely have to choose, since most slow sites are slow because of heavy images and extras. The design is words only on the dark facets page, with two answers and the highlight on 'slow and beautiful'. We want A or B comments.",
+        "sources": [
+            "https://web.dev/case-studies/milliseconds-make-millions",
+            "https://www.deloitte.com/ie/en/services/consulting/research/milliseconds-make-millions.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: THIS OR THAT. Fast and plain, or slow and beautiful? Which site would you keep? Choices: Fast and plain, loads in a blink or Slow and beautiful, worth the wait.",
+        "captions": {
+            "facebook": "Kung isa lang ang puwede mong piliin para sa website mo, alin? 🤔\n\nA: Fast and plain, mabilis mag-load\nB: Slow and beautiful, maganda pero matagal\n\nBago ka sumagot, ito ang isang pag-aaral:\n\nNoong 2020, ginawa ng Deloitte at 55 (commissioned ng Google) ang \"Milliseconds Make Millions\". Tiningnan nila ang 37 brands sa Europe at US. Ang nakita: kapag bumilis ng 0.1 second ang mobile site, tumaas ng 8.4% ang conversions sa retail sites at 10.1% sa travel sites.\n\nMalalaking brand 'yan at sa ibang bansa, kaya hindi ito eksaktong numero para sa'yo. Pero malinaw ang direksyon: mahalaga ang bilis.\n\nIsipin mo pa ang customers natin dito: naka-mobile data, minsan mahina ang signal, at naghihintay sa jeep o sa pila. Ilang segundo kaya sila maghihintay?\n\nAng opinyon ko: madalas, hindi mo kailangang pumili. Karamihan ng mabagal na site ay mabagal dahil sa:\n- sobrang laking photos\n- mga slider at animation\n- pop-ups at extra widgets\n\nAyusin mo 'yan, at puwedeng maganda at mabilis.\n\nPero kung talagang isa lang: A o B ka? Bakit?",
+            "instagram": "If you could only pick one for your website:\n\nA: Fast and plain, loads in a blink\nB: Slow and beautiful, worth the wait\n\nA 2020 Deloitte study commissioned by Google (37 brands in Europe and the US) linked a 0.1 s faster mobile site to 8.4% more retail conversions.\n\nMost slow sites are slow because of huge photos, sliders and pop-ups. Fix those and you might get both.\n\nA or B? Comment below 👇\n\n#WebDesign #PageSpeed #SEOPhilippines #SmallBusinessPH #DigitalMarketingPH #UXDesign",
+            "linkedin": "A design question I like to ask business owners: if you could only have one, would you choose\n\nA: Fast and plain, or\nB: Slow and beautiful?\n\nMost people say B in a meeting room and behave like A on their phones.\n\nThere is evidence behind the instinct. The 2020 \"Milliseconds Make Millions\" study by Deloitte and 55, commissioned by Google, looked at 37 European and American brands and more than 30 million sessions. A 0.1-second improvement in mobile site speed was associated with an 8.4% increase in conversions for retail sites and 10.1% for travel sites.\n\nIt is worth being careful with that number. These were large brands in other markets, and the study observed changes rather than running a controlled experiment. But the direction is consistent with what most of us experience on mobile data with patchy signal.\n\nIn practice, I rarely see a real trade-off. Most slow sites are slow for fixable reasons: oversized images, sliders, heavy animation, chat widgets and pop-ups loading before the content. Remove or defer those and you usually keep the design and gain the speed.\n\nIf you truly had to choose, which would you pick, and why?\n\n#WebPerformance #UX #DigitalMarketing",
+            "x": "Fast and plain, or slow and beautiful? A 2020 Deloitte study for Google linked a 0.1 s faster mobile site to 8.4% more retail conversions. Most slow sites are fixable: huge photos, sliders, pop-ups. A or B?"
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-012",
+        "pillar": "myth_fact",
+        "title": "Facebook likes don't boost your Google ranking",
+        "words": {
+            "label": "MYTH VS FACT",
+            "headline": "Do Facebook likes *boost your Google rank*?",
+            "points": [
+                "More likes and shares on Facebook will push your website up on Google.",
+                "Google has said likes and follower counts aren't direct ranking signals (2014, 2015)."
+            ]
+        },
+        "thinking": "For Filipino businesses that live on Facebook and assume social popularity carries over to Google rankings. What Google has said: in a January 2014 video, Matt Cutts said that for things like 'you have this many followers on Twitter or this many likes on Facebook', 'to the best of my knowledge we don't currently have any signals like that in our web search ranking algorithms' (transcript reported by Social Media Today); in an August 2015 hangout, John Mueller answered whether social signals affect organic rankings with 'Not directly, no' (Search Engine Roundtable). The post keeps those dates and the 'direct' wording, and says social still helps indirectly by getting content seen. The design is words only on the dark facets page: myth above, fact below, with the highlight on 'boost your Google rank'. We want shares and a clearer split between social goals and SEO goals.",
+        "sources": [
+            "https://www.socialmediatoday.com/content/social-signals-are-not-seo-ranking-factor",
+            "https://www.seroundtable.com/google-social-signals-ranking-20803.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH VS FACT. Do Facebook likes boost your Google rank? Myth: More likes and shares on Facebook will push your website up on Google. Fact: Google has said likes and follower counts aren't direct ranking signals (2014, 2015).",
+        "captions": {
+            "facebook": "MYTH: Kapag maraming likes at shares ang post mo sa Facebook, tataas din ang ranking ng website mo sa Google.\n\nFACT: Hindi direkta. Ito ang sinabi ng Google mismo:\n\nNoong 2014, sinabi ni Matt Cutts ng Google na sa mga bagay tulad ng dami ng followers o likes, \"to the best of my knowledge we don't currently have any signals like that in our web search ranking algorithms.\"\n\nNoong 2015, tinanong si John Mueller ng Google kung may epekto ang social signals sa organic rankings. Sagot niya: \"Not directly, no.\"\n\nIbig sabihin, hindi \"SEO points\" ang likes.\n\nPero huwag mong isipin na walang silbi ang Facebook. 😊 May indirect na tulong ito:\n- mas maraming tao ang nakakakita ng content mo\n- may ilan na magse-search ng pangalan mo sa Google\n- may ilan na magli-link sa page mo mula sa blog o website nila\n\nKaya hatiin mo ang goals:\n- Facebook: audience, usapan, inquiries\n- Google: malinaw na website na sumasagot sa mga tanong\n\nI-share mo sa kasama mong nagbibilang ng likes para sa SEO report. 😄",
+            "instagram": "MYTH: More Facebook likes and shares push your website up on Google.\n\nFACT: Not directly. Google's Matt Cutts (2014) said they didn't have signals like follower or like counts in web ranking. John Mueller (2015): \"Not directly, no.\"\n\nSocial still helps indirectly: more people see your work, some search your name, some link to you.\n\nKeep the goals separate:\nFacebook = audience and inquiries\nGoogle = a clear website that answers questions\n\n#SEOMyths #SocialMediaMarketing #SEOPhilippines #DigitalMarketingPH #SmallBusinessPH",
+            "linkedin": "A myth I hear often from businesses that live on Facebook: more likes and shares will push their website up on Google.\n\nGoogle has addressed this directly, more than once. In a January 2014 video, Matt Cutts said that for signals like \"you have this many followers on Twitter or this many likes on Facebook, to the best of my knowledge we don't currently have any signals like that in our web search ranking algorithms.\" In an August 2015 hangout, John Mueller was asked whether social signals affect organic rankings and answered: \"Not directly, no.\"\n\nSo likes are not SEO points. That doesn't make social media useless for search. Its effects are indirect:\n1. More people discover your content.\n2. Some of them later search for your brand by name.\n3. A few may cite or link to your page from their own sites.\n\nThe practical takeaway is to keep the goals and the metrics separate. Measure social by reach, conversations and inquiries. Measure SEO by search visibility, clicks and the actions people take on your site. Mixing them makes both reports harder to trust.\n\n#SEO #SocialMediaMarketing #DigitalMarketing",
+            "x": "Myth: Facebook likes push your website up on Google. Google's Matt Cutts (2014): no signals like follower or like counts in web ranking. John Mueller (2015): \"Not directly, no.\" Social helps indirectly, by getting you seen."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-012",
-    "pillar": "critical_opinion",
-    "title": "AI won't fix an unclear offer",
-    "words": {
-      "label": "MY TAKE",
-      "headline": "AI won't fix *an unclear offer*",
-      "sub": "If people can't tell what you sell, who it's for and why it's worth it, more AI-written messages won't make them buy."
-    },
-    "thinking": "For business owners who hope an AI chatbot, AI-written posts or automation will fix weak sales. The opinion: AI can only work with the offer it is given; if the offer, price and target customer are unclear, AI produces more unclear messages. (opi-002 makes the 'faster mess' point about processes, so this post stays on offer clarity and avoids that phrasing.) Clarity comes first (who it is for, what problem it solves, what it costs, what to do next), then AI can scale it. This is the site's own theme that AI is the next layer, not the first, and that John starts with the process. No statistics. The photo is a road disappearing into fog: an unclear path that speed will not fix. We want owners to write their offer in one sentence before buying any AI tool.",
-    "sources": [],
-    "image": {
-      "ref": "wc:185524536",
-      "why": "A road disappearing into thick fog: going faster does not help when you cannot see where you are going.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "185524536",
-      "title": "SNF Tofte FC091013 foggy road (9717521695)",
-      "creator": "usfs_Eastern_Region",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/SNF_Tofte_FC091013_foggy_road_%289717521695%29.jpg/1920px-SNF_Tofte_FC091013_foggy_road_%289717521695%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:SNF_Tofte_FC091013_foggy_road_(9717521695).jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: usfs_Eastern_Region / Wikimedia Commons (public domain)",
-      "attribution": "\"SNF Tofte FC091013 foggy road (9717521695)\" by usfs_Eastern_Region, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:SNF_Tofte_FC091013_foggy_road_(9717521695).jpg"
-    },
-    "alt": "A two-lane road with a yellow centre line running straight into thick fog between tall trees.",
-    "captions": {
-      "facebook": "AI won't fix an unclear offer.\n\nA lot of people hope: \"Kapag nagka-chatbot ako, dadami ang sales.\" \"Kapag AI na ang gumawa ng posts, papatok na.\"\n\nPero if people aren't clear on:\n- What exactly are you selling?\n- Who is it for?\n- How much, and bakit sulit?\n- What should they do next?\n\n...AI will just make more messages na malabo pa rin.\n\nParang driving in thick fog. You don't need speed. You need to see clearly.\n\nSo before you buy any AI tool, try this:\nWrite your offer in one sentence.\n\"I help [who] get [what result] by [what you do].\"\n\nOnce that's clear, saka ka mag-AI. Doon ito talagang makakatulong.\n\nKaya mo bang sabihin ang offer mo in one sentence?",
-      "instagram": "AI won't fix an unclear offer.\n\nIf people don't get what you sell, who it's for and why it's worth it, more AI-written messages won't change that.\n\nFirst, write your offer in one sentence:\n\"I help [who] get [result] by [what you do].\"\n\nThen let AI scale it.\n\n#ai #marketingstrategy #smallbusinessph #entrepreneurph #businessclarity #aitools #negosyo",
-      "linkedin": "AI will not fix an unclear offer.\n\nA common hope among business owners is that a chatbot, AI-written content or an automated funnel will finally make sales move. Sometimes the real problem sits earlier: customers cannot quickly tell what is being sold, who it is for, why it is worth the price, or what to do next.\n\nAn AI tool can only work with the offer you give it. Feed it a fuzzy offer and you get fuzzy messages, just more of them. Volume does not help when the message itself is not clear.\n\nBefore any AI or automation project, I would test one thing: can you state the offer in a single sentence? For example, \"We help [specific customer] achieve [specific result] through [specific service].\" If that sentence is hard to write, the work starts there.\n\nOnce the offer is clear, AI becomes genuinely useful: drafting consistent replies, adapting content for different channels, qualifying inquiries and following up.\n\nClarity first, then scale.\n\nCould you write your offer in one sentence right now?\n\nMore on how I approach AI projects for businesses on my site: {website}\n\n#ai #strategy #smallbusiness",
-      "x": "AI won't fix an unclear offer.\n\nIf you can't say what you sell in one sentence, start there, not with a chatbot."
-    }
-  },
-  {
-    "key": "johntugare-wow-012",
-    "pillar": "amazing_share",
-    "title": "The @ in email addresses was picked in 1971",
-    "words": {
-      "label": "TECH HISTORY",
-      "headline": "The @ in every email address was *picked in 1971*",
-      "sub": "Ray Tomlinson sent the first network email between two computers side by side, using @ to mean \"at\" a machine."
-    },
-    "thinking": "For anyone who types an email address daily without thinking about where the @ came from. The fact: in 1971, Ray Tomlinson, an engineer at BBN, sent the first networked email on ARPANET, as a test between two computers placed side by side; he chose the @ sign to separate the user name from the host because it did not appear in names and suggested 'at' a location; the text of the first message was not preserved and he called it 'entirely forgettable' (Wikipedia). The lesson: world-changing things often start as forgettable tests, so start, test and improve. The photo is a keyboard key with Q and @: the symbol in question. We want people to share the fun fact and feel encouraged to start small.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Ray_Tomlinson"
-    ],
-    "image": {
-      "ref": "wc:65394924",
-      "why": "A close-up of a keyboard key showing Q and @: the symbol Ray Tomlinson picked for email in 1971.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "65394924",
-      "title": "Detail of a keyboard Q - @",
-      "creator": "AnatGutman",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Detail_of_a_keyboard_Q_-_%40.jpg/1920px-Detail_of_a_keyboard_Q_-_%40.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Detail_of_a_keyboard_Q_-_@.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: AnatGutman / Wikimedia Commons (CC0)",
-      "attribution": "\"Detail of a keyboard Q - @\" by AnatGutman, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Detail_of_a_keyboard_Q_-_@.jpg"
-    },
-    "alt": "Extreme close-up of a dark keyboard key printed with the letter Q and the at sign, lit in warm light.",
-    "captions": {
-      "facebook": "Araw-araw mong tina-type ang @ sa email. Alam mo ba kung saan ito galing?\n\n1971. Ray Tomlinson, an engineer at BBN, sent the first email across a network, on ARPANET, the ancestor of the internet.\n\nHe needed a way to separate the person's name from the computer's name. He picked the @. Bakit? Because it wasn't used in names, and it means \"at.\" Person \"at\" computer.\n\nThe funny part: the first email was just a test, between two computers na magkatabi lang. The content wasn't saved. Tomlinson even called it \"entirely forgettable.\"\n\nOne forgettable test. Pero ngayon, billions of emails carry the @ he picked.\n\nThe lesson for me:\n\nThe start doesn't have to be perfect or dramatic. Minsan, big things start with a small test na walang nakapansin.\n\nAno ang maliit na test na pwede mong simulan this week?",
-      "instagram": "The @ in every email address was picked in 1971.\n\nRay Tomlinson sent the first network email on ARPANET, as a test between two computers sitting side by side. He chose @ because it wasn't used in names and meant \"at\" a machine.\n\nThe first message? Not saved. He called it \"entirely forgettable.\"\n\nBig things often start as small tests.\n\n#techhistory #email #didyouknow #internethistory #entrepreneurph #smallbusinessph #startsmall",
-      "linkedin": "In 1971, Ray Tomlinson, an engineer at BBN, sent the first email across a network, on ARPANET. He needed a way to separate a user's name from the name of their computer, and chose the @ sign because it did not appear in names and naturally read as \"at.\"\n\nThe first message was a test between two computers placed side by side. Its text was not preserved, and Tomlinson later described his early test messages as entirely forgettable.\n\nI find that detail encouraging. One of the most used conventions in modern communication came out of an unremarkable test that nobody thought to save.\n\nMany people delay starting something because the first version is not impressive enough. Most first versions are not. What matters is that they work well enough to learn from, and that someone keeps building on them.\n\nWhat small test could you run this week instead of waiting for a perfect launch?\n\n#techhistory #innovation #entrepreneurship",
-      "x": "The @ in email was picked in 1971 by Ray Tomlinson. The first email was a test he called \"entirely forgettable.\"\n\nBig things start as small tests."
-    }
-  },
-  {
-    "key": "johntugare-quo-012",
-    "pillar": "quotes",
-    "title": "Your price makes a promise, your service keeps it",
-    "words": {
-      "quote": "Your price makes a promise. Your service keeps it.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For sellers and service providers who focus on getting the price right and forget that the customer judges the price afterwards by the experience: on-time delivery, careful packing, clear updates and help when something goes wrong. An original line that connects pricing (edu-006, opi-010) with delivery and service; an opinion with no statistics. The photo is a person taping a parcel for shipping: the moment where the promise is kept or broken. We want owners to look at their delivery and after-sales steps and share the post.",
-    "sources": [],
-    "image": {
-      "ref": "wc:120365134",
-      "why": "Hands taping a cardboard parcel for shipping: the moment a price's promise is kept, or broken.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "120365134",
-      "title": "Sticking a label onto a parcel for shipping",
-      "creator": "Meanwell Packaging",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Sticking_a_label_onto_a_parcel_for_shipping.jpg/1920px-Sticking_a_label_onto_a_parcel_for_shipping.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Sticking_a_label_onto_a_parcel_for_shipping.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Meanwell Packaging / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Sticking a label onto a parcel for shipping\" by Meanwell Packaging, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Sticking_a_label_onto_a_parcel_for_shipping.jpg"
-    },
-    "alt": "A person in a blue shirt sealing a cardboard box with packing tape on a wooden table, with a plant behind.",
-    "captions": {
-      "facebook": "\"Your price makes a promise. Your service keeps it.\"\n\nWhen you set a price, may sinasabi ka sa customer: \"Sulit 'to.\"\n\nPero hindi doon natatapos ang usapan. After they pay, that's when they judge if your promise was true:\n- Dumating ba on time?\n- Maayos ba ang pagkaka-pack?\n- Were there updates while they waited?\n- Nung may problema, inayos mo ba agad?\n\nAn expensive product with messy delivery looks overpriced.\nA fair price with good service looks sulit.\n\nSo if you want to stand by your price, don't just fix the product. Fix everything that happens after the customer pays.\n\nAno ang isang bagay na pwede mong i-improve sa delivery o after-sales mo?",
-      "instagram": "\"Your price makes a promise. Your service keeps it.\"\n\nOn-time delivery. Careful packing. Clear updates. Quick help when something goes wrong.\n\nThat's how customers decide if your price was worth it.\n\nSave this and share it with your team.\n\n#customerservice #pricing #smallbusinessph #onlineseller #entrepreneurph #negosyo #customerexperience",
-      "linkedin": "\"Your price makes a promise. Your service keeps it.\"\n\nPricing conversations usually focus on the number: costs, competitors, margins. But customers do not finish judging a price at the moment of payment. They keep judging it through everything that follows.\n\nDid it arrive when you said? Was it packed with care? Did they know what was happening while they waited? When something went wrong, how quickly was it fixed?\n\nA premium price with careless delivery feels overpriced. A fair price with attentive service feels like good value. The same number can be read completely differently depending on the experience around it.\n\nIf you want to defend your pricing, look beyond the product to the steps after payment: fulfilment, communication and support.\n\nWhich part of your after-sales experience does the most to justify your price?\n\n#pricing #customerexperience #smallbusiness",
-      "x": "Your price makes a promise. Your service keeps it.\n\nCustomers judge the price after they pay."
-    }
-  },
-  {
-    "key": "johntugare-tip-012",
-    "pillar": "tips",
-    "title": "Back up your business files the 3-2-1 way",
-    "words": {
-      "label": "BACKUP TIPS",
-      "headline": "Back up your business files the *3-2-1 way*",
-      "points": [
-        "Keep 3 copies of your important files",
-        "Store them on 2 different kinds of storage",
-        "Keep 1 copy somewhere else, like the cloud"
-      ]
-    },
-    "thinking": "For small business owners whose records (customer lists, price lists, invoices, product photos, designs) live on one laptop or one phone, one spilled coffee, theft or hard drive failure away from being lost. The 3-2-1 rule is a widely used backup guideline: three copies, on two different types of storage, with one kept off-site. Practical, no statistics or brand recommendations. The photo is an opened hard disk drive: the fragile spinning disk that holds many businesses' only copy. We want owners to set up at least one off-site backup this week.",
-    "sources": [],
-    "image": {
-      "ref": "wc:145092795",
-      "why": "An opened hard disk drive showing its spinning platter: the fragile device that often holds a business's only copy.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "145092795",
-      "title": "Hard disk drive platter, Western Digital Caviar 250Gb WD2500AAKS",
-      "creator": "Mk2010",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Hard_disk_drive_platter%2C_Western_Digital_Caviar_250Gb_WD2500AAKS.jpg/1920px-Hard_disk_drive_platter%2C_Western_Digital_Caviar_250Gb_WD2500AAKS.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hard_disk_drive_platter,_Western_Digital_Caviar_250Gb_WD2500AAKS.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Mk2010 / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Hard disk drive platter, Western Digital Caviar 250Gb WD2500AAKS\" by Mk2010, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Hard_disk_drive_platter,_Western_Digital_Caviar_250Gb_WD2500AAKS.jpg"
-    },
-    "alt": "An opened hard disk drive on a white background, showing the shiny round platter and the read arm.",
-    "captions": {
-      "facebook": "Tanong: if your laptop gets broken, stolen or wet tomorrow, ano ang mawawala sa negosyo mo?\n\nCustomer list. Price list. Invoices. Product photos. Designs. Contracts.\n\nKung nasa iisang device lang lahat, isang aksidente lang ang layo mo sa malaking problema.\n\nThe simple rule: 3-2-1.\n\n3 copies of your important files.\nThe original, plus two backups.\n\n2 different kinds of storage.\nFor example: laptop and external drive. Or phone and computer.\n\n1 copy in another place.\nCloud storage, or an external drive sa ibang bahay o office. So kung may sunog, baha o nakawan, may natitira.\n\nIt doesn't have to be expensive. Many cloud storage services have a free tier for basic files.\n\nDo this this week: pick the most important folder of your business, and make sure may copy ito outside your device.\n\nMay backup ka ba ngayon?",
-      "instagram": "Back up your business files the 3-2-1 way:\n\n3 copies of your important files.\n2 different kinds of storage.\n1 copy somewhere else, like the cloud.\n\nIf your laptop died tomorrow, what would you lose?\n\nSave this and do it this week.\n\n#backup #datasecurity #smallbusinessph #techtips #entrepreneurph #negosyotips #businesscontinuity",
-      "linkedin": "For many small businesses, the most valuable records sit on a single laptop or phone: customer lists, price lists, invoices, product photos, designs, contracts. One theft, flood or drive failure can erase years of work.\n\nThe 3-2-1 backup rule is a simple, widely used guideline:\n\n3 copies of important data: the original plus two backups.\n2 different types of storage, for example a laptop and an external drive.\n1 copy kept off-site, such as cloud storage or a drive kept at another location.\n\nThe off-site copy is the one most often missing, and it is the one that protects you from fire, flood and theft.\n\nIt does not need to be expensive or complicated. Start with the single folder you could least afford to lose, make sure it has an off-site copy, then expand from there. And test a restore occasionally; a backup you have never opened is a guess.\n\nIf your main device failed today, how long would it take to get back to work?\n\n#businesscontinuity #cybersecurity #smallbusiness",
-      "x": "Back up the 3-2-1 way:\n3 copies\n2 kinds of storage\n1 copy somewhere else\n\nIf your laptop died today, what would you lose?"
-    }
-  },
-  {
-    "key": "johntugare-sto-012",
-    "pillar": "stories",
-    "title": "Blockbuster passed on buying Netflix for $50 million",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "In 2000, Blockbuster passed on buying Netflix for *$50 million*",
-      "sub": "Netflix's founders say they offered. A decade later, in 2010, Blockbuster filed for bankruptcy."
-    },
-    "thinking": "For established business owners who dismiss small new competitors or new customer habits as a fad. The true story: Netflix co-founders Reed Hastings and Marc Randolph say they offered to sell Netflix to Blockbuster for $50 million in 2000 and were turned down; Newsweek's fact check rated the claim true, citing both founders' books and a former Blockbuster executive quoted in Variety, while noting former CEO John Antioco disputes that serious talks happened (Newsweek, Fortune). Blockbuster filed for Chapter 11 bankruptcy on September 23, 2010 (Wikipedia). The post mentions the dispute so it does not overclaim, and avoids mocking anyone. The lesson: watch how customer habits change, and take small competitors seriously. The photo is a plain VHS tape: the format Blockbuster was built on. We want people to ask what 'Netflix' might be quietly growing in their industry.",
-    "sources": [
-      "https://newsweek.com/fact-check-did-blockbuster-turn-downchance-buy-netflix-50-million-1575557",
-      "https://fortune.com/2023/04/14/netflix-cofounder-marc-randolph-recalls-blockbuster-rejecting-chance-to-buy-it/",
-      "https://en.wikipedia.org/wiki/Blockbuster_LLC"
-    ],
-    "image": {
-      "ref": "wc:141458803",
-      "why": "A plain black VHS tape: the rental format Blockbuster was built on, before habits moved to mail and streaming.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "141458803",
-      "title": "VHS Tape (Front)",
-      "creator": "DiscoA340",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/VHS_Tape_%28Front%29.jpg/1920px-VHS_Tape_%28Front%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:VHS_Tape_(Front).jpg",
-      "width": 1920,
-      "height": 1128,
-      "credit": "Photo: DiscoA340 / Wikimedia Commons (CC0)",
-      "attribution": "\"VHS Tape (Front)\" by DiscoA340, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:VHS_Tape_(Front).jpg"
-    },
-    "alt": "A plain black VHS video cassette seen from the front, with its two tape reels visible through the window.",
-    "captions": {
-      "facebook": "Year 2000. The founders of a small company went to Blockbuster, the biggest video rental chain back then.\n\nTheir offer: bilhin niyo na lang kami. $50 million.\n\nThe company? Netflix.\n\nAccording to founders Reed Hastings and Marc Randolph, they were turned down. (Fair note: Blockbuster's former CEO says there were no serious talks. Pero according to Newsweek's fact-check, it's true there was a $50 million offer and it wasn't accepted.)\n\nWhat happened next, alam na natin.\nSeptember 2010, Blockbuster filed for bankruptcy.\nNetflix? Alam na natin kung gaano ito lumaki.\n\nI'm not telling this to laugh at Blockbuster. Madaling maging matalino after the fact.\n\nI'm telling it because it's easy to do the same thing sa sarili nating negosyo:\n- \"Fad lang 'yang online selling.\"\n- \"Hindi papatok 'yang bagong kakumpitensya.\"\n- \"Ganito na kami dati pa, okay naman.\"\n\nThe question: anong maliit na pagbabago sa habits ng customers mo ang baka minamaliit mo ngayon?",
-      "instagram": "In 2000, Netflix's founders say they offered to sell the company to Blockbuster for $50 million. Blockbuster passed.\n\n(Blockbuster's former CEO disputes that serious talks happened. Newsweek's fact check still rated the offer claim true.)\n\nIn 2010, Blockbuster filed for bankruptcy.\n\nWhat small change in your customers' habits are you underestimating?\n\n#businessstory #netflix #disruption #entrepreneurph #smallbusinessph #innovation #businesslessons",
-      "linkedin": "In 2000, Netflix was a small DVD-by-mail company. Its co-founders, Reed Hastings and Marc Randolph, say they offered to sell it to Blockbuster for $50 million, and Blockbuster declined. A Newsweek fact check rated the claim true, citing both founders' accounts and a former Blockbuster executive, while noting that former CEO John Antioco disputes that serious acquisition talks took place.\n\nIn September 2010, Blockbuster filed for Chapter 11 bankruptcy.\n\nIt is easy to judge with hindsight, and I do not think the lesson is that Blockbuster's leaders were foolish. They were running a large, successful business, and the threat looked small.\n\nThat is exactly the point. Changes in customer behaviour usually look small and niche at first. A new competitor seems to serve only a few customers. A new channel seems like a fad. By the time the shift is obvious, the window to respond on your own terms has narrowed.\n\nA useful habit for any business: once a quarter, ask what your customers are starting to do differently, and which small competitor is serving that change best.\n\nWhat shift in your industry looks small today but might not stay that way?\n\n#strategy #innovation #disruption",
-      "x": "In 2000, Netflix's founders say Blockbuster passed on buying them for $50 million. In 2010, Blockbuster filed for bankruptcy.\n\nSmall shifts don't stay small."
-    }
-  },
-  {
-    "key": "johntugare-ask-012",
-    "pillar": "questions",
-    "title": "First hire: full-time staff or part-time freelancer",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "Your first hire: *full-time staff* or a part-time freelancer?",
-      "points": [
-        "A: Full-time staff, someone always there",
-        "B: Part-time freelancer or VA first"
-      ]
-    },
-    "thinking": "For solo owners and freelancers getting too busy to do everything alone and unsure how to make their first hire. Both choices are common and defensible (commitment and availability vs flexibility and lower fixed cost), so people will share their experience, and the replies are useful to others at the same stage. It builds on opi-006 (write down the job before you hire) without repeating it. No facts claimed. The photo is two doors side by side: two different ways in. We want people to answer A or B and explain what worked for them.",
-    "sources": [],
-    "image": {
-      "ref": "wc:25821035",
-      "why": "Two doors side by side: two different ways to make your first hire.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "25821035",
-      "title": "Two doors (8114214235)",
-      "creator": "psyberartist",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Two_doors_%288114214235%29.jpg/1920px-Two_doors_%288114214235%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Two_doors_(8114214235).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: psyberartist / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Two doors (8114214235)\" by psyberartist, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Two_doors_(8114214235).jpg"
-    },
-    "alt": "Two doors side by side in a grey stone building: a tall arched wooden door and a blue panelled door.",
-    "captions": {
-      "facebook": "Tanong para sa mga solo business owners at freelancers:\n\nWhen you can't do it alone anymore, sino ang una mong kukunin?\n\nA: Full-time staff. Always there, kabisado ang negosyo.\nB: A part-time freelancer or VA muna. Flexible, lower fixed costs.\n\nIf you've hired already, what did you pick and what did you learn?\n\nComment A or B. Big help 'yan sa mga nag-iisip pa lang.",
-      "instagram": "Your first hire: which would you choose?\n\nA: Full-time staff, someone always there\nB: A part-time freelancer or VA first\n\nAlready hired? Tell us what you chose and what you learned.\n\n#hiring #smallbusinessph #entrepreneurph #virtualassistant #freelancerph #negosyo #growth",
-      "linkedin": "A question for solo founders and freelancers.\n\nWhen the workload outgrows you, what should the first hire be?\n\nA: A full-time employee, someone consistently available who learns the business deeply\nB: A part-time freelancer or virtual assistant, with more flexibility and lower fixed costs\n\nBoth paths work for different businesses, and both can go wrong. If you have already made your first hire, I would value hearing which route you took and what you would do differently.\n\nReply with A or B, and a sentence on why.\n\n#hiring #entrepreneurship",
-      "x": "Your first hire:\n\nA: Full-time staff\nB: Part-time freelancer or VA\n\nReply A or B, and why."
-    }
-  },
-  {
-    "key": "johntugare-myt-012",
-    "pillar": "myth_fact",
-    "title": "There's no good evidence Henry Ford said faster horses",
-    "words": {
-      "label": "QUOTE CHECK",
-      "headline": "Did Henry Ford really say *\"faster horses\"*?",
-      "points": [
-        "Henry Ford said customers would have asked for \"faster horses.\"",
-        "No good evidence he did. The earliest link to Ford appeared decades after his death in 1947."
-      ]
-    },
-    "thinking": "For business owners, marketers and speakers who share famous business quotes on slides and posts without checking them. The fact: Quote Investigator found no good evidence that Henry Ford said 'If I had asked people what they wanted, they would have said faster horses'; the earliest attribution it located is a 2001 letter to Marketing Week (a 1999 article only loosely linked the idea to Ford), decades after Ford died in 1947, and the underlying idea appears in other forms from 1930. The lesson: check quotes before sharing them, because credibility is part of your brand, and the real business point (listen to customers' problems, not only their suggested solutions) stands without a fake quote. The photo is an old family photo in a Ford Model T, around 1910. We want people to check sources before posting and share the post.",
-    "sources": [
-      "https://quoteinvestigator.com/2011/07/28/ford-faster-horse/"
-    ],
-    "image": {
-      "ref": "wc:74215834",
-      "why": "An old photograph of a family in a Ford Model T around 1910: the car the famous line is supposedly about.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "74215834",
-      "title": "Unidentified family in a Ford Model T Tourabout, c1910 (2602869787)",
-      "creator": "William Creswell",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Unidentified_family_in_a_Ford_Model_T_Tourabout%2C_c1910_%282602869787%29.jpg/1920px-Unidentified_family_in_a_Ford_Model_T_Tourabout%2C_c1910_%282602869787%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Unidentified_family_in_a_Ford_Model_T_Tourabout,_c1910_(2602869787).jpg",
-      "width": 1920,
-      "height": 1384,
-      "credit": "Photo: William Creswell / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Unidentified family in a Ford Model T Tourabout, c1910 (2602869787)\" by William Creswell, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Unidentified_family_in_a_Ford_Model_T_Tourabout,_c1910_(2602869787).jpg"
-    },
-    "alt": "A sepia photograph from about 1910 of a family seated in an open Ford Model T car in front of a wooden house.",
-    "captions": {
-      "facebook": "\"If I had asked people what they wanted, they would have said faster horses.\"\n\nSikat na sikat 'yan sa business seminars and slides, always credited to Henry Ford.\n\nThe problem? There's no solid evidence na sinabi niya talaga ito.\n\nAccording to Quote Investigator, the earliest source crediting Ford with that line is only from 2001. Ford died in 1947. That's more than fifty years apart.\n\nBakit ito mahalaga sa negosyo?\n\n1. Your credibility is on the line. When you post a fake quote and someone notices, nababawasan ang tiwala sa lahat ng sinasabi mo.\n\n2. You don't need a famous name for the point to land. The lesson of the quote is still true: listen to the customer's PROBLEM, not just the solution they imagine. Pwede mong sabihin 'yan in your own words.\n\nHabit: before sharing a quote, search muna kung may totoong source.\n\nMay quote ka bang na-share dati na baka hindi pala totoo?",
-      "instagram": "Myth: Henry Ford said customers would have asked for \"faster horses.\"\n\nFact: Quote Investigator found no good evidence he said it. The earliest attribution to Ford it found was from 2001, decades after his death in 1947.\n\nCheck quotes before you share them. Your credibility is part of your brand.\n\n#quotecheck #factcheck #marketingph #smallbusinessph #entrepreneurph #businesslessons #digitalliteracy",
-      "linkedin": "\"If I had asked people what they wanted, they would have said faster horses.\" It appears in countless presentations, attributed to Henry Ford.\n\nAccording to Quote Investigator, there is no good evidence that Ford said it. The earliest attribution to him that QI located dates from 2001, more than fifty years after his death in 1947. The underlying idea, that improving an old method does not produce a breakthrough, appears in different words as early as 1930.\n\nTwo takeaways for anyone who communicates on behalf of a business:\n\n1. Verify before you quote. A misattributed quote is a small thing, but audiences notice, and it quietly weakens the credibility of everything around it.\n\n2. The insight stands on its own. Customers are often better at describing their problems than at designing solutions. You can make that point in your own words without borrowing a famous name.\n\nA quick search before posting is a cheap habit with a real payoff.\n\nWhat is a business quote you have seen everywhere and never checked?\n\n#communication #marketing #factcheck",
-      "x": "No good evidence Henry Ford ever said \"faster horses.\" The earliest attribution to him that Quote Investigator found is from 2001.\n\nCheck the quote before you put it on a slide."
-    }
-  }
 ]

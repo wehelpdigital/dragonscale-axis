@@ -1,316 +1,186 @@
 [
-  {
-    "key": "johntugare-edu-019",
-    "pillar": "educational",
-    "title": "AIDA: a checklist from the 1890s for any sales post",
-    "words": {
-      "label": "MARKETING BASICS",
-      "headline": "Check your post against *AIDA*",
-      "sub": "Attention, Interest, Desire, Action. An old ad formula and a handy checklist, but buyers don't always go in order."
+    {
+        "key": "johntugare-v2-edu-019",
+        "pillar": "educational",
+        "title": "Pair your Meta Pixel with the Conversions API, and deduplicate the events",
+        "words": {
+            "label": "META ADS 101",
+            "headline": "Pair your Meta Pixel with *the Conversions API*",
+            "sub": "The Pixel reports from the browser. The Conversions API reports from your server. Meta recommends both."
+        },
+        "thinking": "For businesses running Meta ads to a website on the Pixel alone, who wonder why Ads Manager shows fewer purchases than their store does. Meta's developer documentation describes the Conversions API as a connection from an advertiser's server, website platform, app or CRM to Meta, and says 'for optimal ad performance, we recommend that advertisers implement the Conversions API alongside their Meta Pixel'; events sent by both must share the event name and an event ID, and Meta only deduplicates within 48 hours. Meta's help pages list partner setups in Events Manager (Shopify, WooCommerce, WordPress) that need no code, and its Business Tools Terms require a clear notice on every web page where its pixels run, which the caption links to the Data Privacy Act and the NPC. The design is words only on the dark facets page; the highlight lands on 'the Conversions API', the part most small advertisers have not set up. We want saves and setup questions in the comments.",
+        "sources": [
+            "https://developers.facebook.com/docs/marketing-api/conversions-api",
+            "https://developers.facebook.com/docs/marketing-api/conversions-api/deduplicate-pixel-and-server-events",
+            "https://en-gb.facebook.com/business/help/260370078559247",
+            "https://www.facebook.com/legal/technology_terms"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: META ADS 101. Pair your Meta Pixel with the Conversions API. The Pixel reports from the browser. The Conversions API reports from your server. Meta recommends both.",
+        "captions": {
+            "facebook": "Kung Meta Pixel lang ang gamit mo para i-track ang sales mula sa ads, baka may kulang sa data mo.\n\nAng Pixel ay tumatakbo sa browser ng bisita. Kapag may ad blocker, mahina ang signal, o nasara agad ang page, pwedeng hindi makarating sa Meta ang event.\n\nKaya may Conversions API (CAPI). Galing naman ito sa server mo, sa store platform mo, o sa CRM mo, diretso sa Meta.\n\nSabi mismo ng Meta sa developer docs nila: for optimal ad performance, i-implement ang Conversions API kasama ng Pixel. Hindi kapalit. Kasama.\n\nTatlong bagay na dapat tama:\n1. Deduplication. Kung parehong nagpapadala ng 'Purchase' ang Pixel at ang server, dapat pareho ang event name at event ID. Kung hindi, doble ang bilang ng sales mo.\n2. Hindi mo laging kailangang mag-code. Ang Shopify, WooCommerce at WordPress ay may partner setup sa Meta Events Manager.\n3. Privacy. Hinihingi ng Meta Business Tools Terms ang malinaw na notice sa bawat page na may pixel. May Data Privacy Act din tayo; sa NPC ka magtanong ng detalye.\n\nNaka-setup na ba ang CAPI mo, o Pixel pa lang? 👇",
+            "instagram": "If the Meta Pixel is your only tracking, Ads Manager may be missing some of your sales.\n\nThe Pixel reports from the visitor's browser. The Conversions API (CAPI) reports from your server, store platform or CRM.\n\nMeta's own developer docs recommend running the Conversions API alongside the Pixel.\n\nGet three things right:\n1. Deduplicate: same event name and event ID from both, or purchases count twice.\n2. Use a partner setup if you can: Shopify, WooCommerce and WordPress connect from Events Manager.\n3. Tell visitors: Meta's terms require a clear notice on pages with its pixel.\n\nSave this for your next tracking check.\n\n#MetaAds #ConversionsAPI #FacebookAds #DigitalMarketingPH #MarketingAnalytics #Ecommerce",
+            "linkedin": "If you run Meta ads to a website and rely on the Pixel alone, your reporting is probably missing events.\n\nThe Pixel lives in the visitor's browser. Ad blockers, weak connections and pages closed too quickly can stop an event before it reaches Meta. The Conversions API sends the same events from your server, your store platform or your CRM.\n\nMeta's developer documentation is direct about it: 'For optimal ad performance, we recommend that advertisers implement the Conversions API alongside their Meta Pixel.' Alongside, not instead.\n\nThree details decide whether the setup helps or hurts:\n\n1. Deduplication. When the Pixel and the server both send a Purchase, they must share the event name and an event ID. Meta only deduplicates events received within 48 hours of each other. Get this wrong and every sale counts twice, which quietly ruins optimisation.\n2. The simplest route. Shopify, WooCommerce and WordPress sites can connect through Meta's partner integrations in Events Manager without editing code. Custom sites need a direct integration or the Conversions API Gateway.\n3. Notice and consent. Meta's Business Tools Terms require a clear notice on every web page where its pixels run. In the Philippines, check your Data Privacy Act obligations with the National Privacy Commission.\n\nClean signals are part of the Grow work I do with teams. If your tracking needs a second look, you can book a discovery call through {website}.\n\nIs your setup Pixel-only, or Pixel plus Conversions API?\n\n#MetaAds #MarketingAnalytics #DigitalMarketing",
+            "x": "Meta Pixel alone misses events: ad blockers, weak signal, closed tabs.\n\nMeta recommends the Conversions API alongside the Pixel.\n\nKey detail: same event name and event ID on both, or every sale counts twice. #MetaAds"
+        }
     },
-    "thinking": "For small-business owners who write their own posts, flyers and product pages and are not sure why some get no response. The concept, from Wikipedia's AIDA (marketing) article: the steps are commonly given as Awareness or Attention, Interest, Desire and Action; the approach is commonly attributed to the American advertising pioneer E. St. Elmo Lewis, while an early version appeared anonymously in Printers' Ink on 9 February 1898, and Lewis's own statements came in 1903 and 1910. The same article records the criticism: studies find it a poor predictor of actual consumer behaviour, it ignores what happens after the purchase, and buyers do not always move in a straight line. So the post presents AIDA as a writing checklist, not a law of how people buy, and adds a fifth check (make the after-sale experience good) to answer the post-purchase gap. The title's 1890s refers to that 1898 Printers' Ink version. The photo is a plain orange funnel, the usual picture of a sales funnel. We want readers to check their next post against the four letters.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/AIDA_(marketing)"
-    ],
-    "image": {
-      "ref": "wc:98331162",
-      "why": "A plain orange funnel: the familiar picture of a sales funnel, which AIDA describes step by step.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "98331162",
-      "title": "Trichter",
-      "creator": "Ralph Aichinger",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Trichter.jpg/1920px-Trichter.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Trichter.jpg",
-      "width": 1920,
-      "height": 2868,
-      "credit": "Photo: Ralph Aichinger / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Trichter\" by Ralph Aichinger, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Trichter.jpg"
+    {
+        "key": "johntugare-v2-opi-019",
+        "pillar": "critical_opinion",
+        "title": "A bigger ad budget won't fix a weak offer",
+        "words": {
+            "label": "STRAIGHT TALK",
+            "headline": "A bigger budget won't fix *a weak offer*",
+            "sub": "Ads carry your offer to more people. If it isn't clear and worth it, you just pay more to hear 'pass'."
+        },
+        "thinking": "For owners whose first move when ads underperform is to raise the budget or boost again. John's stand: the offer (what the buyer gets, the full price, the proof, how risk is lowered and a real reason to act now) does more work than targeting or spend, because ads multiply whatever the offer already is. It is an opinion with reasons and no statistics; the caption gives a five-part offer check an owner can run in ten minutes and warns against invented countdowns, because fake urgency costs trust. The design is words only on the dark facets page, with 'a weak offer' highlighted as the real problem. We want comments where people write their offer in one sentence, and saves from people about to raise a budget.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: STRAIGHT TALK. A bigger budget won't fix a weak offer. Ads carry your offer to more people. If it isn't clear and worth it, you just pay more to hear 'pass'.",
+        "captions": {
+            "facebook": "Kapag hindi gumagana ang ad, ang unang instinct ng marami: 'Dagdagan natin ang budget.'\n\nSa tingin ko, kadalasan mali 'yan. Ang ad ay parang megaphone lang. Pinalalakas nito ang offer mo. Kung malabo o hindi sulit ang offer, mas maraming tao lang ang makakarinig ng 'pass'.\n\nBago mo galawin ang budget, i-check mo muna ang offer:\n\n1. Ano mismo ang makukuha nila? Hindi 'quality products'. Specific: '3 kilos, delivered bukas, ₱450.'\n2. Malinaw ba ang presyo at ang total? Kasama na ba ang shipping?\n3. May proof ba? Photos ng totoong orders, totoong reviews.\n4. Paano mo binabawasan ang risk nila? COD, palit kung sira, malinaw na return.\n5. Bakit ngayon? Totoong deadline o totoong limitadong stock lang. Walang pekeng countdown.\n\nKapag pumasa ang offer sa limang 'yan, saka mo dagdagan ang budget.\n\nKaya mo bang sabihin ang offer mo sa isang pangungusap? Subukan mo sa comments. 👇",
+            "instagram": "Straight talk: a bigger budget won't fix a weak offer.\n\nAds are a megaphone. They make your offer louder, not better.\n\nBefore you raise the budget, check the offer:\n1. What exactly do they get?\n2. Is the full price clear, shipping included?\n3. Is there real proof?\n4. How do you lower their risk? (COD, easy returns)\n5. Why now? A real deadline or real stock limit only.\n\nFix the offer first. Then scale.\n\nCan you say your offer in one sentence? Try it in the comments.\n\n#OfferStrategy #DigitalMarketingPH #FacebookAds #SmallBusinessPH #MarketingTips #Copywriting",
+            "linkedin": "When a campaign underperforms, the most common first move is to raise the budget. In my view it's usually the wrong lever.\n\nAdvertising multiplies whatever the offer already is. A clear, credible offer reaches more of the right people. A vague one gets more people to scroll past, at a higher total cost.\n\nBefore touching spend, I run a five-part offer check:\n\n1. Specific outcome. Not 'quality products', but what arrives, how much and by when.\n2. Price clarity. The full amount, shipping and fees included, visible before the chat starts.\n3. Proof. Photos of real orders, genuine reviews, a demonstration.\n4. Lower risk. Cash on delivery, a replacement policy, a simple return process.\n5. A real reason to act now. A genuine deadline or limited stock. Never an invented countdown; buyers notice, and trust is harder to rebuild than a campaign.\n\nOnly when the offer passes all five does more budget make sense. My bet, most of the time, is that the same budget will do more once the offer is fixed.\n\nCould your team state your current offer in one sentence?\n\n#MarketingStrategy #DigitalMarketing #PerformanceMarketing",
+            "x": "A bigger budget won't fix a weak offer.\n\nAds make your offer louder, not better.\n\nCheck first: what they get, full price, proof, lower risk, a real reason to act now. Then scale. #DigitalMarketing"
+        }
     },
-    "alt": "A bright orange plastic kitchen funnel standing upright against a white background.",
-    "captions": {
-      "facebook": "Nag-post ka ng product. Maganda ang picture.\n\nPero walang nag-message.\n\nBago ka mag-post ulit, try this old checklist: AIDA.\n\nIt goes back to advertising in the late 1800s, and it's often linked to advertising pioneer E. St. Elmo Lewis.\n\nA - Attention. Will the first line or the picture stop someone mid-scroll?\nI - Interest. May reason ba para ituloy niya ang pagbasa? Is it about her problem?\nD - Desire. Can she picture herself using it? Ano ang mababago sa buhay niya?\nA - Action. Is the next step clear? \"Mag-message para sa presyo.\" \"I-book dito.\"\n\nPero isang paalala: people don't always think in neat steps. According to studies, AIDA doesn't exactly predict real buying. And it leaves out what happens after the purchase.\n\nSo use it as a writing checklist, not a law. And add one more: make sure the experience after payment is good too.\n\nAlin sa apat ang madalas mong makalimutan sa posts mo?",
-      "instagram": "Before you post, check AIDA:\n\nA - Attention: will they stop scrolling?\nI - Interest: is it about their problem?\nD - Desire: can they picture using it?\nA - Action: is the next step clear?\n\nAn old advertising formula. Hindi batas, pero magandang checklist.\n\nSave this for your next post.\n\n#marketingtips #copywriting #aida #socialmediamarketing #smallbusinessph #negosyotips #contentmarketing #onlineseller",
-      "linkedin": "AIDA is one of the oldest frameworks in advertising: Attention (or Awareness), Interest, Desire, Action. It is commonly attributed to E. St. Elmo Lewis, with an early version appearing in the trade journal Printers' Ink in 1898.\n\nIt is worth knowing both its use and its limits.\n\nThe use: as a checklist for a post, ad or product page, it is hard to beat.\n1. Attention: does the first line or image make someone stop?\n2. Interest: is it about a problem they actually have?\n3. Desire: can they picture the result for themselves?\n4. Action: is the next step obvious and easy?\n\nThe limits: research has found AIDA a poor predictor of real buying behaviour. People do not always move through stages in order, and the model says nothing about what happens after the purchase, which is where loyalty and referrals come from.\n\nSo treat it as a writing tool, not a theory of how customers think. And add a fifth check of your own: is the experience after the sale as good as the pitch?\n\nWhich of the four steps do your posts most often skip?\n\n#marketing #copywriting #smallbusiness",
-      "x": "Before you post, check AIDA: Attention, Interest, Desire, Action.\n\nAn old advertising formula. A checklist, not a law."
+    {
+        "key": "johntugare-v2-wow-019",
+        "pillar": "amazing_share",
+        "title": "Hotmail's 'P.S. I love you' line, and the part the founders dropped",
+        "words": {
+            "label": "GROWTH HISTORY",
+            "headline": "Hotmail grew from *one line* at the bottom of every email",
+            "sub": "Every email invited the reader to get free email at Hotmail, with a link. Over 9 million members by December 1997."
+        },
+        "thinking": "For founders and marketers who think growth needs a big ad budget. The fact: Hotmail launched on July 4, 1996; investor Tim Draper pushed the founders to add a short line with a clickable link to every outgoing email, first pitched as 'P.S. I love you. Get your free email at Hotmail', and according to Adam Penenberg's book Viral Loop (excerpted by TechCrunch in 2009) the founders agreed but dropped the 'P.S. I love you' part. Microsoft's December 31, 1997 announcement said Hotmail had more than 9 million members and did not disclose the price (widely reported at about $400 million), and Knowledge at Wharton notes that Draper Fisher Jurvetson coined the term 'viral marketing' in 1997. The design is words only on the dark facets page, with the highlight on 'one line'. We want shares and comments about where a business's own one line could go: receipts, delivery slips, email signatures, invoices.",
+        "sources": [
+            "https://techcrunch.com/2009/10/18/ps-i-love-you-get-your-free-email-at-hotmail",
+            "https://news.microsoft.com/source/1997/12/31/microsoft-acquires-hotmail/",
+            "https://knowledge.wharton.upenn.edu/article/three-marketing-lessons-from-the-love-bug/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: GROWTH HISTORY. Hotmail grew from one line at the bottom of every email. Every email invited the reader to get free email at Hotmail, with a link. Over 9 million members by December 1997.",
+        "captions": {
+            "facebook": "Isa sa pinaka-famous na growth story sa internet ay nagsimula sa isang linya sa dulo ng email. 💌\n\nHotmail, launched July 4, 1996. Libre ang email, pero mabagal ang paglaki sa simula.\n\nAng investor nila na si Tim Draper ay may idea: lagyan ng maikling linya at link ang dulo ng bawat email na pinapadala ng users. Ang pitch niya: 'P.S. I love you. Get your free email at Hotmail.'\n\nAng twist: ayon sa librong Viral Loop ni Adam Penenberg, pumayag ang founders, pero tinanggal nila ang 'P.S. I love you' part. Ang natira: ang imbitasyon at ang link.\n\nBawat email ng user ay naging maliit na ad. Noong December 1997, nang bilhin ng Microsoft ang Hotmail, sabi nila mahigit 9 million na ang members. Hindi sinabi ng Microsoft ang presyo; ang madalas na report ay mga $400 million.\n\nAng tanong para sa negosyo mo: nasaan ang 'isang linya' mo?\n- Sa resibo o delivery slip\n- Sa email signature\n- Sa invoice o sa thank-you message sa Messenger\n\nSaan mo ito ilalagay? Comment mo.",
+            "instagram": "Hotmail launched on July 4, 1996. Its growth engine was one line at the bottom of every email.\n\nInvestor Tim Draper pitched it as 'P.S. I love you. Get your free email at Hotmail.' According to Adam Penenberg's book Viral Loop, the founders agreed but dropped the 'P.S. I love you' part, keeping the invitation and the link.\n\nEvery email a user sent became a small ad. In December 1997, when Microsoft bought the company, it said Hotmail had more than 9 million members.\n\nWhere is your one line? Receipts, delivery slips, email signatures, thank-you messages.\n\nShare this with your growth team.\n\n#GrowthMarketing #MarketingHistory #DigitalMarketingPH #ReferralMarketing #StartupPH #MarketingTips",
+            "linkedin": "Hotmail launched on July 4, 1996. Its most famous growth decision fits in one line.\n\nInvestor Tim Draper pushed the founders to add a short message with a clickable link to the bottom of every email their users sent. His pitch, as told in Adam Penenberg's book Viral Loop: 'P.S. I love you. Get your free email at Hotmail.' The founders agreed, but dropped the 'P.S. I love you' part.\n\nEvery message a user sent became an invitation, delivered by someone the recipient already knew. When Microsoft announced it had acquired Hotmail on December 31, 1997, it said the service had more than 9 million members. Microsoft didn't disclose the price; it has been widely reported at about $400 million. Knowledge at Wharton notes that Hotmail's backers, Draper Fisher Jurvetson, coined the term 'viral marketing' in 1997.\n\nWhy it worked, in my reading:\n\n1. The product was used in front of people who didn't have it yet.\n2. The invitation came from a friend, not a brand.\n3. The next step was one click.\n\nMost businesses have a version of this channel and leave it blank: the receipt, the delivery slip, the invoice, the email signature, the Messenger thank-you after an order.\n\nWhat's printed at the bottom of your receipts today?\n\n#GrowthMarketing #ReferralMarketing #DigitalMarketing",
+            "x": "Hotmail, 1996: every email ended with an invite to get free email at Hotmail, plus a link.\n\nDraper's pitch began 'P.S. I love you.' The founders dropped that part.\n\n9 million+ members by December 1997.\n\nWhere's your one line? #GrowthMarketing"
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-019",
+        "pillar": "quotes",
+        "title": "Seth Godin on permission marketing: a privilege, not a right",
+        "words": {
+            "quote": "Permission marketing is the privilege (not the right) of delivering anticipated, personal and relevant messages to people who actually want to get them.",
+            "name": "Seth Godin",
+            "quoteType": "verified"
+        },
+        "thinking": "For marketers and owners who treat every phone number in their Messenger inbox or every email from a raffle as a mailing list. Seth Godin wrote this definition in a post titled 'Permission Marketing' on his blog on January 31, 2008, nine years after his 1999 book of the same name; the blog post is the primary source and is linked. The caption turns it into a test for email, SMS and Messenger messages (would the person notice if they stopped?) and points to the Data Privacy Act and the National Privacy Commission for consent rules, without giving legal advice. The design is the quote alone on the dark facets page, in the formal serif. We want comments naming the brands people actually look forward to hearing from.",
+        "sources": [
+            "https://seths.blog/2008/01/permission-mark/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “Permission marketing is the privilege (not the right) of delivering anticipated, personal and relevant messages to people who actually want to get them.” (Seth Godin)",
+        "captions": {
+            "facebook": "Ito ang definition ni Seth Godin ng permission marketing, mula sa blog post niya noong 2008.\n\nTatlong salita ang tumatak sa akin: anticipated, personal, relevant.\n\n- Anticipated: inaasahan nila. Alam nilang darating, kasi sila mismo ang nag-sign up.\n- Personal: para sa kanila, hindi pare-parehong blast sa lahat.\n- Relevant: may kinalaman sa dahilan kung bakit sila nag-sign up.\n\nAt ang pinaka-importante: privilege, hindi right. Kahit nakuha mo ang number nila sa isang order, hindi ibig sabihin na pwede mo na silang padalhan ng promo araw-araw.\n\nSimpleng test na ginagamit ko: kung tumigil ang messages mo, mapapansin ba nila? Hahanapin ba nila?\n\nPara sa consent rules, may Data Privacy Act tayo. Sa National Privacy Commission ka magtanong ng detalye.\n\nAnong brand ang talagang inaabangan mo ang email o message? Share mo.",
+            "instagram": "'Permission marketing is the privilege (not the right) of delivering anticipated, personal and relevant messages to people who actually want to get them.' Seth Godin, 2008\n\nPrivilege, not right. Having someone's number from an order doesn't mean they asked for daily promos.\n\nA simple test for your emails, SMS and Messenger blasts: if they stopped, would anyone notice? Would anyone ask where they went?\n\nBuild that kind of list.\n\nWhich brand's messages do you actually look forward to? Comment below.\n\n#PermissionMarketing #SethGodin #EmailMarketing #DigitalMarketingPH #MarketingQuotes",
+            "linkedin": "'Permission marketing is the privilege (not the right) of delivering anticipated, personal and relevant messages to people who actually want to get them.'\n\nSeth Godin wrote that on his blog in January 2008, nine years after his book Permission Marketing. I keep returning to it because each word works as a test for a campaign:\n\n1. Privilege. Having an email address or phone number from an order, a raffle or an inquiry is not the same as permission to market to it.\n2. Anticipated. People expect the message because they asked for it.\n3. Personal. It's written for that person or segment, not blasted identically to everyone.\n4. Relevant. It connects to the reason they signed up.\n\nThe practical check I use with teams: if these messages stopped tomorrow, would anyone notice?\n\nThere's a compliance side too. In the Philippines, consent and data handling fall under the Data Privacy Act of 2012, and the National Privacy Commission is the place to confirm what applies to your business.\n\nWhich brand's emails do you open on purpose?\n\n#EmailMarketing #PermissionMarketing #DataPrivacy",
+            "x": "'Permission marketing is the privilege (not the right) of delivering anticipated, personal and relevant messages to people who actually want to get them.' Seth Godin\n\nTest: if your messages stopped, would anyone notice?"
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-019",
+        "pillar": "tips",
+        "title": "Three negative keyword habits that stop Google Ads waste",
+        "words": {
+            "label": "GOOGLE ADS TIPS",
+            "headline": "Stop paying for *the wrong searches*",
+            "points": [
+                "Read your search terms report every week",
+                "Add words you don't offer: free, job, hiring, DIY",
+                "Add plurals and synonyms: negatives won't match them"
+            ]
+        },
+        "thinking": "For small businesses running Google Search ads whose budget leaks into searches like 'free', 'job hiring', 'DIY' or a different product. Google Ads Help explains that negative keywords exclude search terms (its example: an optometrist excluding 'wine glasses'), that the search terms report lists the real searches that triggered ads, and that negative keywords do not match close variants, so synonyms and singular or plural forms must be added by hand; it also warns that too many negatives can shrink reach. The design is words only on the dark facets page; the highlight lands on 'the wrong searches', the waste. We want saves and comments with the strangest search term people have found in their report.",
+        "sources": [
+            "https://support.google.com/google-ads/answer/2453972",
+            "https://support.google.com/google-ads/answer/2472708"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: GOOGLE ADS TIPS. Stop paying for the wrong searches. 1. Read your search terms report every week. 2. Add words you don't offer: free, job, hiring, DIY. 3. Add plurals and synonyms: negatives won't match them.",
+        "captions": {
+            "facebook": "Alam mo ba kung anong mga search ang pinagbabayaran mo sa Google Ads? Kasi minsan, nakakagulat. 😬\n\nHalimbawa: aircon cleaning service ang negosyo mo. Lumalabas ang ad mo sa 'aircon cleaning job hiring' o 'DIY aircon cleaning'. Nag-click sila, nagbayad ka, pero hindi sila customer.\n\nDito pumapasok ang negative keywords. Tatlong habit:\n\n1. Basahin ang search terms report linggo-linggo. Ito ang mismong mga salitang tinype ng tao bago lumabas ang ad mo.\n\n2. I-add ang mga salitang hindi mo inaalok: free, job, hiring, DIY, o ibang produkto na kahawig ng sa'yo.\n\n3. Ikaw na ang mag-add ng plural at synonyms. Ayon sa Google Ads Help, hindi sakop ng negative keywords ang close variants, kaya kailangan mong idagdag nang isa-isa.\n\nIsang paalala: huwag sobra. Sabi rin ng Google, kapag napakarami ng negatives, pwedeng lumiit nang sobra ang reach mo.\n\nAno ang pinaka-weird na search term na nakita mo sa report mo? 👇",
+            "instagram": "You might be paying for searches like 'job hiring' or 'DIY' in Google Ads.\n\nThree habits to stop that:\n1. Read your search terms report every week. It shows the real searches behind your clicks.\n2. Add words you don't offer as negative keywords: free, job, hiring, DIY.\n3. Add plurals and synonyms yourself. Google says negative keywords don't match close variants.\n\nDon't overdo it: too many negatives can shrink your reach.\n\nSave this for your next Google Ads check.\n\n#GoogleAds #PPC #SEM #DigitalMarketingPH #SmallBusinessPH #MarketingTips",
+            "linkedin": "In Google Search campaigns, a lot of quiet waste hides in the search terms: clicks from people looking for a job, a free version, a tutorial or a different product altogether.\n\nThree habits that keep it in check:\n\n1. Read the search terms report weekly. Google describes it as the list of actual searches that triggered your ads, with the keyword that matched each one. It's the most honest document in the account.\n2. Add what you don't offer as negative keywords. Common ones for service businesses: free, job, hiring, salary, DIY, tutorial. Google's own example is an optometrist excluding 'wine glasses'.\n3. Add variants by hand. This is the detail many miss: Google Ads Help states that negative keywords don't match close variants or other expansions, so you need to add synonyms and singular or plural forms yourself.\n\nOne caution from the same help page: too many negative keywords can reduce reach. The aim is to remove searches that can't become customers, not to shrink the market.\n\nWhat's the most surprising search term you've found in your report?\n\n#GoogleAds #PPC #DigitalMarketing",
+            "x": "Google Ads tip: negative keywords don't match close variants (Google says so).\n\nSo read your search terms report weekly, add 'free', 'job', 'DIY' if you don't offer them, and add plurals and synonyms by hand. #GoogleAds"
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-019",
+        "pillar": "stories",
+        "title": "Old Spice answered its fans with 186 short videos in about two and a half days (2010)",
+        "words": {
+            "label": "CAMPAIGN STORY",
+            "headline": "Old Spice replied to its fans with *186 short videos*",
+            "sub": "July 2010: the Old Spice Guy answered comments and tweets on camera, in just over two and a half days of filming."
+        },
+        "thinking": "For marketers who post and never reply, and owners who think big-brand creativity is out of reach. The story, from the D&AD case study and the Cannes Lions archive: after Wieden+Kennedy's February 2010 ad 'The Man Your Man Could Smell Like', starring Isaiah Mustafa, the team ran the Response campaign in July 2010, producing 186 personal video replies to fans' comments on social sites in just over two and a half days, with four writers working in rotation. D&AD reports 5.9 million YouTube views on the first day and sales up 125 percent year on year by the end of July 2010; those are the case study's figures, and the captions say so. The lesson for small businesses: replies are content, and a quick human answer to one comment is seen by everyone in the thread. The design is words only on the dark facets page with '186 short videos' highlighted. We want comments from people who would try video replies.",
+        "sources": [
+            "https://www.dandad.org/insights/awards/old-spice-case-study-insights",
+            "https://www.dandad.org/work/d-ad-awards-archive/old-spice-response-campaign",
+            "https://www.lovethework.com/work-awards/campaigns/old-spice-266468"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: CAMPAIGN STORY. Old Spice replied to its fans with 186 short videos. July 2010: the Old Spice Guy answered comments and tweets on camera, in just over two and a half days of filming.",
+        "captions": {
+            "facebook": "Noong 2010, may brand na sumagot sa comments ng fans nila. Hindi sa text. Sa video. 186 videos. 🎬\n\nGanito ang kwento. February 2010, inilabas ng Old Spice (gawa ng agency na Wieden+Kennedy) ang ad na 'The Man Your Man Could Smell Like', kasama si Isaiah Mustafa.\n\nPagdating ng July 2010, ginawa nila ang 'Response' campaign: ang Old Spice Guy mismo ang sumagot sa comments at tweets ng mga tao, sa maiikling personal na videos. Ayon sa D&AD case study, 186 videos ang nagawa nila sa loob ng mahigit dalawa't kalahating araw ng filming, na may apat na writers na nagpapalitan.\n\nAyon din sa D&AD: 5.9 million YouTube views sa unang araw, at pagdating ng katapusan ng July 2010, tumaas ang sales nang 125% kumpara sa nakaraang taon.\n\nAng aral para sa maliit na negosyo: ang pagsagot ay content din. Hindi mo kailangan ng studio. Isang 20-second video reply sa magandang tanong ng customer, nakikita ng lahat ng nagbabasa ng comments.\n\nSasagutin mo ba ang susunod na tanong sa comments mo gamit ang video?",
+            "instagram": "In July 2010, Old Spice replied to its fans with 186 short videos.\n\nAfter the February 2010 ad 'The Man Your Man Could Smell Like' (Wieden+Kennedy, starring Isaiah Mustafa), the team filmed personal video answers to comments and tweets, in just over two and a half days, per the D&AD case study.\n\nD&AD reports 5.9 million YouTube views on day one and sales up 125% year on year by the end of July.\n\nThe small-business version: answer one great customer question with a 20-second video. Everyone reading the comments sees it.\n\nWould you try it? Tell me below.\n\n#OldSpice #MarketingHistory #VideoMarketing #SocialMediaMarketing #DigitalMarketingPH #MarketingTips",
+            "linkedin": "In February 2010, Old Spice and Wieden+Kennedy released 'The Man Your Man Could Smell Like', starring Isaiah Mustafa. The ad did well. What came next is the part I find more useful.\n\nIn July 2010 the team launched the Response campaign. Instead of making another ad, they answered people. According to the D&AD case study, they produced 186 personal video messages responding to fans' comments on social sites, in just over two and a half days of production, with four writers working in rotation.\n\nD&AD reports 5.9 million YouTube views on the first day and sales up 125 percent year on year by the end of July 2010. Those are the case study's figures, and a large media budget sat behind the original ad, so I read them as a brand result, not a formula.\n\nThe transferable lessons are smaller and more practical:\n\n1. Replies are content. An answer to one person is read by everyone else in the thread.\n2. Speed beats polish. The videos were short and made in days.\n3. Responsiveness needs a ready team. Writers, a set and approvals were planned in advance, not improvised.\n\nFor a local business, that can be a 20-second phone video answering the best question in this week's comments.\n\nWhen did your brand last answer a customer with something better than 'PM sent'?\n\n#SocialMediaMarketing #VideoMarketing #DigitalMarketing",
+            "x": "July 2010: Old Spice answered fans' comments with 186 short personal videos in about 2.5 days (D&AD).\n\nReplies are content. Try answering this week's best customer question with a 20-second video. #VideoMarketing"
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-019",
+        "pillar": "questions",
+        "title": "Where do your leads live right now: the Messenger inbox or a CRM?",
+        "words": {
+            "label": "QUICK POLL",
+            "headline": "Where do your leads live *right now*?",
+            "points": [
+                "My Messenger inbox and my memory",
+                "A sheet or CRM with follow-up dates"
+            ]
+        },
+        "thinking": "For small business owners whose leads live in Messenger threads, Viber chats and their own heads, so follow-ups depend on memory. The question is honest and a little uncomfortable: many will pick the first answer, and the comments become a place to share how they track leads. The caption explains CRM basics without selling a tool: one row per lead with name, source, what they asked, the next step and its date, and says a shared spreadsheet is a fine first CRM. There are no statistics, so no sources are needed. The design is words only on the dark facets page, with 'right now' highlighted to keep it about today, not plans. We want comments with A or B and saves from people who will set up the sheet this week.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: QUICK POLL. Where do your leads live right now? Choices: My Messenger inbox and my memory or A sheet or CRM with follow-up dates.",
+        "captions": {
+            "facebook": "Honest question lang: nasaan ang mga leads mo ngayon? 🤔\n\nA: Sa Messenger inbox ko at sa memory ko\nB: Sa sheet o CRM na may follow-up dates\n\nKung A ka, hindi ka nag-iisa. Pero ito ang problema: ang inbox ay nakaayos ayon sa kung sino ang huling nag-message, hindi ayon sa kung sino ang dapat mong i-follow up. Kaya 'yung nag-inquire noong Lunes at nagsabing 'Pag-iisipan ko po', nalulunod.\n\nHindi mo kailangan ng mamahaling CRM para magsimula. Isang Google Sheet na may limang column lang:\n1. Pangalan at contact\n2. Saan galing (FB ad, IG, referral, walk-in)\n3. Ano ang tinanong o gusto\n4. Next step\n5. Petsa ng next step\n\nTuwing umaga, tingnan mo lang ang mga may petsa ngayong araw.\n\nIkaw, A o B? Sagutin mo nang tapat sa comments. 😄",
+            "instagram": "Honest question: where do your leads live right now?\n\nA: My Messenger inbox and my memory\nB: A sheet or CRM with follow-up dates\n\nAn inbox sorts by who messaged last, not by who you should follow up. That's how 'Pag-iisipan ko po' leads get lost.\n\nA first CRM can be one shared sheet with five columns: name and contact, source, what they asked, next step, next step date. Check today's dates every morning.\n\nA or B? Be honest in the comments.\n\n#CRM #SalesTips #SmallBusinessPH #DigitalMarketingPH #LeadGeneration #MarketingTips",
+            "linkedin": "A simple question for founders and sales teams: where do your leads actually live today?\n\nA: In the Messenger inbox and in someone's memory.\nB: In a sheet or CRM with a follow-up date on every lead.\n\nMany small businesses are honestly in A, and it isn't laziness. Inquiries arrive through Facebook, Instagram, Viber and calls, and the inbox feels like a system. It isn't one. An inbox sorts by recency, not by who needs attention, so the warm lead who said 'let me think about it' sinks under newer messages.\n\nA first CRM doesn't need software. One shared spreadsheet with five columns covers the basics:\n\n1. Name and contact details.\n2. Source (which ad, page or referral).\n3. What they asked for.\n4. The next step.\n5. The date of that next step.\n\nThe habit matters more than the tool: every morning, open the sheet and act on today's dates. Once that habit holds, a proper CRM becomes worth paying for, and the data moves over cleanly.\n\nWhich one describes your team today, A or B?\n\n#CRM #SalesProcess #SmallBusiness",
+            "x": "Where do your leads live right now?\n\nA: Messenger inbox + memory\nB: A sheet or CRM with follow-up dates\n\nAn inbox sorts by who wrote last, not who needs a follow-up. Be honest: A or B?"
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-019",
+        "pillar": "myth_fact",
+        "title": "Myth: boosting a post is the same as running ads in Ads Manager",
+        "words": {
+            "label": "MYTH BUSTER",
+            "headline": "Is boosting a post the same as *running ads*?",
+            "points": [
+                "Boosting a post and running ads in Ads Manager are the same thing.",
+                "A boost is an ad with fewer options. Ads Manager adds objectives, formats and testing (Meta)."
+            ]
+        },
+        "thinking": "For owners who press Boost on every post and believe they are running a full ad strategy. The fact: Meta's Business Help Center article 'The difference between boosted posts and Meta ads' says boosted posts do not have as many customization and detailed targeting options as ads created in Ads Manager, and that options like carousel ads and budget scheduling need Ads Manager; Meta's 'Ways to create ads' page places features such as testing and the full set of objectives there (as summarised by Madgicx, which cites both pages). Boosting is not useless: it is a quick way to show a strong post to more people. The design is words only on the dark facets page, myth first, then the fact with Meta as the source. We want comments on when people boost and when they build a campaign.",
+        "sources": [
+            "https://en-gb.facebook.com/business/help/317083072148603",
+            "https://www.facebook.com/business/help/546433732525511",
+            "https://madgicx.com/answers/boost-post-vs-ads-manager"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH BUSTER. Is boosting a post the same as running ads? Myth: Boosting a post and running ads in Ads Manager are the same thing. Fact: A boost is an ad with fewer options. Ads Manager adds objectives, formats and testing (Meta).",
+        "captions": {
+            "facebook": "'Nag-boost na ako, so nag-ads na ako.' Medyo totoo, pero hindi buo.\n\nAng boost ay paid ad din. Pero ayon mismo sa Meta Business Help Center, mas kaunti ang customization at detailed targeting options ng boosted post kumpara sa ad na ginawa sa Ads Manager.\n\nAno ang nasa Ads Manager na wala sa simpleng boost?\n- Mas maraming objectives, tulad ng Leads at Sales na naka-track sa website mo\n- Formats tulad ng carousel\n- Mas kontrol sa budget at schedule\n- A/B testing para malaman kung aling ad ang mas gumagana\n\nKailan okay ang boost? Kapag may post ka na maganda na ang engagement at gusto mo lang itong ipakita sa mas maraming tao. Mabilis at simple.\n\nKailan Ads Manager? Kapag ang goal mo ay leads o sales, at gusto mong sukatin kung magkano ang bawat isa.\n\nIkaw, boost o Ads Manager ang madalas mong gamit? 👇",
+            "instagram": "Myth: boosting a post is the same as running ads.\n\nFact: a boost is a paid ad, but Meta says boosted posts don't have as many customization and detailed targeting options as ads made in Ads Manager.\n\nAds Manager adds:\nMore objectives (like Leads and Sales)\nFormats like carousels\nBudget and schedule control\nA/B testing\n\nBoost a post that's already doing well. Build a campaign when you need leads or sales you can measure.\n\nBoost or Ads Manager: which do you use more? Comment below.\n\n#FacebookAds #MetaAds #BoostedPost #DigitalMarketingPH #SmallBusinessPH #MarketingTips",
+            "linkedin": "'We already run ads, we boost our posts.' I hear this a lot, and it's half right.\n\nA boosted post is a paid ad. But Meta's own Business Help Center article on the difference between boosted posts and Meta ads says boosted posts don't have as many customization and detailed targeting options as ads created in Ads Manager. Options like carousel formats and finer budget scheduling need Ads Manager, and so do structured A/B tests and the full set of campaign objectives.\n\nHow I'd decide between them:\n\n1. Boost when a post is already performing and you simply want more of the right people to see it. It's fast and needs no setup.\n2. Use Ads Manager when the goal is a lead or a sale you need to measure: a specific objective, a landing page or Messenger flow, tracking through the Pixel and Conversions API, and a test between two versions.\n\nThe mistake isn't boosting. It's treating a series of boosts as an advertising strategy, then judging 'Facebook ads' by results that were never set up to be measured.\n\nWhich does your team rely on more?\n\n#FacebookAds #MetaAds #DigitalMarketing",
+            "x": "Myth: boosting a post = running ads.\n\nA boost is a paid ad with fewer options. Meta says boosts lack many of the customization and targeting options in Ads Manager.\n\nBoost what works. Build campaigns for leads and sales. #MetaAds"
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-019",
-    "pillar": "critical_opinion",
-    "title": "For your first hires, reliability beats a long resume",
-    "words": {
-      "label": "MY TAKE",
-      "headline": "For your first hires, *reliability beats a long resume*",
-      "sub": "Skills can be taught. Showing up, telling the truth and finishing what they start are much harder to train."
-    },
-    "thinking": "For small-business owners hiring their first staff, VA or freelancer, who are tempted to pick the most impressive resume or the most experienced applicant. This is an opinion, with no study or number claimed: in a very small team every person carries a big share of the work, so reliability (showing up on time, honest updates, finishing tasks, saying early when something is wrong) matters more than extra credentials, and most job skills for small-business roles can be taught with clear instructions. The caption gives simple ways to check reliability before hiring (the small promises kept during hiring, how they talk about a past mistake, references who can speak to dependability; the paid test task and reply speed are left to tip-019 in this batch so the two posts do not repeat) and is careful not to dismiss skills that genuinely cannot be taught quickly, like licensed professions. It links to earlier posts on documenting the job without repeating them. The photo is three relay batons on a wooden bench: in a relay, the clean handoff matters as much as speed. We want readers to share what they look for in a first hire.",
-    "sources": [],
-    "image": {
-      "ref": "wc:152228919",
-      "why": "Three relay batons on a bench: in a relay, a dependable handoff matters as much as raw speed.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "152228919",
-      "title": "Relay batons at the sports day of Baozhong Junior High School 2015-11-13",
-      "creator": "褒忠國中 雲端網",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Relay_batons_at_the_sports_day_of_Baozhong_Junior_High_School_2015-11-13.jpg/1920px-Relay_batons_at_the_sports_day_of_Baozhong_Junior_High_School_2015-11-13.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Relay_batons_at_the_sports_day_of_Baozhong_Junior_High_School_2015-11-13.jpg",
-      "width": 1920,
-      "height": 1278,
-      "credit": "Photo: 褒忠國中 雲端網 / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Relay batons at the sports day of Baozhong Junior High School 2015-11-13\" by 褒忠國中 雲端網, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Relay_batons_at_the_sports_day_of_Baozhong_Junior_High_School_2015-11-13.jpg"
-    },
-    "alt": "Three metallic relay batons in purple, teal and blue lying side by side on a weathered wooden bench.",
-    "captions": {
-      "facebook": "Two applicants.\n\nThe first has a long resume. Lots of certificates. Magaling magsalita sa interview.\n\nThe second has simple experience. Pero dumating siya on time, sent what you asked for right away, and admitted when he didn't know an answer.\n\nSino ang kukunin mo?\n\nMy opinion: for a small business's first hires, being reliable matters more than a long resume.\n\nBecause in a small team, every person carries a big share. One person who doesn't show up or hides problems, ramdam ng buong negosyo.\n\nSkills can usually be taught. Lalo na kung malinaw ang instructions mo.\nHonesty, being on time, and finishing what you start? Mas mahirap ituro.\n\nHow do you know before hiring?\n1. Watch the small promises while he's applying. On time ba? Did he send what you asked for, when he said he would?\n2. Ask: \"Kuwentuhan mo ako ng pagkakataong nagkamali ka sa trabaho. Ano'ng ginawa mo?\" Pakinggan kung inaamin niya o puro palusot.\n3. If there are references, ask if he's reliable, not just if he's good.\n\nOf course, some jobs really need a license or deep skills. Pero for most first hires, this matters more.\n\nAno ang pinakamahalaga sa'yo kapag naghahanap ng tao?",
-      "instagram": "For your first hires: reliability beats a long resume.\n\nSkills can be taught. Showing up, honest updates and finishing the job? Mas mahirap ituro.\n\nHow to check:\n- Watch the small promises: on time? Sent what they said, when they said?\n- Ask about a mistake they made at work and what they did next\n- Ask references if they're dependable\n\nWhat do you look for in a hire?\n\n#hiring #smallbusinessph #firsthire #virtualassistantph #negosyotips #teambuilding #entrepreneurph",
-      "linkedin": "A hiring view I hold for very small businesses: for your first hires, reliability matters more than an impressive resume.\n\nIn a team of two or five, each person carries a large share of the work. Someone who misses deadlines or hides problems affects everything, no matter how strong their credentials are.\n\nMost skills needed in early small-business roles can be taught with clear instructions and a bit of patience. Dependability, honesty and the habit of finishing what you start are much harder to train.\n\nWays to test for it before committing:\n1. Watch the small commitments during hiring. Did they arrive on time? Did they send what they promised, when they promised it?\n2. Ask about a time they made a mistake at work and what they did next. Owning it is a good sign; blaming everyone else is not.\n3. Ask references specifically about dependability, not only about ability.\n\nThere are roles where deep expertise or a licence is non-negotiable. For most first hires, though, I would choose the reliable learner over the impressive but inconsistent candidate.\n\nWhat do you look for first when you hire?\n\n#hiring #smallbusiness #leadership",
-      "x": "For your first hires, reliability beats a long resume.\n\nSkills can be taught. Showing up and finishing the job is harder to train."
-    }
-  },
-  {
-    "key": "johntugare-wow-019",
-    "pillar": "amazing_share",
-    "title": "In 1994, a CD became one of the first secure online sales",
-    "words": {
-      "label": "INTERNET HISTORY",
-      "headline": "In 1994, *a music CD* was one of the first secure online sales",
-      "sub": "On 11 August 1994, a man in Philadelphia bought a CD on NetMarket with a credit card, protected by encryption."
-    },
-    "thinking": "For small sellers who now take online payments for granted, or who still hesitate to offer them. The fact, from Wikipedia's NetMarket article: on 11 August 1994, Phil Brandenberger of Philadelphia bought a Sting CD, Ten Summoner's Tales, over the internet with a credit card, through NetMarket, a site conceived by Dan Kohn; the transaction was protected with PGP encryption, and The New York Times (Peter Lewis, 12 August 1994) described it as \"apparently the first retail transaction on the Internet using a readily available version\" of strong encryption software (reviewer: captions keep the word apparently). The headline says \"one of the first secure online sales\" because other online sales are claimed earlier and \"first\" depends on the definition. The musician is named in the captions only as the album's artist; the photo shows a plain disc, not the person or the album. The lesson: online trust had to be built, and customers still look for signs that paying you is safe. We want readers to check how clear and safe their own payment steps look.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/NetMarket"
-    ],
-    "image": {
-      "ref": "wc:142519248",
-      "why": "A plain compact disc shining with rainbow colours: the kind of item bought in one of the first secure online sales.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "142519248",
-      "title": "Audio Compact Disc",
-      "creator": "Liamz2r",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Audio_Compact_Disc.png/1920px-Audio_Compact_Disc.png",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Audio_Compact_Disc.png",
-      "width": 1920,
-      "height": 1920,
-      "credit": "Photo: Liamz2r / Wikimedia Commons (public domain)",
-      "attribution": "\"Audio Compact Disc\" by Liamz2r, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Audio_Compact_Disc.png"
-    },
-    "alt": "A compact disc seen from above on a black background, its silver surface reflecting rainbow colours around the clear centre ring.",
-    "captions": {
-      "facebook": "Ngayon, isang tap lang, bayad ka na online.\n\nPero in 1994, big news 'yan.\n\nOn August 11, 1994, a man in Philadelphia bought a CD online. Sting's Ten Summoner's Tales. With a credit card, on a website called NetMarket.\n\nWhat made it special: the transaction was encrypted. Protected ang card details niya.\n\nKinabukasan, sinulat ito ng The New York Times as possibly the first retail transaction on the internet using strong encryption.\n\nIsipin mo 'yon. Just over 30 years ago, safe online buying was still news.\n\nThe lesson for us sellers:\n\nTrust in online payments isn't automatic. Kinailangan itong buuin.\n\nAt hanggang ngayon, tinitingnan pa rin ng customer kung safe magbayad sa'yo:\n- Malinaw ba ang payment options?\n- Is there an official account name?\n- Is there a receipt or confirmation after?\n\nGaano kalinaw at kaligtas ang paraan ng pagbabayad sa negosyo mo?",
-      "instagram": "August 11, 1994: a man in Philadelphia bought a CD online with his credit card, protected by encryption.\n\nThe New York Times called it apparently the first internet retail sale using strong encryption.\n\nOnline trust had to be built. Your customers still check if paying you is safe.\n\nHow clear are your payment steps?\n\n#internethistory #ecommerce #onlinepayments #techhistory #onlineseller #smallbusinessph #didyouknow",
-      "linkedin": "On August 11, 1994, Phil Brandenberger of Philadelphia bought a music CD on a website called NetMarket, paying by credit card over the internet. The transaction was protected with PGP encryption.\n\nThe next day, The New York Times described it as apparently the first retail transaction on the internet to use readily available strong encryption.\n\nIt is easy to forget how recently safe online payment was news. Trust in paying a stranger over the internet had to be built, step by step.\n\nThat process has not finished for small businesses. Customers still look for signals before they send money: clear payment options, an account name that matches the business, an official confirmation or receipt, and a quick reply if something goes wrong.\n\nBig platforms have made online payment feel ordinary. Small sellers still have to make it feel safe.\n\nWhat signals does your business give customers that paying you is safe?\n\n#ecommerce #payments #internethistory",
-      "x": "August 11, 1994: a CD bought online with an encrypted card payment made the New York Times.\n\nOnline trust had to be built. Make paying you feel safe."
-    }
-  },
-  {
-    "key": "johntugare-quo-019",
-    "pillar": "quotes",
-    "title": "Make it easy to buy, then easy to come back",
-    "words": {
-      "quote": "Make it easy to buy. Then make it easy to come back.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For small sellers who make buying harder than it needs to be (unclear prices, slow replies, one payment option) and then forget the customer after the sale. An original line signed John Tugare, not attributed to anyone else. The insight has two halves: first remove friction from the purchase (clear price, simple ordering, more than one way to pay), then make the second purchase even easier (remember their order, a saved message, a simple reorder link or a thank-you note). It ties to earlier posts on suki and repeat customers but gives concrete friction points rather than numbers; no statistics are claimed. The photo is a busy aisle of a Philippine public market, a place where buying has always been simple and regulars come back. We want readers to remove one obstacle to buying this week.",
-    "sources": [],
-    "image": {
-      "ref": "wc:70822524",
-      "why": "A busy Philippine public market aisle: buying is simple, and regulars keep coming back to the same stalls.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "70822524",
-      "title": "USAID Measuring Impact Conservation Enterprise Retrospective (Philippines; Nagkakaisang Tribu ng Palawan) (26420452128)",
-      "creator": "USAID Biodiversity & Forestry",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/USAID_Measuring_Impact_Conservation_Enterprise_Retrospective_%28Philippines%3B_Nagkakaisang_Tribu_ng_Palawan%29_%2826420452128%29.jpg/1920px-USAID_Measuring_Impact_Conservation_Enterprise_Retrospective_%28Philippines%3B_Nagkakaisang_Tribu_ng_Palawan%29_%2826420452128%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:USAID_Measuring_Impact_Conservation_Enterprise_Retrospective_(Philippines;_Nagkakaisang_Tribu_ng_Palawan)_(26420452128).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: USAID Biodiversity & Forestry / Wikimedia Commons (public domain)",
-      "attribution": "\"USAID Measuring Impact Conservation Enterprise Retrospective (Philippines; Nagkakaisang Tribu ng Palawan) (26420452128)\" by USAID Biodiversity & Forestry, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:USAID_Measuring_Impact_Conservation_Enterprise_Retrospective_(Philippines;_Nagkakaisang_Tribu_ng_Palawan)_(26420452128).jpg"
-    },
-    "alt": "A narrow, busy public market aisle in the Philippines with produce stalls, hanging goods and shoppers on a wet floor.",
-    "captions": {
-      "facebook": "\"Make it easy to buy. Then make it easy to come back.\"\n- John Tugare\n\nIlang steps bago makabili sa'yo?\n\nKailangan pa bang mag-PM para sa presyo?\nOnly one way to pay?\nIlang oras bago ka sumagot?\n\nEvery extra step, may customer na umaatras.\n\nSo first: make buying easy.\n- Clear prices.\n- A simple way to order.\n- More than one way to pay.\n\nSecond, and often forgotten: make coming back even easier.\n- Remember their last order.\n- Send a simple \"Salamat po!\" after.\n- Make reordering just one message.\n\nThe first purchase, you earn. The second should almost come on its own.\n\nAno ang isang step na puwede mong tanggalin sa buying process ng negosyo mo?",
-      "instagram": "\"Make it easy to buy. Then make it easy to come back.\"\n- John Tugare\n\nClear price. Simple ordering. More than one way to pay.\n\nThen: remember their order, say thank you, make reorders one message lang.\n\nWhat's one step you can remove this week?\n\n#customerexperience #smallbusinessph #onlineseller #negosyotips #suki #entrepreneurph #salestips",
-      "linkedin": "\"Make it easy to buy. Then make it easy to come back.\"\n\nMany small businesses lose sales to friction they do not notice: prices only available by private message, one payment option, slow replies, an ordering process with too many steps. Each extra step loses a few customers.\n\nThe first half of the job is removing that friction. Clear prices, a simple way to order, more than one way to pay.\n\nThe second half is often forgotten. Once someone has bought, the next purchase should be even easier: remember what they ordered, follow up with a simple thank-you, and let them reorder with a single message.\n\nThe first sale is earned. The second should feel almost effortless for the customer.\n\nWhat is one step you could remove from your buying process this week?\n\n#customerexperience #smallbusiness #sales",
-      "x": "Make it easy to buy. Then make it easy to come back.\n\n- John Tugare"
-    }
-  },
-  {
-    "key": "johntugare-tip-019",
-    "pillar": "tips",
-    "title": "Three checks before you hire a freelancer or developer",
-    "words": {
-      "label": "HIRING TIPS",
-      "headline": "Three checks before you *hire a freelancer*",
-      "points": [
-        "Ask for work similar to your project",
-        "Start with a small paid test task",
-        "Notice how clearly and quickly they reply"
-      ]
-    },
-    "thinking": "For small-business owners hiring a web developer, designer, VA or video editor for the first time, who are often choosing from a stranger's profile and a low price. Practical advice, no statistics: ask to see work similar to the project (not just their best piece), start with a small paid task before a big commitment, and pay attention to communication (reply speed, clear questions, honest timelines) because that is how the whole project will feel. The caption adds two protections that are standard good practice: agree scope and deliverables in writing, and make sure accounts, domains and files end up in the business's own name. This is from the client's side and differs from the earlier first-hire opinion post, which was about employees. The photo is a table of scattered red jigsaw pieces: finding the piece that fits. We want readers to save the checklist and use it on their next hire.",
-    "sources": [],
-    "image": {
-      "ref": "wc:186061752",
-      "why": "Scattered red jigsaw pieces: hiring a freelancer is about finding the piece that fits your project.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "186061752",
-      "title": "Red jigsaw puzzle pieces",
-      "creator": "Profpcde",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Red_jigsaw_puzzle_pieces.jpg/1920px-Red_jigsaw_puzzle_pieces.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Red_jigsaw_puzzle_pieces.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Profpcde / Wikimedia Commons (CC0)",
-      "attribution": "\"Red jigsaw puzzle pieces\" by Profpcde, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Red_jigsaw_puzzle_pieces.jpg"
-    },
-    "alt": "Many worn red jigsaw puzzle pieces scattered face up across a wooden table.",
-    "captions": {
-      "facebook": "Kukuha ka ng freelancer para sa website, design o video mo.\n\nAng dami mong nakitang profiles. Lahat magaling daw. Some cheap, some expensive.\n\nPaano pipili?\n\nThree simple checks:\n\n1. Ask for a sample similar to your project.\nNot just their best work. 'Yung pinakamalapit sa kailangan mo. If you want an online store, ask for an online store they've built.\n\n2. Start with a small paid test.\nBefore the full project, give a small task with pay and a deadline. Doon mo makikita ang totoong quality at bilis.\n\n3. Notice how they reply.\nFast ba? Clear ba? Do they ask about your business? The way they communicate now, ganyan din sa buong project.\n\nTwo more reminders:\n- Write down the scope: what's included, what's not, when it'll be done.\n- Make sure the accounts, domain and files are in your business's name.\n\nAno ang pinakamahalagang natutunan mo sa pag-hire ng freelancer?",
-      "instagram": "Before you hire a freelancer:\n\n- Ask for work similar to YOUR project\n- Start with a small paid test task\n- Notice how clearly and quickly they reply\n\nPlus: put the scope in writing, and keep accounts and files in your business's name.\n\nSave this for your next hire.\n\n#freelancerph #hiring #smallbusinessph #outsourcing #webdesign #negosyotips #virtualassistantph #entrepreneurph",
-      "linkedin": "Hiring a freelancer for the first time, whether a developer, designer, editor or VA, often means choosing a stranger based on a profile and a price.\n\nThree checks reduce the risk considerably:\n1. Ask for work similar to your project, not just their best piece. Relevant experience matters more than impressive experience.\n2. Start with a small, paid test task with a clear deadline. It reveals quality, speed and reliability before a large commitment.\n3. Pay attention to how they communicate. Response time, clarity, and whether they ask good questions about your business are a preview of the entire project.\n\nTwo protections worth adding:\n- Agree the scope in writing: what is included, what is not, and when it will be delivered.\n- Make sure accounts, domains, code and files end up in your business's name, not theirs.\n\nWhat is the most useful lesson you have learned from hiring freelancers?\n\n#freelancing #hiring #smallbusiness",
-      "x": "Before you hire a freelancer: ask for work like your project, start with a small paid test, and watch how they communicate.\n\nKeep accounts in your name."
-    }
-  },
-  {
-    "key": "johntugare-sto-019",
-    "pillar": "stories",
-    "title": "Goldilocks began in a 70-square-meter shop in 1966",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "Goldilocks began in a *70-square-meter shop*",
-      "sub": "Two sisters and a sister-in-law opened it on Pasong Tamo, Makati, in May 1966. A 2019 report counted 900+ stores."
-    },
-    "thinking": "For Filipino home bakers, food sellers and family businesses who think they need a big space or big capital to start. The true story, from Wikipedia's Goldilocks Bakeshop article: the first store opened on 15 May 1966 on Pasong Tamo Street in Makati, in a 70-square-meter space on the ground floor of a three-storey building; it was opened by sisters Milagros Leelin Yee and Clarita Leelin Go with their sister-in-law Doris Wilson Leelin; a 2019 report cited in the article counted at least 900 full-service stores in the Philippines plus locations abroad. The post does not claim what they first sold, since the article does not say. The lessons: start in the space you can afford, and family partnerships can work when roles are clear. The photo is a bakery display case full of cakes, without visible branding. We want readers to share it with a home baker and comment on where their own business started.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Goldilocks_Bakeshop"
-    ],
-    "image": {
-      "ref": "wc:191776735",
-      "why": "A bakery display case full of cakes and pastries: the kind of counter that a small first bakeshop grows from.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "191776735",
-      "title": "Large Cakes and Other Desserts on Display at the Bakery of Waverley Gardens",
-      "creator": "Brassluff",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Large_Cakes_and_Other_Desserts_on_Display_at_the_Bakery_of_Waverley_Gardens.jpg/1920px-Large_Cakes_and_Other_Desserts_on_Display_at_the_Bakery_of_Waverley_Gardens.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Large_Cakes_and_Other_Desserts_on_Display_at_the_Bakery_of_Waverley_Gardens.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Brassluff / Wikimedia Commons (CC0)",
-      "attribution": "\"Large Cakes and Other Desserts on Display at the Bakery of Waverley Gardens\" by Brassluff, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Large_Cakes_and_Other_Desserts_on_Display_at_the_Bakery_of_Waverley_Gardens.jpg"
-    },
-    "alt": "A glass bakery display case with shelves of whole cakes, cheesecakes, slices and small pastries.",
-    "captions": {
-      "facebook": "May 15, 1966.\n\nOn Pasong Tamo Street in Makati, a small bakeshop opened.\n\n70 square meters lang. On the ground floor of a three-storey building.\n\nThe ones who opened it: sisters Milagros Leelin Yee and Clarita Leelin Go, with their sister-in-law Doris Wilson Leelin.\n\nThe name: Goldilocks.\n\nBy 2019, according to one report, there were over 900 Goldilocks stores in the Philippines. May branches pa abroad.\n\nAll from one small pwesto.\n\nThe lesson for our home bakers, food sellers and family businesses:\n\n1. You don't need a big space to start. Simulan sa kaya mo.\n2. Family businesses can succeed, lalo na kung malinaw ang role ng bawat isa.\n3. Ang malalaking pangalan ngayon, nagsimula ring maliit.\n\nSaan nagsimula ang negosyo mo? Sa kusina? Sa garahe? Sa maliit na pwesto?",
-      "instagram": "May 1966: two sisters and their sister-in-law opened a 70-square-meter bakeshop on Pasong Tamo, Makati.\n\nThat was Goldilocks. A 2019 report counted 900+ stores.\n\nStart in the space you can afford. Big names started small too.\n\nWhere did your business start? Comment below.\n\n#goldilocks #pinoybusiness #familybusiness #homebakerph #foodbusinessph #entrepreneurph #negosyo",
-      "linkedin": "On May 15, 1966, a small bakeshop opened on Pasong Tamo Street in Makati. It occupied about 70 square meters on the ground floor of a three-storey building.\n\nIt was opened by sisters Milagros Leelin Yee and Clarita Leelin Go, together with their sister-in-law, Doris Wilson Leelin. They called it Goldilocks. By 2019, according to a report cited on Wikipedia, there were more than 900 Goldilocks stores in the Philippines, along with locations abroad.\n\nTwo lessons stand out for small businesses:\n1. The size of the first space does not set the ceiling. Starting in what you can afford keeps risk manageable while you learn.\n2. Family partnerships can build lasting companies, especially when each person's role is clear.\n\nMany of the brands Filipinos grew up with began in rooms not much bigger than a home kitchen.\n\nWhere did your own business begin?\n\n#familybusiness #entrepreneurship #philippines",
-      "x": "Goldilocks opened in 1966 in a 70-square-meter shop in Makati, run by two sisters and a sister-in-law.\n\nStart in the space you can afford."
-    }
-  },
-  {
-    "key": "johntugare-ask-019",
-    "pillar": "questions",
-    "title": "Using AI in your business: learn it yourself or hire help?",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "Using AI in your business: *learn it or hire help*?",
-      "points": [
-        "A: Learn it myself, step by step",
-        "B: Hire someone to set it up"
-      ]
-    },
-    "thinking": "For small-business owners who want to use AI tools (for replies, content, bookkeeping help or customer FAQs) and are torn between figuring it out themselves and paying someone. A fair A or B question with no statistics: learning it yourself is cheaper and builds understanding but takes time and trial and error; hiring help is faster but costs money and the owner may not understand what was set up. The caption suggests many do both (learn the basics, hire for the bigger setup). John builds custom AI and teaches workshops per his site, so the post must not read as a sales pitch: it does not promote his services or add a link, and it presents both answers as valid. The photo shows an open notebook, a book and a pen on an outdoor table: learning by doing. We want people to comment A or B and why.",
-    "sources": [],
-    "image": {
-      "ref": "wc:61739119",
-      "why": "An open notebook, a book and a pen on a table: the learn-it-yourself side of the question.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61739119",
-      "title": "Student's homework (Unsplash)",
-      "creator": "Aaron Burden aaronburden",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Student%27s_homework_%28Unsplash%29.jpg/1920px-Student%27s_homework_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Student%27s_homework_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1442,
-      "credit": "Photo: Aaron Burden aaronburden / Wikimedia Commons (CC0)",
-      "attribution": "\"Student's homework (Unsplash)\" by Aaron Burden aaronburden, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Student%27s_homework_(Unsplash).jpg"
-    },
-    "alt": "An open notebook with a pen, an open book and a dark bag on a wooden table outdoors, with green trees blurred behind.",
-    "captions": {
-      "facebook": "Tanong lang para sa mga gustong gumamit ng AI sa negosyo.\n\nIf you're starting today, alin ang gagawin mo?\n\nA: Learn it myself, paunti-unti.\nB: Hire someone to set it up.\n\nBoth have a point.\n\nWith A: cheaper, and you understand what you're doing. Pero matagal, and lots of trial and error.\n\nWith B: faster, and may gumagabay sa'yo. Pero may gastos, and you might not understand the setup kung hindi ka rin matututo.\n\nA lot of people do both: learn the basics, then get help for the bigger setup.\n\nIkaw, A o B? At bakit?",
-      "instagram": "Using AI in your business:\n\nA: Learn it myself, step by step\nB: Hire someone to set it up\n\nOr both?\n\nComment A or B, and tell us why.\n\n#ai #aitools #smallbusinessph #automation #negosyotips #digitaltransformation #tanonglang",
-      "linkedin": "A question I would like to hear honest answers to.\n\nIf you wanted to start using AI in your business tomorrow, which would you do?\n\nA: Learn it myself, step by step\nB: Hire someone to set it up\n\nBoth are reasonable. Learning it yourself costs less and builds real understanding, but it takes time and a lot of trial and error. Hiring help is faster and avoids common mistakes, but it costs money, and the owner can end up with a system they do not fully understand.\n\nMany businesses land in between: learn enough to know what is possible and what good looks like, then bring in help for the larger setup.\n\nWhich way would you go, and what is behind that choice?\n\n#ai #smallbusiness #digitaltransformation",
-      "x": "Using AI in your business:\n\nA: Learn it myself\nB: Hire someone to set it up\n\nWhich one, and why?"
-    }
-  },
-  {
-    "key": "johntugare-myt-019",
-    "pillar": "myth_fact",
-    "title": "Open-plan offices can reduce face-to-face talk",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Do open offices make people *talk more*?",
-      "points": [
-        "Removing walls and cubicles makes people collaborate face to face more.",
-        "2018 Harvard study, two firms: face-to-face talk fell about 70% after the move; email and chat rose."
-      ]
-    },
-    "thinking": "For small-business owners setting up or redesigning an office, co-working space or shop back room who assume that an open layout automatically improves teamwork. The fact, from Bernstein and Turban, \"The impact of the 'open' workspace on human collaboration\", Philosophical Transactions of the Royal Society B (2018), via PubMed Central: using wearable devices and electronic communication data at two companies before and after a move to open-plan offices, face-to-face interaction decreased by approximately 70% in both cases, with an associated increase in electronic interaction. The captions say it was two companies, so readers do not overgeneralise, and they do not claim anything about productivity; the 'why' is the authors' own explanation (social withdrawal, emailing instead of talking in front of others). The practical takeaway: layout alone does not create collaboration; give people quiet space to focus and deliberate times and places to talk. The photo is a large modern open-plan office with rows of desks. We want readers to rethink how their team actually talks.",
-    "sources": [
-      "https://pmc.ncbi.nlm.nih.gov/articles/PMC6030579"
-    ],
-    "image": {
-      "ref": "wc:203799923",
-      "why": "A large open-plan office with rows of desks and few walls: exactly the layout the study measured.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "203799923",
-      "title": "Open Plan Office of Editors in Seznam cz",
-      "creator": "Mojmir Churavy",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Open_Plan_Office_of_Editors_in_Seznam_cz.jpg/1920px-Open_Plan_Office_of_Editors_in_Seznam_cz.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Open_Plan_Office_of_Editors_in_Seznam_cz.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Mojmir Churavy / Wikimedia Commons (CC0)",
-      "attribution": "\"Open Plan Office of Editors in Seznam cz\" by Mojmir Churavy, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Open_Plan_Office_of_Editors_in_Seznam_cz.jpg"
-    },
-    "alt": "A large modern open-plan office with rows of white desks, monitors, red partition panels, plants and a few people working.",
-    "captions": {
-      "facebook": "\"Tanggalin natin ang mga dingding at cubicle. Para mas mag-usap ang team.\"\n\nSounds logical, diba?\n\nPero in 2018, Harvard researchers Ethan Bernstein and Stephen Turban published a study.\n\nThey measured how employees at two companies interacted, before and after moving to an open-plan office. Using wearable devices plus email and chat data.\n\nThe result?\n\nFace-to-face talk dropped by about 70%. And email and chat went up.\n\nBakit kaya? The researchers' explanation: kapag kita at rinig ka ng lahat, umiiwas ang tao. Instead of talking in front of everyone, nag-e-email o nagcha-chat na lang.\n\nIt's only two companies, so it's not a rule for everyone. Pero malinaw ang point: layout alone won't make people talk.\n\nIf you're setting up an office or workspace:\n1. Give people a quiet place to focus.\n2. Set a time and place for conversations.\n3. Ask your team directly what helps them.\n\nMas gusto mo bang magtrabaho sa open office o sa may sariling puwesto?",
-      "instagram": "Myth: open offices make people talk more.\n\nFact: a 2018 Harvard study at two companies found face-to-face interaction fell about 70% after moving to open-plan. Email and chat went up.\n\nLayout alone doesn't create collaboration. Give people quiet focus time AND a set time to talk.\n\nOpen office or own desk? Comment below.\n\n#workplace #productivity #officedesign #teamwork #smallbusinessph #mythvsfact #leadership",
-      "linkedin": "Open-plan offices are often justified as a way to increase collaboration. The best evidence we have points the other way.\n\nIn a 2018 study published in Philosophical Transactions of the Royal Society B, Ethan Bernstein and Stephen Turban of Harvard measured how employees at two companies interacted before and after moving to open-plan workspaces, using wearable sensors and electronic communication data.\n\nIn both cases, face-to-face interaction fell by approximately 70%. Electronic communication, such as email and messaging, increased.\n\nIt was two companies, so the result is not universal. But it is a useful warning for any business designing a workspace: removing walls does not automatically bring people together. The researchers suggest that people who feel watched or overheard withdraw and switch to email and chat instead.\n\nWhat tends to work better is intentional design: quiet space for focused work, and deliberate times and places for conversation.\n\nHow does your team actually communicate best, in person or in writing?\n\n#workplace #leadership #smallbusiness",
-      "x": "2018 Harvard study at two firms: after moving to open-plan offices, face-to-face interaction fell about 70%. Email and chat rose.\n\nWalls weren't the problem."
-    }
-  }
 ]

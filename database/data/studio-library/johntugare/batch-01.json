@@ -1,322 +1,182 @@
 [
-  {
-    "key": "johntugare-edu-001",
-    "pillar": "educational",
-    "title": "Reply to inquiries within the hour",
-    "words": {
-      "label": "SALES BASICS",
-      "headline": "The lead that waits an hour is *already cooling*",
-      "sub": "In a US study of 1.25 million leads, firms that replied within an hour were nearly 7x likelier to qualify them."
+    {
+        "key": "johntugare-v2-edu-001",
+        "pillar": "educational",
+        "title": "Every AI task needs a four-part brief: goal, reader, example, limits",
+        "words": {
+            "label": "PROMPT BASICS",
+            "headline": "Every AI task needs *a four-part brief*",
+            "sub": "Goal, reader, one good example and the limits. Give AI what you would give a new hire on day one."
+        },
+        "thinking": "For marketers and owners who type one-line prompts and get generic captions back. The tension: people blame the tool when the brief is thin. Why it is true: Anthropic's current prompting best practices (platform.claude.com, 2026) say to think of the model as \"a brilliant but new employee who lacks context on your norms and workflows\" and suggest a key test (show the prompt to a colleague with minimal context; if they would be confused, the model will be too); OpenAI's help center advises being specific about the desired context, outcome, length, format and style. Goal, reader, example and limits is John's simple packaging of that advice. The design is words only on the dark facets page, with the highlight on 'a four-part brief'. We want saves and comments naming the part they usually leave out.",
+        "sources": [
+            "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+            "https://help.openai.com/en/articles/6654000-best-practices-for-prompt-engineering-with-the-openai-api"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: PROMPT BASICS. Every AI task needs a four-part brief. Goal, reader, one good example and the limits. Give AI what you would give a new hire on day one.",
+        "captions": {
+            "facebook": "Kung puro generic ang lumalabas sa AI mo, baka hindi AI ang problema. Baka 'yung brief. 😅\n\nIsipin mo na bagong hire ang AI. Magaling at mabilis, pero first day pa lang niya. Hindi pa niya kilala ang customers mo, ang presyo mo, o kung paano kayo magsalita.\n\nGanito rin ang sabi ng Anthropic, the company behind Claude, sa prompting guide nila: think of the AI as a brilliant but new employee who lacks context.\n\nKaya bago ka mag-type ng \"gawan mo ako ng caption,\" ibigay mo muna ang apat na ito:\n\n1. GOAL: Ano ang gusto mong mangyari? Mag-message sila? Mag-book? Mag-share?\n2. READER: Sino ang babasa? Nanay sa Dagupan na naghahanap ng tutor? HR manager sa Makati?\n3. EXAMPLE: Isang post ninyo na nag-work. I-paste mo nang buo.\n4. LIMITS: Haba, tono, mga salitang bawal, presyo na hindi puwedeng baguhin.\n\nSimple test: kung ibibigay mo ang brief na 'yan sa taong walang alam sa project, maiintindihan ba niya? Kung hindi, malilito rin ang AI.\n\nTry mo sa susunod mong post. Alin sa apat ang pinaka-madalas mong makalimutan?",
+            "instagram": "Generic AI output usually means a thin brief.\n\nTreat AI like a sharp new hire on day one. Give it four things:\n\n1. Goal: what should the reader do next?\n2. Reader: who exactly is reading?\n3. Example: one past post that worked\n4. Limits: length, tone, words to avoid, prices that must not change\n\nQuick test: would a person with zero context understand your brief? If not, the AI won't either.\n\nSave this for your next caption. 📌\n\n#AIforBusiness #PromptTips #DigitalMarketingPH #MarketingTips #ContentCreationPH #AItools",
+            "linkedin": "Most disappointing AI output I see is not a model problem. It is a briefing problem.\n\nAnthropic's current prompting guide puts it well: think of the model as a brilliant but new employee who lacks context on your norms and workflows. OpenAI's help center says the same thing in other words: be specific about context, outcome, length, format and style.\n\nWhen I set up AI writing for a marketing team, I keep the brief to four parts:\n\n1. Goal. What the piece must make the reader do: message, book, buy, share.\n2. Reader. One specific person, with their situation and their question.\n3. Example. One piece of past work that performed, pasted in full.\n4. Limits. Length, tone, words the brand never uses, and facts and prices that must stay exactly as given.\n\nAnthropic also suggests a useful check: show your prompt to a colleague with minimal context on the task. If they would be confused, the model will be too.\n\nThe brief takes two extra minutes. In my experience it saves far more than that in rewriting.\n\nIf you want to set this up across a team, that is the kind of work I do; you can find me at {website}.\n\nWhat is the one part your team most often leaves out?\n\n#AIforMarketing #PromptEngineering #DigitalMarketing",
+            "x": "Generic AI output is usually a thin brief. Give it four things: the goal, the reader, one example that worked, and the limits. If a new hire couldn't follow your prompt, neither can the AI."
+        }
     },
-    "thinking": "For Filipino business owners and freelancers who get inquiries on their Facebook page, Messenger or website and answer whenever they are free. The tension: they pay for boosts and post daily, then let the 'Magkano po?' sit overnight. Why it is true: in 'The Short Life of Online Sales Leads' (HBR, 2011) Oldroyd, McElheran and Elkington report two findings. Their audit of 2,241 US companies found only 37% answered a test web inquiry within an hour, and the average reply (among those answering within 30 days) took 42 hours. A separate study of 1.25 million leads at 42 US companies found firms that tried to contact a lead within an hour were nearly seven times as likely to qualify it as those that waited even an hour longer (60x versus 24 hours or more). The captions keep the two studies apart and say they are American. The photo shows a phone in hand over coffee: the moment a message comes in. We want owners to save it, check their page's reply time, and comment how fast they answer now.",
-    "sources": [
-      "https://hbr.org/2011/03/the-short-life-of-online-sales-leads",
-      "https://scholarsarchive.byu.edu/facpub/9711",
-      "https://www.smartcompany.com.au/marketing/20110704-are-you-letting-online-leads-go-cold/"
-    ],
-    "image": {
-      "ref": "wc:51439363",
-      "why": "Hands holding a smartphone over a coffee cup: the moment a customer's message arrives, which is what the post is about.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "51439363",
-      "title": "Hands-coffee-smartphone-technology (23698591814)",
-      "creator": "www.Pixel.la Free Stock Photos",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Hands-coffee-smartphone-technology_%2823698591814%29.jpg/1920px-Hands-coffee-smartphone-technology_%2823698591814%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hands-coffee-smartphone-technology_(23698591814).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: www.Pixel.la Free Stock Photos / Wikimedia Commons (CC0)",
-      "attribution": "\"Hands-coffee-smartphone-technology (23698591814)\" by www.Pixel.la Free Stock Photos, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Hands-coffee-smartphone-technology_(23698591814).jpg"
+    {
+        "key": "johntugare-v2-opi-001",
+        "pillar": "critical_opinion",
+        "title": "An AI chat with no way to reach a person is a wall, not service",
+        "words": {
+            "label": "MY TAKE",
+            "headline": "An AI chat with no way to reach a person is *a wall, not service*",
+            "sub": "Let AI answer the easy questions fast. Make it easy, every time, to reach a real person."
+        },
+        "thinking": "For owners and marketers adding AI replies to Messenger, Instagram DMs or a website chat. The tension: fast automatic answers versus customers stuck in a loop when the question is a complaint, a payment problem or something outside the FAQ. This is John's opinion, said as an opinion; the supporting fact is that the hand-over is a standard feature: Meta's Messenger Platform documentation on Conversation Routing (which replaced the Handover Protocol) lets an app pass a conversation to the Page Inbox so a person can take control. The design is words only on the dark facets page, with the highlight on 'a wall, not service'. We want comments where owners share their own hand-over rule.",
+        "sources": [
+            "https://developers.facebook.com/documentation/business-messaging/messenger-platform/conversation-routing"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MY TAKE. An AI chat with no way to reach a person is a wall, not service. Let AI answer the easy questions fast. Make it easy, every time, to reach a real person.",
+        "captions": {
+            "facebook": "Baka hindi sang-ayon ang iba, pero sasabihin ko pa rin:\n\nAng AI chat na walang paraan para makausap ang tao ay pader, hindi serbisyo.\n\nOkay lang na AI ang sumagot sa \"Magkano po?\" at \"Open po ba kayo bukas?\" Mabilis, kahit 2 AM. Maganda 'yan.\n\nPero may mga tanong na hindi dapat iniikot-ikot ng bot:\n• May reklamo\n• May bayad sa GCash na hindi pa pumapasok\n• May tanong na wala sa FAQ\n• Simpleng \"Pwede po bang makausap ang tao?\"\n\nSa Messenger, hindi ito mahirap. Ayon sa developer docs ng Meta, sa Conversation Routing puwedeng ipasa ng bot ang usapan sa Page Inbox, at doon na sasagot ang tao ninyo.\n\nAng rule ko: sa unang reply pa lang, sabihin na kung paano makakausap ang tao. At kapag napasa na, may oras ng pagsagot na talagang sinusunod ng team.\n\nIkaw, ano ang hand-over rule ng page mo?",
+            "instagram": "An AI chat with no way out to a person is a wall, not service.\n\nLet AI handle the easy ones: prices, hours, location. Fast, even at 2 AM.\n\nComplaints, payment problems and questions outside the FAQ need a human. On Messenger, Meta's Conversation Routing lets a bot pass the chat to your Page Inbox, where your team takes over.\n\nTell customers in the first reply how to reach a person.\n\nAgree? Comment your hand-over rule. 👇\n\n#AIforBusiness #CustomerService #MessengerMarketing #SmallBusinessPH #ChatbotsPH #DigitalMarketingPH",
+            "linkedin": "An opinion I hold firmly: an AI chat with no way to reach a person is a wall, not a service.\n\nAI replies are genuinely useful in a Filipino business inbox. Many inquiries are the same few questions about price, availability, location and payment, and answering them in seconds at any hour is a real improvement for the customer.\n\nThe problem starts when the bot is designed to contain every conversation. Complaints, payment issues, edge cases and plain requests for a human should not be looped through one more menu.\n\nThe hand-over is not a hard engineering problem. On Messenger, Meta's Conversation Routing (which replaced the older Handover Protocol) lets an app pass the conversation to the Page Inbox, where a person takes control.\n\nWhat I put in every AI inbox I design:\n1. The first reply says how to reach a person.\n2. Clear hand-over triggers: complaints, payments, anything outside the knowledge base, or a direct request.\n3. A response time after hand-over that the team actually keeps.\n4. A weekly read of the handed-over chats, because they show what the bot should learn next.\n\nSpeed wins the easy questions. The hand-over keeps the customer's trust on the hard ones.\n\n#AIforBusiness #CustomerExperience #Automation",
+            "x": "An AI chat with no way to reach a person is a wall, not service. Let the bot answer prices and hours. Hand complaints, payment problems and \"can I talk to someone?\" to a human, fast."
+        }
     },
-    "alt": "Close-up of two hands, one holding a smartphone and the other a takeaway coffee cup, against a blurred background.",
-    "captions": {
-      "facebook": "\"Magkano po?\"\n\nIlang oras bago mo nasagot 'yung huling nag-message sa page mo?\n\nBe honest. (Walang judgment dito. lol)\n\nHere's why it matters...\n\nHarvard Business Review published an audit of 2,241 US companies. They sent test inquiries and timed the replies.\n\nOnly 37% answered within an hour.\nAmong those that answered within 30 days, the average wait was 42 hours.\n\nA separate study in the same article, covering 1.25 million sales leads, found that companies that replied within an hour were nearly 7 times as likely to qualify the lead as those that replied even an hour later.\n\nIsipin mo...\n\nYou paid for that boost.\nYou posted every day.\nSomeone finally asked \"Magkano po?\"\n\nTapos bukas mo pa sasagutin.\n\nBy then, nakapag-message na rin siya sa tatlong iba.\n\nYou don't need a big team to fix this.\nSet up an instant reply for the top 3 questions.\nAssign one person to check messages every hour.\nKeep your price list ready to paste.\n\nSpeed is part of your service.\n\nGaano ka kabilis sumagot sa inquiries ngayon?",
-      "instagram": "Ilang oras bago mo sinasagot ang \"Magkano po?\"\n\nHBR audited 2,241 US companies.\nOnly 37% replied to a new inquiry within an hour.\n\nA separate study of 1.25 million leads: replying within the hour made a company nearly 7x as likely to qualify the lead.\n\nYour inquiry today can be someone else's customer tomorrow.\n\n3 quick fixes:\nInstant reply for the top 3 questions.\nOne person checks messages every hour.\nPrice list ready to paste.\n\nSave this, then check your page's response time today.\n\n#smallbusinessph #negosyotips #salestips #customerservice #entrepreneurph #digitalmarketingph #facebookpage",
-      "linkedin": "How fast does your business reply to a new inquiry?\n\nIn 2011, Harvard Business Review published an audit of 2,241 US companies. The researchers sent web inquiries and measured how long each company took to respond.\n\nWhat they found:\n- Only 37% responded within an hour.\n- Among companies that responded within 30 days, the average response time was 42 hours.\n\nA separate study reported in the same article, covering 1.25 million sales leads at 42 US companies, shows why that matters: firms that tried to contact a lead within an hour were nearly seven times as likely to qualify it as firms that waited even an hour longer, and more than 60 times as likely as firms that waited 24 hours or more.\n\nThe studies are American and more than a decade old. But the pattern will look familiar to anyone who runs a Filipino Facebook page: money spent on ads and boosts, then inquiries left in Messenger overnight.\n\nInterest has a short shelf life. The buyer who messaged you is often messaging two or three others at the same time.\n\nThe fix is rarely expensive:\n1. An instant reply that answers the top questions (price, location, how to order).\n2. One clear owner of the inbox during business hours.\n3. Saved replies, so answering takes seconds instead of minutes.\n\nSpeed is not only good service. It is part of the offer.\n\nWhat is your team's average reply time right now?\n\n#sales #smallbusiness #customerexperience",
-      "x": "Only 37% of 2,241 US companies answered a web inquiry within an hour (HBR, 2011).\n\nYet replying within the hour made a lead nearly 7x likelier to qualify.\n\nIlang oras bago mo sinasagot ang \"Magkano po?\""
+    {
+        "key": "johntugare-v2-wow-001",
+        "pillar": "amazing_share",
+        "title": "ChatGPT reached an estimated 100 million users about two months after launch",
+        "words": {
+            "label": "DID YOU KNOW",
+            "headline": "ChatGPT hit *100 million users* in about two months",
+            "sub": "A UBS note reported by Reuters in February 2023 called it the fastest-growing consumer app in history."
+        },
+        "thinking": "For marketers and owners who still treat AI assistants as a niche. The surprise is the speed: Reuters (Krystal Hu, 1 February 2023, republished by The Star) reported a UBS study, based on Similarweb data, estimating that ChatGPT reached 100 million monthly active users in January 2023, just two months after its 30 November 2022 launch, and calling it the fastest-growing consumer application in history; it was an analyst estimate that OpenAI did not confirm, which the captions say. For today's scale, TechCrunch reported on 27 February 2026 that OpenAI said ChatGPT had reached 900 million weekly active users. The design is words only on the dark facets page, with the highlight on '100 million users'. We want comments on how their own customers already use AI before contacting a business.",
+        "sources": [
+            "https://www.thestar.com.my/tech/tech-news/2023/02/02/chatgpt-sets-record-for-fastest-growing-user-base---analyst-note",
+            "https://openai.com/index/chatgpt/",
+            "https://techcrunch.com/2026/02/27/chatgpt-reaches-900m-weekly-active-users"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: DID YOU KNOW. ChatGPT hit 100 million users in about two months. A UBS note reported by Reuters in February 2023 called it the fastest-growing consumer app in history.",
+        "captions": {
+            "facebook": "Alam mo ba? 🤯\n\nInilunsad ang ChatGPT noong November 30, 2022. Pagdating ng January 2023, tinatayang 100 million monthly users na ito.\n\nGaling 'yan sa isang UBS study na ni-report ng Reuters noong February 2023, gamit ang data ng Similarweb. Tinawag nila itong fastest-growing consumer app in history. Estimate lang ito ng analysts, hindi official number ng OpenAI, pero malinaw ang direksyon.\n\nAt hindi ito tumigil. Noong February 2026, sabi ng OpenAI, 900 million weekly active users na ang ChatGPT.\n\nBakit mahalaga ito sa marketing?\n\nKasi marami sa customers mo, nagtatanong na sa AI bago pa sila mag-message sa page mo. \"Ano ang magandang resort sa La Union?\" \"Paano pumili ng accountant para sa maliit na negosyo?\"\n\nKaya ang tanong: kapag nagtanong sila sa AI tungkol sa klase ng negosyo mo, kasama ka kaya sa sagot?\n\nNa-try mo na bang itanong sa ChatGPT ang tungkol sa business mo?",
+            "instagram": "ChatGPT launched on 30 November 2022.\nBy January 2023 it had an estimated 100 million monthly users.\n\nThat figure is from a UBS study reported by Reuters, using Similarweb data. UBS called it the fastest-growing consumer app in history.\n\nBy February 2026, OpenAI said ChatGPT had 900 million weekly active users.\n\nYour customers are asking AI questions before they message you. Worth knowing what it says about your business.\n\nShare this with your marketing team.\n\n#AIforBusiness #ChatGPT #DigitalMarketingPH #MarketingPH #AIsearch #GEO",
+            "linkedin": "A number worth remembering while planning marketing for 2027.\n\nChatGPT launched on 30 November 2022. In February 2023, Reuters reported a UBS study, based on Similarweb data, estimating that it had reached 100 million monthly active users in January, about two months after launch. UBS described it as the fastest-growing consumer application in history. OpenAI did not confirm those figures, so treat them as an analyst estimate.\n\nThe growth did not stop there. In February 2026, OpenAI said ChatGPT had reached 900 million weekly active users.\n\nFor marketers, the practical meaning is simple: a growing share of customer research now starts with a question to an AI assistant, not with a search box or a Facebook page. That changes a few things:\n\n1. Your website and listings need clear, factual answers an assistant can use.\n2. Your team should know what popular assistants say about your brand today.\n3. Your content should answer the questions customers actually ask, in plain language.\n\nHave you checked what AI assistants say about your business this month?\n\n#AIforMarketing #GEO #DigitalMarketing",
+            "x": "ChatGPT launched 30 Nov 2022 and hit an estimated 100 million monthly users by January 2023 (UBS via Reuters). By Feb 2026, OpenAI said 900M weekly users. Your customers ask AI first now."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-001",
+        "pillar": "quotes",
+        "title": "If AI wrote it and you posted it, you said it",
+        "words": {
+            "quote": "If AI wrote it and you posted it, you said it. Read every word before it goes out.",
+            "name": "John Tugare",
+            "quoteType": "original"
+        },
+        "thinking": "An original John Tugare line for owners, marketers and freelancers who schedule AI-written captions, emails and chat replies without a full read. The tension: AI makes publishing fast, and speed tempts people to skip review, but customers only see the brand's name, never the tool. It follows his human-in-the-loop principle (a person checks what matters before it goes out) and makes no factual claim, so it needs no source. The design is the quote alone on the dark facets page. We want shares to teams and comments about who gives the final read in their business.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “If AI wrote it and you posted it, you said it. Read every word before it goes out.” (John Tugare)",
+        "captions": {
+            "facebook": "Isang paalala bago ka mag-schedule ng 30 AI captions ngayong linggo:\n\nKung AI ang sumulat at ikaw ang nag-post, ikaw ang nagsabi.\n\nHindi alam ng customer kung anong tool ang gumawa. Ang nakikita lang nila: ang pangalan ng negosyo mo, at ang sinabi \"mo.\"\n\nKaya bago i-publish:\n• Basahin nang buo, hindi lang 'yung first line\n• I-check ang presyo, petsa at promo details\n• Tanungin ang sarili: ganito ba talaga kami magsalita?\n\nMabilis ang AI. Pero ang pangalan mo ang nakataya.\n\nSino sa team ninyo ang huling nagbabasa bago mag-post?",
+            "instagram": "If AI wrote it and you posted it, you said it.\n\nCustomers don't see the tool. They see your name.\n\nBefore you hit publish:\nRead every line, not just the first.\nCheck prices, dates and promo details.\nAsk: do we really talk like this?\n\nSave this as your posting rule.\n\n#AIforBusiness #ContentMarketing #BrandVoice #SmallBusinessPH #DigitalMarketingPH #MarketingTips",
+            "linkedin": "A rule I hold for every AI workflow I build: if AI wrote it and you posted it, you said it.\n\nCustomers, platforms and regulators do not see the tool that drafted a caption, an email or a chat reply. They see the brand that published it. Accountability does not move to the software.\n\nThat is why I build human review into AI content workflows from the first day:\n\n1. A named person approves anything public.\n2. Prices, dates, promo mechanics and claims are checked against a source, every time.\n3. The reviewer reads for voice as well as accuracy: does this sound like us?\n\nAI makes drafting much faster. Review is the step that keeps that speed from turning into a public correction.\n\nHow does your team decide who has the final read?\n\n#AIforMarketing #BrandVoice #ResponsibleAI",
+            "x": "If AI wrote it and you posted it, you said it. Read every word, check every price and date, then publish."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-001",
+        "pillar": "tips",
+        "title": "Turn one long video into many small posts with AI",
+        "words": {
+            "label": "REPURPOSE IT",
+            "headline": "Turn one long video into *many small posts*",
+            "points": [
+                "Transcribe it first, then clean names and prices",
+                "Ask AI for five ideas, each with its own hook",
+                "Rewrite each idea for the platform it goes on"
+            ]
+        },
+        "thinking": "For owners and marketers who recorded a Facebook Live, webinar, seminar or long article and used it once. The tension: content is scarce on the calendar but plentiful in old recordings. Why the steps work: AI works on text, so a clean transcript comes first; Anthropic's prompting best practices (2026) recommend placing long documents at the top of the prompt, above the query and instructions, which improves results; asking for distinct ideas with separate hooks avoids five copies of one summary; each platform has its own format. The design is a words-only tips list on the dark facets page, with the highlight on 'many small posts'. We want saves and comments naming the long piece they will reuse.",
+        "sources": [
+            "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: REPURPOSE IT. Turn one long video into many small posts. 1. Transcribe it first, then clean names and prices. 2. Ask AI for five ideas, each with its own hook. 3. Rewrite each idea for the platform it goes on.",
+        "captions": {
+            "facebook": "May Facebook Live ka ba last month na isang beses lang napanood? O seminar na ni-record mo pero nakatago lang sa phone?\n\nSayang. Ang isang mahabang video, puwedeng maging maraming maliliit na post. Ganito ko ito ginagawa with AI:\n\n1. I-transcribe muna. Text ang pinaka-madaling basahin ng AI. Pagkatapos, ayusin mo ang mga pangalan, presyo at product names, kasi madalas mali ang mga 'yan sa transcript.\n\n2. I-paste ang transcript sa taas, saka ang instructions sa baba. Ito mismo ang payo ng Anthropic sa prompting guide nila: ilagay ang mahabang document sa itaas, bago ang tanong. Tapos humingi ng limang magkakaibang ideas, bawat isa may sariling hook. Hindi limang summary ng parehong bagay.\n\n3. I-rewrite para sa platform. Iba ang Facebook post, iba ang Reel script, iba ang LinkedIn.\n\nIsang recording, isang linggong content, at boses mo pa rin dahil ikaw mismo ang nagsalita.\n\nAno ang pinakamahabang content mo na hindi mo pa nagagamit ulit?",
+            "instagram": "One long video can feed your page for a week.\n\n1. Transcribe it first. AI works best on text. Fix names and prices.\n2. Paste the transcript at the top, then ask for five different ideas, each with its own hook.\n3. Rewrite each one for where it will live: a Reel script, a carousel, a LinkedIn post.\n\nIt still sounds like you, because you said it first.\n\nSave this for your next Live. 🎥\n\n#ContentRepurposing #AIforBusiness #ContentCreationPH #SocialMediaTips #DigitalMarketingPH #MarketingTips",
+            "linkedin": "Most teams already have more content than they think. It is sitting in recorded webinars, Facebook Lives, talks and long articles that were used once.\n\nAI handles the first part of repurposing well, as long as you set it up properly:\n\n1. Transcribe first, then clean the names, numbers and product terms. Models work on text, and a clean transcript stops small errors from spreading into every post.\n\n2. Put the transcript at the top of the prompt and your instructions below it. Anthropic's prompting guide recommends placing long documents above the query and instructions, noting that it improves results. Then ask for five distinct ideas, each with its own hook, not five versions of the same summary.\n\n3. Rewrite each idea for its platform. A LinkedIn post, a 30-second Reel script and an email are different formats with different openings.\n\nThe advantage of starting from your own recording is voice. The ideas and phrasing are already yours, so the AI is reshaping, not inventing.\n\nWhat long piece of content is your team sitting on right now?\n\n#ContentMarketing #AIforMarketing #Repurposing",
+            "x": "One long video, many posts: 1) transcribe it 2) paste the transcript first and ask AI for five ideas with different hooks 3) rewrite each for its platform. Still your voice, because you said it."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-001",
+        "pillar": "stories",
+        "title": "Heinz asked an AI to draw ketchup, and it drew Heinz",
+        "words": {
+            "label": "TRUE STORY",
+            "headline": "Heinz asked AI to draw ketchup. *It drew Heinz.*",
+            "sub": "In 2022, Heinz and its agency Rethink typed unbranded prompts into DALL-E 2. The images kept looking like Heinz."
+        },
+        "thinking": "For marketers and owners curious about AI images and what makes a brand memorable. The story, as Muse by Clios reported it on 29 July 2022: Heinz and the Canadian agency Rethink gave the image generator DALL-E 2 unbranded prompts such as \"ketchup street art\" and \"impressionist painting of a ketchup bottle\", DALL-E 2 frequently produced Heinz-style imagery, and the campaign extended Heinz's 2021 \"Draw Ketchup\" work; Heinz's Jacqueline Chao said even the most unbiased source recognizes that when it comes to ketchup, it has to be Heinz. The captions keep the honest caveat raised by Latana: outsiders cannot verify how many images did not look like Heinz, since the agency chose what to show. The design is words only on the dark facets page, with the highlight on 'It drew Heinz.' We want comments on what an AI would draw for their own category.",
+        "sources": [
+            "https://musebyclios.com/advertising/asked-to-draw-ketchup-even-a-i-chose-heinz/",
+            "https://www.thedrum.com/news/2022/07/28/ad-the-day-what-happens-when-heinz-asks-ai-image-generator-draw-ketchup",
+            "https://resources.latana.com/post/heinz-machine-learning-ad/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TRUE STORY. Heinz asked AI to draw ketchup. It drew Heinz. In 2022, Heinz and its agency Rethink typed unbranded prompts into DALL-E 2. The images kept looking like Heinz.",
+        "captions": {
+            "facebook": "Isang AI marketing story na gustong-gusto ko. 🍅\n\n2022. Ang Heinz, kasama ang agency nilang Rethink sa Canada, nag-type ng simpleng prompts sa DALL-E 2, isang AI image generator. Walang brand name. Mga prompt lang tulad ng \"ketchup street art\" at \"impressionist painting of a ketchup bottle.\"\n\nAng lumabas? Madalas, mukhang Heinz bottle. 'Yung hugis, 'yung kulay, 'yung label.\n\nGinawa nila itong campaign: \"A.I. Ketchup.\" Sabi ng Heinz, kahit ang pinaka-unbiased na source, Heinz ang naiisip pagdating sa ketchup.\n\nFair warning lang: ang agency ang pumili ng images na ipinakita, kaya hindi natin alam kung ilan ang hindi mukhang Heinz.\n\nPero totoo pa rin ang lesson. Natututo ang AI sa kung ano ang pinaka-madalas nitong makita. Kung pare-pareho ang hitsura ng brand mo sa loob ng maraming taon, mas madali kang tandaan, ng tao man o ng makina.\n\nKung ipa-drawing mo sa AI ang klase ng negosyo mo, ikaw kaya ang lalabas?",
+            "instagram": "Heinz asked an AI to draw ketchup. It drew Heinz.\n\nIn 2022, Heinz and agency Rethink typed unbranded prompts into DALL-E 2, like \"ketchup street art\". The results kept showing a Heinz-style bottle.\n\nThey turned it into the \"A.I. Ketchup\" campaign.\n\nOne honest caveat: the agency chose which images to show.\n\nThe lesson still holds: consistent brand assets get remembered, by people and by machines.\n\nWould AI draw your brand for your category? Comment below.\n\n#BrandingPH #AIforBusiness #MarketingStory #BrandStrategy #DigitalMarketingPH #AIart",
+            "linkedin": "In July 2022, Heinz ran a campaign that still makes a useful point about AI and brand building.\n\nIts agency, Rethink in Canada, gave the image generator DALL-E 2 unbranded prompts such as \"ketchup street art\" and \"impressionist painting of a ketchup bottle.\" According to Muse by Clios, the model frequently produced Heinz-style imagery: the bottle shape, the red, the label. Heinz turned the results into \"A.I. Ketchup,\" an extension of its 2021 \"Draw Ketchup\" campaign, in which people asked to draw ketchup also tended to draw Heinz.\n\nA fair caveat, raised at the time by the brand tracking firm Latana: outsiders cannot verify how many generated images did not look like Heinz, since the agency chose what to publish.\n\nEven so, the lesson is sound. Image models learn from the visuals that appear most often. A brand that has kept its shape, colour and packaging consistent for decades is easier to recognise, for customers and for models.\n\nFor a smaller business the same principle works at a smaller scale: one logo, one colour set, one way of photographing products, kept for years.\n\nWhat would an AI draw if someone typed your product category?\n\n#Branding #AIforMarketing #BrandStrategy",
+            "x": "In 2022, Heinz gave DALL-E 2 unbranded prompts like \"ketchup street art\". The images kept looking like a Heinz bottle. Consistent brand assets get remembered, by people and by machines."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-001",
+        "pillar": "questions",
+        "title": "Who should write the first draft of your posts: AI or you?",
+        "words": {
+            "label": "YOUR TAKE",
+            "headline": "For your next post, who writes *the first draft*?",
+            "points": [
+                "AI drafts, I edit and decide",
+                "I draft, AI tightens and checks"
+            ]
+        },
+        "thinking": "For owners, freelancers and marketing teams who use AI for content every week. Both workflows are common and no statistic is claimed: AI-first is faster for routine posts but can pull everything toward the same generic voice; human-first keeps the idea and the voice but takes longer. John gives his own view as an opinion in the captions (AI first for information, a person first for opinion and story, a person always has the final say). The design shows the two answers with A and B badges on the dark facets page, with the highlight on 'the first draft'. We want many A or B comments, each with a reason.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: YOUR TAKE. For your next post, who writes the first draft? Choices: AI drafts, I edit and decide or I draft, AI tightens and checks.",
+        "captions": {
+            "facebook": "Tanong lang, para sa mga gumagamit ng AI sa posts nila:\n\nSino ang unang sumusulat?\n\nA: AI ang gumagawa ng first draft, ako ang nag-e-edit at nagde-decide\nB: Ako ang sumusulat, AI ang nag-aayos at nagche-check\n\nPareho silang valid.\n\nSa A, mabilis. Pero kung hindi ka maingat, unti-unting nagiging pare-pareho ang tunog ng lahat ng posts mo.\n\nSa B, mas kita ang boses at ideas mo. Pero mas matagal, lalo na kapag busy ang linggo.\n\nAko? Depende sa post. Announcements at FAQs, puwedeng AI muna. Opinions at kuwento, ako muna. Pero sa dalawa, tao pa rin ang huling nagde-decide.\n\nIkaw, A o B? At bakit?",
+            "instagram": "Quick poll for everyone using AI for content:\n\nWho writes the first draft?\n\nA: AI drafts, I edit and decide\nB: I draft, AI tightens and checks\n\nA is faster. B keeps more of your voice.\n\nMy answer depends on the post: routine updates, AI first. Opinions and stories, me first.\n\nComment A or B and tell us why. 👇\n\n#AIforBusiness #ContentCreation #CopywritingTips #DigitalMarketingPH #MarketingPH #AIwriting",
+            "linkedin": "A practical question for marketing teams using AI every day:\n\nWho writes the first draft?\n\nA: AI drafts, a person edits and decides\nB: A person drafts, AI tightens and checks\n\nBoth work. They fail in different ways.\n\nAI-first is fast and fine for routine material: schedule changes, product updates, FAQ answers. The risk is drift. Over a few weeks, every post starts to sound like the same competent, generic voice.\n\nHuman-first is slower, but the idea, the angle and the voice stay yours. AI is then useful for what it does well: shortening, fixing grammar, suggesting a sharper opening, flagging unclear lines.\n\nMy own rule: AI first for information, a person first for opinion and story. In both cases a person has the final say.\n\nWhich does your team default to, and has it changed how your content sounds?\n\n#AIforMarketing #ContentStrategy #Copywriting",
+            "x": "For your next post, who writes the first draft?\n\nA: AI drafts, I edit and decide\nB: I draft, AI tightens and checks\n\nI go A for updates, B for opinions. You?"
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-001",
+        "pillar": "myth_fact",
+        "title": "What you paste into ChatGPT is not automatically kept out of training",
+        "words": {
+            "label": "MYTH VS FACT",
+            "headline": "Is everything you type in ChatGPT *kept private*?",
+            "points": [
+                "Anything I paste into ChatGPT stays private and is never used.",
+                "Personal ChatGPT chats may train models unless you turn it off in Data controls (OpenAI, 2026)."
+            ]
+        },
+        "thinking": "For marketers and owners who paste customer lists, inquiries, reviews or sales data into ChatGPT. Why the fact is true: OpenAI's Data Controls FAQ (checked December 2026) says that on personal Free, Plus and Pro workspaces data sharing is enabled by default and can be switched off in Settings, Data controls, \"Improve the model for everyone\"; Temporary Chats are not used to improve models but may be retained up to 30 days for safety; by default OpenAI does not use content from Business, Enterprise or Edu workspaces to train its models. The NPC's Advisory No. 2024-04 (19 December 2024) says the Data Privacy Act applies when AI systems process personal data; the captions say what the law is and point to the NPC, with no legal advice. The design is myth versus fact on the dark facets page, with the highlight on 'kept private'. We want saves, shares to whoever handles customer data, and people checking their settings.",
+        "sources": [
+            "https://help.openai.com/en/articles/7730893-data-controls-faq",
+            "https://privacy.gov.ph/wp-content/uploads/2025/02/Advisory-2024.12.19-Guidelines-on-Artificial-Intelligence-w-SGD.pdf"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH VS FACT. Is everything you type in ChatGPT kept private? Myth: Anything I paste into ChatGPT stays private and is never used. Fact: Personal ChatGPT chats may train models unless you turn it off in Data controls (OpenAI, 2026).",
+        "captions": {
+            "facebook": "Myth: \"Okay lang i-paste ang customer list sa ChatGPT, private naman 'yan.\"\n\nHindi ganoon kasimple. 👀\n\nAyon mismo sa Data Controls FAQ ng OpenAI: sa personal accounts (Free, Plus, Pro), naka-on by default ang data sharing. Ibig sabihin, puwedeng gamitin ang chats mo para i-improve ang models nila.\n\nPuwede mo itong i-off:\nSettings > Data controls > \"Improve the model for everyone\"\n\nDagdag pa:\n• Ang Temporary Chat ay hindi ginagamit pang-train, pero puwedeng itago hanggang 30 days for safety.\n• Sa ChatGPT Business, Enterprise at Edu, hindi ginagamit pang-train by default.\n\nPero kahit naka-off pa 'yan, mas magandang habit pa rin: huwag mag-paste ng pangalan, number, address o order details ng customers kung hindi kailangan. Sa Data Privacy Act of 2012, may responsibilidad ang negosyo sa personal data na hawak nito. Para sa legal na tanong, ang National Privacy Commission ang tamang puntahan.\n\nNa-check mo na ba ang Data controls mo?",
+            "instagram": "Myth: everything you paste into ChatGPT stays private.\n\nFact, from OpenAI's Data Controls FAQ:\nPersonal Free, Plus and Pro accounts share chats for model training by default.\nTurn it off in Settings > Data controls > \"Improve the model for everyone\".\nTemporary Chats aren't used for training, but may be kept up to 30 days.\nBusiness, Enterprise and Edu workspaces aren't used for training by default.\n\nBest habit: leave customer names, numbers and addresses out.\n\nShare this with whoever handles your customer data.\n\n#DataPrivacyPH #AIforBusiness #ChatGPT #CyberSafetyPH #DigitalMarketingPH #AItips",
+            "linkedin": "A common assumption in marketing teams: anything typed into ChatGPT is private and never used.\n\nOpenAI's own Data Controls FAQ, as of December 2026, says otherwise for personal accounts:\n\n1. On personal Free, Plus and Pro workspaces, data sharing for model improvement is enabled by default.\n2. It can be switched off under Settings, Data controls, \"Improve the model for everyone\".\n3. Temporary Chats are not used to improve models, though they may be retained for up to 30 days for safety purposes.\n4. By default, content from ChatGPT Business, Enterprise and Edu workspaces is not used to train OpenAI's models.\n\nSettings are only half of it. In the Philippines, the Data Privacy Act of 2012 (RA 10173) makes the business responsible for the personal data it processes, and the National Privacy Commission's Advisory No. 2024-04 says the law applies when AI systems process personal data. This is not legal advice; the NPC is the right source for that.\n\nThe habit I recommend to teams: remove names, phone numbers, addresses and order details before pasting anything, and keep work data in a business workspace.\n\nHas your team agreed on what may and may not be pasted into AI tools?\n\n#DataPrivacy #AIforMarketing #AIgovernance",
+            "x": "Myth: what you paste into ChatGPT stays private. Fact: personal accounts share chats for training by default (OpenAI). Turn it off in Data controls, and keep customer names and numbers out anyway."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-001",
-    "pillar": "critical_opinion",
-    "title": "Master one platform before adding more",
-    "words": {
-      "label": "UNPOPULAR OPINION",
-      "headline": "You don't need to be on every platform. *Master one first.*",
-      "sub": "Five half-dead accounts tell customers you're not around. One active page tells them you're open."
-    },
-    "thinking": "For solo owners, small teams and freelancers who feel they must post on Facebook, Instagram, TikTok, YouTube, LinkedIn and X at once, and end up posting randomly everywhere. The tension: 'be everywhere' is the advice they hear most, and it quietly burns them out. Why the stance holds: a small team's time is finite; an abandoned account reads to a new customer as a closed business; every platform has its own format and audience, and learning one well takes months of consistent posting. This is an opinion with reasons, not a statistic, so no numbers are claimed. The photo shows arrows grouped in the bullseye of an archery target: focus on one target. We want people to comment which ONE platform they would keep, which also tells us where this audience lives.",
-    "sources": [],
-    "image": {
-      "ref": "ov:bdaa4e07-ea66-43c8-9c78-0c1659269313",
-      "why": "Arrows clustered in the centre of an archery target: a clear picture of focusing on one target instead of many.",
-      "provider": "Rawpixel",
-      "sourceId": "bdaa4e07-ea66-43c8-9c78-0c1659269313",
-      "title": "Free closeup archery target image",
-      "creator": "Unknown",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "1.0",
-      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHg3NjEwNzItaW1hZ2Uta3d2djUwY3cuanBn.jpg",
-      "pageUrl": "https://www.rawpixel.com/image/5906491/photo-image-public-domain-green-arrow",
-      "width": 1024,
-      "height": 685,
-      "credit": "Photo: Unknown / Rawpixel (CC0)",
-      "attribution": "\"Free closeup archery target image\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/5906491/photo-image-public-domain-green-arrow"
-    },
-    "alt": "Close-up of a round archery target with blue, red and yellow rings and several arrows stuck near the yellow centre.",
-    "captions": {
-      "facebook": "Unpopular opinion...\n\nHindi mo kailangang nasa lahat ng platform.\n\nFacebook. Instagram. TikTok. YouTube. LinkedIn. X.\n\nSige, gawa tayo ng account sa lahat. Tapos?\n\nTwo weeks later...\nLast post sa TikTok: 3 weeks ago.\nLast post sa YouTube: never.\nInstagram: puro reposts galing FB.\n\nHere's the problem...\n\nA half-dead account doesn't say \"small business.\"\nIt says \"sarado na yata sila.\"\n\nAnd every platform has its own language. What works on TikTok can flop on LinkedIn. Learning one well already takes months.\n\nSo here's what I'd do:\n\nPick the ONE platform where your customers already hang out.\nShow up there consistently.\nLearn what makes people stop, comment and message.\nAdd a second platform only when the first one runs without you forcing it.\n\nWhen you're small, depth beats spread.\n\nKung isa lang ang pwede mong piliin, saan ka?",
-      "instagram": "Unpopular opinion: you don't need to be on every platform.\n\nFive half-dead accounts tell people you're not around.\nOne active page tells them you're open.\n\nPick the one where your customers already scroll.\nShow up there. Learn it. Win there.\nThen add the next one.\n\nComment the ONE platform you'd keep if you could only have one 👇\n\n#socialmediatips #smallbusinessph #contentstrategy #negosyo #entrepreneurph #digitalmarketingph #marketingtips",
-      "linkedin": "An opinion that goes against a lot of marketing advice: small businesses do not need to be on every platform.\n\nThe usual line is \"be everywhere your customers are.\" For a large brand with a content team, fine. For a two-person business or a freelancer, it usually ends the same way: six accounts, irregular posting, and a TikTok that has not moved in a month.\n\nTwo problems with that.\n\nFirst, an inactive account is not neutral. To a new customer, a page whose last post is from March reads as \"maybe closed.\"\n\nSecond, every platform has its own format, audience and rhythm. Learning one properly (what makes people stop, comment and message) takes months of consistent practice. Split that effort six ways and you learn none of them.\n\nWhat I would do instead:\n- Pick the one platform where your buyers already spend time.\n- Commit to it long enough to see what works.\n- Add a second platform only when the first one runs on routine, not on willpower.\n\nWhen resources are small, depth beats spread.\n\nIf you could keep only one platform for your business, which would it be?\n\n#marketing #smallbusiness #socialmedia",
-      "x": "Hot take: you don't need to be on every platform.\n\nFive half-dead accounts say \"sarado na yata.\" One active page says \"open kami.\"\n\nMaster one first. Then add the next."
-    }
-  },
-  {
-    "key": "johntugare-wow-001",
-    "pillar": "amazing_share",
-    "title": "ENIAC filled a room and weighed 30 tons",
-    "words": {
-      "label": "THROWBACK TECH",
-      "headline": "This computer weighed *30 tons* and filled a whole room",
-      "sub": "ENIAC, 1946: 18,000 vacuum tubes. Today a phone in your pocket does far more."
-    },
-    "thinking": "For business owners who still feel technology is for big companies, and anyone who likes a 'grabe' piece of history. The tension: the scale of the machine against the phone in their hand. Why it is true: Penn Engineering's history page says ENIAC was announced on 14 February 1946, occupied a room 30 by 50 feet, weighed 30 tons, used 18,000 vacuum tubes, and did in 30 seconds a ballistics calculation that took 12 hours on a hand calculator. Wikipedia's ENIAC article (with its sources) explains that setting it up for a new program meant moving switches and cables by hand, which could take days. The photo is a public-domain US Army picture of ENIAC being reprogrammed, which shows the size and the cables. We want people to share it and comment on what their phone already does for their business.",
-    "sources": [
-      "https://www.engineering.upenn.edu/about/history-heritage/eniac/",
-      "https://en.wikipedia.org/wiki/ENIAC"
-    ],
-    "image": {
-      "ref": "wc:39349766",
-      "why": "A real 1940s photo of ENIAC being reprogrammed: the rows of panels and cables show how huge the machine was.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "39349766",
-      "title": "Reprogramming ENIAC",
-      "creator": "Unidentified U.S. Army photographer",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Reprogramming_ENIAC.png/1920px-Reprogramming_ENIAC.png",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Reprogramming_ENIAC.png",
-      "width": 1920,
-      "height": 1251,
-      "credit": "Photo: Unidentified U.S. Army photographer / Wikimedia Commons (public domain)",
-      "attribution": "\"Reprogramming ENIAC\" by Unidentified U.S. Army photographer, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Reprogramming_ENIAC.png"
-    },
-    "alt": "Black-and-white 1940s photo of two women adjusting cables and switches on the tall panels of the ENIAC computer.",
-    "captions": {
-      "facebook": "Grabe 'to.\n\nIto ang ENIAC, one of the world's first electronic computers. Unveiled in 1946 at the University of Pennsylvania.\n\nIt filled a room 30 by 50 feet.\nIt weighed 30 tons.\nIt ran on 18,000 vacuum tubes.\n\nAnd to give it a new job, people had to move switches and cables by hand. Minsan inaabot ng ilang araw. (Kita mo 'yung mga cable sa photo?)\n\nPero ang bilis niya for its time...\n\nA ballistics calculation that took 12 hours by hand? ENIAC did it in 30 seconds.\n\nNow look at the phone in your hand.\n\nThe kind of computing power that once needed a whole room and a team of engineers is now in the pocket of every tindera, freelancer and negosyante.\n\nSo the question is no longer \"Kaya ko bang magka-access sa technology?\"\n\nIt's \"Ano ang gagawin ko dito?\"\n\nIkaw, ano ang pinaka-useful na nagagawa ng phone mo para sa negosyo mo?",
-      "instagram": "30 tons. One whole room. 18,000 vacuum tubes.\n\nThat's ENIAC, one of the world's first electronic computers, unveiled in 1946.\n\nA calculation that took 12 hours by hand, it did in 30 seconds. Grabe for its time.\n\nToday, far more computing power than that sits in your pocket.\n\nThe tools are no longer the hard part. Knowing what to do with them is.\n\nShare this with someone who still says \"hindi ako techy.\"\n\n#techhistory #technology #computers #negosyo #smallbusinessph #innovation #entrepreneurph",
-      "linkedin": "In 1946, the University of Pennsylvania unveiled ENIAC, one of the world's first electronic computers.\n\nIt occupied a room 30 by 50 feet, weighed 30 tons and used 18,000 vacuum tubes. Penn Engineering notes that a ballistics calculation that took 12 hours on a hand calculator could be done on ENIAC in 30 seconds.\n\nThe photo shows ENIAC being reprogrammed. There was no software to install: giving the machine a new task meant setting switches and moving cables by hand, a job that could take days.\n\nEighty years later, far more computing power than that sits in the phone of every sari-sari store owner and freelancer in the Philippines.\n\nThat changes the question small businesses should be asking. Access to technology is no longer the barrier. The barrier is knowing which problem to point it at: replying to customers faster, keeping records straight, following up on time.\n\nThe hardware got small. The thinking still has to be done by us.\n\nWhat is one task in your business you suspect technology could already handle?\n\n#technology #history #smallbusiness",
-      "x": "ENIAC, 1946: 30 tons, a whole room, 18,000 vacuum tubes.\n\nToday far more computing power than that sits in your pocket.\n\nThe tools aren't the hard part anymore. Knowing what to do with them is."
-    }
-  },
-  {
-    "key": "johntugare-quo-001",
-    "pillar": "quotes",
-    "title": "A business that only runs when you're there",
-    "words": {
-      "quote": "A business that only runs when you're there isn't a business yet. It's a job with a signboard.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For owners of sari-sari stores, karinderyas, small shops and service businesses, and for freelancers, who are the cashier, buyer, marketer and bookkeeper at once. The tension: they call it a business but cannot take a sick week without closing. The line is an original one in John Tugare's voice; it fits his Build, Grow, Teach message that systems and trained people are what make a business last. The captions give a small, doable way out (write down one repeated task, teach one person) instead of blame. The photo shows a sari-sari store in Samal, Davao where the owner cooks while minding the store: the everyday picture of one person doing everything. We want people to save it and comment the first task they would hand off.",
-    "sources": [],
-    "image": {
-      "ref": "wc:15580002",
-      "why": "A real Philippine sari-sari store where the owner cooks and sells at the same time: one person running everything.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "15580002",
-      "title": "Sari-Sari Store Samal Davao",
-      "creator": "Burgermac from pornichet, France",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Sari-Sari_Store_Samal_Davao.jpg/1920px-Sari-Sari_Store_Samal_Davao.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Sari-Sari_Store_Samal_Davao.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Burgermac from pornichet, France / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Sari-Sari Store Samal Davao\" by Burgermac from pornichet, France, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Sari-Sari_Store_Samal_Davao.jpg"
-    },
-    "alt": "A small sari-sari store in Davao with snacks hanging from the ceiling, a woman cooking inside and a customer choosing vegetables in front.",
-    "captions": {
-      "facebook": "Tanong lang...\n\nKung magkasakit ka ng isang linggo, open pa rin ba ang negosyo mo?\n\nOr sarado, kasi ikaw lang ang may alam ng presyo, ng supplier, ng password ng page, at kung paano lutuin 'yung best seller?\n\nHindi ito para manisi. Most of us start this way. Ikaw ang tindera, cashier, delivery, marketing at accountant.\n\nNormal 'yan sa simula.\n\nPero 'pag tumagal...\n\nA business that only runs when you're there isn't a business yet.\nIt's a job with a signboard.\n\nThe way out is small and boring:\nWrite down how you do the one task you repeat most.\nTeach it to one person.\nLet them do it, kahit hindi pa sila kasing-galing mo.\n\nThen do the next task.\n\nAnong isang task ang una mong ipapasa kung pwede?",
-      "instagram": "A business that only runs when you're there isn't a business yet.\nIt's a job with a signboard.\n\nStart small:\nWrite down the task you repeat most.\nTeach it to one person.\nLet them do it, kahit hindi pa perfect.\n\nSave this for the next time you can't take a day off.\n\n#negosyo #smallbusinessph #entrepreneurph #businesssystems #delegation #sarisaristore #businessowner",
-      "linkedin": "A business that only runs when you are there is not a business yet. It is a job with a signboard.\n\nI do not say that to criticize anyone. Many small businesses in the Philippines start exactly this way: the owner is the cashier, the buyer, the marketer, the bookkeeper and the only person who knows the supplier's number.\n\nThat works at the start. It stops working the day you get sick, want a vacation, or need to think about growth instead of today's orders.\n\nThe way out is not a big restructuring. It is a habit:\n1. Pick the task you repeat most often.\n2. Write down how you do it, step by step, in plain words.\n3. Teach it to one person and let them do it, even if they are slower than you at first.\n\nThen repeat with the next task. Every documented task is one less thing that depends on you being in the room.\n\nWhich task in your business would you hand off first?\n\n#entrepreneurship #smallbusiness #delegation",
-      "x": "A business that only runs when you're there isn't a business yet.\n\nIt's a job with a signboard.\n\nStart by writing down the one task you repeat most."
-    }
-  },
-  {
-    "key": "johntugare-tip-001",
-    "pillar": "tips",
-    "title": "Three things the top of your website needs",
-    "words": {
-      "label": "WEBSITE TIPS",
-      "headline": "What the top of your website *must* show",
-      "points": [
-        "Say what you do and for whom, in one line",
-        "One clear button: Message us, Book, or Order",
-        "Proof: real photos, reviews, or past work"
-      ]
-    },
-    "thinking": "For small business owners whose website opens with 'Welcome to our website', a slider and a slogan, and who wonder why it brings no inquiries. The tension: they paid for a site that looks fine but does not tell a visitor what to do. Why it works: the first screen is what every visitor sees, especially on a phone; clarity about the offer, one obvious call to action and visible proof are basic conversion practice. John Tugare has been building for the web since 2013 (his site says so) and his services include conversion-focused sites, so this is squarely his ground; no statistics are claimed. The photo is an open laptop on a clean wooden table: a website waiting to be fixed. We want people to save it and check their own site on their phone today. The LinkedIn caption carries this batch's one soft link to his site.",
-    "sources": [],
-    "image": {
-      "ref": "wc:51440522",
-      "why": "An open laptop on a clean wooden table in a quiet room: a simple, uncluttered picture of working on a website.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "51440522",
-      "title": "Desk-laptop-working-technology (24299511976)",
-      "creator": "www.Pixel.la Free Stock Photos",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Desk-laptop-working-technology_%2824299511976%29.jpg/1920px-Desk-laptop-working-technology_%2824299511976%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Desk-laptop-working-technology_(24299511976).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: www.Pixel.la Free Stock Photos / Wikimedia Commons (CC0)",
-      "attribution": "\"Desk-laptop-working-technology (24299511976)\" by www.Pixel.la Free Stock Photos, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Desk-laptop-working-technology_(24299511976).jpg"
-    },
-    "alt": "An open silver laptop on a wooden table, seen from the side, with blurred bookshelves in the background.",
-    "captions": {
-      "facebook": "\"Welcome to our website!\"\n\n'Yan ang pinaka-sayang na words sa top ng website mo.\n\nKasi alam naman ng visitor na nasa website mo siya. lol\n\nThe first screen people see, especially on a phone, should answer three questions fast:\n\n1. What do you do, and for whom?\nNot \"Excellence in Service Since 2015.\" Something like \"Aircon cleaning and repair for homes in Dagupan.\"\n\n2. What should I do next?\nOne clear button. Message us. Book now. Order here. Isa lang, para hindi siya malito.\n\n3. Why should I trust you?\nReal photos of your work, a few real reviews, or examples of past projects.\n\n'Yun lang.\n\nNo umiikot na slider. No mahabang \"About Us\" sa taas.\n\nClarity first. Pretty second.\n\nOpen your website on your phone right now. Pasado ba sa tatlo?",
-      "instagram": "The top of your website has one job: make the next step obvious.\n\n1. Say what you do and for whom, in one line.\n2. One clear button: Message us, Book, or Order.\n3. Proof: real photos, reviews, or past work.\n\nSkip the \"Welcome to our website.\" Alam na nila 'yon. 😅\n\nSave this and check your site on your phone tonight.\n\n#websitedesign #smallbusinessph #webdesigntips #digitalmarketingph #negosyo #conversion #entrepreneurph",
-      "linkedin": "Most small business websites waste their most valuable space.\n\nThe first screen, the part a visitor sees before scrolling, often says \"Welcome to our website,\" shows a rotating slider, or carries a slogan that could belong to any company.\n\nI have been building for the web since 2013, and the simplest fix I know is this. The top of the page should answer three questions in a few seconds:\n\n1. What do you do, and for whom? One plain sentence. \"Aircon cleaning and repair for homes in Dagupan\" beats \"Excellence in service.\"\n2. What should I do next? One primary button: message, book or order. One obvious step, not five competing links.\n3. Why should I trust you? Real photos of your work, genuine reviews, or examples of past projects.\n\nDesign matters, but clarity comes first. A plain page that answers those three questions will usually do more for you than a beautiful page that answers none.\n\nOpen your homepage on your phone. Does the first screen pass all three?\n\nI try to practise this on my own site: {website}\n\n#webdesign #smallbusiness #digitalmarketing",
-      "x": "\"Welcome to our website\" is wasted space.\n\nThe top of your site should say what you do, for whom, and the one button to press next.\n\nClarity first. Pretty second."
-    }
-  },
-  {
-    "key": "johntugare-sto-001",
-    "pillar": "stories",
-    "title": "Jollibee started as an ice cream parlor",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "Jollibee started as an *ice cream parlor*",
-      "sub": "In 1975 they sold ice cream. Customers kept asking for hot meals. They listened, and by 1978 Jollibee was born."
-    },
-    "thinking": "For Filipino entrepreneurs who are attached to their first idea, or who hear the same customer requests every week and ignore them. The tension: the most Filipino fast-food brand did not start with burgers or Chickenjoy; it started selling ice cream. Why it is true: the Jollibee Group's own history says the family started an ice cream business in Manila in 1975, saw the opportunity for hot meals three years later, converted the parlors into the Jollibee brand, and Jollibee Foods Corporation was born in 1978. WIPO's profile adds that the parlors were Magnolia franchises and that hot meals and sandwiches were added in response to customer requests and soon proved more popular than the ice cream. The photo is a single ice cream cone held up: the product the story starts with, without any brand logo. We want people to comment what their customers keep asking for, and share it.",
-    "sources": [
-      "https://www.jollibeegroup.com/history-milestones",
-      "https://www.wipo.int/web/ip-advantage/w/stories/from-ice-cream-parlor-to-fast-food-empire-tony-tan-caktiong-s-story",
-      "https://en.wikipedia.org/wiki/Tony_Tan_Caktiong"
-    ],
-    "image": {
-      "ref": "wc:61664701",
-      "why": "A hand holding up an ice cream cone: the product the Jollibee story started with, clean and without logos.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61664701",
-      "title": "Ice Cream Dessert (Unsplash)",
-      "creator": "Alex Jones alexjones",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Ice_Cream_Dessert_%28Unsplash%29.jpg/1920px-Ice_Cream_Dessert_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Ice_Cream_Dessert_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Alex Jones alexjones / Wikimedia Commons (CC0)",
-      "attribution": "\"Ice Cream Dessert (Unsplash)\" by Alex Jones alexjones, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Ice_Cream_Dessert_(Unsplash).jpg"
-    },
-    "alt": "A hand holding a waffle cone with a scoop of ice cream against a soft, blurred sunset background.",
-    "captions": {
-      "facebook": "Alam mo ba na nagsimula ang Jollibee sa ice cream?\n\n1975. Tony Tan Caktiong and his family opened ice cream parlors, franchised from Magnolia.\n\nIce cream ang negosyo. 'Yun ang plano.\n\nPero may napansin sila...\n\nCustomers kept asking for something else. Hot meals. Sandwiches.\n\nSo they added them to the menu.\n\nAnd guess what? Mas mabenta pa sa ice cream.\n\nBy 1978, they had turned the parlors into fast-food outlets, and Jollibee Foods Corporation was born.\n\nThe rest, alam na natin.\n\nHere's the lesson...\n\nYour customers are telling you what to sell. Every day. Sa mga tanong nila, sa mga request nila, sa mga \"Meron ba kayong...?\"\n\nMost of us hear it.\nFew of us act on it.\n\nAno ang laging hinahanap sa'yo ng customers mo na wala ka pa?",
-      "instagram": "Jollibee started as an ice cream parlor. 🍦\n\n1975: Tony Tan Caktiong's family ran Magnolia ice cream parlors.\nCustomers kept asking for hot meals and sandwiches.\nThey listened. Those outsold the ice cream.\n1978: Jollibee Foods Corporation was born.\n\nYour customers are already telling you what to sell.\nNakikinig ka ba?\n\nShare this with a negosyante friend.\n\n#jollibee #negosyo #entrepreneurph #businessstory #filipinobusiness #smallbusinessph #customerfirst",
-      "linkedin": "One of the most Filipino brands in the world did not start with burgers or fried chicken. It started with ice cream.\n\nIn 1975, Tony Tan Caktiong and his family opened ice cream parlors under a Magnolia franchise. According to WIPO's profile of the company, customers began asking for hot meals and sandwiches, so the family added them to the menu, and those items soon proved far more popular than the ice cream.\n\nThe Jollibee Group's own history notes that three years in, the family saw the opportunity in hot meals and converted the parlors into the Jollibee brand. Jollibee Foods Corporation was born in 1978.\n\nThe lesson is not \"pivot often.\" It is more specific than that: the demand signal was already coming through the counter. Customers were asking for something the business did not sell yet, and the family paid attention and acted.\n\nMost businesses hear these signals every day, in inquiries, in requests, in \"do you also have...?\" messages. The difference is whether anyone writes them down and does something about them.\n\nWhat do your customers keep asking for that you do not offer yet?\n\n#entrepreneurship #customerinsight #philippines",
-      "x": "Jollibee started as an ice cream parlor in 1975.\n\nCustomers kept asking for hot meals. The family listened, and by 1978 Jollibee was born.\n\nYour customers are already telling you what to sell."
-    }
-  },
-  {
-    "key": "johntugare-ask-001",
-    "pillar": "questions",
-    "title": "Getting new customers or bringing them back",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "Which is harder for your business *right now*?",
-      "points": [
-        "A: Getting new customers",
-        "B: Getting them to come back"
-      ]
-    },
-    "thinking": "For small business owners and freelancers. Everyone struggles with one of the two, and choosing makes them diagnose their own business: acquisition or retention. The tension: most people instinctively answer A, but a business whose customers rarely return has to start from zero every month, which is often the hidden problem. No statistics are claimed; the suki relationship at the palengke is something every Filipino knows. The photo shows a vegetable vendor at the Mandaue Public Market in Cebu with a customer at her stall: the everyday suki moment, in the Philippines. We want people to comment A or B and why, which also gives John Tugare real material for future posts.",
-    "sources": [],
-    "image": {
-      "ref": "wc:162487909",
-      "why": "A vegetable vendor at a Philippine public market with a customer at her stall: the suki relationship the question is about.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "162487909",
-      "title": "Mandaue Public Market Vegetable Vendor 2",
-      "creator": "Kozak005",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Mandaue_Public_Market_Vegetable_Vendor_2.jpg/1920px-Mandaue_Public_Market_Vegetable_Vendor_2.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Mandaue_Public_Market_Vegetable_Vendor_2.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Kozak005 / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Mandaue Public Market Vegetable Vendor 2\" by Kozak005, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Mandaue_Public_Market_Vegetable_Vendor_2.jpg"
-    },
-    "alt": "A vendor sits behind a stall piled with leafy vegetables at Mandaue Public Market in Cebu while a shopper stands beside it.",
-    "captions": {
-      "facebook": "Quick question lang, para sa mga negosyante at freelancers...\n\nWhich one is harder for you right now?\n\nA: Getting new customers\nB: Getting them to come back\n\nMy guess? Most will answer A.\n\nPero minsan, B pala talaga ang problema. Kasi kung bumabalik sila, you don't need to hunt for new ones every single month.\n\nThink of your suki sa palengke. Hindi siya bumabalik dahil sa ad. Bumabalik siya kasi kilala siya ng tindera, tama ang timbang, at may extra na sili once in a while.\n\nSo, A or B?\n\nComment mo, tapos sabihin mo kung bakit.",
-      "instagram": "Alin ang mas mahirap para sa'yo ngayon?\n\nA: Getting new customers\nB: Getting them to come back\n\nYour suki doesn't come back because of an ad. Bumabalik siya kasi naaalala mo siya.\n\nComment A or B, and tell me why. 👇\n\n#negosyo #smallbusinessph #customerretention #entrepreneurph #suki #businessowner #marketingtips",
-      "linkedin": "A simple question for business owners and freelancers:\n\nWhich is harder for you right now?\nA: Getting new customers\nB: Getting existing customers to come back\n\nMost people answer A. It is the visible problem: empty calendar, quiet inbox, slow month.\n\nBut B is often the hidden one. If customers rarely return, every month starts from zero, and the business needs a constant stream of new buyers just to stay level. If they do return, growth compounds, and marketing gets to add instead of replace.\n\nThe Filipino \"suki\" relationship is the best model I know. The vendor remembers your name, gets the order right and adds a little extra now and then. None of that is advertising, and all of it is retention.\n\nSo which is it for you, A or B? And what do you think is causing it?\n\n#smallbusiness #customerretention #entrepreneurship",
-      "x": "Alin ang mas mahirap para sa'yo ngayon?\n\nA: Getting new customers\nB: Getting them to come back\n\nReply A or B, and why. 👇"
-    }
-  },
-  {
-    "key": "johntugare-myt-001",
-    "pillar": "myth_fact",
-    "title": "Multitasking costs more time than it saves",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "The truth about *multitasking*",
-      "points": [
-        "Doing many things at once gets more done.",
-        "Every task switch costs time. One researcher puts it at up to 40% of productive time (APA)."
-      ]
-    },
-    "thinking": "For owners and freelancers who reply to customers, invoice, post and take calls all at once, and feel busy but behind. The tension: multitasking feels like a skill to be proud of. Why it is true: Rubinstein, Meyer and Evans (2001, Journal of Experimental Psychology: Human Perception and Performance) found people lose time at every task switch, more when tasks are complex or unfamiliar; the American Psychological Association's summary quotes Meyer's estimate that these brief mental blocks can cost as much as 40% of someone's productive time. The captions say 'up to' and present it as his estimate, not a measured result. The photo is a top view of a busy desk, one hand on a smartphone beside an open laptop, tea and a notebook: several things pulling at attention in one frame, no face. We want people to save it and try one notification-free focus block.",
-    "sources": [
-      "https://www.apa.org/topics/research/multitasking",
-      "https://www.newswise.com/articles/is-multitasking-more-efficient"
-    ],
-    "image": {
-      "ref": "wc:57944996",
-      "why": "A hand on a smartphone next to an open laptop, earphones, tea and notes: a desk pulling attention several ways at once, exactly the habit the myth is about.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "57944996",
-      "title": "Woman holding mobile phone with laptop and colorful pencils on table",
-      "creator": "Chris Adamus",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Woman_holding_mobile_phone_with_laptop_and_colorful_pencils_on_table.jpg/1920px-Woman_holding_mobile_phone_with_laptop_and_colorful_pencils_on_table.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Woman_holding_mobile_phone_with_laptop_and_colorful_pencils_on_table.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Chris Adamus / Wikimedia Commons (CC0)",
-      "attribution": "\"Woman holding mobile phone with laptop and colorful pencils on table\" by Chris Adamus, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Woman_holding_mobile_phone_with_laptop_and_colorful_pencils_on_table.jpg"
-    },
-    "alt": "Top view of a wooden desk where one hand holds a smartphone beside an open laptop, earphones, a cup of tea, a notebook and some chocolate.",
-    "captions": {
-      "facebook": "\"Sanay ako mag-multitask.\"\n\nProud pa tayo diyan, diba?\n\nNagre-reply sa customer habang nag-iinvoice. Nagpo-post habang nasa call. Tatlong tabs ang bukas, plus Messenger.\n\nFeeling productive.\n\nPero eto ang problema...\n\nYour brain doesn't really do two thinking tasks at once. Nagsi-switch lang siya. Back and forth. At bawat switch, may kapalit na oras.\n\nResearchers Rubinstein, Meyer and Evans showed this in a 2001 study: people lost time every time they switched tasks, and lost more when the tasks were complex or unfamiliar. One of the researchers, David Meyer, has estimated that these small mental blocks can cost as much as 40% of someone's productive time (ayon sa American Psychological Association).\n\n40%. Isipin mo 'yan.\n\nTry this tomorrow:\nPick one important task.\nClose Messenger for 45 minutes.\nDo only that.\n\nThen check your messages all at once.\n\nBusy is not the same as productive.\n\nGame ka?",
-      "instagram": "Myth: Multitasking gets more done.\nFact: Your brain switches, and every switch costs time.\n\nResearcher David Meyer estimates these switches can eat up to 40% of your productive time (via the APA).\n\nTry one focused block tomorrow:\nOne task. Messenger closed. 45 minutes.\n\nBusy is not the same as productive.\n\nSave this for your next \"sobrang dami kong ginagawa\" day.\n\n#productivity #focus #timemanagement #smallbusinessph #freelancerph #negosyo #worksmart",
-      "linkedin": "Many of us wear multitasking as a badge: replying to customers during calls, invoicing between messages, three tabs and a chat window open at all times.\n\nThe research does not support the badge.\n\nIn a 2001 study in the Journal of Experimental Psychology: Human Perception and Performance, Joshua Rubinstein, David Meyer and Jeffrey Evans found that people lose time every time they switch between tasks, and that the cost grows when the tasks are complex or unfamiliar. As the American Psychological Association reports, Meyer has estimated that these brief mental blocks can cost as much as 40% of someone's productive time.\n\nFor business owners and freelancers, the expensive part is not the lost seconds. It is the important work (the proposal, the pricing review, the plan for next quarter) that never gets a stretch of full attention.\n\nA practical experiment:\n- Block 45 to 90 minutes for one important task.\n- Close chat and notifications during that block.\n- Batch messages and quick replies into set times.\n\nBusy and productive are not the same thing.\n\nWhat is the one task you would protect with a focus block this week?\n\n#productivity #focus #smallbusiness",
-      "x": "Multitasking feels productive. It isn't.\n\nEvery task switch costs time. One researcher estimates up to 40% of productive time (APA).\n\nOne task. Notifications off. 45 minutes. Try it."
-    }
-  }
 ]

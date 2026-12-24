@@ -270,7 +270,7 @@ class StudioSchedulerCalendarTest extends StudioTestCase
         $brands = StudioBrand::active()->ordered()->with('theme')->get();
         $companies = StudioColors::companies($brands);
         $this->assertSame('#4a7c2a', $companies[$this->brand('aneeio')->id]['color']);
-        $this->assertSame('#f1c40f', $companies[$this->brand('johntugare')->id]['color']);
+        $this->assertSame('#ffd84d', $companies[$this->brand('johntugare')->id]['color']); // the facets look's sun (2026-12-24)
         $this->assertSame(StudioColors::INK, $companies[$this->brand('johntugare')->id]['ink'], 'yellow takes the dark ink');
         $index = $brands->search(fn ($b) => $b->id === $new->id);
         $this->assertTrue($companies[$new->id]['fallback']);

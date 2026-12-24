@@ -261,7 +261,7 @@ class StudioSettingsController extends StudioBaseController
             'radius' => 'nullable|integer|min:0|max:80',
             'emoji' => 'nullable|string|max:16',
             'cardOpacity' => 'nullable|numeric|min:0.3|max:1',
-            'card' => 'nullable|in:classic,glass,pop,pro,arcade',
+            'card' => 'nullable|in:classic,glass,pop,pro,arcade,facets',
             'logo' => 'nullable|image|mimes:jpeg,png,webp|max:2048',
         ], ['colors.*.regex' => 'Colours are written like #15803d.']);
         if ($v->fails()) {
@@ -282,9 +282,10 @@ class StudioSettingsController extends StudioBaseController
             'style' => array_intersect_key((array) optional($theme)->style, array_flip(['longLogo', 'longLogoOnLight'])) + [
                 // the trivia card: 'classic' (light card, label pill), 'glass' (dark tinted, as on
                 // anee.io), 'pop' (white card on a ledge, as on dragonscalegames.digital), 'pro'
-                // (clean white card with a progress line, as on John Tugare's site) or 'arcade'
-                // (bold outlined sticker with a ribbon label, as in Salpakan Tactics!)
-                'card' => in_array($request->input('card'), ['glass', 'pop', 'pro', 'arcade'], true) ? $request->input('card') : 'classic',
+                // (clean white card with a progress line), 'arcade' (bold outlined sticker with a
+                // ribbon label, as in Salpakan Tactics!) or 'facets' (deep navy with bright faceted
+                // triangles, John Tugare's look since 2026-12-24; also the Post designer's look)
+                'card' => in_array($request->input('card'), ['glass', 'pop', 'pro', 'arcade', 'facets'], true) ? $request->input('card') : 'classic',
                 'emoji' => (string) $request->input('emoji', ''),
                 'shadow' => $request->boolean('shadow'),
                 'glow' => $request->boolean('glow'),

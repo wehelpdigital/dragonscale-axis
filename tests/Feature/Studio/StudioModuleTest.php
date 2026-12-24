@@ -291,15 +291,36 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame(['#00ff00', 'Bangers', 'studio/1/themes/mine.png', 'glass'], [$ds->colors['accent'], $ds->headingFont, $ds->logoPath, $ds->style['card']]);
     }
 
-    public function test_john_tugare_has_his_sites_clean_look_and_a_changed_theme_is_left_alone(): void
+    public function test_john_tugare_has_the_facets_look_with_formal_fonts(): void
     {
+        // 2026-12-24: the facets dark backgrounds' look, Playfair Display headings and Inter
         $jt = \App\Models\StudioTheme::where('themeKey', 'johntugare')->first();
-        $this->assertSame(['pro', true], [$jt->style['card'], $jt->style['showLogo']]);
-        $this->assertSame(['Raleway', 'Raleway'], [$jt->headingFont, $jt->bodyFont]);
-        $this->assertSame(['#f1c40f', '#f7871d', '#141629'], [$jt->colors['primary'], $jt->colors['accent'], $jt->colors['cardText']]);
+        $this->assertSame(['facets', true, 1], [$jt->style['card'], $jt->style['showLogo'], $jt->style['cardOpacity']]);
+        $this->assertSame(['Playfair Display', 'Inter', 'AI INSIGHT', 18], [$jt->headingFont, $jt->bodyFont, $jt->triviaLabel, $jt->radius]);
+        $this->assertSame(['#ffd84d', '#ff7aa5', '#171a37', '#ffffff', '#0e1023'], [$jt->colors['primary'], $jt->colors['accent'], $jt->colors['card'], $jt->colors['cardText'], $jt->colors['stroke']]);
         $this->assertSame('studio-app/brands/jt-plane.png', $jt->logoPath);
         $this->assertFileExists(public_path($jt->logoPath));
-        $this->assertContains('Raleway', config('studio.fonts'));
+        $this->assertContains('Playfair Display', config('studio.fonts'));
+        $this->assertContains('Inter', config('studio.fonts'));
+        $brand = $this->brand('johntugare');
+        $this->assertStringContainsString('AI solutions architect', (string) $brand->description);
+
+        // asked for by the admin: the look changes whatever it was, a logo of their own stays, a description of their own stays
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $jt->id)->update([
+            'colors' => json_encode(array_merge($jt->colors, ['primary' => '#123456'])), 'headingFont' => 'Montserrat', 'bodyFont' => 'Lato',
+            'logoPath' => 'studio/1/themes/mine.png', 'style' => json_encode(['card' => 'pro', 'emoji' => '💡', 'glow' => true]),
+        ]);
+        $brand->update(['description' => 'My own words about me.']);
+        (require base_path('database/migrations/2026_12_24_700000_johntugare_facets_theme.php'))->up();
+        $jt = $jt->fresh();
+        $this->assertSame(['#ffd84d', 'Playfair Display', 'Inter', 'facets', '◆', true], [$jt->colors['primary'], $jt->headingFont, $jt->bodyFont, $jt->style['card'], $jt->style['emoji'], $jt->style['glow']]);
+        $this->assertSame('studio/1/themes/mine.png', $jt->logoPath);
+        $this->assertSame('My own words about me.', $brand->fresh()->description);
+    }
+
+    public function test_john_tugares_earlier_clean_look_migration_still_leaves_a_changed_theme_alone(): void
+    {
+        $jt = \App\Models\StudioTheme::where('themeKey', 'johntugare')->first();
 
         // an install from before: the navy seed moves to the site's look, once
         \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $jt->id)->update([
@@ -365,6 +386,9 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame('pro', $theme->fresh()->style['card']);
         $save(['card' => 'arcade'])->assertOk();
         $this->assertSame('arcade', $theme->fresh()->style['card']);
+        $save(['card' => 'facets'])->assertOk();
+        $this->assertSame('facets', $theme->fresh()->style['card']);
+        $this->as()->get(route('studio-settings.index'))->assertOk()->assertSee('<option value="facets">Facets: deep navy, faceted triangles</option>', false);
         $save([])->assertOk();
         $this->assertSame('classic', $theme->fresh()->style['card']);
         $save(['card' => 'neon'])->assertStatus(422);

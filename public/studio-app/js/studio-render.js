@@ -1110,11 +1110,15 @@
     // Display fonts that come in one weight: asking them for 800 makes the
     // browser fake a bold (smeared letters), so they are always drawn at 400.
     const ONE_WEIGHT = new Set(['Lilita One', 'Russo One', 'Black Ops One', 'Bebas Neue', 'Anton', 'Bangers', 'Permanent Marker']);
+    // A formal serif whose black weights read heavy and crowded (2026-12-24, John
+    // Tugare's Playfair Display headings): drawn no heavier than its bold.
+    const MAX_WEIGHT = { 'Playfair Display': 700 };
+    const weightOf = (family, weight) => (ONE_WEIGHT.has(family) ? 400 : MAX_WEIGHT[family] ? Math.min(Number(weight) || 400, MAX_WEIGHT[family]) : weight);
     function font(weight, px, family) {
-        return (ONE_WEIGHT.has(family) ? 400 : weight) + ' ' + Math.max(1, Math.round(px)) + 'px "' + family + '", "Poppins", sans-serif';
+        return weightOf(family, weight) + ' ' + Math.max(1, Math.round(px)) + 'px "' + family + '", "Poppins", sans-serif';
     }
-    /** The weight a font is really drawn at (one-weight display fonts: 400). */
-    R.weightFor = (family, weight) => (ONE_WEIGHT.has(family) ? 400 : weight);
+    /** The weight a font is really drawn at (one-weight display fonts: 400; Playfair Display: at most 700). */
+    R.weightFor = weightOf;
     R.font = font;
     R.EMOJI_FONT = EMOJI_FONT;
 
@@ -1129,6 +1133,248 @@
         return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
     }
     R.hexA = hexA;
+
+    // ------------------------------------------------------------------
+    // The facets art (John Tugare's look since 2026-12-24): bright faceted
+    // triangles in two opposite corners of a deep navy page, a few small ones
+    // floating, two outlined ghosts and two grids of dots. Coordinates are on
+    // a 1080 square: a "tr" part keeps its place from the top-right corner, a
+    // "bl" part from the bottom-left one, so every size keeps the same corners.
+    // [anchor, x1,y1,x2,y2,x3,y3, tone, alpha, gradient (x1,y1 → x2,y2 of the box), kind]
+    // ------------------------------------------------------------------
+    const FACETS = [
+        ['tr', [1080, 0, 388.8, 0, 756, 183.6], 'sun', 0.95, [1, 0, 0, 1]],
+        ['tr', [1080, 0, 756, 183.6, 961.2, 334.8], 'pink', 0.92, [1, 0, 0, 1]],
+        ['tr', [1080, 0, 961.2, 334.8, 1080, 561.6], 'orange', 0.92, [1, 0, 0, 1]],
+        ['tr', [756, 183.6, 594, 324, 961.2, 334.8], 'violet', 0.7, [0, 0, 1, 1]],
+        ['tr', [961.2, 334.8, 594, 324, 820.8, 507.6], 'slate', 0.85, [0, 0, 1, 1]],
+        ['tr', [961.2, 334.8, 820.8, 507.6, 1080, 561.6], 'pink', 0.35, [0, 1, 1, 0]],
+        ['tr', [388.8, 0, 594, 324, 756, 183.6], 'violet', 0.35, [0, 0, 1, 1]],
+        ['tr', [280.8, 75.6, 345.6, 226.8, 172.8, 194.4], 'orange', 0.9, [0, 0, 1, 1], 'float'],
+        ['tr', [1015.2, 691.2, 1058.4, 810, 907.2, 788.4], 'pink', 0.9, [0, 0, 1, 1], 'float'],
+        ['tr', [518.4, 388.8, 367.2, 561.6, 648, 594], 'ghost', 1, null, 'ghost'],
+        ['bl', [0, 1080, 756, 1080, 356.4, 864], 'violet', 0.92, [0, 1, 1, 0]],
+        ['bl', [0, 1080, 356.4, 864, 140.4, 712.8], 'slate', 0.95, [0, 0, 1, 1]],
+        ['bl', [0, 1080, 140.4, 712.8, 0, 453.6], 'pink', 0.85, [0, 1, 1, 0]],
+        ['bl', [356.4, 864, 540, 723.6, 140.4, 712.8], 'sun', 0.92, [0, 0, 1, 1]],
+        ['bl', [140.4, 712.8, 540, 723.6, 291.6, 518.4], 'green', 0.88, [0, 0, 1, 1]],
+        ['bl', [756, 1080, 540, 723.6, 356.4, 864], 'violet', 0.3, [0, 0, 1, 1]],
+        ['bl', [864, 1015.2, 810, 874.8, 972, 907.2], 'sun', 0.9, [0, 0, 1, 1], 'float'],
+        ['bl', [54, 324, 21.6, 216, 162, 237.6], 'orange', 0.9, [0, 0, 1, 1], 'float'],
+        ['bl', [604.8, 669.6, 777.6, 475.2, 475.2, 432], 'ghost', 1, null, 'ghost'],
+    ];
+    const FACET_DOTS = [['tr', 885.6, 864], ['bl', 108, 86.4]];
+
+    /** The light and deep colour of each facet tone, from a theme's colours (the site's own pairs for its colours). */
+    function facetTones(c) {
+        c = c || {};
+        const sun = c.primary || '#ffd84d', pink = c.accent || '#ff7aa5';
+        const page = mix(c.stroke || '#0e1023', '#2a3068', 0.5);
+        const deep = (hex, own, f) => (String(hex).toLowerCase() === own[0] ? own[1] : mix(shade(hex, f), hex, 0.15));
+        const orange = String(sun).toLowerCase() === '#ffd84d' ? '#f9a548' : mix(sun, '#e0601a', 0.55);
+        return {
+            sun: [sun, deep(sun, ['#ffd84d', '#e2a400'], 0.82)],
+            pink: [pink, deep(pink, ['#ff7aa5', '#d93a6c'], 0.8)],
+            orange: [orange, deep(orange, ['#f9a548', '#c9600f'], 0.76)],
+            violet: ['#a597ff', '#5b3fd0'],
+            green: ['#a6d86e', '#5f9632'],
+            slate: [mix(page, '#6f78d8', 0.22), shade(page, 0.8)],
+        };
+    }
+
+    /**
+     * Is triangle p (6 numbers) really under box b ({x, y, w, h})? Yes when a
+     * tenth of the triangle lies in the box, or a fifth of the box lies on the
+     * triangle (a tip that only grazes a line of words stays bright).
+     */
+    function triUnder(p, b) {
+        if (!triTouches(p, b)) return false;
+        const inBox = (x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+        let n = 0, hit = 0;
+        for (let i = 0; i <= 8; i++) {
+            for (let j = 0; j <= 8 - i; j++) {
+                const s = (i + 0.33) / 9.66, t = (j + 0.33) / 9.66;
+                n++;
+                if (inBox(p[0] + (p[2] - p[0]) * s + (p[4] - p[0]) * t, p[1] + (p[3] - p[1]) * s + (p[5] - p[1]) * t)) hit++;
+            }
+        }
+        if (hit / n > 0.1) return true;
+        const side = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        const onTri = (x, y) => {
+            const d1 = side(p[0], p[1], p[2], p[3], x, y), d2 = side(p[2], p[3], p[4], p[5], x, y), d3 = side(p[4], p[5], p[0], p[1], x, y);
+            return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+        };
+        let m = 0, on = 0;
+        for (let i = 0; i < 8; i++) {
+            for (let j = 0; j < 4; j++) {
+                m++;
+                if (onTri(b.x + b.w * (i + 0.5) / 8, b.y + b.h * (j + 0.5) / 4)) on++;
+            }
+        }
+        return on / m > 0.2;
+    }
+
+    /** Does triangle p (6 numbers) touch box b ({x, y, w, h})? */
+    function triTouches(p, b) {
+        const x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
+        if (Math.max(p[0], p[2], p[4]) < x0 || Math.min(p[0], p[2], p[4]) > x1 || Math.max(p[1], p[3], p[5]) < y0 || Math.min(p[1], p[3], p[5]) > y1) return false;
+        for (let i = 0; i < 6; i += 2) if (p[i] >= x0 && p[i] <= x1 && p[i + 1] >= y0 && p[i + 1] <= y1) return true;
+        const side = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        const inside = (px, py) => {
+            const d1 = side(p[0], p[1], p[2], p[3], px, py), d2 = side(p[2], p[3], p[4], p[5], px, py), d3 = side(p[4], p[5], p[0], p[1], px, py);
+            return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+        };
+        if (inside(x0, y0) || inside(x1, y0) || inside(x0, y1) || inside(x1, y1)) return true;
+        const cross = (ax, ay, bx, by, cx, cy, dx, dy) => {
+            const s1 = side(ax, ay, bx, by, cx, cy), s2 = side(ax, ay, bx, by, dx, dy), s3 = side(cx, cy, dx, dy, ax, ay), s4 = side(cx, cy, dx, dy, bx, by);
+            return s1 * s2 < 0 && s3 * s4 < 0;
+        };
+        const edges = [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]];
+        for (let i = 0; i < 6; i += 2) {
+            const ax = p[i], ay = p[i + 1], bx = p[(i + 2) % 6], by = p[(i + 3) % 6];
+            for (const e of edges) if (cross(ax, ay, bx, by, e[0], e[1], e[2], e[3])) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Draws the facets art on a W×H canvas (the page itself is drawn by the
+     * caller). o: { colors (a theme's), scale (1 = the site's size on a 1080
+     * short side), flip (0..3: 1 mirrors left-right, 2 top-bottom), avoid
+     * (boxes in canvas px: a triangle really under one is drawn as a faint ghost),
+     * t (0..1: the triangles fly in one after another, for video), floats,
+     * ghosts, dots (false leaves those out), alpha }.
+     */
+    R.facets = function (ctx, W, H, o) {
+        o = o || {};
+        const tones = facetTones(o.colors);
+        const s = (Math.min(W, H) / 1080) * (o.scale || 1);
+        const fx = (o.flip || 0) & 1, fy = (o.flip || 0) & 2;
+        const at = (anchor, x, y) => {
+            let X = anchor === 'tr' ? W - (1080 - x) * s : x * s;
+            let Y = anchor === 'tr' ? y * s : H - (1080 - y) * s;
+            if (fx) X = W - X;
+            if (fy) Y = H - Y;
+            return [X, Y];
+        };
+        const pad = 22 * (Math.min(W, H) / 1080);
+        const avoid = (o.avoid || []).map((b) => ({ x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 }));
+        const t = o.t === undefined ? 1 : o.t;
+        const base = o.alpha === undefined ? 1 : o.alpha;
+        ctx.save();
+        ctx.lineJoin = 'round';
+        FACETS.forEach((f, i) => {
+            const [anchor, q, tone, alpha, grad, kind] = f;
+            if ((kind === 'float' && o.floats === false) || (kind === 'ghost' && o.ghosts === false)) return;
+            const a = at(anchor, q[0], q[1]), b = at(anchor, q[2], q[3]), c = at(anchor, q[4], q[5]);
+            let p = [a[0], a[1], b[0], b[1], c[0], c[1]];
+            // flying in: each triangle grows from its middle, the corners first
+            const k = t >= 1 ? 1 : clamp((t - (i / FACETS.length) * 0.55) / 0.45, 0, 1);
+            if (k <= 0) return;
+            if (k < 1) {
+                const e = R.ease.back ? R.ease.back(k) : k;
+                const mx = (p[0] + p[2] + p[4]) / 3, my = (p[1] + p[3] + p[5]) / 3;
+                p = p.map((v, j) => (j % 2 ? my + (v - my) * e : mx + (v - mx) * e));
+            }
+            const hidden = avoid.some((bx) => triUnder(p, bx));
+            ctx.beginPath();
+            ctx.moveTo(p[0], p[1]);
+            ctx.lineTo(p[2], p[3]);
+            ctx.lineTo(p[4], p[5]);
+            ctx.closePath();
+            if (kind === 'ghost') {
+                if (hidden) return;
+                ctx.globalAlpha = base * Math.min(1, k * 1.4);
+                ctx.lineWidth = 2 * s;
+                ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+                ctx.stroke();
+                return;
+            }
+            const pair = tones[tone] || tones.violet;
+            const xs = [p[0], p[2], p[4]], ys = [p[1], p[3], p[5]];
+            const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+            const gx = (v) => (fx ? 1 - v : v), gy = (v) => (fy ? 1 - v : v);
+            const g = ctx.createLinearGradient(minX + (maxX - minX) * gx(grad[0]), minY + (maxY - minY) * gy(grad[1]), minX + (maxX - minX) * gx(grad[2]), minY + (maxY - minY) * gy(grad[3]));
+            g.addColorStop(0, pair[0]);
+            g.addColorStop(1, pair[1]);
+            ctx.fillStyle = g;
+            ctx.globalAlpha = base * alpha * Math.min(1, k * 1.6) * (hidden ? 0.13 : 1);
+            ctx.fill();
+            if (hidden) {
+                ctx.globalAlpha = base * Math.min(1, k * 1.6);
+                ctx.lineWidth = 1.6 * s;
+                ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+                ctx.stroke();
+            }
+        });
+        if (o.dots !== false) {
+            ctx.globalAlpha = base * clamp(t * 2 - 0.6, 0, 1);
+            ctx.fillStyle = 'rgba(255,255,255,0.16)';
+            for (const [anchor, x0, y0] of FACET_DOTS) {
+                for (let i = 0; i < 5; i++) {
+                    for (let j = 0; j < 4; j++) {
+                        const [X, Y] = at(anchor, x0 + i * 22, y0 + j * 22);
+                        if (avoid.some((bx) => X > bx.x && X < bx.x + bx.w && Y > bx.y && Y < bx.y + bx.h)) continue;
+                        ctx.beginPath();
+                        ctx.arc(X, Y, 2.6 * s, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+        }
+        ctx.restore();
+    };
+    R.facetTones = facetTones;
+
+    /**
+     * One corner cluster of the facets art fitted into a box (a decoration):
+     * which "tr" (the top-right one) or "bl"; t (0..1) flies it in; pin
+     * ("tr" / "bl") hugs that corner of the box; alpha.
+     */
+    R.facetCluster = function (ctx, x, y, w, h, o) {
+        o = o || {};
+        const tones = facetTones(o.colors);
+        const parts = FACETS.filter((f) => f[0] === (o.which || 'tr') && !f[5]);
+        const xs = [], ys = [];
+        parts.forEach((f) => f[1].forEach((v, j) => (j % 2 ? ys : xs).push(v)));
+        const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
+        // pin: 'tr' / 'bl' hugs that corner of the box (else it is centred)
+        const s = Math.min(w / bw, h / bh);
+        const ox = o.pin === 'tr' ? x + w - bw * s : o.pin === 'bl' ? x : x + (w - bw * s) / 2;
+        const oy = o.pin === 'tr' ? y : o.pin === 'bl' ? y + h - bh * s : y + (h - bh * s) / 2;
+        const t = o.t === undefined ? 1 : o.t;
+        ctx.save();
+        parts.forEach((f, i) => {
+            const k = t >= 1 ? 1 : clamp((t - (i / parts.length) * 0.5) / 0.5, 0, 1);
+            if (k <= 0) return;
+            let p = f[1].map((v, j) => (j % 2 ? oy + (v - y0) * s : ox + (v - x0) * s));
+            if (k < 1) {
+                const e = R.ease.back(k), mx = (p[0] + p[2] + p[4]) / 3, my = (p[1] + p[3] + p[5]) / 3;
+                p = p.map((v, j) => (j % 2 ? my + (v - my) * e : mx + (v - mx) * e));
+            }
+            const pair = tones[f[2]] || tones.violet;
+            R.facet(ctx, p, pair[0], pair[1], (o.alpha === undefined ? 1 : o.alpha) * f[3] * Math.min(1, k * 1.6));
+        });
+        ctx.restore();
+    };
+
+    /** One faceted triangle (6 numbers) with its light-to-deep gradient, from corner 1 across. */
+    R.facet = function (ctx, p, c1, c2, alpha) {
+        const mx = (p[2] + p[4]) / 2, my = (p[3] + p[5]) / 2;
+        const g = ctx.createLinearGradient(p[0], p[1], mx, my);
+        g.addColorStop(0, c1);
+        g.addColorStop(1, c2 || c1);
+        ctx.save();
+        if (alpha !== undefined) ctx.globalAlpha *= alpha;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(p[0], p[1]);
+        ctx.lineTo(p[2], p[3]);
+        ctx.lineTo(p[4], p[5]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    };
 
     R.drawText = function (ctx, item, t, project, env) {
         const W = project.width, H = project.height;
@@ -1307,7 +1553,7 @@
      * much taller than the style's own spacing (1 = as designed); a card's
      * answer lines follow the same share.
      */
-    R.LINE_HEIGHTS = { classic: 1.26, glass: 1.2, pop: 1.16, pro: 1.18, arcade: 1.14, title: 1.08, lower: 1.2, bubble: 1.28, caption: 1.45, plain: 1.2 };
+    R.LINE_HEIGHTS = { classic: 1.26, glass: 1.2, pop: 1.16, pro: 1.18, arcade: 1.14, facets: 1.2, title: 1.08, lower: 1.2, bubble: 1.28, caption: 1.45, plain: 1.2 };
     function lineK(tx, own) {
         const v = Number(tx && tx.lineHeight);
         return v > 0 ? clamp(v, 0.6, 3) / own : 1;
@@ -1326,6 +1572,7 @@
         if (theme.style && theme.style.card === 'pop') return layoutTriviaPop(ctx, tx, theme, u, w, local, logo);
         if (theme.style && theme.style.card === 'pro') return layoutTriviaPro(ctx, tx, theme, u, w, local, logo);
         if (theme.style && theme.style.card === 'arcade') return layoutTriviaArcade(ctx, tx, theme, u, w, local, logo);
+        if (theme.style && theme.style.card === 'facets') return layoutTriviaFacets(ctx, tx, theme, u, w, local, logo);
         const P = 46 * u;               // room on every side, from the ink
         const stripe = 14 * u;          // the accent stripe down the left
         const lk = lineK(tx, 1.26);
@@ -2235,6 +2482,295 @@
     }
 
     /**
+     * The faceted card (theme style card: 'facets', John Tugare's look since
+     * 2026-12-24, after his facets backgrounds): a deep navy card, lighter in
+     * its top-left with a faint violet glow; a cluster of bright faceted
+     * triangles flying into its top-right corner one after another (as tall
+     * as the header, so the words never run under it) with a small one
+     * drifting beside it; the theme's logo gliding in; an eyebrow behind a
+     * sun-to-pink triangle marker; the words in the heading font (formal:
+     * Playfair Display) with *highlights* in the sun-orange-pink gradient,
+     * lines sliding up from behind a mask; a thin gradient line along the
+     * bottom filling while the card is on screen; and the answer beside a
+     * faceted gold tile with a night check. Colours: primary (sun), accent
+     * (pink), card, cardText, label (the eyebrow), stroke (the night).
+     */
+    function layoutTriviaFacets(ctx, tx, theme, u, w, local, logo) {
+        const style = theme.style || {};
+        const P = 54 * u;              // room on every side
+        const G = 32 * u;              // between the header, the words and the answer
+        const barH = 6 * u;            // the line along the bottom
+        const label = String(tx.label === undefined ? (theme.triviaLabel || '') : (tx.label || '')).trim().toUpperCase();
+        const labelPx = 24 * u;
+        const labelFont = font(800, labelPx, theme.bodyFont);
+        const li = ink(ctx, labelFont);
+        const innerW = w - P * 2;
+        const mark = logo && logo.naturalWidth ? logo : null;
+        let markH = 0, markW = 0;
+        if (mark) {
+            markH = 70 * u;
+            markW = markH * mark.naturalWidth / mark.naturalHeight;
+            if (markW > innerW * 0.3) {
+                markH *= innerW * 0.3 / markW;
+                markW = innerW * 0.3;
+            }
+        }
+        const headH = Math.max(mark ? markH : 0, label ? li.cap : 0);
+        const lk = lineK(tx, 1.2);
+        const bodyPx = 60 * u, lineH = bodyPx * 1.2 * lk;
+        const bodyFont = font(700, bodyPx, theme.headingFont);
+        const bi = ink(ctx, bodyFont);
+        ctx.font = bodyFont;
+        const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
+        const answer = String(tx.answer || '').trim();
+        const answerPx = 46 * u, answerLineH = answerPx * 1.22 * lk, tile = 66 * u, tileGap = 26 * u;
+        const answerFont = font(700, answerPx, theme.headingFont);
+        const ai = ink(ctx, answerFont);
+        let answerLines = [];
+        if (answer) {
+            ctx.font = answerFont;
+            answerLines = R.wrap(ctx, answer, innerW - tile - tileGap);
+        }
+        const firstBase = P + (headH ? headH + G : 0) + bi.cap;
+        const lastBase = firstBase + (lines.length - 1) * lineH;
+        const baseH = lastBase + bi.desc * 0.35 + P + barH;
+        const dividerY = lastBase + bi.desc + G * 0.8;
+        const ansInkH = answer ? ai.cap + (answerLines.length - 1) * answerLineH : 0;
+        const rowTop = dividerY + 2 * u + G * 0.8;
+        const rowH = Math.max(tile, ansInkH);
+        const fullH = answer ? rowTop + rowH + P + barH : baseH;
+        // the corner cluster: no taller than the header band (the top-right cluster is 691 x 562 on the 1080 square)
+        const clusterH = Math.max(64 * u, firstBase - bi.cap - G * 0.45);
+        const clusterW = Math.min(clusterH * (691.2 / 561.6), w * 0.42);
+        return {
+            w, h: fullH, chars: charCount(lines),
+            draw(ctx, x, y, c, style2, align, budget, logo2, life) {
+                const tones = facetTones(c);
+                const inkC = c.cardText || '#ffffff';
+                const sun = tones.sun[0], pink = tones.pink[0], orange = tones.orange[0];
+                const card = c.card || '#171a37', night = c.stroke || '#0e1023';
+                const r = Math.min((theme.radius || 18) * 2 * u, 56 * u);
+                const grow = R.ease.quint(answerIn(tx, local, 0.5));
+                const cardH = baseH + (fullH - baseH) * grow;
+                const opacity = style.cardOpacity === undefined ? 1 : clamp(Number(style.cardOpacity), 0.3, 1);
+                const al = tx.align || 'left';
+                const t = life ? life.local : 0;
+                const ease = R.ease.expo;
+                ctx.textBaseline = 'alphabetic';
+
+                // the card: deep navy, lighter toward its top-left, with a soft night shadow
+                ctx.save();
+                if (style.shadow !== false) {
+                    ctx.shadowColor = hexA(night, 0.6);
+                    ctx.shadowBlur = 64 * u;
+                    ctx.shadowOffsetY = 24 * u;
+                }
+                ctx.globalAlpha *= opacity;
+                const cg = ctx.createLinearGradient(x, y, x + w, y + cardH);
+                cg.addColorStop(0, mix(card, '#3a4190', 0.3));
+                cg.addColorStop(1, mix(card, night, 0.45));
+                ctx.fillStyle = cg;
+                roundRect(ctx, x, y, w, cardH, r);
+                ctx.fill();
+                ctx.restore();
+
+                ctx.save();
+                roundRect(ctx, x, y, w, cardH, r);
+                ctx.clip();
+                // a faint violet glow in its top-left, like the backgrounds
+                const gl = ctx.createRadialGradient(x + w * 0.1, y + P, 0, x + w * 0.1, y + P, w * 0.62);
+                gl.addColorStop(0, hexA('#a597ff', 0.16 * opacity));
+                gl.addColorStop(1, hexA('#a597ff', 0));
+                ctx.fillStyle = gl;
+                ctx.fillRect(x, y, w, cardH);
+                // the cluster flies into the top-right corner, one triangle after another
+                const cin = stagger(life, 0.04, 0.9);
+                const cout = R.ease.inCubic(leaving(life, 0, 0.45));
+                if (cin > 0 && cout < 1) {
+                    R.facetCluster(ctx, x + w - clusterW, y, clusterW, clusterH, { colors: c, which: 'tr', t: cin, alpha: 1 - cout, pin: 'tr' });
+                }
+                // the line along the bottom fills while the card is on screen (sun → orange → pink)
+                if (tx.bar !== false && life && life.len > 0) {
+                    const prog = clamp(life.local / life.len, 0, 1);
+                    ctx.fillStyle = hexA('#ffffff', 0.07);
+                    ctx.fillRect(x, y + cardH - barH, w, barH);
+                    if (prog > 0) {
+                        const bg = ctx.createLinearGradient(x, 0, x + w, 0);
+                        bg.addColorStop(0, sun);
+                        bg.addColorStop(0.55, orange);
+                        bg.addColorStop(1, pink);
+                        ctx.fillStyle = bg;
+                        ctx.fillRect(x, y + cardH - barH, w * prog, barH);
+                    }
+                }
+                ctx.restore();
+                // its thin light edge
+                ctx.save();
+                ctx.lineWidth = 2 * u;
+                ctx.strokeStyle = hexA('#ffffff', 0.12 * opacity);
+                roundRect(ctx, x + u, y + u, w - 2 * u, cardH - 2 * u, Math.max(0, r - u));
+                ctx.stroke();
+                ctx.restore();
+                // a small facet drifting beside the cluster once it has landed
+                const dIn = clamp((cin - 0.75) / 0.25, 0, 1) * (1 - cout);
+                if (dIn > 0) {
+                    const s0 = 24 * u, dx = x + w - clusterW - 10 * u, dy = y + clusterH * 0.72 + Math.sin(t * 1.5) * 5 * u;
+                    ctx.save();
+                    ctx.translate(dx, dy);
+                    ctx.rotate((Math.sin(t * 0.9) * 10) * Math.PI / 180);
+                    R.facet(ctx, [-s0 * 0.5, s0 * 0.4, s0 * 0.55, s0 * 0.2, -s0 * 0.05, -s0 * 0.6], tones.orange[0], tones.orange[1], dIn * 0.9);
+                    ctx.restore();
+                }
+
+                // the header: the logo glides in, then the triangle marker turns in and the eyebrow rises
+                const hy = y + P, hc = hy + headH / 2;
+                let ex = x + P;
+                if (mark) {
+                    const pin = R.ease.back(stagger(life, 0.14, 0.7));
+                    const pout = R.ease.inCubic(leaving(life, 0, 0.4));
+                    const a = clamp(stagger(life, 0.14, 0.35), 0, 1) * (1 - pout);
+                    if (a > 0.002) {
+                        const fl = Math.sin(t * 1.4) * (1 - pout);
+                        ctx.save();
+                        ctx.globalAlpha *= a;
+                        ctx.translate(x + P + markW / 2 - (1 - pin) * markW * 0.6 + pout * markW * 0.5, hc + (1 - pin) * markH * 0.5 - pout * markH * 0.4 + fl * 2.5 * u);
+                        ctx.rotate((-14 * (1 - pin) + 10 * pout) * Math.PI / 180);
+                        ctx.drawImage(mark, -markW / 2, -markH / 2, markW, markH);
+                        ctx.restore();
+                    }
+                    ex += markW + 24 * u;
+                }
+                if (label) {
+                    const by = headH > li.cap ? hc + li.cap / 2 : hy + li.cap;
+                    const tri = 20 * u;
+                    const tin = R.ease.back(stagger(life, 0.24, 0.6));
+                    const tout = R.ease.inCubic(leaving(life, 0.04, 0.3));
+                    const ts = Math.max(0, tin) * (1 - tout);
+                    if (ts > 0.01) {
+                        ctx.save();
+                        ctx.translate(ex + tri * 0.5, by - li.cap / 2);
+                        ctx.rotate(-90 * (1 - tin) * Math.PI / 180);
+                        ctx.scale(ts, ts);
+                        R.facet(ctx, [-tri * 0.5, -tri * 0.58, tri * 0.6, 0, -tri * 0.5, tri * 0.58], sun, pink);
+                        ctx.restore();
+                    }
+                    const fx = (() => {
+                        const e = ease(stagger(life, 0.3, 0.7));
+                        const l = R.ease.inCubic(leaving(life, 0.06, 0.3));
+                        return e >= 1 && l <= 0 ? null : { a: e * (1 - l), dy: 14 * u * (1 - e) + 10 * u * l };
+                    })();
+                    const lx = ex + tri + 14 * u;
+                    withPart(ctx, fx, () => {
+                        ctx.font = labelFont;
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = (labelPx * 0.18).toFixed(1) + 'px';
+                        ctx.fillStyle = c.label || sun;
+                        ctx.fillText(label, lx, by, Math.max(60 * u, x + w - clusterW - 18 * u - lx));
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+                    });
+                }
+
+                // the words: each line slides up from behind its own mask
+                const grad = (from, to) => {
+                    const gr = ctx.createLinearGradient(from, 0, Math.max(from + 1, to), 0);
+                    gr.addColorStop(0, sun);
+                    gr.addColorStop(0.55, orange);
+                    gr.addColorStop(1, pink);
+                    return gr;
+                };
+                const x0 = x + P;
+                const step = Math.min(0.06, 0.28 / Math.max(1, lines.length));
+                const moving = !!(life && (life.k || life.kOut));
+                const masked = (first, h, cap, desc, inFrom, outFrom) => (li2) => {
+                    const e = ease(stagger(life, inFrom + 0.08 * li2, 0.7));
+                    const l = R.ease.inCubic(leaving(life, outFrom + step * li2, 0.3));
+                    if (e >= 1 && l <= 0) return null;
+                    const base = y + first + li2 * h;
+                    const top = base - cap - (h - cap - desc) / 2 - 2 * u;
+                    return { a: Math.min(1, e * 1.4) * (1 - l), dy: (1 - e) * h * 0.9 + l * h * 0.9, clip: [x0 - 8 * u, top, innerW + 16 * u, h + 4 * u] };
+                };
+                ctx.font = bodyFont;
+                // without the "rise" effect the letter animations (TA) draw the lines
+                drawLines(ctx, lines, x0, y + firstBase, innerW, lineH, al, inkC, grad, budget, false, moving ? masked(firstBase, lineH, bi.cap, bi.desc, 0.3, 0.1) : null);
+
+                // the answer: a thin line with a gradient stroke growing in, a faceted gold tile, the words sliding up
+                if (answer && grow > 0) {
+                    const since = local - (Number(tx.revealAt) || 0);
+                    const outAt = 0.12 + Math.min(0.3, step * lines.length);
+                    withPart(ctx, partFx(life, 0, 0.01, outAt, 0.32, u), () => {
+                        ctx.save();
+                        ctx.globalAlpha *= grow;
+                        ctx.fillStyle = hexA('#ffffff', 0.12);
+                        ctx.fillRect(x0, y + dividerY, innerW, 2 * u);
+                        const dv = ease(clamp(since / 0.7, 0, 1));
+                        if (dv > 0) {
+                            const dg = ctx.createLinearGradient(x0, 0, x0 + innerW * 0.34, 0);
+                            dg.addColorStop(0, sun);
+                            dg.addColorStop(1, pink);
+                            ctx.fillStyle = dg;
+                            ctx.fillRect(x0, y + dividerY - 0.5 * u, innerW * 0.34 * dv, 3 * u);
+                        }
+                        ctx.restore();
+                    });
+                    const rowC = y + rowTop + rowH / 2;
+                    const pc = clamp((since - 0.1) / 0.6, 0, 1);
+                    const l = R.ease.inCubic(leaving(life, outAt, 0.32));
+                    if (pc > 0 && l < 1) {
+                        const pb = R.ease.back(pc);
+                        ctx.save();
+                        ctx.globalAlpha *= clamp(pc * 2, 0, 1) * (1 - l);
+                        ctx.translate(x0 + tile / 2, rowC + 10 * u * l);
+                        ctx.rotate(-25 * (1 - pb) * Math.PI / 180);
+                        const sc = Math.max(0.01, 0.6 + 0.4 * pb);
+                        ctx.scale(sc, sc);
+                        const h2 = tile / 2;
+                        ctx.save();
+                        roundRect(ctx, -h2, -h2, tile, tile, 15 * u);
+                        ctx.clip();
+                        ctx.fillStyle = tones.sun[1];
+                        ctx.fillRect(-h2, -h2, tile, tile);
+                        const fg = ctx.createLinearGradient(-h2, -h2, h2 * 0.4, h2 * 0.4);
+                        fg.addColorStop(0, mix(sun, '#ffffff', 0.28));
+                        fg.addColorStop(1, sun);
+                        ctx.fillStyle = fg;
+                        ctx.beginPath();
+                        ctx.moveTo(-h2, -h2);
+                        ctx.lineTo(h2, -h2);
+                        ctx.lineTo(-h2, h2);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.restore();
+                        ctx.strokeStyle = night;
+                        ctx.lineWidth = 6 * u;
+                        ctx.lineCap = 'round';
+                        ctx.lineJoin = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(-tile * 0.18, 0);
+                        ctx.lineTo(-tile * 0.04, tile * 0.14);
+                        ctx.lineTo(tile * 0.2, -tile * 0.13);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    const pt = ease(clamp((since - 0.2) / 0.7, 0, 1));
+                    if (pt > 0) {
+                        const lt = R.ease.inCubic(leaving(life, outAt + 0.04, 0.32));
+                        const ax = x0 + tile + tileGap;
+                        const first = rowC - ansInkH / 2 + ai.cap - y;
+                        ctx.save();
+                        ctx.globalAlpha *= (1 - lt);
+                        ctx.beginPath();
+                        ctx.rect(ax - 8 * u, y + rowTop - 10 * u, innerW, rowH + 20 * u);
+                        ctx.clip();
+                        ctx.translate(0, (1 - pt) * answerLineH + lt * 12 * u);
+                        ctx.font = answerFont;
+                        drawLines(ctx, answerLines, ax, y + first, innerW - tile - tileGap, answerLineH, 'left', inkC, grad, null, false, () => null);
+                        ctx.restore();
+                    }
+                }
+            },
+        };
+    }
+
+    /**
      * The game card (theme style card: 'arcade'), after Salpakan Tactics!'s
      * own look (its logo and in-game screens): a white sticker card with a
      * thick navy outline, a navy block shadow under it like the game's 3D
@@ -2622,7 +3158,192 @@
         };
     }
 
+    /**
+     * The faceted speech bubble (theme style card: 'facets'): a deep navy
+     * bubble with a thin light edge and a faint violet glow, its tail a
+     * bright faceted gem (sun and orange), three small facets poking out of
+     * its top-right corner, and the words in the body font with gradient
+     * *highlights*. With the "rise" entrance the facets pop in after the bubble.
+     */
+    function layoutBubbleFacets(ctx, tx, theme, u, w) {
+        const px = 50 * u, pad = 42 * u, lineH = px * 1.28 * lineK(tx, 1.28), tail = 50 * u;
+        const f = font(700, px, theme.bodyFont);
+        ctx.font = f;
+        const lines = R.wrap(ctx, tx.body || 'Hello!', w - pad * 2);
+        const bodyH = lines.length * lineH + pad * 2;
+        return {
+            w, h: bodyH + tail, chars: charCount(lines),
+            draw(ctx, x, y, c, style, align, budget, logo, life) {
+                const tones = facetTones(c);
+                const card = c.card || '#171a37', night = c.stroke || '#0e1023';
+                const sun = tones.sun[0], orange = tones.orange[0], pink = tones.pink[0];
+                const r = Math.max(28 * u, (theme.radius || 18) * u * 1.5);
+                const ba = boxAlpha();
+                const t = life ? life.local : 0;
+                ctx.save();
+                ctx.globalAlpha *= ba;
+                shadowOn(ctx, style, u, hexA(night, 0.55));
+                const cg = ctx.createLinearGradient(x, y, x + w, y + bodyH);
+                cg.addColorStop(0, mix(card, '#3a4190', 0.3));
+                cg.addColorStop(1, mix(card, night, 0.4));
+                ctx.fillStyle = cg;
+                roundRect(ctx, x, y, w, bodyH, r);
+                ctx.fill();
+                shadowOff(ctx);
+                ctx.save();
+                roundRect(ctx, x, y, w, bodyH, r);
+                ctx.clip();
+                const gl = ctx.createRadialGradient(x + w * 0.15, y + pad, 0, x + w * 0.15, y + pad, w * 0.6);
+                gl.addColorStop(0, hexA('#a597ff', 0.16));
+                gl.addColorStop(1, hexA('#a597ff', 0));
+                ctx.fillStyle = gl;
+                ctx.fillRect(x, y, w, bodyH);
+                ctx.restore();
+                ctx.lineWidth = 2 * u;
+                ctx.strokeStyle = hexA('#ffffff', 0.13);
+                roundRect(ctx, x + u, y + u, w - 2 * u, bodyH - 2 * u, Math.max(0, r - u));
+                ctx.stroke();
+                // the tail: a faceted gem, sun on its left and orange on its right
+                const k = R.ease.back(stagger(life, 0.25, 0.5));
+                if (k > 0.01) {
+                    const base = y + bodyH - 2 * u;
+                    const A = [x + w * 0.15, base], C = [x + w * 0.31, base], M = [(A[0] + C[0]) / 2, base];
+                    const B = [x + w * 0.1, base + tail * k];
+                    R.facet(ctx, [A[0], A[1], B[0], B[1], M[0], M[1]], mix(sun, '#ffffff', 0.15), tones.sun[1]);
+                    R.facet(ctx, [C[0], C[1], M[0], M[1], B[0], B[1]], orange, tones.orange[1]);
+                }
+                // three small facets poking out of the top-right corner, the last one drifting
+                const p = stagger(life, 0.35, 0.6);
+                if (p > 0) {
+                    const s = 1.3 * u, cx0 = x + w - 34 * u, cy0 = y - 10 * u;
+                    const pop = (i) => R.ease.back(clamp(p * 1.6 - i * 0.3, 0, 1));
+                    const tri = (i, pts, c1, c2) => {
+                        const e = pop(i);
+                        if (e <= 0.01) return;
+                        const mx = (pts[0] + pts[2] + pts[4]) / 3, my = (pts[1] + pts[3] + pts[5]) / 3;
+                        R.facet(ctx, pts.map((v, j) => (j % 2 ? cy0 + (my + (v - my) * e) * s : cx0 + (mx + (v - mx) * e) * s)), c1, c2, Math.min(1, e));
+                    };
+                    tri(0, [-46, 34, 30, -38, 34, 30], sun, tones.sun[1]);
+                    tri(1, [30, -38, 62, 6, 34, 30], pink, tones.pink[1]);
+                    const bob = Math.sin(t * 1.6) * 4;
+                    tri(2, [-62, -20 + bob, -40, -44 + bob, -30, -14 + bob], '#a597ff', '#5b3fd0');
+                }
+                ctx.restore();
+                ctx.font = f;
+                const grad = (from, to) => {
+                    const gr = ctx.createLinearGradient(from, 0, Math.max(from + 1, to), 0);
+                    gr.addColorStop(0, sun);
+                    gr.addColorStop(0.55, orange);
+                    gr.addColorStop(1, pink);
+                    return gr;
+                };
+                drawLines(ctx, lines, x + pad, y + pad, w - pad * 2, lineH, align, c.cardText || '#ffffff', grad, budget, false);
+            },
+        };
+    }
+
+    /**
+     * The faceted lower third (theme style card: 'facets'): a deep navy bar
+     * with the bottom-left facet cluster in its left end, the name in the
+     * heading font (gradient *highlights*), a thin sun-to-pink line and the
+     * second line in the body font on a slightly lighter strip. With the
+     * "rise" entrance the bar wipes open from the left and the facets fly in.
+     */
+    function layoutLowerFacets(ctx, tx, theme, u, w) {
+        const namePx = 50 * u, subPx = 34 * u;
+        const ws = 64 * u, padL = ws * 1.3 + 28 * u, padR = 40 * u;
+        const nameF = font(700, namePx, theme.headingFont), subF = font(600, subPx, theme.bodyFont);
+        ctx.font = nameF;
+        const nameLines = R.wrap(ctx, tx.label || 'Name Here', w - padL - padR);
+        ctx.font = subF;
+        const subLines = String(tx.body || '').trim() ? R.wrap(ctx, tx.body, w - padL - padR) : [];
+        const lk = lineK(tx, 1.2), nameLH = namePx * 1.2 * lk, subLH = subPx * 1.25 * lk;
+        const nameH = nameLines.length * nameLH + 36 * u;
+        const subH = subLines.length ? subLines.length * subLH + 26 * u : 0;
+        const H = nameH + subH;
+        return {
+            w, h: H, chars: charCount(nameLines) + charCount(subLines),
+            draw(ctx, x, y, c, style, align, budget, logo, life) {
+                const tones = facetTones(c);
+                const card = c.card || '#171a37', night = c.stroke || '#0e1023';
+                const sun = tones.sun[0], orange = tones.orange[0], pink = tones.pink[0];
+                const ba = boxAlpha();
+                const open = R.ease.expo(stagger(life, 0, 0.6));
+                const r = 14 * u;
+                ctx.save();
+                ctx.globalAlpha *= ba;
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(x - 40 * u, y - 40 * u, (w + 80 * u) * open, H + 80 * u);
+                ctx.clip();
+                shadowOn(ctx, style, u, hexA(night, 0.55));
+                const cg = ctx.createLinearGradient(x, y, x + w, y + H);
+                cg.addColorStop(0, mix(card, '#3a4190', 0.3));
+                cg.addColorStop(1, mix(card, night, 0.4));
+                ctx.fillStyle = cg;
+                roundRect(ctx, x, y, w, H, r);
+                ctx.fill();
+                shadowOff(ctx);
+                ctx.save();
+                roundRect(ctx, x, y, w, H, r);
+                ctx.clip();
+                if (subH) {
+                    ctx.fillStyle = hexA('#ffffff', 0.05);
+                    ctx.fillRect(x, y + nameH, w, subH);
+                }
+                // the faceted left end: four triangles flying in one after another
+                const fin = stagger(life, 0.12, 0.8);
+                const parts = [
+                    [[x, y, x + ws, y, x, y + H * 0.6], tones.sun, 1],
+                    [[x + ws, y, x, y + H * 0.6, x + ws * 0.7, y + H], tones.pink, 0.95],
+                    [[x, y + H * 0.6, x + ws * 0.7, y + H, x, y + H], tones.orange, 1],
+                    [[x + ws, y, x + ws * 0.7, y + H, x + ws * 1.3, y + H], ['#a597ff', '#5b3fd0'], 0.55],
+                ];
+                parts.forEach(([p, pair, a], i) => {
+                    const k = clamp((fin - i * 0.14) / 0.58, 0, 1);
+                    if (k <= 0) return;
+                    const e = R.ease.back(k), mx = (p[0] + p[2] + p[4]) / 3, my = (p[1] + p[3] + p[5]) / 3;
+                    R.facet(ctx, p.map((v, j) => (j % 2 ? my + (v - my) * e : mx + (v - mx) * e)), pair[0], pair[1], a * Math.min(1, k * 1.6));
+                });
+                ctx.restore();
+                ctx.lineWidth = 2 * u;
+                ctx.strokeStyle = hexA('#ffffff', 0.12);
+                roundRect(ctx, x + u, y + u, w - 2 * u, H - 2 * u, Math.max(0, r - u));
+                ctx.stroke();
+                if (subH) {
+                    const lw = (w - padL - padR) * R.ease.expo(stagger(life, 0.3, 0.6));
+                    const lg = ctx.createLinearGradient(x + padL, 0, x + padL + Math.max(1, lw), 0);
+                    lg.addColorStop(0, sun);
+                    lg.addColorStop(1, pink);
+                    ctx.fillStyle = lg;
+                    ctx.fillRect(x + padL, y + nameH - 1.5 * u, lw, 3 * u);
+                }
+                ctx.restore();
+                ctx.restore();
+                const grad = (from, to) => {
+                    const gr = ctx.createLinearGradient(from, 0, Math.max(from + 1, to), 0);
+                    gr.addColorStop(0, sun);
+                    gr.addColorStop(0.55, orange);
+                    gr.addColorStop(1, pink);
+                    return gr;
+                };
+                const words = R.ease.expo(stagger(life, 0.2, 0.6));
+                ctx.save();
+                ctx.globalAlpha *= words;
+                ctx.translate(-24 * u * (1 - words), 0);
+                ctx.font = nameF;
+                drawLines(ctx, nameLines, x + padL, y + 18 * u, w - padL - padR, nameLH, align, c.cardText || '#ffffff', grad, budget, false);
+                if (subLines.length) {
+                    ctx.font = subF;
+                    drawLines(ctx, subLines, x + padL, y + nameH + 13 * u, w - padL - padR, subLH, align, mix(c.cardText || '#ffffff', card, 0.22), grad, budget === null ? null : Math.max(0, budget - charCount(nameLines)), false);
+                }
+                ctx.restore();
+            },
+        };
+    }
+
     function layoutLower(ctx, tx, theme, u, w) {
+        if (theme.style && theme.style.card === 'facets') return layoutLowerFacets(ctx, tx, theme, u, w);
         const namePx = 50 * u, subPx = 36 * u;
         ctx.font = font(800, namePx, theme.headingFont);
         const nameLines = R.wrap(ctx, tx.label || 'Name Here', w - 80 * u);
@@ -2664,6 +3385,7 @@
     }
 
     function layoutBubble(ctx, tx, theme, u, w) {
+        if (theme.style && theme.style.card === 'facets') return layoutBubbleFacets(ctx, tx, theme, u, w);
         const px = 52 * u, pad = 40 * u, lineH = px * 1.28 * lineK(tx, 1.28), tail = 46 * u;
         ctx.font = font(700, px, theme.bodyFont);
         const lines = R.wrap(ctx, tx.body || 'Hello!', w - pad * 2);

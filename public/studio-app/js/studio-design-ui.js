@@ -1210,7 +1210,7 @@
         panel.innerHTML = '<div class="se-ph"><h6>Elements</h6></div>'
             + '<div class="sd-el-grid">' + items.map(([l, i], n) => '<button type="button" data-el="' + n + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>'
             + '<label class="se-lab mt-3">Charts, tables and lists</label><div class="sd-el-grid">' + blocks.map(([l, i], n) => '<button type="button" data-blk="' + n + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>'
-            + '<label class="se-lab mt-3">Brand decoration</label><button type="button" class="btn btn-sm btn-outline-light w-100" data-deco="1"><i class="bx bx-star me-1"></i>Glows, sparkles or a trail, in the brand look</button>'
+            + '<label class="se-lab mt-3">Brand decoration</label><button type="button" class="btn btn-sm btn-outline-light w-100" data-deco="1"><i class="bx bx-star me-1"></i>Glows, sparkles or triangles, in the brand look</button>'
             + '<label class="se-lab mt-3">Celebration art</label><div class="sd-el-grid">' + (D.MOTIFS || []).map(([v, l]) => '<button type="button" data-motif="' + v + '"><i class="bx bx-party"></i><span>' + esc(l.replace(/ \(.*\)$/, '')) + '</span></button>').join('') + '</div>'
             + '<label class="se-lab mt-3">Logo</label><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="auto">Logo + name</button><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="0">Colour</button><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="1">White</button></div>'
             + '<label class="se-lab mt-3">Stickers</label><div class="se-emojis">' + stickers.map((e) => '<button type="button" data-st="' + e + '">' + e + '</button>').join('') + '</div>';
@@ -1709,13 +1709,13 @@
                     + '<label class="se-check"><input type="checkbox" data-bool="lockup"' + (L.lockup ? ' checked' : '') + '> With the brand mark, beside the name</label>'
                     + '<p class="se-hint">The logo of the company picked at the top. Upload it in Settings &gt; Companies; without one, the brand mark and the name are drawn instead.</p>';
             } else if (L.type === 'deco') {
-                html += '<div class="se-field"><label>Kind</label><select class="form-select form-select-sm" data-path="deco"><optgroup label="Brand"><option value="auto">The brand\'s own</option><option value="glow">Glows</option><option value="sparkles">Sparkles</option><option value="trail">Dashed trail</option><option value="dots">Dots</option><option value="rings">Rings</option></optgroup>'
+                html += '<div class="se-field"><label>Kind</label><select class="form-select form-select-sm" data-path="deco"><optgroup label="Brand"><option value="auto">The brand\'s own</option><option value="glow">Glows</option><option value="sparkles">Sparkles</option><option value="trail">Dashed trail</option><option value="facets">Faceted triangles</option><option value="dots">Dots</option><option value="rings">Rings</option></optgroup>'
                     + '<optgroup label="Celebrations">' + (D.MOTIFS || []).map(([v, l]) => '<option value="' + v + '">' + esc(l) + '</option>').join('') + '</optgroup>'
                     // a design saved before the switch to ribbons keeps its sun until it is changed
                     + (L.deco === 'sun' ? '<optgroup label="Older"><option value="sun">Sun and stars (not for ads: RA 8491)</option></optgroup>' : '') + '</select></div>'
                     + (L.deco === 'sun' ? '<p class="se-hint text-danger">The sun and stars are elements of the flag, which RA 8491 keeps out of advertising. Pick Ribbons and doves instead.</p>' : '')
                     + (Array.isArray(L.colors) && L.colors.length ? '<label class="se-check"><input type="checkbox" data-bool="brandColors"' + (L.brandColors ? ' checked' : '') + '> Use the brand\'s colours</label>' : '')
-                    + '<p class="se-hint">Decorations in the company\'s look: glows for anee.io, sparkles for the games, the paper plane trail for John Tugare. For celebrations: a parol, banderitas, fireworks and more.</p>';
+                    + '<p class="se-hint">Decorations in the company\'s look: glows for anee.io, sparkles for the games, faceted triangles for John Tugare. For celebrations: a parol, banderitas, fireworks and more.</p>';
             } else if (L.type === 'chart') {
                 const rows = (L.data || []).map((d) => (Array.isArray(d) ? d[0] + ', ' + d[1] : (d.label + ', ' + d.value))).join('\n');
                 html += fieldOf('Chart', pickList('chart', D.CHART_KINDS || [['bar', 'Bars']]))

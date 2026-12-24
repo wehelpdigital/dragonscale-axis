@@ -1,320 +1,187 @@
 [
-  {
-    "key": "johntugare-edu-021",
-    "pillar": "educational",
-    "title": "The 80/20 rule: a few things drive most of the results",
-    "words": {
-      "label": "WORK SMARTER",
-      "headline": "The *80/20 rule*: a few things drive most results",
-      "sub": "Named after Vilfredo Pareto. A rule of thumb, not a law: it can be 70/30 or 90/10. Find your vital few."
+    {
+        "key": "johntugare-v2-edu-021",
+        "pillar": "educational",
+        "title": "Retargeting: show the next step to people who already showed interest",
+        "words": {
+            "label": "RETARGETING 101",
+            "headline": "Retarget people who *already showed interest*",
+            "sub": "Visited your page, watched your video, messaged you? Show them the next step, not the same intro ad again."
+        },
+        "thinking": "For owners who show the same introduction ad to everyone, including people who already asked for the price. Retargeting means reaching people who interacted with you before: Meta's Marketing API docs describe Website Custom Audiences built from people who visited a site and fired the Meta Pixel within a retention window in days, and Engagement Custom Audiences built from Facebook Page engagement (Messenger included), Instagram professional profile engagement and lead forms; Google Ads Help now calls remarketing 'your data' segments, used to re-engage past visitors. Meta's Business Tools Terms require a clear notice on every web page where its pixels run, which the captions connect to the Data Privacy Act and the NPC. The design is words only on the dark facets page, with 'already showed interest' highlighted. We want saves and comments on what each business would show its warm audience.",
+        "sources": [
+            "https://developers.facebook.com/docs/marketing-api/audiences/guides/website-custom-audiences",
+            "https://developers.facebook.com/docs/marketing-api/audiences/guides/engagement-custom-audiences",
+            "https://support.google.com/google-ads/answer/2453998",
+            "https://www.facebook.com/legal/technology_terms"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: RETARGETING 101. Retarget people who already showed interest. Visited your page, watched your video, messaged you? Show them the next step, not the same intro ad again.",
+        "captions": {
+            "facebook": "May mga taong nag-visit na sa website mo, nanood ng video mo, o nag-message pa nga. Tapos ang ipinapakita mo pa rin sa kanila: ang parehong 'Kilalanin ang aming brand' na ad. 😅\n\nDito pumapasok ang retargeting: ads para sa mga taong nagpakita na ng interes.\n\nSaan sila manggagaling?\n- Sa Meta: Custom Audiences mula sa website visitors (gamit ang Pixel), sa mga nag-engage sa Page mo (kasama ang Messenger), sa Instagram mo, o sa lead form mo.\n- Sa Google Ads: 'your data' segments na ang tawag ngayon sa remarketing, para sa past visitors mo.\n\nAno ang dapat ipakita? Ang next step, hindi ang simula:\n1. Sa nag-visit ng product page: ang reviews at ang presyo.\n2. Sa nag-message pero hindi bumili: ang sagot sa madalas na tanong, o ang delivery details.\n3. Sa nakabili na: i-exclude mo sila, o ipakita ang ka-partner na produkto.\n\nIsang paalala: hinihingi ng Meta Business Tools Terms ang malinaw na notice sa bawat page na may pixel. May Data Privacy Act din tayo; sa NPC ka magtanong ng detalye.\n\nAno ang ipapakita mo sa taong nag-'HM?' pero hindi na bumalik?",
+            "instagram": "Someone visited your site, watched your video or messaged you. Then they see the same intro ad again.\n\nRetargeting fixes that: ads for people who already showed interest.\n\nWhere they come from:\nMeta Custom Audiences (site visitors via the Pixel, Page and Messenger engagement, Instagram, lead forms)\nGoogle Ads 'your data' segments (past visitors)\n\nWhat to show:\nProduct page visitors: reviews and the price\nChatted but didn't buy: answers and delivery details\nBuyers: exclude them, or show a matching product\n\nTell visitors you use a pixel. Meta's terms require a clear notice.\n\nSave this for your next campaign.\n\n#Retargeting #MetaAds #GoogleAds #DigitalMarketingPH #PerformanceMarketing #MarketingTips",
+            "linkedin": "Many small advertisers run one message for everyone: the introduction ad. It reaches strangers, which is fine. It also reaches people who already visited the product page or asked for the price on Messenger, which wastes the warmest attention they have.\n\nRetargeting means showing a different message to people who have already interacted with you. The building blocks are documented and open to any advertiser:\n\n1. Meta Website Custom Audiences: people who visited your site and fired the Meta Pixel, within a window of days you choose.\n2. Meta Engagement Custom Audiences: people who engaged with your Facebook Page (Messenger included), your Instagram professional profile or your lead forms.\n3. Google Ads 'your data' segments, Google's current name for remarketing, to re-engage past visitors across Google and partner sites.\n\nThe creative should match the step they're on. Product page visitors need proof and price. People who chatted but didn't buy need the answer to the usual objection, the delivery time or the payment options. Recent buyers should be excluded, or shown something that complements what they bought.\n\nOne condition that's easy to forget: Meta's Business Tools Terms require a clear and prominent notice on every web page where its pixels run. In the Philippines, check your Data Privacy Act obligations with the National Privacy Commission.\n\nFunnels and paid media are part of the Grow work I describe on {website}.\n\nWhat does your warm audience see today?\n\n#Retargeting #PerformanceMarketing #DigitalMarketing",
+            "x": "Retargeting rule: don't show warm people your intro ad.\n\nVisited the product page? Show proof and price.\nMessaged but didn't buy? Answer the usual question.\nAlready bought? Exclude them.\n\nAnd tell visitors you use a pixel. #Retargeting"
+        }
     },
-    "thinking": "For owners who treat every customer, product and task as equally important and spread themselves thin. The facts, from Wikipedia's Pareto principle article: Vilfredo Pareto noted that about 80% of Italy's land was owned by 20% of the population; management consultant Joseph M. Juran developed the principle in quality control in 1941 and named it after Pareto, calling it the \"vital few\", later preferring \"the vital few and the useful many\" so the rest is not seen as worthless; the article stresses that 80:20 is a convenient rule of thumb, not a law of nature, and real cases may be nearer 90:10 or 70:30; \"80% of sales come from 20% of clients\" is presented as a business adage, not a measured fact. So the post tells people to check their own numbers rather than assume the split. Practical use: list sales by customer and product, and complaints by cause, and look for the few that matter most. The photo is a small cluster of cypress trees on wide Tuscan hills: Pareto's observation was about land in Italy, and the few stand out from the many. We want readers to save it and run the check on their own sales.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Pareto_principle"
-    ],
-    "image": {
-      "ref": "wc:54611462",
-      "why": "A small cluster of cypress trees on wide Tuscan hills: Italian land, where Pareto made his observation, and a few things standing out from many.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "54611462",
-      "title": "Cipressi toscani - panoramio",
-      "creator": "RiccardoT",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "3.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Cipressi_toscani_-_panoramio.jpg/1920px-Cipressi_toscani_-_panoramio.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Cipressi_toscani_-_panoramio.jpg",
-      "width": 1920,
-      "height": 1275,
-      "credit": "Photo: RiccardoT / Wikimedia Commons, CC BY 3.0",
-      "attribution": "\"Cipressi toscani - panoramio\" by RiccardoT, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:Cipressi_toscani_-_panoramio.jpg"
+    {
+        "key": "johntugare-v2-opi-021",
+        "pillar": "critical_opinion",
+        "title": "Advantage+ can find buyers. It can't fix a slow reply.",
+        "words": {
+            "label": "OPINION",
+            "headline": "Advantage+ can find buyers. It can't fix *a slow reply*.",
+            "sub": "Meta's AI handles audience, placements and budget. The offer, the creative and the Messenger reply are still yours."
+        },
+        "thinking": "For advertisers who switched on Meta's AI automation and expect it to do the whole job. The facts behind the opinion: Meta describes Advantage+ as 'a suite of automated ad products that use AI' to optimise audience, placements, budget and creative (Meta for Business, April 2025); in February 2025 it renamed Advantage+ shopping campaigns to Advantage+ sales campaigns and brought the Advantage+ setup to sales, app and leads campaigns; and its October 2025 developer post moved new campaign creation off the legacy shopping and app campaign APIs onto the Advantage+ structure. John's opinion: the AI can find likely buyers, but it cannot write a clear offer, decide what the ad says or answer a Messenger inquiry at 9 p.m., and in many Filipino buying journeys the reply is where the sale is won or lost. The design is words only on the dark facets page; the highlight lands on 'a slow reply', the human part. We want comments from advertisers on what changed for them with Advantage+.",
+        "sources": [
+            "https://business.meta.com/news/meta-advantage-explained-in-two-minutes/",
+            "https://business.meta.com/news/supercharge-performance-advantage-opportunity-score/",
+            "https://developers.facebook.com/blog/post/2025/10/08/upcoming-asc-and-aac-mapi-deprecation-migration-options-to-advantage-plus/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: OPINION. Advantage+ can find buyers. It can't fix a slow reply. Meta's AI handles audience, placements and budget. The offer, the creative and the Messenger reply are still yours.",
+        "captions": {
+            "facebook": "Ang Meta Advantage+ ay AI na tumutulong sa ads mo. Ayon sa Meta, kaya nitong i-optimize ang audience, placements, budget at pati creative variations. Since 2025, nasa sales, app at leads campaigns na ang Advantage+ setup.\n\nMaganda 'yan, lalo na sa maliliit na team. Pero ito ang opinyon ko: kaya ng AI na hanapin ang buyer. Hindi nito kayang ayusin ang tatlong bagay na nasa'yo pa rin:\n\n1. Ang offer. Kung malabo ang offer, mas mabilis lang nitong mahahanap ang mga taong hindi bibili.\n2. Ang creative. Dapat malinaw sa ad kung para kanino ito: malinaw na problema, malinaw na buyer.\n3. Ang reply. Dito madalas natatalo ang benta sa atin. Nag-message ang customer ng 9 PM, sumagot ka kinabukasan ng hapon. Wala na siya.\n\nAng AI ay nag-o-optimize. Tao pa rin ang sumasagot, nag-a-approve, at nag-aasikaso.\n\nGaano kabilis kang sumagot sa Messenger inquiries? Totoong sagot lang. 👇",
+            "instagram": "Opinion: Advantage+ can find buyers. It can't fix a slow reply.\n\nMeta says Advantage+ uses AI to optimize audience, placements, budget and creative. Since 2025 its setup covers sales, app and leads campaigns.\n\nUseful. But three things are still yours:\nThe offer. AI can't make a vague offer clear.\nThe creative. It should say who it's for.\nThe reply. A 9 PM inquiry answered the next afternoon is usually a lost sale.\n\nAI optimizes. People answer, approve and deliver.\n\nHow fast do you reply to Messenger inquiries? Be honest.\n\n#MetaAds #AdvantagePlus #AIforBusiness #DigitalMarketingPH #FacebookAds #MarketingTips",
+            "linkedin": "Meta's Advantage+ now sits at the centre of how many advertisers run campaigns. Meta describes it as a suite of automated ad products that use AI to optimise audience, placements, budget and creative. In February 2025 it renamed Advantage+ shopping campaigns to Advantage+ sales campaigns and brought the Advantage+ setup to sales, app and leads objectives; in October 2025 its developer blog moved new campaign creation off the legacy shopping and app campaign APIs and onto the Advantage+ structure.\n\nI think this is mostly good news, especially for small teams that never had time to manage dozens of ad sets. My concern is what people stop doing once the automation is on.\n\nThree things Advantage+ can't do for you:\n\n1. Make the offer worth taking. The system optimises delivery of what you give it. A vague offer delivered efficiently is still a vague offer.\n2. Say who the ad is for. With fewer targeting decisions in your hands, the creative carries more of that job: a specific problem, a specific buyer, a clear next step.\n3. Answer the customer. In many Filipino buying journeys the sale happens in Messenger. An inquiry at 9 p.m. answered the next afternoon is usually gone, however well the ad was delivered.\n\nMy rule for any AI in marketing applies here too: let it optimise, and keep a person on the offer, the creative approval and the reply.\n\nWhat changed for you after moving campaigns to Advantage+?\n\n#MetaAds #AIinMarketing #DigitalMarketing",
+            "x": "Advantage+ can find buyers. It can't fix a vague offer or a slow reply.\n\nMeta's AI optimizes audience, placements, budget and creative. The offer, the ad's message and the Messenger reply are still yours. #MetaAds"
+        }
     },
-    "alt": "Black-and-white photo of a small cluster of tall cypress trees standing on a bare, rolling hill in the Tuscan countryside.",
-    "captions": {
-      "facebook": "Hindi pantay-pantay ang customers mo.\n\nNot all your products are equal either.\n\nAt hindi rin pantay-pantay ang mga ginagawa mo araw-araw.\n\nThis is called the 80/20 rule, or the Pareto principle.\n\nIt started with an observation by economist Vilfredo Pareto: about 80% of the land in Italy back then was owned by about 20% of the population.\n\nLater, Joseph Juran used it in quality management. He called it \"the vital few\": iilang bagay lang ang nagdadala ng karamihan ng resulta.\n\nPero two reminders:\n\nFirst, it's not a law. Rule of thumb lang. Puwedeng 70/30, puwedeng 90/10.\n\nSecond, it doesn't mean the rest is worthless. Later, Juran preferred \"the vital few and the useful many.\"\n\nHow do you use it in business?\n1. List your sales per customer and per product. Sino at ano ang nasa itaas?\n2. List the complaints. Ilan lang ba ang dahilan ng karamihan?\n3. Put your extra time and attention there.\n\nNasubukan mo na bang tingnan kung saan talaga galing ang karamihan ng sales mo?",
-      "instagram": "The 80/20 rule: a few things usually drive most of the results.\n\nA few customers. A few products. A few tasks.\n\nIt's a rule of thumb, hindi batas. Puwedeng 70/30 or 90/10.\n\nTry this: list your sales by customer and by product. Who's at the top?\n\nSave this and check your own numbers this week.\n\n#paretoprinciple #8020rule #productivity #smallbusinessph #negosyotips #entrepreneurph #businesstips #worksmart",
-      "linkedin": "The 80/20 rule is one of the most quoted ideas in business, and one of the most misused.\n\nIt began with Vilfredo Pareto's observation that about 80% of the land in Italy was owned by about 20% of the population. Decades later, Joseph Juran applied the idea to quality management in 1941 and named it after Pareto, calling it \"the vital few.\"\n\nTwo cautions are worth keeping:\n1. It is a rule of thumb, not a law. Real distributions may be closer to 70/30 or 90/10, and \"80% of sales come from 20% of clients\" is a business adage, not a measured fact.\n2. The rest still matters. Juran later preferred the phrase \"the vital few and the useful many.\"\n\nUsed properly, it is a prompt to check your own numbers:\n- Rank customers and products by revenue and margin.\n- Group complaints and defects by cause.\n- Look at where your week actually goes.\n\nMost businesses find that a small share of each list accounts for a large share of the results. That is where extra attention pays off.\n\nWhen did you last rank your customers or products by what they bring in?\n\n#productivity #strategy #smallbusiness",
-      "x": "80/20 is a rule of thumb, not a law.\n\nBut list your sales by customer and product. A few usually carry most of it.\n\nFind your vital few."
+    {
+        "key": "johntugare-v2-wow-021",
+        "pillar": "amazing_share",
+        "title": "The 2014 Ice Bucket Challenge raised $115 million for the ALS Association in about eight weeks",
+        "words": {
+            "label": "VIRAL HISTORY",
+            "headline": "Buckets of ice water raised *$115 million* in 8 weeks",
+            "sub": "The 2014 ALS Ice Bucket Challenge drew 17 million+ people. Research it funded helped find the ALS gene NEK1."
+        },
+        "thinking": "For marketers and nonprofits who want 'something viral' without a mechanism behind it. The facts: the ALS Association says more than 17 million people took part in the 2014 Ice Bucket Challenge and raised $115 million for the Association; Time reports the money came in over an eight-week period in 2014, that $77 million went to research, and that researchers in Project MinE, funded by challenge donations, identified the ALS gene NEK1 in 2016. The captions read the mechanics: an action anyone could film on a phone, a nomination that named the next people, and a clear cause with a way to give. The design is words only on the dark facets page, with '$115 million' highlighted. We want shares and comments on what made it spread.",
+        "sources": [
+            "https://www.als.org/ibc",
+            "https://time.com/4426072/ice-bucket-challenge-als-discovery",
+            "https://www.scientificamerican.com/article/ice-bucket-challenge-credited-with-als-breakthrough/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: VIRAL HISTORY. Buckets of ice water raised $115 million in 8 weeks. The 2014 ALS Ice Bucket Challenge drew 17 million+ people. Research it funded helped find the ALS gene NEK1.",
+        "captions": {
+            "facebook": "Isang balde ng yelo at tubig. $115 million. 🧊\n\nSummer 2014, kumalat sa buong internet ang ALS Ice Bucket Challenge. Ayon sa ALS Association, mahigit 17 million na tao ang sumali at nakalikom ng $115 million para sa kanila. Ayon sa Time, nangyari ito sa loob ng mga walong linggo, at $77 million ang napunta sa research.\n\nAt hindi lang ito ingay. Noong 2016, ang Project MinE, isang research effort na pinondohan ng donations mula sa challenge, ay nakatuklas ng NEK1, isang gene na may kinalaman sa ALS.\n\nBakit kumalat? Tingnan mo ang mechanics:\n1. Madaling gawin: isang phone, isang balde.\n2. May tag: ino-nominate mo ang susunod.\n3. Malinaw ang dahilan at may paraan para mag-donate.\n\nAng aral sa marketing: hindi basta nangyayari ang viral. Kadalasan, may simpleng action, may dahilan para i-share, at malinaw ang susunod na hakbang.\n\nKung gagawa ka ng challenge para sa negosyo o advocacy mo, ano ang simpleng action?",
+            "instagram": "A bucket of ice water raised $115 million.\n\nThe 2014 ALS Ice Bucket Challenge: more than 17 million people took part, raising $115 million for the ALS Association, says the Association. Time reports it happened over about eight weeks, with $77 million going to research. In 2016, research funded by the challenge identified NEK1, a gene linked to ALS.\n\nWhy it spread:\nAn action anyone could film on a phone\nA nomination that named the next person\nA clear cause and a way to donate\n\nViral had a mechanism.\n\nShare this with someone planning a campaign.\n\n#IceBucketChallenge #MarketingHistory #ViralMarketing #CauseMarketing #DigitalMarketingPH #MarketingTips",
+            "linkedin": "In the summer of 2014 the ALS Ice Bucket Challenge filled every feed. According to the ALS Association, more than 17 million people took part and raised $115 million for the Association. Time reported that the money came in over an eight-week period and that $77 million was devoted to research. In 2016, researchers in Project MinE, a gene sequencing effort funded by challenge donations, identified NEK1 as a gene that contributes to ALS.\n\nIt's often cited as proof that 'going viral' works. I read it the other way round: it went viral because the mechanics were built for sharing and the cause had somewhere to send people.\n\n1. A low-effort action. A phone, a bucket and a few seconds. No skill, no special equipment.\n2. A built-in invitation. Every video nominated the next people, so each participant recruited others by name.\n3. A clear destination. People knew the cause and how to donate, so attention turned into money.\n\nMany brand 'challenges' miss at least one of these, usually the third. They collect views and give the viewer nothing to do next.\n\nIf your organisation designed a challenge, what would the one simple action be?\n\n#CauseMarketing #ViralMarketing #DigitalMarketing",
+            "x": "2014: the Ice Bucket Challenge raised $115M for the ALS Association in about 8 weeks, and research it funded found the ALS gene NEK1.\n\nEasy action, a nomination, a clear way to give. Viral had a mechanism. #CauseMarketing"
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-021",
+        "pillar": "quotes",
+        "title": "John Tugare on one clear call to action",
+        "words": {
+            "quote": "If your post asks people to like, comment, share, message and visit, it asked for nothing.",
+            "name": "John Tugare",
+            "quoteType": "original"
+        },
+        "thinking": "For owners and social media managers who end every post with five requests at once. This original John Tugare line makes the case for one clear call to action per post: given five choices, the reader takes the easiest, which is to keep scrolling. The captions give a simple rule (decide the one action the post is for, say it once near the end, make it easy) with Filipino examples for comments, orders and saves. There are no facts to source. The design is the quote alone on the dark facets page, in the formal serif. We want comments where people share the one call to action they will use on their next post.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “If your post asks people to like, comment, share, message and visit, it asked for nothing.” (John Tugare)",
+        "captions": {
+            "facebook": "'Like, comment, share, PM for inquiries, visit our website, follow for more!' Pamilyar? 😄\n\nKapag lima ang hinihingi mo, kadalasan wala kang nakukuha. Kasi ang pinakamadaling piliin ng tao ay mag-scroll na lang.\n\nAng ginagawa ko: isang post, isang call to action. Bago mag-post, tinatanong ko muna: ano ang isang bagay na gusto kong gawin ng nagbasa?\n\n- Kung gusto mo ng usapan: magtanong nang specific. 'Ano ang paborito mong ulam kapag umuulan?' mas madaling sagutin kaysa 'Comment below!'\n- Kung gusto mo ng order: isang link o isang Messenger button, at sabihin kung ano ang mangyayari pag-click.\n- Kung gusto mo ng save: sabihin kung bakit dapat i-save. 'I-save mo para sa susunod mong grocery.'\n\nIsa lang. Malinaw. Madali.\n\nAno ang isang call to action na gagamitin mo sa susunod mong post?",
+            "instagram": "'Like, comment, share, DM us, visit our site, follow for more!'\n\nAsk for five things and people usually do none. The easiest choice is to keep scrolling.\n\nOne post, one call to action:\nWant comments? Ask a specific question.\nWant orders? One link or one Messenger button, and say what happens next.\nWant saves? Say why it's worth saving.\n\nBefore you post, ask: what is the one thing I want the reader to do?\n\nWhat's the one CTA for your next post? Tell me below.\n\n#Copywriting #CallToAction #SocialMediaTips #DigitalMarketingPH #ContentMarketing #MarketingTips",
+            "linkedin": "'If your post asks people to like, comment, share, message and visit, it asked for nothing.'\n\nMany small business posts end with a stack of requests: like, comment, share, message us, visit the website, follow for more. Each one seems harmless. Together they hand the reader five decisions, and the easiest response to five decisions is none of them.\n\nA clear call to action is a choice made before writing, not a line added after. I ask one question first: what is this post for?\n\n1. A conversation. Ask a specific question people can answer in a few words.\n2. A lead or an order. One link or one Messenger button, plus a sentence on what happens next ('We'll reply with the price list and delivery schedule').\n3. A save or a share. Tell people why it's worth keeping, or who would need it.\n\nThen say it once, near the end, in plain words.\n\nIt's a small discipline, and it makes each post's results easier to read, because you know what you asked for.\n\nWhat's the one action your next post will ask for?\n\n#Copywriting #ContentStrategy #DigitalMarketing",
+            "x": "If your post asks people to like, comment, share, message and visit, it asked for nothing.\n\nOne post, one call to action. #Copywriting"
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-021",
+        "pillar": "tips",
+        "title": "Three ways to get real reviews, and never fake ones",
+        "words": {
+            "label": "SOCIAL PROOF TIPS",
+            "headline": "Get real reviews, *never fake ones*",
+            "points": [
+                "Send your Google review link or QR after delivery",
+                "Ask every buyer, not only the happy ones",
+                "Offer nothing in exchange for a review"
+            ]
+        },
+        "thinking": "For owners tempted to buy reviews, post them from friends' accounts or give discounts for five stars. Google's user-contributed content policy for Maps prohibits reviews paid for directly or in kind, offering incentives such as payments, discounts or free goods for reviews, selectively soliciting positive reviews from customers, and discouraging or prohibiting negative reviews; Google Business Profile Help says businesses can ask customers to leave a review through a Google link or QR code and recommends replying to reviews. The captions add that fake proof costs more than it earns because it breaks buyers' trust. The design is words only on the dark facets page, with 'never fake ones' highlighted. We want saves and comments on how people ask for reviews today.",
+        "sources": [
+            "https://support.google.com/contributionpolicy/answer/7400114",
+            "https://support.google.com/business/answer/3474122"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: SOCIAL PROOF TIPS. Get real reviews, never fake ones. 1. Send your Google review link or QR after delivery. 2. Ask every buyer, not only the happy ones. 3. Offer nothing in exchange for a review.",
+        "captions": {
+            "facebook": "Mabilis ang 5-star kapag binili. Pero mabilis din itong mawala, kasama ang tiwala ng customers mo.\n\nMalinaw ang Google dito. Sa policy nila para sa reviews sa Maps, bawal ang:\n- Reviews na binayaran, pera man o produkto\n- Pag-offer ng discount o freebie kapalit ng review\n- Pagpili lang ng masasayang customers para hingan ng review\n- Pagpigil sa negative reviews\n\nKaya ito ang tatlong habit para sa totoong reviews:\n\n1. Ipadala ang Google review link o QR code pagkatapos ng delivery. Ayon sa Google Business Profile Help, pwede mong hilingin sa customers na bisitahin ang link o i-scan ang QR.\n\n2. Hingan ang lahat ng buyers, hindi lang 'yung mukhang masaya. Ang detalyadong 4-star ay mas kapani-paniwala kaysa sampung 5-star na walang laman.\n\n3. Walang kapalit. Walang discount, walang freebie. Pasalamatan mo na lang sila at sagutin ang review nila.\n\nPaano ka humihingi ng reviews ngayon? Share mo, baka may matutunan tayo sa isa't isa. ⭐",
+            "instagram": "Bought reviews are fast. They also break the rules and the trust.\n\nGoogle's review policy for Maps prohibits paid reviews, incentives like discounts or freebies, asking only happy customers, and discouraging negative reviews.\n\nThree ways to get real ones:\n1. Send your Google review link or QR right after delivery.\n2. Ask every buyer, not just the happy ones.\n3. Offer nothing in exchange. Just say thanks, and reply to every review.\n\nA detailed 4-star beats ten empty 5-stars.\n\nHow do you ask for reviews today? Comment below.\n\n#GoogleReviews #SocialProof #SmallBusinessPH #DigitalMarketingPH #LocalSEO #MarketingTips",
+            "linkedin": "Reviews are the social proof buyers trust most, which is exactly why shortcuts are tempting: a few bought five-stars, friends posting from personal accounts, a discount for every positive review.\n\nGoogle's position is unambiguous. Its user-contributed content policy for Maps prohibits reviews paid for directly or in kind, offering incentives such as payments, discounts or free goods in exchange for reviews, selectively soliciting positive reviews from customers, and discouraging or prohibiting negative ones. Beyond the policy risk, fake proof tends to read as fake, and one exposed review undoes many genuine ones.\n\nThree practices that build real reviews:\n\n1. Make asking routine. Google Business Profile Help notes that you can ask customers to leave a review through a Google link or QR code. Send it right after delivery or service, while the experience is fresh.\n2. Ask everyone. Asking only the customers who seem happy is the selective solicitation Google prohibits, and a mix of ratings is more believable anyway.\n3. Offer nothing in return, then reply. Thank people, answer questions in the reviews and respond calmly to criticism. Google recommends replying, especially where you can share a helpful update.\n\nReal reviews take longer to collect. They're also the only kind that keeps working.\n\nHow does your team ask for reviews today?\n\n#SocialProof #LocalSEO #DigitalMarketing",
+            "x": "Google prohibits paid reviews, discounts for reviews and asking only happy customers.\n\nSo: send your review link or QR after delivery, ask every buyer, offer nothing in return.\n\nReal reviews take longer. They last. #GoogleReviews"
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-021",
+        "pillar": "stories",
+        "title": "Dove Real Beauty Sketches (2013): an ad built on how women saw themselves",
+        "words": {
+            "label": "CASE STUDY",
+            "headline": "Dove's sketches worked by showing *a truth women felt*",
+            "sub": "2013: a forensic artist drew women from their own words, then from a stranger's. 163 million views by June."
+        },
+        "thinking": "For marketers who start with the product's features instead of what the audience believes about themselves. The story, from Wikipedia's summary of the coverage, Adweek and Ogilvy: released April 14, 2013 by Ogilvy & Mather for Dove, the film had FBI-trained sketch artist Gil Zamora, behind a curtain, draw women from their own descriptions and then from descriptions by strangers who had met them; in every case the second sketch was more flattering and more accurate, and the film closes with 'You are more beautiful than you think.' By June 2013 it had 163 million views (Google's case study) and it won the Titanium Grand Prix at Cannes Lions; it also drew criticism (Forbes' Avi Dan on its focus on looks and the women shown, Bloomberg's Virginia Postrel on its method), which the captions mention to keep the story honest. The design is words only on the dark facets page, with 'a truth women felt' highlighted. We want comments on the customer belief each brand could speak to.",
+        "sources": [
+            "https://en.wikipedia.org/wiki/Dove_Real_Beauty_Sketches",
+            "https://www.adweek.com/brand-marketing/doves-real-beauty-sketches-earns-ogilvy-brazil-titanium-grand-prix-150587/",
+            "https://www.ogilvy.com/work/real-beauty-sketches"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: CASE STUDY. Dove's sketches worked by showing a truth women felt. 2013: a forensic artist drew women from their own words, then from a stranger's. 163 million views by June.",
+        "captions": {
+            "facebook": "April 2013. Naglabas ang Dove ng video na 'Real Beauty Sketches'. Simple ang konsepto, pero tumatak sa milyon-milyong tao.\n\nIsang FBI-trained sketch artist, si Gil Zamora, ang gumuhit sa mga babae nang hindi sila nakikita, nasa likod ng kurtina. Una, base sa sariling description ng babae. Pangalawa, base sa description ng isang stranger na nakakilala sa kanya.\n\nPagkatapos, pinagtabi ang dalawang drawing. Sa bawat kaso, mas maganda at mas accurate ang drawing na galing sa stranger. Ang closing line: 'You are more beautiful than you think.'\n\nPagdating ng June 2013, 163 million views na ito, at nanalo ng Titanium Grand Prix sa Cannes Lions.\n\nHindi rin ito ligtas sa puna. May mga nagsabi na nakatutok pa rin ito sa itsura, at hindi raw scientific ang 'experiment'.\n\nAng aral para sa marketing: ang pinakamalalakas na campaigns ay hindi nagsisimula sa features ng produkto. Nagsisimula sila sa isang totoong nararamdaman ng audience.\n\nAno ang isang bagay na pinaniniwalaan ng customers mo tungkol sa sarili nila na pwedeng kausapin ng marketing mo?",
+            "instagram": "In April 2013, Dove released 'Real Beauty Sketches'.\n\nFBI-trained sketch artist Gil Zamora drew women he couldn't see, first from their own descriptions, then from a stranger's. In every case the stranger's sketch was more flattering and more accurate. The film ends: 'You are more beautiful than you think.'\n\nBy June 2013 it had 163 million views and won the Titanium Grand Prix at Cannes Lions. It also drew fair criticism for still centring on looks.\n\nThe lesson: start with a truth your audience feels, not with your product's features.\n\nWhat does your customer believe about themselves? Comment below.\n\n#Dove #MarketingHistory #BrandStorytelling #ContentMarketing #DigitalMarketingPH #MarketingTips",
+            "linkedin": "In April 2013, Dove and Ogilvy & Mather released 'Real Beauty Sketches'.\n\nThe format was simple. FBI-trained sketch artist Gil Zamora, seated behind a curtain, drew each woman from her own description. He then drew her again from the description of a stranger who had met her. In every case, the stranger's sketch was more flattering and more accurate. The film closes with: 'You are more beautiful than you think.'\n\nBy June 2013 it had 163 million views, according to Google's case study, and it won the Titanium Grand Prix at Cannes Lions that year.\n\nIt also drew serious criticism. Forbes' Avi Dan argued it still focused too much on appearance and noted that the women shown were mostly young, thin and white. Bloomberg's Virginia Postrel pointed out that the 'experiment' wasn't scientifically valid. Both points are worth keeping in mind whenever this campaign is held up as a model.\n\nWhat I take from it for everyday marketing:\n\n1. Begin with what the audience believes, not with product features. The film is about the viewer, not the product.\n2. Show the insight, don't state it. Two sketches side by side do more than any claim could.\n3. Expect scrutiny. A campaign built on a big truth gets examined closely, so the execution has to hold up.\n\nWhat belief does your customer hold about themselves that your marketing could speak to honestly?\n\n#BrandStrategy #Storytelling #DigitalMarketing",
+            "x": "Dove's Real Beauty Sketches (2013): an artist drew women from their own words, then from a stranger's. The stranger's sketch was kinder every time.\n\n163M views by June 2013. Start with a truth your audience feels. #BrandStrategy"
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-021",
+        "pillar": "questions",
+        "title": "Content calendar: plan a month ahead or post as you go?",
+        "words": {
+            "label": "THIS OR THAT",
+            "headline": "Content calendar: *plan a month ahead* or post as you go?",
+            "points": [
+                "Plan a month ahead, adjust weekly",
+                "Post when there's something to say"
+            ]
+        },
+        "thinking": "For owners and solo marketers who either post daily in a rush or go silent for weeks. The question pits a planned content calendar against posting as things happen, and the captions argue for a middle path: a light monthly plan built around the business calendar (the usual paydays on the 15th and 30th, holidays, launches, the rainy season) with room every week for timely posts and replies. It is an opinion question with no statistics, so there are no sources. The design is words only on the dark facets page, with the A and B badges drawn by the template. We want comments where people say how far ahead they plan and what they plan in.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: THIS OR THAT. Content calendar: plan a month ahead or post as you go? Choices: Plan a month ahead, adjust weekly or Post when there's something to say.",
+        "captions": {
+            "facebook": "Para sa mga nag-aasikaso ng page ng negosyo: paano ka mag-post?\n\nA: May plano isang buwan bago, inaayos linggo-linggo\nB: Nagpo-post kapag may maisip o may nangyari\n\nAminin natin, maraming B. 😄 At hindi masama ang B. Ang real-time posts, sagot sa tanong ng customer, o behind-the-scenes ay madalas mas natural.\n\nPero ang problema ng puro B: kapag busy ka, walang post nang dalawang linggo. At madalas nakakalimutan ang mga petsang malaki ang benta.\n\nAng ginagawa ko: light na plano kada buwan, hindi mahigpit.\n1. Ilagay muna ang mga importanteng petsa: kinsenas at katapusan, holidays, launches, tag-ulan o tag-init kung may kinalaman sa produkto mo.\n2. Magplano ng 2 o 3 posts kada linggo na sigurado.\n3. Mag-iwan ng puwang para sa real-time posts at mga sagot sa comments.\n\nIkaw, A o B? At ano ang gamit mo: notebook, Google Sheet, o app?",
+            "instagram": "How do you run your page?\n\nA: Plan a month ahead, adjust weekly\nB: Post when there's something to say\n\nB feels natural, and real-time posts often land well. But pure B means silent weeks when you're busy, and missed big dates.\n\nMy middle path:\nMark the dates first: paydays (kinsenas, katapusan), holidays, launches, seasons.\nLock in 2 or 3 posts a week.\nLeave room for timely posts and replies.\n\nA or B? And what do you plan in: notebook, sheet or app?\n\n#ContentCalendar #ContentMarketing #SocialMediaTips #DigitalMarketingPH #SmallBusinessPH #MarketingTips",
+            "linkedin": "A question for founders and solo marketers: how do you run your content?\n\nA: Plan a month ahead and adjust weekly.\nB: Post when there's something worth saying.\n\nI understand the case for B. Spontaneous posts often sound more human, and a reply to a real customer question can outperform anything scheduled. But B on its own has two predictable failures: weeks of silence whenever the business gets busy, and missed dates that matter commercially.\n\nWhat I recommend to most small teams is a light monthly plan rather than a rigid calendar:\n\n1. Start with the business calendar, not content ideas. In the Philippines that means the usual paydays on the 15th and 30th, holidays, school calendars, launches, and seasons like the rainy months if they affect demand.\n2. Commit to a small, sustainable baseline: two or three posts a week, written ahead.\n3. Leave deliberate space each week for timely posts, customer questions and replies.\n\nThe plan protects consistency. The open space protects relevance.\n\nWhich describes you today, A or B, and what does your planning tool look like?\n\n#ContentStrategy #ContentMarketing #DigitalMarketing",
+            "x": "Content calendar:\n\nA: Plan a month ahead, adjust weekly\nB: Post when there's something to say\n\nMy vote: a light plan around paydays, holidays and launches, with room for real-time posts. You?"
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-021",
+        "pillar": "myth_fact",
+        "title": "Myth: email marketing is dead",
+        "words": {
+            "label": "MYTH VS FACT",
+            "headline": "Is email marketing *really dead*?",
+            "points": [
+                "Nobody reads email anymore, so email marketing is dead.",
+                "About 4.7 billion people are forecast to use email in 2026 (Radicati Group, 2024)."
+            ]
+        },
+        "thinking": "For owners who skipped email because 'everyone is on Facebook' and have no way to welcome new buyers or bring back past ones. The fact: the Radicati Group's Email Statistics Report 2024-2028 executive summary forecasts about 4.73 billion email users worldwide in 2026, and notes that more than half the world's population used email in 2024. A second sign that email is alive: since February 1, 2024, Google has required senders of more than 5,000 messages a day to Gmail to authenticate with SPF, DKIM and DMARC, keep spam rates below 0.3 percent and support one-click unsubscribe. The captions point to the automations that do the most work (a welcome email, an abandoned cart reminder, a thank-you with a review link) and to the Data Privacy Act and the NPC for consent. The design is words only on the dark facets page, myth then fact. We want comments on which automated email each business would set up first.",
+        "sources": [
+            "https://radicati.com/wp/wp-content/uploads/2024/10/Email-Statistics-Report-2024-2028-Executive-Summary.pdf",
+            "https://support.google.com/a/answer/81126"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH VS FACT. Is email marketing really dead? Myth: Nobody reads email anymore, so email marketing is dead. Fact: About 4.7 billion people are forecast to use email in 2026 (Radicati Group, 2024).",
+        "captions": {
+            "facebook": "'Wala nang nagbabasa ng email.' Ilang beses ko na itong narinig, kadalasan sa mga negosyong wala pang email list. 😅\n\nAng totoo: ayon sa forecast ng Radicati Group (Email Statistics Report 2024-2028), mga 4.7 billion na tao ang gumagamit ng email ngayong 2026. Mahigit kalahati ng mundo.\n\nIsa pang patunay na buhay ang email: since February 2024, hinihingi ng Google sa mga nagpapadala ng mahigit 5,000 emails kada araw sa Gmail na i-authenticate ang emails nila (SPF, DKIM, DMARC), panatilihing mababa ang spam rate, at magkaroon ng one-click unsubscribe. Hindi maghihigpit nang ganyan ang Google kung patay na ang inbox.\n\nHindi pamalit sa Facebook ang email. Para ito sa mga taong pumayag na makarinig sa'yo. At ang pinakamagagandang emails ay awtomatiko:\n1. Welcome email pagka-sign up.\n2. Paalala sa naiwang cart.\n3. Thank you at hiling ng review pagkatapos ng delivery.\n\nPara sa consent rules, may Data Privacy Act tayo; sa NPC ka magtanong ng detalye.\n\nAlin sa tatlo ang uunahin mong i-setup?",
+            "instagram": "Myth: nobody reads email, so email marketing is dead.\n\nFact: the Radicati Group forecasts about 4.7 billion email users in 2026, more than half the world.\n\nAnd Google takes inboxes seriously: since February 2024, bulk senders to Gmail must authenticate their email, keep spam low and offer one-click unsubscribe.\n\nStart with the emails that run by themselves:\nA welcome email\nAn abandoned cart reminder\nA thank-you and review request after delivery\n\nOnly email people who said yes.\n\nWhich one would you set up first? Comment below.\n\n#EmailMarketing #MarketingAutomation #DigitalMarketingPH #SmallBusinessPH #Ecommerce #MarketingTips",
+            "linkedin": "'Email is dead' usually comes from businesses that never built a list. The numbers point the other way.\n\nThe Radicati Group's Email Statistics Report 2024-2028 forecasts about 4.73 billion email users worldwide in 2026, more than half the world's population. Email is also how most of us sign up for everything else, from banking apps to delivery platforms.\n\nThe platforms treat it as critical infrastructure. Since February 1, 2024, Google has required senders of more than 5,000 messages a day to Gmail accounts to authenticate with SPF, DKIM and DMARC, keep spam rates below 0.3 percent and support one-click unsubscribe. Nobody writes rules like that for a dead channel.\n\nWhere email earns its place for a small business is automation, sent only to people who opted in:\n\n1. A welcome email the moment someone signs up, with the one thing they came for.\n2. An abandoned cart reminder, if your store platform supports it.\n3. A thank-you after delivery with a review link.\n\nIn the Philippines, consent and data handling fall under the Data Privacy Act of 2012; check the specifics with the National Privacy Commission.\n\nWhich of the three would you set up first?\n\n#EmailMarketing #MarketingAutomation #DigitalMarketing",
+            "x": "Myth: email is dead.\n\nRadicati forecasts about 4.7 billion email users in 2026. And Gmail's bulk sender rules (since Feb 2024) show inboxes matter.\n\nStart with a welcome email and a cart reminder. #EmailMarketing"
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-021",
-    "pillar": "critical_opinion",
-    "title": "Stop chasing every new AI tool and master one workflow",
-    "words": {
-      "label": "MY TAKE",
-      "headline": "Stop chasing every new AI tool. *Master one workflow* first",
-      "sub": "A new app every week means nothing gets set up properly. Pick one task, one tool, and use it until it saves real time."
-    },
-    "thinking": "For small-business owners and freelancers who try every AI app they see in their feed, sign up for many free trials, and end up with no working system and a pile of subscriptions. This is an opinion with no statistic claimed: the value of AI in a business comes from one task done reliably, with clear instructions, a review step and a habit, not from the number of tools tried. It matches the site's stated approach (start with a narrow pilot and measure before scaling; start with the process) and complements earlier posts on boring first AI projects, build vs buy and AI drafts with a person deciding, without repeating them: this one is about tool-hopping. The caption gives a simple test: pick one repeated task, pick one tool, run it for a month, measure time saved, then decide. The photo shows a pile of old hand tools: plenty of tools, and the skill is in using a few well. The LinkedIn caption carries a soft {website} line. We want readers to name the one task they would start with.",
-    "sources": [],
-    "image": {
-      "ref": "wc:115641775",
-      "why": "A heap of old hand tools: having many tools is easy, using a few of them well is the real skill.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "115641775",
-      "title": "Hand tools for work",
-      "creator": "VIVIANE6276 at Pixabay.com",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Hand_tools_for_work.jpg/1920px-Hand_tools_for_work.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hand_tools_for_work.jpg",
-      "width": 1920,
-      "height": 1277,
-      "credit": "Photo: VIVIANE6276 at Pixabay.com / Wikimedia Commons (CC0)",
-      "attribution": "\"Hand tools for work\" by VIVIANE6276 at Pixabay.com, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Hand_tools_for_work.jpg"
-    },
-    "alt": "A pile of worn hand tools on gravel, including wrenches, hammers, spades and wooden handles.",
-    "captions": {
-      "facebook": "Bagong AI app na naman sa feed mo.\n\n\"Ito na raw ang pinakamagaling!\"\n\nSign up. Try it a bit. Tapos may bago na naman next week.\n\nBefore you know it, sampung tools na ang na-try mo...\n\nPero wala pa ring isang trabaho sa negosyo mo na talagang gumaan.\n\nMy opinion:\n\nYou don't need to know every new AI tool. You need ONE workflow that works.\n\nAI's value isn't in how many tools you've tried. It's in one task it helps with, properly and repeatedly.\n\nTry this:\n1. Pick one repetitive task. For example, answering the same customer questions.\n2. Pick one tool. Isa lang.\n3. Use it every day for a month, may tao pa ring nagre-review.\n4. Count the hours saved. Saka magdesisyon kung itutuloy.\n\nAfter that, saka lumipat sa next task.\n\nKung isang task lang ang ipapaubaya mo sa AI this month, ano 'yon?",
-      "instagram": "Stop chasing every new AI tool.\n\nTen free trials, zero working systems. Sound familiar?\n\nTry this instead:\n1. Pick one repeated task\n2. Pick one tool\n3. Use it for a month, with a human checking\n4. Count the hours saved\n\nIsang workflow muna bago ang susunod.\n\nWhat's the one task you'd start with? Comment below.\n\n#ai #aitools #automation #smallbusinessph #productivity #negosyotips #entrepreneurph #worksmart",
-      "linkedin": "A view I hold strongly: most small businesses do not need to keep up with every new AI tool. They need one workflow that works.\n\nA common pattern is tool-hopping. A new app appears in the feed, someone signs up, tries it for an afternoon, and moves on to the next one a week later. After a few months there are several subscriptions and no task that has actually become easier.\n\nThe value of AI in a business comes from one job done reliably: clear instructions, a review step, and a habit of using it every day. That is less exciting than a new launch, but it is what saves time.\n\nA simple way to start:\n1. Choose one repeated task, such as answering the same customer questions or drafting quotes.\n2. Choose one tool for it.\n3. Use it daily for a month, with a person reviewing the output.\n4. Measure the hours saved, then decide whether to keep it, change it or drop it.\n\nOnly then move to the next task.\n\nIf you could hand one task to AI this month, which would it be?\n\nStarting narrow and measuring first is how I approach AI work:\n{website}\n\n#ai #automation #smallbusiness",
-      "x": "You don't need every new AI tool.\n\nYou need one workflow that works.\n\nOne task. One tool. One month. Then measure."
-    }
-  },
-  {
-    "key": "johntugare-wow-021",
-    "pillar": "amazing_share",
-    "title": "Punched cards for computers came from an 1804 weaving loom",
-    "words": {
-      "label": "TECH HISTORY",
-      "headline": "Computers learned from an *1804 weaving loom*",
-      "sub": "Jacquard's loom wove patterns from chains of punched cards. Babbage borrowed the idea, and so did the 1890 US census."
-    },
-    "thinking": "For anyone curious about technology, and owners who think automation is a modern invention. Facts from Wikipedia's Jacquard machine article: Jacquard patented the machine in 1804, building on Bouchon (1725), Falcon (1728) and Vaucanson (1740); a chain of laced punched cards, one card per row of the design, decided which threads were lifted; Babbage knew Jacquard machines and planned punched cards to store programs for his Analytical Engine; Hollerith's punched-card tabulator processed the 1890 US census; an 1839 silk portrait of Jacquard needed 24,000 cards. The captions credit the earlier inventors, and the Facebook hook calls the cards one of the ancestors of programs, not the first program. Lessons: good ideas cross industries, and a process written as clear steps can be automated. The photo shows real laced Jacquard loom cards. We want readers to share it and think about which of their processes are written down.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Jacquard_machine"
-    ],
-    "image": {
-      "ref": "wc:162618615",
-      "why": "Real Jacquard loom cards, laced together and full of punched holes: the cards that later inspired computer programs.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "162618615",
-      "title": "Jacquard loom cards",
-      "creator": "Robert-brook",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/Jacquard_loom_cards.jpg/1280px-Jacquard_loom_cards.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Jacquard_loom_cards.jpg",
-      "width": 1280,
-      "height": 1707,
-      "credit": "Photo: Robert-brook / Wikimedia Commons (CC0)",
-      "attribution": "\"Jacquard loom cards\" by Robert-brook, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Jacquard_loom_cards.jpg"
-    },
-    "alt": "A tall stack of grey punched cards for a Jacquard loom, laced together in a chain, with rows of small holes in each card.",
-    "captions": {
-      "facebook": "One of the ancestors of the computer program didn't come from a computer.\n\nGaling ito sa paghahabi ng tela.\n\nIn 1804, Joseph Marie Jacquard in France patented a loom controlled by cards with holes.\n\nBawat card, isang row ng design. Ang mga butas ang nagsasabi kung aling sinulid ang iaangat.\n\nLink the cards together, and the machine can weave a complex design. Paulit-ulit. Pare-pareho.\n\n(To be fair: Jacquard built on earlier inventors. He's the one who improved the idea and made it famous.)\n\nGrabe pa ito: in 1839, a silk portrait of Jacquard was woven. It needed 24,000 punched cards.\n\nAt hindi doon natapos.\n\nCharles Babbage saw it and thought of using punched cards for the programs of his Analytical Engine.\n\nLater, Herman Hollerith used punched cards to process the 1890 US census.\n\nFrom cloth, to computing.\n\nTwo lessons:\n1. Good ideas cross industries.\n2. Kapag nakasulat nang malinaw ang steps ng isang process, puwede na itong i-automate.\n\nAling process sa negosyo mo ang nakasulat na nang malinaw?",
-      "instagram": "In 1804, Joseph Marie Jacquard patented a loom controlled by chains of punched cards. Each card = one row of the pattern.\n\nA silk portrait of Jacquard woven in 1839 needed 24,000 cards.\n\nCharles Babbage borrowed the idea for his Analytical Engine. Herman Hollerith used punched cards for the 1890 US census.\n\nFrom weaving to computing. Grabe!\n\nShare this with a tech friend.\n\n#techhistory #computinghistory #innovation #automation #didyouknow #engineering #history",
-      "linkedin": "One of the ancestors of computer programming is a weaving loom.\n\nIn 1804, Joseph Marie Jacquard patented a loom attachment, building on earlier work by Basile Bouchon, Jean-Baptiste Falcon and Jacques Vaucanson. It was controlled by a chain of punched cards. Each card encoded one row of a textile pattern, and the holes determined which threads were lifted. Change the cards, and the same machine wove a different design.\n\nThe idea travelled. Charles Babbage planned to use punched cards to store programs for his Analytical Engine. Herman Hollerith later used punched cards in a tabulating machine to process the 1890 United States census. A silk portrait of Jacquard woven in 1839 required 24,000 cards.\n\nTwo lessons hold up well:\n1. Useful ideas cross industries. The weaving trade solved a problem that computing needed decades later.\n2. Automation begins with a process written as clear, repeatable steps. The loom could only follow what the cards described.\n\nThe same is true of AI and automation in a small business today: the work you have already written down is the work that can be automated.\n\nWhich of your processes are clear enough to be written as steps?\n\n#techhistory #automation #innovation",
-      "x": "In 1804, Jacquard's loom wove patterns from chains of punched cards.\n\nBabbage borrowed the idea. So did the 1890 US census.\n\nComputing started with weaving."
-    }
-  },
-  {
-    "key": "johntugare-quo-021",
-    "pillar": "quotes",
-    "title": "Benjamin Franklin on time and money",
-    "words": {
-      "quote": "Remember that time is money.",
-      "name": "Benjamin Franklin, 1748",
-      "quoteType": "verified"
-    },
-    "thinking": "For freelancers and owners who give away hours (free revisions, long unpaid meetings, doing every low-value task themselves) without counting what that time costs. Verified quote: Wikiquote lists \"Remember that time is money\" in its sourced section, from Benjamin Franklin's Advice to a Young Tradesman, Written by an Old One (1748), cited via Max Weber's The Protestant Ethic and the Spirit of Capitalism. The surrounding passage explains it: someone who could earn ten shillings a day and spends half the day idle has lost not only the sixpence spent on fun but the five shillings he did not earn. The caption explains that context in plain words and applies it to a small business: put a rough peso value on an hour and use it to decide what to delegate, what to charge for and what to stop, while saying clearly that rest is not wasted time. The photo is a gold pocket watch on a chain. We want readers to calculate their hourly value and share it.",
-    "sources": [
-      "https://en.wikiquote.org/wiki/Benjamin_Franklin"
-    ],
-    "image": {
-      "ref": "wc:37876745",
-      "why": "A gold pocket watch on its chain: an old symbol of time, for an old line about time and money.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "37876745",
-      "title": "Clock, pocket watch (2)",
-      "creator": "Didgeman",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Clock%2C_pocket_watch_%282%29.jpg/1920px-Clock%2C_pocket_watch_%282%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Clock,_pocket_watch_(2).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Didgeman / Wikimedia Commons (CC0)",
-      "attribution": "\"Clock, pocket watch (2)\" by Didgeman, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Clock,_pocket_watch_(2).jpg"
-    },
-    "alt": "A gold pocket watch with a white face and Roman numerals, lying on a dark blue cloth with its gold chain curled around it.",
-    "captions": {
-      "facebook": "\"Remember that time is money.\"\n- Benjamin Franklin, 1748\n\nIt's from a letter of his called Advice to a Young Tradesman.\n\nHis explanation, in simple words:\n\nIf you can earn ten shillings a day, pero kalahati ng araw ay nakatambay ka, it's not just what you spent on fun that's lost.\n\nNawala rin ang kinita mo sana sa oras na 'yon.\n\nSame thing sa negosyo ngayon.\n\n'Yung free revisions na walang katapusan.\n'Yung meeting na puwede namang message.\n'Yung task na kayang ipasa sa iba, pero ikaw pa rin ang gumagawa.\n\nAll of those have a price. Hindi mo lang nakikita.\n\nTry this:\n1. Estimate how much one hour of your time is worth.\n2. Look at the tasks that cost less than that. Puwede bang ipasa?\n3. Charge for work you used to give for free.\n\nPero tandaan: rest isn't wasted time. 'Yan ang nagpapatakbo sa'yo.\n\nMagkano ang halaga ng isang oras mo?",
-      "instagram": "\"Remember that time is money.\"\n- Benjamin Franklin, 1748\n\nHis point: an idle half-day costs what you spent AND what you could have earned.\n\nSo:\n- Know what one hour of yours is worth\n- Hand off tasks worth less than that\n- Stop giving paid work away for free\n\nPero ang pahinga? Hindi sayang 'yon.\n\nSave this for your next \"sige, libre na lang\" moment.\n\n#timeismoney #benjaminfranklin #productivity #freelancerph #smallbusinessph #negosyotips #quotes #entrepreneurph",
-      "linkedin": "\"Remember that time is money.\"\n\nBenjamin Franklin wrote this in 1748, in a short piece called Advice to a Young Tradesman, Written by an Old One. His explanation is more practical than the slogan suggests: a person who can earn ten shillings a day and spends half the day idle has lost not only the sixpence spent on diversion, but also the five shillings they did not earn.\n\nIt is an early description of opportunity cost, and it still applies to small businesses and freelancers.\n\nUnlimited free revisions, long meetings that could have been a message, and low-value tasks the owner keeps doing personally all have a cost. It is simply invisible until you put a number on an hour.\n\nA useful exercise:\n1. Estimate what one hour of your working time is worth.\n2. List the tasks that are worth less than that, and see which can be delegated or automated.\n3. Identify work you give away for free that should be priced.\n\nOne caveat Franklin did not stress: rest is not idleness. It is what keeps the valuable hours valuable.\n\nWhat would change if you priced your hour honestly?\n\n#productivity #freelancing #smallbusiness",
-      "x": "\"Remember that time is money.\"\n- Benjamin Franklin, 1748\n\nKnow what your hour is worth. Then decide what to stop doing yourself."
-    }
-  },
-  {
-    "key": "johntugare-tip-021",
-    "pillar": "tips",
-    "title": "Three safety rules for using AI with customer information",
-    "words": {
-      "label": "AI TIPS",
-      "headline": "Using AI with customer info? *Three safety rules*",
-      "points": [
-        "Remove names, numbers and addresses before you paste",
-        "Never paste passwords, IDs or card details",
-        "Check the tool's data settings and who sees chats"
-      ]
-    },
-    "thinking": "For small-business owners and staff who paste customer messages, order lists or spreadsheets into AI chat tools to draft replies or summaries, without thinking about where that data goes. Practical advice, no statistics: strip identifying details first (the AI rarely needs the customer's name, number or address to draft a reply), never paste secrets like passwords, government ID numbers or card details, and check the tool's data and privacy settings, account type and who in the team can see the chat history. It builds on the earlier Data Privacy Act post (customer lists are personal data in the Philippines) by adding the AI angle, and on the site's themes of guardrails and human review. No specific product is named or criticised, and no claim is made about any tool's policy. The photo is a wall of locked safe deposit boxes: each customer's information kept in its own locked place. We want readers to save it and share it with their team.",
-    "sources": [],
-    "image": {
-      "ref": "wc:154113042",
-      "why": "Rows of locked safe deposit boxes: customer information should be handled like something kept under lock and key.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "154113042",
-      "title": "Safe Deposit Boxes",
-      "creator": "Fixedsun",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Safe_Deposit_Boxes.png/1920px-Safe_Deposit_Boxes.png",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Safe_Deposit_Boxes.png",
-      "width": 1920,
-      "height": 1278,
-      "credit": "Photo: Fixedsun / Wikimedia Commons (CC0)",
-      "attribution": "\"Safe Deposit Boxes\" by Fixedsun, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Safe_Deposit_Boxes.png"
-    },
-    "alt": "A wall of small brass safe deposit boxes with keyholes and numbered doors inside a bank vault, lit in warm tones.",
-    "captions": {
-      "facebook": "Nagpa-paste ka ba ng customer messages o order list sa AI para gumawa ng reply o summary?\n\nOkay lang 'yan. Big help talaga.\n\nPero tandaan: personal data 'yan ng customers mo. And in the Philippines, we have the Data Privacy Act.\n\nThree safety rules before you paste:\n\n1. Remove names, numbers and addresses.\nUsually, the AI doesn't need those to write a good draft. Palitan ng \"Customer A\" o \"[pangalan]\".\n\n2. Never paste passwords, ID numbers or card details.\nThere's no reason for them to be there.\n\n3. Check the tool's settings.\nHow does it use your data? Who on the team can see the chat history? Personal account ba o business account ang gamit?\n\nAnd of course, may tao pa ring magre-review bago ipadala ang kahit anong reply sa customer.\n\nMay policy na ba ang team mo sa paggamit ng AI sa customer info?",
-      "instagram": "Using AI with customer info? Three rules:\n\n1. Remove names, numbers and addresses before you paste\n2. Never paste passwords, IDs or card details\n3. Check the tool's data settings and who can see the chats\n\nThen a person reviews before anything goes to the customer.\n\nSave this and share it with your team.\n\n#ai #dataprivacy #smallbusinessph #aitools #cybersecurity #negosyotips #customerservice #onlineseller",
-      "linkedin": "AI tools are now a normal part of how many small businesses draft customer replies, summarise orders and clean up spreadsheets. That often means pasting customer information into a chat window.\n\nIn the Philippines, that information is personal data under the Data Privacy Act. A few simple rules keep the benefit without the risk:\n1. Remove identifying details before pasting. Names, phone numbers and addresses are rarely needed to draft a good reply. Replace them with placeholders.\n2. Never paste secrets. Passwords, government ID numbers and card details have no place in a prompt.\n3. Check the tool's settings and your account type. Understand how the tool handles your data, and who on your team can see the chat history.\n\nAnd keep a person in the loop: someone reviews the output before it reaches a customer.\n\nNone of this requires a large IT budget. It requires a short written rule that everyone on the team follows.\n\nDoes your team have a written rule for using AI with customer information?\n\n#dataprivacy #ai #smallbusiness",
-      "x": "Using AI with customer info:\n\nRemove names and numbers first. Never paste passwords, IDs or card details. Check the tool's data settings."
-    }
-  },
-  {
-    "key": "johntugare-sto-021",
-    "pillar": "stories",
-    "title": "John Gokongwei Jr. started over at 13 selling in the palengke",
-    "words": {
-      "label": "PINOY STORY",
-      "headline": "At 13, John Gokongwei Jr. *had to start over*",
-      "sub": "His father died and the family lost its fortune. He sold thread, soap and candles. In 1957 he began making cornstarch."
-    },
-    "thinking": "For Filipino entrepreneurs who think they started too far behind, or who are rebuilding after a loss. The true story, checked in two sources: the Philippine Star obituary (11 Nov 2019) says he was not born poor, his father died when he was 13, he and his mother opened a small market stall, and in his own words he sold \"the thread, soap and candles I sold in the palengke (marketplace) when I was 15 years old to support my family\"; it also says that in 1957, at 31, he moved into cornstarch manufacturing, the foundation of JG Summit. Wikipedia's article adds that his father died of typhoid in 1939, the family fortune was lost, the corn plant (Universal Corn Products) came in 1957, he earned an MBA from De La Salle at 51 in 1977, he incorporated JG Summit Holdings in 1990, Cebu Pacific began operations in 1996, and he died on 9 November 2019 at 93. Wikipedia also says he peddled from a bicycle, which the Philstar piece does not mention, so the post leaves the bicycle out and uses his own palengke words. The photo is Carbon Market in Cebu City at dusk, the kind of palengke where such selling happens. We want readers to share it with someone starting over.",
-    "sources": [
-      "https://www.philstar.com/headlines/2019/11/11/1967780/john-gokongwei-jr-93",
-      "https://en.wikipedia.org/wiki/John_Gokongwei"
-    ],
-    "image": {
-      "ref": "wc:195932344",
-      "why": "Carbon Market in Cebu City at dusk: the kind of palengke where a young Gokongwei sold small goods to support his family.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "195932344",
-      "title": "Carbon Market, Cebu - Cebu1786",
-      "creator": "lumoplank",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Carbon_Market%2C_Cebu_-_Cebu1786.jpg/1920px-Carbon_Market%2C_Cebu_-_Cebu1786.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Carbon_Market,_Cebu_-_Cebu1786.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: lumoplank / Wikimedia Commons (CC0)",
-      "attribution": "\"Carbon Market, Cebu - Cebu1786\" by lumoplank, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Carbon_Market,_Cebu_-_Cebu1786.jpg"
-    },
-    "alt": "Carbon Market in Cebu City at dusk, with vendors selling vegetables and produce under lit stalls and shoppers walking between them.",
-    "captions": {
-      "facebook": "He wasn't born poor.\n\nPero when he was 13, namatay ang tatay niya. At nawala ang kabuhayan ng pamilya.\n\nSo at a young age, nagtinda siya kasama ang nanay niya sa palengke.\n\nIn his own words, what he sold: \"the thread, soap and candles I sold in the palengke (marketplace) when I was 15 years old to support my family.\"\n\nSinulid. Sabon. Kandila.\n\nThat was John Gokongwei Jr.\n\nIn 1957, at 31, he went into making cornstarch. That became the foundation of JG Summit, which later had businesses in food, real estate, and an airline.\n\nHe even went back to school. He finished his MBA at De La Salle in 1977. 51 years old na siya noon.\n\nHe passed away in 2019, at 93.\n\nThe lesson:\n\nYour story's ending isn't decided by where you started. O sa kung ano ang nawala sa'yo.\n\nAnd it's never too late to learn.\n\nMay kakilala ka bang nagsisimula ulit ngayon? I-share mo ito sa kanya.",
-      "instagram": "At 13, John Gokongwei Jr. lost his father, and his family lost its fortune.\n\nHe sold thread, soap and candles in the palengke to support his family.\n\nIn 1957, at 31, he started making cornstarch. That became the foundation of JG Summit. He finished an MBA at 51.\n\nWhere you start doesn't decide where you end.\n\nShare this with someone starting over.\n\n#johngokongwei #pinoybusiness #filipinoentrepreneur #negosyo #inspiration #entrepreneurph #businessstory",
-      "linkedin": "John Gokongwei Jr. was not born poor. But when he was 13, his father died, and the family lost its fortune.\n\nTo support the family, he and his mother sold goods in the market. In his own words: \"the thread, soap and candles I sold in the palengke (marketplace) when I was 15 years old to support my family.\"\n\nIn 1957, at 31, he moved into cornstarch manufacturing. That business became the foundation of JG Summit Holdings, one of the country's largest conglomerates, with interests that later included food, property and an airline. He also went back to school, completing an MBA at De La Salle University in 1977 at the age of 51. He passed away in 2019 at 93.\n\nThree lessons stand out:\n1. A setback early in life does not fix the ceiling.\n2. Small trading teaches the fundamentals: what sells, what customers need, how cash moves.\n3. Learning has no age limit. He earned his MBA after decades in business.\n\nWho in your network is rebuilding right now, and could use this story?\n\n#entrepreneurship #philippines #leadership",
-      "x": "At 13, John Gokongwei Jr. lost his father and his family's fortune. He sold thread, soap and candles in the palengke.\n\nIn 1957 he started making cornstarch."
-    }
-  },
-  {
-    "key": "johntugare-ask-021",
-    "pillar": "questions",
-    "title": "Starting a small shop: online first or a physical store?",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "Starting a small shop: *online first or a physical store*?",
-      "points": [
-        "A: Online first, then a store",
-        "B: Physical store from day one"
-      ]
-    },
-    "thinking": "For aspiring sellers and small shop owners deciding where to begin, and for existing owners who have an opinion from experience. A fair A or B question with no statistics: online first usually means lower starting costs and a chance to test demand, but trust is harder to build and competition is one scroll away; a physical store builds trust and walk-in sales from the neighbourhood, but rent and stock tie up cash before the first sale. The caption sets out both sides in a few lines and asks people to answer with their reasons and their type of product, since the right answer depends on what you sell and where. It differs from the earlier website vs Facebook page and quit vs side-business questions. The photo shows a small shop window full of handmade goods: the physical side of the question. We want lots of A or B answers with reasons.",
-    "sources": [],
-    "image": {
-      "ref": "wc:191807803",
-      "why": "A small shop window full of handmade goods: the physical-store side of the question.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "191807803",
-      "title": "Portuguese Handicraft Shop Window Display (55243323265)",
-      "creator": "Michael Gaylard",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Portuguese_Handicraft_Shop_Window_Display_%2855243323265%29.jpg/1920px-Portuguese_Handicraft_Shop_Window_Display_%2855243323265%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Portuguese_Handicraft_Shop_Window_Display_(55243323265).jpg",
-      "width": 1920,
-      "height": 2880,
-      "credit": "Photo: Michael Gaylard / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Portuguese Handicraft Shop Window Display (55243323265)\" by Michael Gaylard, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Portuguese_Handicraft_Shop_Window_Display_(55243323265).jpg"
-    },
-    "alt": "A small shop doorway and window crowded with colourful handmade crafts, including hanging fabric fish and ceramics.",
-    "captions": {
-      "facebook": "Tanong para sa mga gustong magtayo ng maliit na tindahan (at sa mga nakapagtayo na):\n\nIf you're starting today, alin ang pipiliin mo?\n\nA: Online muna, saka na ang pwesto\nB: Physical store agad, from day one\n\nWith A: smaller capital. You can test first if people will buy. Pero mas mahirap makuha ang tiwala, and your competitor is just one scroll away.\n\nWith B: people trust you more when they can see you. May walk-in customers from the barangay. Pero may upa, may stock, and your money is tied up before your first sale.\n\nOf course, depende rin sa product at sa lugar.\n\nIkaw, A o B? At ano ang tinitinda mo o gusto mong itinda?",
-      "instagram": "Starting a small shop. Which first?\n\nA: Online first, then a store\nB: Physical store from day one\n\nComment A or B, and tell us what you sell.\n\nSa mga may tindahan na, ano ang natutunan n'yo?\n\n#tanonglang #onlineseller #smallbusinessph #negosyo #entrepreneurph #retail #startupph #negosyotips",
-      "linkedin": "A question for anyone who has started, or is planning to start, a small retail business.\n\nIf you were beginning today, which would you choose?\n\nA: Online first, then a physical store\nB: A physical store from day one\n\nOnline first usually means lower starting costs and a chance to test demand before committing to rent and inventory. But trust takes longer to build, and competitors are a scroll away.\n\nA physical store builds trust quickly and brings walk-in customers from the neighbourhood. But rent and stock tie up cash before the first sale.\n\nThe right answer probably depends on the product and the location, which is why I would like to hear real answers.\n\nWhich would you choose, and what do you sell?\n\n#retail #entrepreneurship #smallbusiness",
-      "x": "Starting a small shop today:\n\nA: Online first, then a store\nB: Physical store from day one\n\nWhich, and why?"
-    }
-  },
-  {
-    "key": "johntugare-myt-021",
-    "pillar": "myth_fact",
-    "title": "Longer hours do not always mean more output",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Do *longer hours* always mean more output?",
-      "points": [
-        "More hours at work always means more work done.",
-        "WWI factory data: past about 49 hours a week, output rose slowly; 70 hours gave little more than 56."
-      ]
-    },
-    "thinking": "For owners, managers and freelancers who believe that adding hours, for themselves or their staff, always adds output. The fact, from John Pencavel, \"The Productivity of Working Hours\" (IZA Discussion Paper 8129, 2014, later in the Economic Journal), which re-analysed British data on munition workers, most of them women, collected during World War I: below about 49 weekly hours output was proportional to hours; above that, output rose at a decreasing rate, peaking at about 63 hours; output at 70 hours differed little from output at 56 hours; and weeks without a day of rest had about ten percent lower output at the same weekly hours. The captions say clearly that this is factory work from a century ago and that results vary by type of work, so it is not stretched into a universal law. The practical point: past a certain point, extra hours buy little, and rest days matter. The photo is an old factory time clock with card racks, the tool that recorded those hours. We want readers to rethink long weeks.",
-    "sources": [
-      "https://docs.iza.org/dp8129.pdf",
-      "https://siepr.stanford.edu/publications/working-paper/productivity-working-hours"
-    ],
-    "image": {
-      "ref": "wc:4828020",
-      "why": "An old time clock between racks of time cards: the machine that recorded working hours in factories like the ones studied.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "4828020",
-      "title": "Time clock at wookey hole cave museum",
-      "creator": "Rodw",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Time_clock_at_wookey_hole_cave_museum.JPG/1920px-Time_clock_at_wookey_hole_cave_museum.JPG",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Time_clock_at_wookey_hole_cave_museum.JPG",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Rodw / Wikimedia Commons (public domain)",
-      "attribution": "\"Time clock at wookey hole cave museum\" by Rodw, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Time_clock_at_wookey_hole_cave_museum.JPG"
-    },
-    "alt": "An antique wooden time clock with a round clock face, standing between two wall racks filled with paper time cards in a white museum alcove.",
-    "captions": {
-      "facebook": "\"Kailangan pa nating mag-overtime para mas marami ang matapos.\"\n\nTotoo ba?\n\nStanford economist John Pencavel studied data from factory workers in Britain during World War I. Karamihan sa kanila, mga babae.\n\nWhat he found:\n\nUp to about 49 hours a week, output rose along with hours.\n\nPero beyond that? The extra output slowed down.\n\nAnd here's the big one: output at 70 hours was almost the same as at 56 hours.\n\nIbig sabihin, those extra 14 hours added almost nothing.\n\nOne more: weeks with no rest day had about 10% lower output, even with the same number of hours.\n\nPaalala: this is factory work, more than 100 years ago. Iba-iba ang trabaho, so it's not an exact number for everyone.\n\nPero malinaw ang point:\n\nMore hours don't always mean more done. At hindi luho ang pahinga.\n\nIlang oras ka nagtatrabaho every week, at sa tingin mo, ilan doon ang talagang productive?",
-      "instagram": "Myth: more hours always means more work done.\n\nFact: a study of WWI British factory workers found output rose with hours up to about 49 a week, then slowed. Output at 70 hours was barely more than at 56.\n\nAnd weeks with no rest day had about 10% lower output.\n\nOld factory data, pero malinaw ang punto: rest is part of the work.\n\nShare this with someone na laging overtime.\n\n#mythvsfact #productivity #worklifebalance #overtime #smallbusinessph #leadership #rest",
-      "linkedin": "Many businesses still treat hours as the main lever for output. One of the clearest pieces of evidence on this comes from an unusual source.\n\nStanford economist John Pencavel re-examined data collected on British munition workers, most of them women, during World War I. His findings (IZA Discussion Paper 8129, 2014):\n- Below about 49 hours a week, output rose in proportion to hours.\n- Above that, each extra hour added less, with output peaking at about 63 hours.\n- Output at 70 hours differed little from output at 56 hours.\n- Weeks without a day of rest had about 10% lower output, holding weekly hours constant.\n\nThe caveats matter: this was factory work a century ago, and the threshold will differ by type of work. But the shape of the finding is a useful warning for knowledge work and small teams too. Fatigue reduces productivity and increases errors, and the extra hours can cost more than they produce.\n\nFor leaders, the question is not \"how many hours?\" but \"how many good hours?\"\n\nWhere is the point of diminishing returns in your own week?\n\n#productivity #leadership #worklifebalance",
-      "x": "WWI factory data: output at 70 hours a week was barely more than at 56.\n\nWeeks with no rest day: about 10% lower output.\n\nMore hours is not more work."
-    }
-  }
 ]

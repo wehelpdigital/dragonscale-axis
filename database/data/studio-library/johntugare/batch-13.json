@@ -1,319 +1,190 @@
 [
-  {
-    "key": "johntugare-edu-013",
-    "pillar": "educational",
-    "title": "Parkinson's law: work fills the time you give it",
-    "words": {
-      "label": "PRODUCTIVITY",
-      "headline": "Work expands to *fill the time* you give it",
-      "sub": "Parkinson's law, from a 1955 essay in The Economist. Give small tasks a short, fixed time instead."
+    {
+        "key": "johntugare-v2-edu-013",
+        "pillar": "educational",
+        "title": "FAQ rich results are gone, but structured data still counts",
+        "words": {
+            "label": "SCHEMA 101",
+            "headline": "FAQ rich results are gone. *Structured data* still counts",
+            "sub": "HowTo went in 2023 and FAQ in May 2026. Product, Local business and Event markup can still earn rich results."
+        },
+        "thinking": "For owners and marketers who added FAQ or HowTo markup a few years ago to get extra lines in Google and now wonder if structured data is dead. The current state, checked in December 2026: Google's August 8, 2023 post limited FAQ rich results to well-known, authoritative government and health sites and, from September 13, 2023, stopped showing How-to rich results; Google's documentation updates page (May 8, 2026 entry) says the FAQ rich result 'will no longer appear in Google Search starting May 7, 2026'; Google's structured data search gallery (updated October 2026) still lists features such as Product, Local business, Review snippet, Event, Organization, Breadcrumb, Recipe and Video, and says Google uses structured data to understand page content. The 2023 post said there is no need to proactively remove old FAQ markup. The design is words only on the dark facets page, with the highlight on 'Structured data'. We want saves and a Rich Results Test on one page.",
+        "sources": [
+            "https://developers.google.com/search/blog/2023/08/howto-faq-changes",
+            "https://developers.google.com/search/updates",
+            "https://developers.google.com/search/docs/appearance/structured-data/search-gallery"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: SCHEMA 101. FAQ rich results are gone. Structured data still counts. HowTo went in 2023 and FAQ in May 2026. Product, Local business and Event markup can still earn rich results.",
+        "captions": {
+            "facebook": "Dati, kapag may FAQ schema ka, may lumalabas na mga tanong sa ilalim ng result mo sa Google. Ngayon, wala na 'yan. 📉\n\nIto ang nangyari, ayon sa Google:\n- 2023: HowTo rich results, tinanggal na. Ang FAQ rich results, para na lang sa kilalang government at health websites.\n- May 7, 2026: tuluyan nang hindi lumalabas ang FAQ rich results sa Google Search.\n\nSo patay na ba ang structured data? Hindi.\n\nSabi ng Google, ginagamit pa rin nila ang structured data para maintindihan ang laman ng page. At marami pang features ang supported, tulad ng:\n- Product: presyo, availability, ratings\n- Local business: oras, address, contact\n- Event: petsa at lugar ng event mo\n- Organization: logo at detalye ng kumpanya\n- Breadcrumb: kung saan nakalagay ang page sa site mo\n\nAno ang gagawin mo:\n1. Huwag mag-panic sa lumang FAQ markup. Sabi ng Google noong 2023, hindi kailangang tanggalin.\n2. Panatilihin ang FAQ section sa page para sa tao. Useful pa rin 'yan sa customers.\n3. Unahin ang markup na tugma sa business mo, tapos i-test sa Rich Results Test ng Google.\n\nAnong klase ng business ka? Sasabihin ko kung anong markup ang uunahin. 👇",
+            "instagram": "FAQ rich results are gone. Structured data still counts.\n\n2023: Google dropped HowTo rich results and limited FAQ to big government and health sites.\nMay 7, 2026: FAQ rich results stopped appearing in Google Search.\n\nStill supported: Product, Local business, Event, Organization, Breadcrumb and more.\n\nKeep your FAQ section for people.\nUse markup that matches your business.\nTest it with Google's Rich Results Test.\n\nSave this for your next website update.\n\n#StructuredData #SchemaMarkup #TechnicalSEO #SEOPhilippines #DigitalMarketingPH",
+            "linkedin": "If you added FAQ or HowTo structured data a few years ago for the extra lines it earned in Google, those lines are gone. Here is the current state, from Google's own announcements.\n\nIn August 2023, Google limited FAQ rich results to well-known, authoritative government and health websites, and from September 13, 2023 it stopped showing How-to rich results. Google's documentation updates page then recorded the next step: the FAQ rich result would \"no longer appear in Google Search starting May 7, 2026.\"\n\nThat does not make structured data pointless. Google's structured data gallery still describes markup as a way Google understands the content on a page, and still lists a range of supported features, including Product, Local business, Review snippet, Event, Organization, Breadcrumb, Recipe and Video.\n\nWhat I would do now:\n1. Leave old FAQ markup alone if it is harmless. Google said in 2023 there was no need to proactively remove it.\n2. Keep FAQ sections on pages where customers need them. They were always for people first.\n3. Prioritise markup that matches what the business is: Product for stores, Local business for physical locations, Event for events, Organization for the brand.\n4. Validate with Google's Rich Results Test and watch the enhancement reports in Search Console.\n\nRich results change often. Accurate, honest markup that describes what is really on the page is the part that lasts.\n\n#StructuredData #TechnicalSEO #SEO",
+            "x": "FAQ rich results are gone (HowTo in 2023, FAQ from May 7, 2026). Structured data isn't: Google still supports Product, Local business, Event, Organization and more. Keep your FAQ section for people."
+        }
     },
-    "thinking": "For freelancers, VAs and small-business owners who let small tasks (one caption, one quotation, one reply) eat a whole afternoon. The concept: Parkinson's law, the first finding stated in C. Northcote Parkinson's satirical essay in The Economist of 19 November 1955: \"Work expands so as to fill the time available for its completion.\" Wikipedia notes he was poking fun at growing bureaucracy; the post says so and only applies the idea, without claiming any study or number. The practical lesson: give small recurring tasks a short, fixed time with a timer, batch similar tasks, and keep longer deadlines for work that truly needs depth. The photo is an hourglass, the plain symbol of time running out. We want readers to try a timer on one task this week.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Parkinson%27s_law"
-    ],
-    "image": {
-      "ref": "wc:32029543",
-      "why": "A close-up of sand running through an hourglass: time filling up, which is what the law describes.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "32029543",
-      "title": "Hourglass",
-      "creator": "Michael Himbeault",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Hourglass_.jpg/1920px-Hourglass_.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hourglass_.jpg",
-      "width": 1920,
-      "height": 2891,
-      "credit": "Photo: Michael Himbeault / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Hourglass\" by Michael Himbeault, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Hourglass_.jpg"
+    {
+        "key": "johntugare-v2-opi-013",
+        "pillar": "critical_opinion",
+        "title": "The most underrated SEO fix is free: link your own pages",
+        "words": {
+            "label": "UNDERRATED",
+            "headline": "The most underrated SEO fix is free: *link your own pages*",
+            "sub": "Google uses links to find pages and understand them. Every page you care about needs a link from another page."
+        },
+        "thinking": "For small businesses that keep buying tools or writing new posts while their best service pages sit unlinked from the rest of the site. John's opinion: internal links are the cheapest SEO fix most sites skip. The reasons come from Google's link best practices (updated December 2025): Google uses links as a signal when determining the relevancy of pages and to find new pages to crawl; 'Every page you care about should have a link from at least one other page on your site'; anchor text should describe the target, with 'Click here' and 'Read more' given as too generic; Google generally crawls links that are a elements with an href. The design is words only on the dark facets page, with the highlight on 'link your own pages'. We want people to find one orphan page on their site and comment.",
+        "sources": [
+            "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: UNDERRATED. The most underrated SEO fix is free: link your own pages. Google uses links to find pages and understand them. Every page you care about needs a link from another page.",
+        "captions": {
+            "facebook": "Unpopular opinion: ang pinaka-underrated na SEO fix ay libre. I-link mo ang sarili mong pages. 🔗\n\nHalimbawa: may blog post na \"Bakit hindi lumalamig ang aircon mo?\" Ang ganda ng sagot. Pero walang link papunta sa aircon cleaning service page. Doon pa naman ang pera.\n\nSa tingin ko, bago ka bumili ng bagong tool o sumulat ng bagong post, ayusin mo muna ito. Ito kung bakit:\n\nSabi ng Google, ginagamit nila ang links para makahanap ng bagong pages at para maintindihan kung tungkol saan ang page. Sabi pa nila: \"Every page you care about should have a link from at least one other page on your site.\"\n\nTatlong gawin ngayong linggo:\n1. Hanapin ang mga service o product page na walang link mula sa ibang page\n2. Mula sa related na blog posts, mag-link papunta sa kanila\n3. Gumamit ng malinaw na link text. Hindi \"click here\" o \"read more\", kundi \"aircon cleaning sa Dagupan\"\n\nWalang gastos. Walang bagong content. Mas madaling makarating ang tao at ang Google sa pages na mahalaga.\n\nAgree ka ba na underrated ito? O may mas underrated pa?",
+            "instagram": "Unpopular opinion: the most underrated SEO fix is free.\nLink your own pages. 🔗\n\nGoogle uses links to find pages and understand what they're about. Google says every page you care about should have a link from at least one other page on your site.\n\nThis week:\n1. Find service pages with no internal links\n2. Link to them from related blog posts\n3. Use clear link text, not \"click here\"\n\nAgree or disagree? 👇\n\n#InternalLinks #SEOPhilippines #SEOTips #DigitalMarketingPH #SmallBusinessPH #ContentMarketing",
+            "linkedin": "My candidate for the most underrated SEO fix: link your own pages properly.\n\nIt costs nothing, needs no new content and no new tools, and it is skipped on most small business sites I look at. A blog post answers a customer's problem well, then never links to the service page that solves it. A new product page goes live with no link from anywhere except the sitemap.\n\nGoogle's own link guidance explains why that matters:\n1. Google uses links as a signal when determining the relevancy of pages and to find new pages to crawl.\n2. \"Every page you care about should have a link from at least one other page on your site.\"\n3. Anchor text helps people and Google understand the target. Google gives \"Click here\" and \"Read more\" as examples of text that is too generic.\n4. Links should be crawlable, generally an a element with an href.\n\nA simple routine for any team:\n- List your money pages: services, products, booking, contact.\n- For each, find two or three related pages that should point to it, and add the links in context.\n- Rewrite vague anchors into descriptive ones.\n\nGoogle also says there is no magical ideal number of links on a page. The goal is not more links. It is a clear path from every question to the page that answers it.\n\n#SEO #ContentStrategy #WebDevelopment",
+            "x": "Most underrated SEO fix: link your own pages. Google uses links to find and understand pages, and says every page you care about should get a link from another page on your site. Free, no new content needed."
+        }
     },
-    "alt": "Close-up of an hourglass with sand trickling through its narrow neck, framed by dark turned wooden posts in warm light.",
-    "captions": {
-      "facebook": "Isang caption lang ang kailangan mong isulat.\n\nPero inabot ka pa rin ng buong hapon.\n\nPamilyar?\n\nMay pangalan 'yan: Parkinson's law.\n\nIn 1955, C. Northcote Parkinson wrote a humorous essay in The Economist. This is his most famous line:\n\n\"Work expands so as to fill the time available for its completion.\"\n\nIbig sabihin, if you give a task one whole day, one whole day nga ang kakainin niya. Kahit kaya naman in one hour.\n\nHe wrote it to poke fun at growing government offices. Pero tumatama rin sa ating mga business owners at freelancers.\n\nTry this:\n1. Give small tasks their own time limit. 20 minutes sa caption. 30 minutes sa quotation.\n2. Use a timer. Kapag tumunog, tapusin o i-send na.\n3. Batch similar tasks, like answering messages, into one block.\n\nThis isn't about rushing everything. Para lang hindi lamunin ng maliliit na bagay ang buong araw mo.\n\nAnong maliit na task ang laging kumakain ng mas maraming oras kaysa dapat?",
-      "instagram": "Work expands to fill the time you give it.\n\nC. Northcote Parkinson wrote that in The Economist in 1955, poking fun at bureaucracy. Pero tumatama rin sa atin.\n\nOne caption, one afternoon? Try this:\n- Give small tasks a fixed time\n- Use a timer, then send it\n- Batch similar tasks together\n\nWhich task always runs over?\n\n#productivity #timemanagement #freelancerph #smallbusinessph #negosyotips #worksmart #parkinsonslaw",
-      "linkedin": "In 1955, C. Northcote Parkinson opened a satirical essay in The Economist with an observation that has outlived its target: \"Work expands so as to fill the time available for its completion.\"\n\nHe was poking fun at growing bureaucracies. The observation applies just as well to a one-person business.\n\nGive a proposal a week, and it takes a week. Give it a morning, and it often takes a morning.\n\nA few ways to use this:\n1. Set a fixed time for small, recurring tasks: captions, quotations, replies.\n2. Use a timer, and stop or send when it ends.\n3. Batch similar tasks into one block instead of spreading them across the day.\n4. Keep real deadlines for work that truly needs depth.\n\nThe goal is not to rush everything. It is to stop small tasks from quietly taking whole afternoons.\n\nWhich task in your week takes far longer than it should?\n\n#productivity #timemanagement #smallbusiness",
-      "x": "Work expands to fill the time you give it. Parkinson wrote that in 1955.\n\nGive small tasks a timer, not a whole afternoon."
+    {
+        "key": "johntugare-v2-wow-013",
+        "pillar": "amazing_share",
+        "title": "In 2015, the web braced for Mobilegeddon",
+        "words": {
+            "label": "SEO HISTORY",
+            "headline": "In 2015, the web braced for *Mobilegeddon*",
+            "sub": "Google gave nearly two months' notice: mobile-friendly pages would rank better on phones. Many brands weren't ready."
+        },
+        "thinking": "For owners who still check their website mainly on a laptop. The facts: on February 26, 2015, Google announced that 'Starting April 21, we will be expanding our use of mobile-friendliness as a ranking signal', affecting mobile searches in all languages worldwide, nearly two months ahead; on April 21, 2015 Google said the change applied page by page, only to mobile search, and that the intent of the query was still a very strong signal; Fortune (April 21, 2015) reported the update was dubbed 'Mobilegeddon' and that, per Merkle/RKG, as of early April 46% of Fortune 500 companies and 29% of the top 500 retail sites had not received Google's mobile-friendly designation; Google announced on October 31, 2023 that the move to mobile-first indexing was complete. The design is words only on the dark facets page, with the highlight on 'Mobilegeddon'. We want people to open their own site on a phone today.",
+        "sources": [
+            "https://developers.google.com/search/blog/2015/02/finding-more-mobile-friendly-search",
+            "https://developers.google.com/search/blog/2015/04/rolling-out-mobile-friendly-update",
+            "https://fortune.com/2015/04/21/google-mobilegeddon/",
+            "https://developers.google.com/search/blog/2023/10/mobile-first-is-here"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: SEO HISTORY. In 2015, the web braced for Mobilegeddon. Google gave nearly two months' notice: mobile-friendly pages would rank better on phones. Many brands weren't ready.",
+        "captions": {
+            "facebook": "Noong 2015, may tinawag ang web na \"Mobilegeddon\". 📱\n\nFebruary 26, 2015, nag-announce ang Google ng pagbabago halos dalawang buwan bago ito mangyari. Simula April 21, mas gagamitin nila ang mobile-friendliness bilang ranking signal sa mobile searches, sa lahat ng language, sa buong mundo.\n\nNag-panic ang marami. Tinawag itong \"Mobilegeddon\".\n\nAyon sa report ng Fortune noong araw mismo ng update, base sa Merkle/RKG: noong early April 2015, 46% ng Fortune 500 companies ay wala pang \"mobile-friendly\" label ng Google. Malalaking kumpanya 'yan!\n\nPero ang sabi ng Google noong araw ng rollout: page by page ang epekto, mobile search lang, at \"the intent of the search query is still a very strong signal.\" Ibig sabihin, mahalaga pa rin ang laman.\n\nFast forward: noong October 2023, sinabi ng Google na kumpleto na ang paglipat sa mobile-first indexing. Ang mobile version na ng site mo ang pangunahing tinitingnan nila.\n\nAng lesson: matagal nang binigyan ng babala ang lahat. Ang tanong ay kung na-check mo na ang site mo sa phone.\n\nKailan mo huling binuksan ang website mo sa sarili mong phone?",
+            "instagram": "In 2015, the web braced for \"Mobilegeddon\". 📱\n\nGoogle gave nearly two months' notice: from April 21, 2015, mobile-friendliness would count more in mobile rankings, worldwide.\n\nFortune reported that in early April, 46% of Fortune 500 companies weren't yet labelled mobile-friendly by Google (Merkle/RKG data).\n\nBy October 2023, Google said its move to mobile-first indexing was complete.\n\nThe warning came years ago. Have you checked your site on your own phone?\n\n#MobileFirst #SEOPhilippines #SEOHistory #WebDesign #DigitalMarketingPH",
+            "linkedin": "In 2015, Google announced a ranking change nearly two months before it happened.\n\nOn February 26, 2015, Google wrote: \"Starting April 21, we will be expanding our use of mobile-friendliness as a ranking signal. This change will affect mobile searches in all languages worldwide and will have a significant impact in our search results.\" The industry nicknamed it \"Mobilegeddon.\"\n\nThe preparation gap was real. Fortune reported on launch day that, according to Merkle/RKG, as of early April 46% of Fortune 500 companies and 29% of the top 500 retail sites had not received Google's mobile-friendly designation.\n\nGoogle's rollout post was more measured than the nickname. The update applied to individual pages, affected only mobile search rankings, and \"the intent of the search query is still a very strong signal.\" Strong content for a query could still rank.\n\nThe direction never reversed. In October 2023, Google announced that the move to mobile-first indexing was complete, meaning the mobile version of a site is what Google primarily uses.\n\nWhat I take from it:\n1. Big platform shifts are often announced. The cost falls on those who wait.\n2. Relevance still matters most, but a page people can't use on a phone loses to one they can.\n3. The simplest audit is still the best one: open your own site on an ordinary phone, on mobile data.\n\n#MobileFirst #SEO #WebDevelopment",
+            "x": "2015, \"Mobilegeddon\": Google gave nearly two months' notice that mobile-friendly pages would rank better on phones. Fortune reported 46% of Fortune 500 companies weren't labelled mobile-friendly yet. Check yours on a phone."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-013",
+        "pillar": "quotes",
+        "title": "A website isn't a tarpaulin you hang once",
+        "words": {
+            "quote": "A website isn't a tarpaulin you hang once and forget. It's a store you open every day: restock it, clean it, answer the door.",
+            "name": "John Tugare",
+            "quoteType": "original"
+        },
+        "thinking": "An original John Tugare line for owners who paid for a website once and haven't touched it since, and who believe SEO is a one-time job. The tarpaulin is a familiar Filipino image: printed once, hung up, left to fade. The line is his view, in line with his builder's principle of small, steady improvements; no statistic is claimed. The captions turn it into a monthly routine: update prices and hours, answer new questions, fix broken links and check Search Console. The design is the quote alone on the dark facets page; the contrast between 'tarpaulin' and 'store' carries it. We want shares and comments on when people last updated their own site.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “A website isn't a tarpaulin you hang once and forget. It's a store you open every day: restock it, clean it, answer the door.” (John Tugare)",
+        "captions": {
+            "facebook": "\"A website isn't a tarpaulin you hang once and forget. It's a store you open every day.\"\n\nAlam mo 'yung tarpaulin na naka-hang sa harap ng tindahan? Maganda noong unang araw. Pagkatapos ng isang taon, kupas na, luma na ang presyo, at may numero pang hindi na gumagana. 😅\n\nGanyan ang maraming website. Pinagawa isang beses, tapos iniwan.\n\nPero ang SEO ay hindi one-time na gawain. Mas parang pagpapatakbo ng tindahan:\n- Restock: magdagdag ng bagong produkto, serbisyo o sagot sa bagong tanong\n- Linis: tanggalin ang luma, ayusin ang sirang links\n- Bantayan ang pinto: sagutin ang inquiries at tingnan ang Search Console\n\nHindi mo kailangan ng maraming oras. Isang oras kada buwan, regular, mas maganda kaysa isang malaking \"revamp\" kada tatlong taon.\n\nSimpleng monthly checklist:\n1. Tama pa ba ang presyo, oras at contact details?\n2. May bagong tanong ba ang customers na wala pang sagot sa site?\n3. May sirang link o page ba?\n4. Ano ang sinasabi ng Search Console ngayong buwan?\n\nKailan mo huling in-update ang website mo?",
+            "instagram": "\"A website isn't a tarpaulin you hang once and forget. It's a store you open every day: restock it, clean it, answer the door.\"\n\nSEO isn't one and done.\n\n1 hour a month:\n- update prices, hours, contacts\n- answer new customer questions\n- fix broken links\n- check Search Console\n\nSmall and regular beats a big revamp every 3 years.\n\nWhen did you last update yours? 👇\n\n#SEOPhilippines #WebsiteTips #SmallBusinessPH #DigitalMarketingPH #SEOTips",
+            "linkedin": "\"A website isn't a tarpaulin you hang once and forget. It's a store you open every day: restock it, clean it, answer the door.\"\n\nI use this image because almost every Filipino business owner has seen what happens to a tarpaulin after a year in the sun. The colours fade, the prices are out of date, and the phone number no longer works. Many websites age the same way, and quietly.\n\nSEO is not a project with an end date. It is maintenance, closer to running a store than to printing a sign. The useful version of that work is small and regular:\n1. Restock: add answers to new customer questions, new products, new proof of work.\n2. Clean: update prices, hours and contact details; fix broken links; remove what is no longer true.\n3. Answer the door: respond to inquiries quickly and check Search Console for what people searched this month.\n\nAn hour a month, done consistently, usually beats a large redesign every few years. It also means the site is ready when someone finally finds it.\n\nWhen was your website last updated?\n\n#SEO #SmallBusiness #DigitalMarketing",
+            "x": "\"A website isn't a tarpaulin you hang once and forget. It's a store you open every day: restock it, clean it, answer the door.\" One hour a month beats a big revamp every three years."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-013",
+        "pillar": "tips",
+        "title": "Three steps to keep your Google traffic when you change websites",
+        "words": {
+            "label": "SITE MOVES",
+            "headline": "Changing your website? *Keep your Google traffic*",
+            "points": [
+                "Map every old URL to its new URL before launch",
+                "Use permanent 301 redirects and keep them a year or more",
+                "Use Search Console's Change of Address for a new domain"
+            ]
+        },
+        "thinking": "For owners about to redesign, switch website builders or move to a new domain, who risk losing years of search traffic when old URLs break. Why it is true: Google's guide to site moves with URL changes (updated August 2026) says to prepare a URL mapping from current URLs to new ones, redirect old URLs to new ones, keep redirects generally at least 1 year, and submit a Change of Address in Search Console only when moving to a new domain or subdomain (not for HTTP to HTTPS); it says 301 and other permanent redirects don't cause a loss in PageRank, and to expect temporary ranking fluctuation, with medium-sized sites taking a few weeks or more to show new URLs. The design is words only on the dark facets page with three steps and the highlight on 'Keep your Google traffic'. We want saves from anyone planning a redesign.",
+        "sources": [
+            "https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: SITE MOVES. Changing your website? Keep your Google traffic. 1. Map every old URL to its new URL before launch. 2. Use permanent 301 redirects and keep them a year or more. 3. Use Search Console's Change of Address for a new domain.",
+        "captions": {
+            "facebook": "Magpapagawa ka ng bagong website? Congrats! Pero ingat: puwedeng mawala ang Google traffic na inipon mo ng ilang taon. 😬\n\nMadalas mangyari 'to: bagong design, bagong URLs, at lahat ng lumang link ay napupunta sa \"Page not found\".\n\nTatlong hakbang mula mismo sa site move guide ng Google:\n\n1. Gumawa ng URL map bago mag-launch\nListahan ng bawat lumang URL at kung saan ito mapupunta sa bagong site. Halimbawa: /services.html papuntang /aircon-cleaning.\n\n2. Gumamit ng permanent (301) redirects\nI-redirect ang bawat lumang URL sa katapat nitong bagong page, hindi lahat sa homepage. Sabi ng Google, panatilihin ito ng at least isang taon. Sabi rin nila, hindi nawawala ang \"link credit\" sa permanent redirects.\n\n3. Kung bagong domain, gamitin ang Change of Address\nNasa Google Search Console ito. Kailangan lang kapag lumilipat ng domain, halimbawa mula .com papuntang .ph. Hindi kailangan kung HTTP papuntang HTTPS lang.\n\nAt normal lang na gumalaw ang ranking habang lumilipat. Sabi ng Google, puwedeng ilang linggo o higit pa bago lumabas ang bagong URLs para sa medium-sized na site.\n\nMay plano ka bang mag-redesign ngayong taon?",
+            "instagram": "Changing your website? Keep your Google traffic. 😬\n\nFrom Google's own site move guide:\n1. Map every old URL to its new URL before launch.\n2. Use permanent 301 redirects, page to matching page, and keep them at least a year.\n3. Moving to a new domain? Use Change of Address in Search Console.\n\nExpect some ranking movement for a few weeks. That's normal.\n\nSave this before your next redesign.\n\n#WebsiteRedesign #TechnicalSEO #SEOPhilippines #WebDevelopment #SEOTips #DigitalMarketingPH",
+            "linkedin": "A redesign or domain change is one of the easiest ways to lose years of search traffic in a week. The usual cause is not the new design. It is old URLs that suddenly lead nowhere.\n\nGoogle's guide to site moves is practical, and three steps from it prevent most of the damage:\n\n1. Prepare a URL mapping before launch. List every current URL and the new URL it corresponds to. Redirect page to matching page, not everything to the homepage.\n\n2. Use permanent redirects and keep them. Google advises keeping redirects for as long as possible, generally at least one year, so it can transfer signals to the new URLs. It also states that 301 and other permanent redirects don't cause a loss in PageRank.\n\n3. Use Change of Address in Search Console when the domain changes. Google says you only need it when moving from one domain or subdomain to another, not for HTTP to HTTPS moves or www changes.\n\nSet expectations with stakeholders too. Google says to expect temporary ranking fluctuation, and that for medium-sized websites it can take a few weeks or more for Google to start showing the new URLs. Submitting a sitemap can help discovery.\n\nIf a redesign is on your roadmap, put the URL map in the project plan from day one, not the night before launch.\n\n#TechnicalSEO #WebDevelopment #SEO",
+            "x": "Changing websites? From Google's site move guide: map every old URL to a new one, use permanent 301 redirects (keep them a year or more), and use Search Console's Change of Address if the domain changes."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-013",
+        "pillar": "stories",
+        "title": "Panda and Penguin: the updates that changed SEO in 2011 and 2012",
+        "words": {
+            "label": "SEO HISTORY",
+            "headline": "Panda hit thin content. *Penguin hit link spam*",
+            "sub": "Google's 2011 and 2012 updates changed SEO for good. Both later became part of Google's core ranking systems."
+        },
+        "thinking": "For newer marketers who hear 'Panda' and 'Penguin' and don't know what they were. The story from Google's own posts: on February 24, 2011, Amit Singhal and Matt Cutts announced a change that 'noticeably impacts 11.8% of our queries', designed to reduce rankings for low-quality sites, including those that copy content from other websites, and to reward sites with original content such as research, in-depth reports and thoughtful analysis, first in the US and then, on April 11, for all English-language users; on April 24, 2012, Matt Cutts announced a webspam update affecting about 3.1% of English queries, aimed at tactics like keyword stuffing and link schemes. Google's ranking systems guide (updated December 2026) says the 'Panda' system became part of the core ranking systems in 2015 and the 'Penguin Update' was integrated into them in 2016. The design is words only on the dark facets page, with the highlight on 'Penguin hit link spam'. We want comments from people who remember those years.",
+        "sources": [
+            "https://googleblog.blogspot.com/2011/02/finding-more-high-quality-sites-in.html",
+            "https://developers.google.com/search/blog/2012/04/another-step-to-reward-high-quality",
+            "https://developers.google.com/search/docs/appearance/ranking-systems-guide"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: SEO HISTORY. Panda hit thin content. Penguin hit link spam. Google's 2011 and 2012 updates changed SEO for good. Both later became part of Google's core ranking systems.",
+        "captions": {
+            "facebook": "Kung nasa SEO ka na noong 2011 at 2012, siguradong naaalala mo ang dalawang hayop na 'to: Panda at Penguin. 🐼🐧\n\nFebruary 2011: Panda\nNag-announce ang Google ng malaking pagbabago na nakaapekto raw sa 11.8% ng queries. Ang target: mga low-quality site, mga site na kinokopya lang ang content ng iba, o hindi talaga nakakatulong. Ang gagantimpalaan: mga site na may original content, research at maayos na analysis. Una sa US, tapos sa lahat ng English searches.\n\nApril 2012: Penguin\nSi Matt Cutts naman ang nag-announce ng update laban sa webspam, mga 3.1% ng English queries. Ang target: keyword stuffing at link schemes.\n\nMaraming site na umaasa sa pagkopya at sa binayarang links ang biglang bumagsak.\n\nAng interesting: ayon sa Google, naging bahagi na ng core ranking systems ang Panda noong 2015, at ang Penguin noong 2016. Hindi na sila hiwalay na \"update\". Kasama na sila sa araw-araw na pag-rank.\n\nAng lesson para sa atin: ang mga shortcut na tinamaan noon, hindi na bumalik. Original na content at totoong links pa rin ang ligtas na daan.\n\nNaabutan mo ba ang Panda at Penguin years? Ano ang naaalala mo?",
+            "instagram": "Panda hit thin content. Penguin hit link spam. 🐼🐧\n\n2011: Google's Panda change affected 11.8% of queries, pushing down copied and low-value sites and rewarding original work.\n2012: Penguin targeted keyword stuffing and link schemes, about 3.1% of English queries.\n\nGoogle says both later became part of its core ranking systems (2015 and 2016).\n\nThe shortcuts they hit never came back.\n\nRemember those years? Comment below.\n\n#SEOHistory #SEOPhilippines #GoogleUpdates #DigitalMarketingPH #ContentMarketing",
+            "linkedin": "Two Google updates from more than a decade ago still shape how good SEO is done: Panda and Penguin.\n\nOn February 24, 2011, Amit Singhal and Matt Cutts announced a change that \"noticeably impacts 11.8% of our queries.\" It was designed to reduce rankings for low-quality sites, including sites that copy content from other websites, and to give better rankings to sites with original content and information such as research, in-depth reports and thoughtful analysis. It launched in the US first and, by April 2011, for all English-language users. The industry called it Panda.\n\nOn April 24, 2012, Matt Cutts announced an update targeting webspam, affecting about 3.1% of English queries, aimed at tactics such as keyword stuffing and link schemes. This became known as Penguin.\n\nGoogle's ranking systems guide now lists both as retired systems with a telling note: Panda \"evolved and became part of our core ranking systems in 2015,\" and Penguin \"was integrated into our core ranking systems in 2016.\"\n\nThat last point is the real lesson. These were not one-off storms to wait out. The qualities they targeted, copied and low-value content on one side, manipulative links on the other, are now part of how ranking works every day.\n\nSo the durable strategy is the boring one: original, useful content and links people choose to give.\n\n#SEO #GoogleUpdates #ContentStrategy",
+            "x": "Panda (2011) hit copied, low-value content: 11.8% of queries. Penguin (2012) hit keyword stuffing and link schemes. Google says both became part of its core ranking systems (2015, 2016). The shortcuts never came back."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-013",
+        "pillar": "questions",
+        "title": "Would you still buy from a site Chrome warns is not secure?",
+        "words": {
+            "label": "QUICK POLL",
+            "headline": "Would you still buy from a site Chrome warns is *not secure*?",
+            "points": [
+                "No, I'd leave right away",
+                "Yes, if the price is right"
+            ]
+        },
+        "thinking": "For small business owners whose old website still runs on plain HTTP. The question makes them see the site through a shopper's eyes. Facts in the captions: the Chromium blog (February 8, 2018) said Chrome 68, from July 2018, would mark all HTTP sites 'not secure'; Chrome 154's release notes (stable September 22, 2026) list 'Ask before HTTP on by default', so Chrome now prompts users before connecting to a site over an insecure connection; Google's Chrome security post on HTTPS by default says it is free and easy to get a trusted HTTPS certificate for a public site; Google said in 2014 that HTTPS is a lightweight ranking signal, and its page experience page lists secure serving as one aspect. The design is words only on the dark facets page, with two answers and the highlight on 'not secure'. We want A or B comments and owners checking their own address bar.",
+        "sources": [
+            "https://blog.chromium.org/2018/02/a-secure-web-is-here-to-stay.html",
+            "https://developer.chrome.com/release-notes/154",
+            "https://blog.google/security/https-by-defau/?hl=en",
+            "https://developers.google.com/search/blog/2014/08/https-as-ranking-signal",
+            "https://developers.google.com/search/docs/appearance/page-experience"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: QUICK POLL. Would you still buy from a site Chrome warns is not secure? Choices: No, I'd leave right away or Yes, if the price is right.",
+        "captions": {
+            "facebook": "Quick poll: bibili ka pa ba sa website na sinasabihan ka ng Chrome na \"not secure\"? 🔒\n\nA: Hindi, aalis agad ako\nB: Oo, basta mura\n\nBakit ko natanong? Kasi may mga lumang business website pa rin na naka-HTTP, hindi HTTPS.\n\nIto ang nangyari sa Chrome:\n- Simula 2018 (Chrome 68), \"Not secure\" na ang label ng lahat ng HTTP sites sa address bar\n- Ngayong 2026, sa Chrome 154, naka-on na by default ang \"Ask before HTTP\". Ibig sabihin, magtatanong muna ang Chrome bago buksan ang HTTP site\n\nIsipin mo ang customer mo: gusto lang mag-inquire, tapos may warning agad. Ilan kaya ang tutuloy?\n\nPara sa SEO naman, sinabi ng Google noong 2014 na HTTPS ay \"lightweight\" ranking signal. Maliit lang. Pero ang mas malaking epekto ay sa tiwala ng tao.\n\nAng magandang balita: sabi ng Chrome team ng Google, libre at madali nang kumuha ng HTTPS certificate para sa public website. Madalas, isang setting lang ito sa hosting mo.\n\nCheck mo ngayon: buksan ang website mo. May \"Not secure\" ba sa address bar?\n\nA o B ka?",
+            "instagram": "Would you still buy from a site Chrome warns is not secure?\n\nA: No, I'd leave right away\nB: Yes, if the price is right\n\nSince 2018, Chrome labels HTTP sites \"Not secure\". Since Chrome 154 (2026), it asks before opening them by default.\n\nHTTPS certificates are free and easy to get, says Google's Chrome team.\n\nCheck your own site's address bar today. 🔒\n\nA or B? 👇\n\n#WebsiteSecurity #HTTPS #SEOPhilippines #SmallBusinessPH #DigitalMarketingPH",
+            "linkedin": "A quick poll: would you still buy from a website that Chrome warns is not secure?\n\nA: No, I'd leave right away.\nB: Yes, if the price is right.\n\nI ask because I still come across older business websites that load over plain HTTP, and the browser has become much less forgiving about it.\n\nThe timeline:\n1. In July 2018, Chrome 68 began marking all HTTP sites as \"Not secure\" in the address bar.\n2. Chrome 154, released to stable in September 2026, turned \"Ask before HTTP\" on by default. Chrome now prompts users before connecting to a site over an insecure connection.\n\nFrom a search point of view, Google said in 2014 that HTTPS is a lightweight ranking signal, and its page experience guidance lists secure serving as one aspect. The bigger cost, in my view, is trust. A warning screen before a customer even sees your offer is a conversion problem first.\n\nThe fix is usually small. Google's Chrome security team notes that it is free and easy to get a trusted HTTPS certificate for a public site, and most hosting providers offer it as a setting. If you switch, redirect HTTP to HTTPS so old links keep working.\n\nWhich would you choose, A or B?\n\n#WebsiteSecurity #HTTPS #DigitalMarketing",
+            "x": "Would you still buy from a site Chrome warns is not secure? Since Chrome 154 (2026), Chrome asks before opening HTTP sites by default. HTTPS certificates are free. A: I'd leave. B: if the price is right."
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-013",
+        "pillar": "myth_fact",
+        "title": "Longer posts don't automatically rank higher",
+        "words": {
+            "label": "SEO MYTHS",
+            "headline": "Do longer posts *always rank higher*?",
+            "points": [
+                "Write at least 2,000 words, or Google won't rank your page.",
+                "Google says length alone doesn't matter and it has no preferred word count (Google, 2026)."
+            ]
+        },
+        "thinking": "For writers and owners who pad pages to hit a word count because a tool or a course told them to. Why it is true: Google's SEO Starter Guide (updated December 1, 2026) says 'The length of the content alone doesn't matter for ranking purposes (there's no magical word count target, minimum or maximum...)'; Google's helpful content page lists 'Are you writing to a particular word count because you've heard or read that Google has a preferred word count? (No, we don't.)' as a warning sign. The post keeps the balance: some topics need depth, so write as long as the answer needs, no longer. The design is words only on the dark facets page: myth above, fact below, with the highlight on 'always rank higher'. We want saves from writers and fewer padded intros.",
+        "sources": [
+            "https://developers.google.com/search/docs/fundamentals/seo-starter-guide",
+            "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: SEO MYTHS. Do longer posts always rank higher? Myth: Write at least 2,000 words, or Google won't rank your page. Fact: Google says length alone doesn't matter and it has no preferred word count (Google, 2026).",
+        "captions": {
+            "facebook": "MYTH: Kailangan at least 2,000 words ang blog post mo, kung hindi, hindi ka magra-rank sa Google.\n\nFACT: Sabi mismo ng Google sa SEO Starter Guide nila (updated December 2026): \"The length of the content alone doesn't matter for ranking purposes.\" Walang \"magical word count\", walang minimum, walang maximum.\n\nSa isa pang page nila tungkol sa helpful content, may tanong pa: sumusulat ka ba sa partikular na word count dahil narinig mong may preferred word count ang Google? Ang sagot nila: \"No, we don't.\"\n\nKaya kung nilalagyan mo ng mahabang intro ang \"Paano mag-renew ng business permit\" para lang umabot sa 2,000 words... sayang ang oras mo at ng nagbabasa. 😅\n\nAng tamang haba? Kung gaano kahaba ang kailangan para buong masagot ang tanong. Wala nang labis.\n- Simpleng tanong: maikling sagot, diretso sa una o pangalawang linya\n- Komplikadong topic: mas mahaba, pero may malinaw na headings\n- Laging tanggalin ang paulit-ulit at pang-padding na sentences\n\nI-share mo sa writer mo. Baka matuwa siya. 😄",
+            "instagram": "MYTH: Write at least 2,000 words or Google won't rank your page.\n\nFACT: Google's SEO Starter Guide (2026): \"The length of the content alone doesn't matter for ranking purposes.\" No magical word count, no minimum, no maximum.\n\nThe right length = as long as the answer needs. Nothing extra.\n\nCut the padding. Answer first.\n\nSave this and share with your writer.\n\n#SEOMyths #ContentWriting #SEOPhilippines #ContentMarketing #SEOTips #DigitalMarketingPH",
+            "linkedin": "\"Make it at least 2,000 words\" is still common SEO advice. Google has said plainly that length is not the point.\n\nGoogle's SEO Starter Guide, updated in December 2026, puts it this way: \"The length of the content alone doesn't matter for ranking purposes (there's no magical word count target, minimum or maximum, though you probably want to have at least one word).\"\n\nGoogle's guidance on helpful content goes further. Among its warning signs of search-engine-first content is this question: \"Are you writing to a particular word count because you've heard or read that Google has a preferred word count? (No, we don't.)\"\n\nWhy does the myth persist? Comprehensive pages on complex topics are often long, so length gets mistaken for the cause. The cause is that the page fully answers the question.\n\nHow I brief writers instead of using a word count:\n1. Define the question the page must answer, and for whom.\n2. Answer it directly in the opening lines.\n3. Add the details, examples and steps a reader needs to act.\n4. Cut anything that repeats, pads or exists only to reach a number.\n\nSome pages end up at 300 words, others at 3,000. Both can be right.\n\n#ContentStrategy #SEO #ContentWriting",
+            "x": "Myth: write 2,000+ words or Google won't rank you. Google's 2026 SEO Starter Guide: \"The length of the content alone doesn't matter for ranking purposes.\" Write as long as the answer needs. Nothing extra."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-013",
-    "pillar": "critical_opinion",
-    "title": "Your website is never finished, and that's fine",
-    "words": {
-      "label": "MY TAKE",
-      "headline": "Your website is *never finished*, and that's a good thing",
-      "sub": "Launch a clear, simple version, then fix one thing a month. A site waiting to be perfect earns nothing."
-    },
-    "thinking": "For owners who keep delaying their website until everything is perfect, and for owners who built a site once and never touched it again. This is an opinion, not a sourced fact: a website works more like a store than a printed tarpaulin, because prices, products, photos and customer questions change, and a site that does not change with them slowly becomes wrong. John has built for the web since 2013, which his site states, so the LinkedIn caption can say so in first person; no clients or results are invented. The practical stance: launch a clear basic version (what you sell, how to order or book, how to reach you), put the answers to repeated customer questions on the site, and improve one thing each month. The photo is scaffolding along a brick building: a structure that stays in use while work on it continues. We want readers to launch, then keep improving.",
-    "sources": [],
-    "image": {
-      "ref": "wc:204120693",
-      "why": "Scaffolding along a brick facade on a working street: a building still in use while it is being improved.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "204120693",
-      "title": "Scaffolding Along a Dark Brick Facade in Lower Manhattan, New York City (MV-NYC-0015)",
-      "creator": "Mavencostseg",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Scaffolding_Along_a_Dark_Brick_Facade_in_Lower_Manhattan%2C_New_York_City_%28MV-NYC-0015%29.jpg/1920px-Scaffolding_Along_a_Dark_Brick_Facade_in_Lower_Manhattan%2C_New_York_City_%28MV-NYC-0015%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Scaffolding_Along_a_Dark_Brick_Facade_in_Lower_Manhattan,_New_York_City_(MV-NYC-0015).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Mavencostseg / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Scaffolding Along a Dark Brick Facade in Lower Manhattan, New York City (MV-NYC-0015)\" by Mavencostseg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Scaffolding_Along_a_Dark_Brick_Facade_in_Lower_Manhattan,_New_York_City_(MV-NYC-0015).jpg"
-    },
-    "alt": "Metal scaffolding with red and white poles runs along a dark brick building on a quiet cobblestone street.",
-    "captions": {
-      "facebook": "Naghihintay ka pa ba na maging perfect ang website mo bago mo i-launch?\n\nBaka matagal pa 'yan.\n\nMy opinion: no website is ever really finished.\n\nHindi ito parang tarpaulin na ipi-print mo once tapos isasabit na lang.\n\nIt's more like a store. You change the display. Update the prices. Fix what's broken.\n\nNagbabago ang negosyo mo. Your website should keep up.\n\nSo here's what I suggest:\n1. Launch a simple version. What you sell, how to order, how to reach you.\n2. Listen to customers' questions. Kung paulit-ulit ang tanong, ilagay ang sagot sa site.\n3. Fix one thing every month. One new photo. One clear FAQ. One faster page.\n\nA website waiting to be perfect earns nothing.\nA website that's live and improving learns with you.\n\nIkaw, kailan mo huling binago ang website mo?",
-      "instagram": "Your website is never finished. And that's a good thing.\n\nHindi ito tarpaulin na ipi-print mo isang beses. Mas parang tindahan: palit display, update presyo, ayos ng sira.\n\nLaunch the simple version. Then fix one thing every month.\n\nWhen did you last update yours?\n\n#website #webdesign #smallbusinessph #negosyotips #digitalmarketing #entrepreneurph #onlinebusiness",
-      "linkedin": "I have been building for the web since 2013, and one idea I keep coming back to is this: a website is never finished.\n\nMany owners treat a website like a printed brochure. Design it once, launch it, forget it. Others go the opposite way and delay the launch for months until every page feels perfect.\n\nBoth miss the point. A business changes: prices, products, photos, policies, the questions customers ask. A site that does not change with it slowly becomes wrong.\n\nA more useful approach:\n1. Launch a clear, basic version: what you offer, how to buy or book, how to reach you.\n2. Collect the questions customers keep asking and answer them on the site.\n3. Improve one thing every month: a better photo, a clearer page, a faster load time.\n\nA site that waits for perfect earns nothing. A site that is live and steadily improved keeps getting more useful.\n\nWhen did you last update your website?\n\n#webdesign #smallbusiness #website",
-      "x": "Your website is never finished.\n\nLaunch the simple version, then fix one thing every month. A perfect site that never goes live earns nothing."
-    }
-  },
-  {
-    "key": "johntugare-wow-013",
-    "pillar": "amazing_share",
-    "title": "In 1965, Gordon Moore predicted chips would keep doubling",
-    "words": {
-      "label": "TECH HISTORY",
-      "headline": "In 1965, one article predicted *chips would keep doubling*",
-      "sub": "Gordon Moore saw the parts on a chip doubling every year. In 1975, he revised it to every two years."
-    },
-    "thinking": "For small-business owners and freelancers who assume useful technology is out of their budget. The fact, from the Computer History Museum: Gordon Moore's article \"Cramming more components onto integrated circuits\" appeared in Electronics on April 19, 1965; he observed that the number of components on a chip had doubled every year and projected about 65,000 components by 1975, and in 1975 he revised the rate to a doubling every two years. The prediction became known as Moore's law; Moore later co-founded Intel. The post makes no claim about whether the trend still holds today. The business takeaway is a general one: computing keeps getting cheaper, so tools that once needed a big budget (video editing, websites, AI) are now within reach, and it pays to check again every year. The photo is a silicon wafer, the disc that chips are made on. We want readers to revisit a tool they wrote off as too expensive.",
-    "sources": [
-      "https://www.computerhistory.org/siliconengine/moores-law-predicts-the-future-of-integrated-circuits/"
-    ],
-    "image": {
-      "ref": "wc:152547842",
-      "why": "A silicon wafer covered in rows of chips, the very thing Moore's prediction was about.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "152547842",
-      "title": "5C2A5953R - 49913961083 – Silicon Wafer 20200519",
-      "creator": "Rob Bulmahn",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/5C2A5953R_-_49913961083_%E2%80%93_Silicon_Wafer_20200519.jpg/1920px-5C2A5953R_-_49913961083_%E2%80%93_Silicon_Wafer_20200519.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:5C2A5953R_-_49913961083_%E2%80%93_Silicon_Wafer_20200519.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Rob Bulmahn / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"5C2A5953R - 49913961083 – Silicon Wafer 20200519\" by Rob Bulmahn, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:5C2A5953R_-_49913961083_%E2%80%93_Silicon_Wafer_20200519.jpg"
-    },
-    "alt": "A round silicon wafer patterned with a grid of tiny chips, reflecting rainbow colours under the light.",
-    "captions": {
-      "facebook": "In 1965, an engineer wrote a short article for a magazine.\n\nThat was Gordon Moore. Later, he co-founded Intel.\n\nThe title: \"Cramming more components onto integrated circuits.\"\n\nNapansin niya na every year, dumodoble ang number of components na kayang ilagay sa isang chip. And he predicted it would keep going. By 1975, about 65,000 na raw.\n\nIn 1975, he updated the prediction: doubling every two years na.\n\nPeople called it Moore's law.\n\nBakit mahalaga 'to sa'yo bilang negosyante?\n\nBecause computing keeps getting more powerful, and keeps getting cheaper. Things that used to be only for big companies, like video editing, websites and AI tools, abot-kaya na ngayon ng small business.\n\nAng tanong lang: ginagamit mo ba?\n\nAnong tool ang inakala mong mahal, pero baka kaya mo na pala ngayon?",
-      "instagram": "1965: Gordon Moore predicted the number of parts on a chip would keep doubling every year. In 1975, he made it every two years. People called it Moore's law.\n\nThe takeaway for small business: tools that were once too expensive keep getting cheaper. Check again.\n\nWhat tool did you write off too early?\n\n#techhistory #mooreslaw #technology #smallbusinessph #entrepreneurph #digitaltools #didyouknow",
-      "linkedin": "On April 19, 1965, Electronics magazine published an article by Gordon Moore titled \"Cramming more components onto integrated circuits.\"\n\nAccording to the Computer History Museum, Moore observed that the number of components on a chip had been doubling every year, and he projected that by 1975 a chip could hold about 65,000 components. In 1975, he revised the pace to a doubling every two years. The prediction became known as Moore's law.\n\nFor small businesses, the practical takeaway is not the physics. It is the direction: computing keeps getting cheaper. Tools that once required a big budget, such as video editing, custom websites or AI assistants, are now within reach of a one-person business.\n\nThat makes one habit worth building: revisit what is possible every year. The tool you dismissed as too expensive two years ago may now be affordable.\n\nWhich tool have you assumed was out of reach, without checking recently?\n\n#technology #techhistory #smallbusiness",
-      "x": "1965: Gordon Moore predicted chips would keep doubling their parts. In 1975 he made it every two years.\n\nTools keep getting cheaper. Check again."
-    }
-  },
-  {
-    "key": "johntugare-quo-013",
-    "pillar": "quotes",
-    "title": "Fix one small thing every week",
-    "words": {
-      "quote": "Fix one small thing every week. In a year, you'll have a different business.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For owners who wait for one big overhaul (new branding, new website, new system) and change nothing in the meantime. An original line signed John Tugare, not attributed to anyone else. The insight is simple arithmetic: one small improvement a week is 52 a year, and examples like a clearer price list, a saved reply template or better packaging each look minor but add up. No study or result is claimed. The photo is a tall stack of balanced stones, built one stone at a time. We want readers to pick one small fix for this week and say what it is in the comments.",
-    "sources": [],
-    "image": {
-      "ref": "wc:121256401",
-      "why": "Stones stacked one on top of another: something tall built from small, careful steps.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "121256401",
-      "title": "Stacked stones",
-      "creator": "Carl Månsson",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Stacked_stones.jpg/1920px-Stacked_stones.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Stacked_stones.jpg",
-      "width": 1920,
-      "height": 1442,
-      "credit": "Photo: Carl Månsson / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Stacked stones\" by Carl Månsson, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Stacked_stones.jpg"
-    },
-    "alt": "A tall stack of balanced stones of different sizes standing on a rock beside calm, pale water.",
-    "captions": {
-      "facebook": "\"Fix one small thing every week. In a year, you'll have a different business.\"\n- John Tugare\n\nMadalas, hinihintay natin ang big change.\nNew logo. New website. New system.\n\nHabang naghihintay, walang nagbabago.\n\nPero isipin mo:\nOne small fix every week.\nThat's 52 in a year.\n\nA clearer price list.\nA saved reply to a common question.\nBetter packaging.\nA faster way to accept payments.\n\nNone of those look big.\nPero pagsama-samahin mo, iba na ang negosyo mo.\n\nAnong isang maliit na bagay ang aayusin mo this week?",
-      "instagram": "\"Fix one small thing every week. In a year, you'll have a different business.\"\n- John Tugare\n\nHindi kailangang hintayin ang malaking overhaul. 52 small fixes a year add up.\n\nWhat's your one fix this week?\n\n#smallbusinessph #negosyotips #entrepreneurph #continuousimprovement #businessmindset #kaizen #growthmindset",
-      "linkedin": "\"Fix one small thing every week. In a year, you'll have a different business.\"\n\nMany owners wait for the big change: the rebrand, the new website, the new system. While they wait, nothing improves.\n\nThe alternative is less exciting and more reliable. One small improvement every week is 52 in a year. A clearer price list. A saved reply for the question you answer every day. Better packaging. A faster way for customers to pay.\n\nNone of these looks impressive on its own. Together, they change how the business runs and how it feels to buy from you.\n\nA simple way to start: keep a running list of small annoyances, yours and your customers'. Every Monday, pick one and fix it.\n\nWhat is one small thing you could fix this week?\n\n#smallbusiness #continuousimprovement #entrepreneurship",
-      "x": "Fix one small thing every week. In a year, you'll have a different business."
-    }
-  },
-  {
-    "key": "johntugare-tip-013",
-    "pillar": "tips",
-    "title": "Write email subject lines that get opened",
-    "words": {
-      "label": "EMAIL TIPS",
-      "headline": "Write subject lines that *get opened*",
-      "points": [
-        "Say what's inside, not just \"Hello po\"",
-        "Put key words first; phones cut long subjects",
-        "Add the date or deadline when there is one"
-      ]
-    },
-    "thinking": "For freelancers, VAs and small-business owners who send quotations, invoices and follow-ups by email and then wait days for a reply. Practical habits, with no statistics claimed: say what the email contains, put the key words at the start because long subject lines get cut off on phone screens, include a date or deadline when there is one, and skip all caps and strings of exclamation points that read as pressure or spam. The example subjects in the captions (50 printed shirts, invoice 102) are plain illustrations, not real clients. The photo is a neat stack of blank envelopes on a dark desk. We want readers to rewrite the subject of their next email.",
-    "sources": [],
-    "image": {
-      "ref": "wc:86254261",
-      "why": "A neat stack of blank envelopes: mail waiting to be opened, which is what a good subject line earns.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "86254261",
-      "title": "Stack of Envelopes by Martin Vorel",
-      "creator": "Martin Vorel",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "https://web.archive.org/web/20230926203737/https://creativecommons.org/licenses/publicdomain/",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Stack_of_Envelopes_by_Martin_Vorel.jpeg/1920px-Stack_of_Envelopes_by_Martin_Vorel.jpeg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Stack_of_Envelopes_by_Martin_Vorel.jpeg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Martin Vorel / Wikimedia Commons (public domain)",
-      "attribution": "\"Stack of Envelopes by Martin Vorel\" by Martin Vorel, Public Domain Mark (https://web.archive.org/web/20230926203737/https://creativecommons.org/licenses/publicdomain/). Source: https://commons.wikimedia.org/wiki/File:Stack_of_Envelopes_by_Martin_Vorel.jpeg"
-    },
-    "alt": "A neat stack of plain white window envelopes lying on a dark desk.",
-    "captions": {
-      "facebook": "Subject: \"Hello po\"\n\n'Yan ang subject ng email na sinend mo sa client. May naka-attach na quotation.\n\nOne week later, wala pang sagot.\n\nBaka hindi niya nabasa. Baka nalunod sa inbox.\n\nThe subject line is the first thing they see before opening the email. So it should say right away what's inside.\n\nA few simple fixes:\n\n1. Say what's inside.\nNot \"Hello po\" but \"Quotation: 50 printed shirts, delivery Dec 15\".\n\n2. Put the important words first.\nOn phones, long subjects get cut off. Ilagay sa simula ang importante.\n\n3. Add the date or deadline if there is one.\n\"Invoice 102, due Nov 30\" is clearer than \"Invoice\".\n\n4. Avoid ALL CAPS and \"URGENT!!!\"\nMukhang spam, and it pressures the reader.\n\nMaliit na bagay. Pero a clear subject makes your client's job easier. And mas madali ka rin niyang mahahanap ulit sa inbox.\n\nAno ang subject ng huling email na sinend mo?",
-      "instagram": "\"Hello po\" is not a subject line.\n\nTry this instead:\n- Say what's inside: \"Quotation: 50 printed shirts\"\n- Key words first, kasi napuputol sa phone\n- Add the date or deadline\n- Skip ALL CAPS and \"URGENT!!!\"\n\nWhat was your last subject line?\n\n#emailtips #freelancerph #virtualassistantph #smallbusinessph #productivity #communication #worksmart",
-      "linkedin": "The subject line is the first thing a client sees, and often the only thing they see before deciding when to open an email.\n\nYet many important emails go out with subjects like \"Hello\" or \"Follow up.\"\n\nA few simple rules:\n1. Say what is inside. \"Quotation: 50 printed shirts, delivery Dec 15\" tells the reader exactly what to expect.\n2. Put the key words first. Long subject lines get cut off on phone screens.\n3. Include dates or deadlines when they matter. \"Invoice 102, due Nov 30\" is easier to act on than \"Invoice.\"\n4. Avoid all caps and strings of exclamation points. They read as pressure, or as spam.\n\nA clear subject also makes the email easier to find later, for both of you.\n\nWhat is the vaguest subject line you have received?\n\n#email #communication #smallbusiness",
-      "x": "\"Hello po\" is not a subject line. \"Quotation: 50 shirts, delivery Dec 15\" is.\n\nSay what's inside. Key words first."
-    }
-  },
-  {
-    "key": "johntugare-sto-013",
-    "pillar": "stories",
-    "title": "The Iloilo doctor behind an antibiotic named after his province",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "A Filipino doctor's soil sample became *a major antibiotic*",
-      "sub": "Abelardo Aguilar was testing Iloilo soil in 1949. It led to erythromycin, sold as Ilosone. He got no royalties."
-    },
-    "thinking": "For freelancers, creators and small-business owners who hand designs, recipes, code or ideas to bigger partners with nothing in writing. The true story: Wikipedia says Dr. Abelardo Aguilar, a Filipino physician who worked as a medical representative for Eli Lilly, was testing soil samples in 1949 and received no credit or compensation; IPS (1994) also gives 1949 and says he tried for decades to get royalties. FlipScience says he sent the sample to the company's research laboratory, that Lilly marketed the antibiotic from 1952 as Ilosone (after Iloilo) and Ilotycin, and that his last royalty request, in 1993, to fund a foundation, was refused; Wikipedia's Erythromycin article confirms the 1952 launch, Ilosone and Ilotycin. He died in September 1993. Sources differ on when he sent the sample and where the soil came from (backyard, Molo cemetery), so the post gives only 1949 for the testing and says Iloilo. Neutral on the company; no legal advice beyond seeing a lawyer when stakes are high. Photo: hands in soil. We want readers to check their own agreements.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Abelardo_Aguilar",
-      "https://www.flipscience.ph/?p=10381",
-      "https://en.wikipedia.org/wiki/Erythromycin",
-      "https://www.ipsnews.net/?p=86555"
-    ],
-    "image": {
-      "ref": "wc:6611190",
-      "why": "Two hands cupping dark soil: where Aguilar's discovery began.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "6611190",
-      "title": "HandsInSoil",
-      "creator": "M Tullottes",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/HandsInSoil.jpg/1920px-HandsInSoil.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:HandsInSoil.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: M Tullottes / Wikimedia Commons (public domain)",
-      "attribution": "\"HandsInSoil\" by M Tullottes, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:HandsInSoil.jpg"
-    },
-    "alt": "Two open hands sifting through dark, crumbly soil in a garden bed.",
-    "captions": {
-      "facebook": "Noong 1949, may isang Pinoy na doktor sa Iloilo na nag-aaral ng soil samples.\n\nDr. Abelardo Aguilar.\n\nHe was a medical representative for Eli Lilly, a big American pharmaceutical company.\n\nSa isa sa mga sample, may napansin siyang kayang lumaban sa bacteria. He sent it to the company's research lab.\n\nFrom there came erythromycin. An antibiotic.\n\nIn 1952, it was sold to the public. One of its brand names: Ilosone. Hango sa Iloilo.\n\nPero according to reports, bukod sa sahod niya, Dr. Aguilar got no extra credit or payment.\n\nMaraming taon siyang humingi ng royalties. According to FlipScience, his last request in 1993, which was meant for a foundation, was turned down too. He passed away in September of that same year.\n\nWe don't know the full details of their agreement back then. Pero may lesson dito para sa ating mga freelancers, creators at negosyante:\n\n1. Put the agreement in writing before you share your work or idea.\n2. Know who will own what you make.\n3. If a lot is at stake, consult a lawyer.\n\nHindi sapat ang galing. You also need to protect it.\n\nIkaw, may nakasulat ka bang agreement sa mga ginagawa mo para sa iba?",
-      "instagram": "1949. Dr. Abelardo Aguilar, a Filipino doctor in Iloilo, was testing soil samples. He sent one to Eli Lilly, the company he worked for.\n\nIt became erythromycin, sold from 1952 as Ilosone, named after Iloilo. By most accounts, he got no royalties.\n\nAng aral: isulat ang usapan bago i-share ang trabaho mo.\n\nDo you have written agreements for your work?\n\n#pinoyhistory #iloilo #filipinoscientist #freelancerph #intellectualproperty #smallbusinessph #creatorph",
-      "linkedin": "In 1949, Dr. Abelardo Aguilar, a Filipino physician working as a medical representative for Eli Lilly, was studying soil samples in Iloilo. He noticed antibacterial activity in one of them and sent it to the company's research laboratory.\n\nThat sample led to erythromycin. Eli Lilly marketed the antibiotic from 1952 under names including Ilosone, after Iloilo.\n\nAccounts say he received no further credit or compensation beyond his salary. He sought royalties for years. FlipScience reports that his last request, made in 1993 to fund a foundation, was also turned down. He died in September that year.\n\nWe do not know every detail of the arrangement at the time. But the story carries a lesson for anyone who creates value for a larger partner, whether a freelancer, a designer, a developer or a researcher:\n1. Put agreements in writing before you share work or ideas.\n2. Be clear about who owns what you create.\n3. When the stakes are high, get proper legal advice.\n\nTalent creates value. Clear agreements decide who keeps it.\n\nDo you have written agreements for the work you do for others?\n\n#intellectualproperty #freelancing #philippines",
-      "x": "Dr. Abelardo Aguilar sent a soil sample from Iloilo to Eli Lilly. It became erythromycin, sold as Ilosone. He got no royalties.\n\nGet it in writing."
-    }
-  },
-  {
-    "key": "johntugare-ask-013",
-    "pillar": "questions",
-    "title": "Would you rather a business call you or chat you?",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "When a business needs to reach you: *call or chat*?",
-      "points": [
-        "A: Call me, faster and clearer",
-        "B: Chat or text, I'll reply when free"
-      ]
-    },
-    "thinking": "For owners and freelancers deciding how to confirm orders, reschedule appointments or follow up on quotations, and for their customers. A simple A or B poll that invites comments and gives owners a real look at what their audience prefers; no statistics are claimed. The caption points out the trade-off: a call can feel personal or like an interruption, and a chat is convenient but can get buried. The takeaway is to ask each customer how they prefer to be contacted. The photo is three vintage telephones on a wall, a light nod to the call option. We want people to comment A or B and why.",
-    "sources": [],
-    "image": {
-      "ref": "wc:62047836",
-      "why": "Three old wall telephones in a row: a playful picture for the call-or-chat question.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "62047836",
-      "title": "Vintage telephone on the wall. (Unsplash)",
-      "creator": "Pavan Trikutam ptrikutam",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Vintage_telephone_on_the_wall._%28Unsplash%29.jpg/1920px-Vintage_telephone_on_the_wall._%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Vintage_telephone_on_the_wall._(Unsplash).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Pavan Trikutam ptrikutam / Wikimedia Commons (CC0)",
-      "attribution": "\"Vintage telephone on the wall. (Unsplash)\" by Pavan Trikutam ptrikutam, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Vintage_telephone_on_the_wall._(Unsplash).jpg"
-    },
-    "alt": "Three vintage rotary wall telephones with hanging cords, mounted in a row on a pale striped wall.",
-    "captions": {
-      "facebook": "Tanong lang.\n\nMay order ka. The seller needs to contact you to confirm the delivery.\n\nWhich do you prefer?\n\nA: Call me. Faster, clearer.\nB: Chat or text me. Sasagot ako kapag free na ako.\n\nFor business owners, mahalaga 'to.\n\nMinsan, the call we think is more personal, istorbo pala para sa customer.\nMinsan naman, the chat we think is lighter, natatabunan lang sa dami ng messages.\n\nThere's no one right answer for everyone. Kaya mas mabuting itanong.\n\nComment ka: A o B? At bakit?",
-      "instagram": "A business needs to reach you to confirm your order.\n\nA: Call me. Mas mabilis, mas malinaw.\nB: Chat or text. I'll reply when I'm free.\n\nPara sa mga seller: walang iisang sagot, kaya itanong sa customer.\n\nA or B? Comment below.\n\n#smallbusinessph #customerservice #negosyotips #onlineseller #customerexperience #entrepreneurph #tanonglang",
-      "linkedin": "A simple question for business owners and customers alike.\n\nWhen a business needs to reach you, to confirm an order, reschedule an appointment or follow up on a quotation, which do you prefer?\n\nA: A phone call, faster and clearer\nB: A chat or text message you can answer when you are free\n\nThe answer matters more than it seems. A call that a business sees as personal can feel like an interruption. A chat that seems convenient can get buried under dozens of other messages.\n\nThere is no single right answer. Preferences differ from person to person, and they change with how urgent the matter is. The businesses that get this right simply ask each customer how they prefer to be contacted, and note it down.\n\nWhich do you prefer, and does it change depending on the situation?\n\n#customerexperience #smallbusiness #communication",
-      "x": "A business needs to reach you.\n\nA: Call me.\nB: Chat or text me, I'll reply when I can.\n\nWhich one, and why?"
-    }
-  },
-  {
-    "key": "johntugare-myt-013",
-    "pillar": "myth_fact",
-    "title": "Google doesn't penalise content just for using AI",
-    "words": {
-      "label": "MYTH OR FACT",
-      "headline": "Does Google penalise *AI-written content*?",
-      "points": [
-        "Google penalises any content written with the help of AI.",
-        "Google says appropriate AI use isn't against its rules. It judges quality, not how it's made."
-      ]
-    },
-    "thinking": "For small-business owners, writers and VAs who either avoid AI tools for their website or blog out of fear, or think AI lets them mass-produce pages. The fact, from the Google Search Central blog post of 8 February 2023: \"Appropriate use of AI or automation is not against our guidelines.\" The post says Google focuses on the quality of content rather than how it is produced, and that using automation, including AI, mainly to manipulate search rankings violates its spam policies. Both halves are in the captions so nobody reads it as a licence to spam. The lesson: use AI as a helper, then edit, add real experience and check facts. This sits next to earlier myth posts on SEO and AI detectors but answers a different worry: penalties for using AI at all. The photo is a black and white close-up of typewriter keys: writing tools change, the writer's job does not. {website} goes in the LinkedIn caption.",
-    "sources": [
-      "https://developers.google.com/search/blog/2023/02/google-search-and-ai-content"
-    ],
-    "image": {
-      "ref": "wc:66213517",
-      "why": "Old typewriter keys: the tools for writing keep changing, but readers still judge the words.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "66213517",
-      "title": "Typewriter keys LCCN2004666344",
-      "creator": "Steiner et al.",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Typewriter_keys_LCCN2004666344.jpg/1920px-Typewriter_keys_LCCN2004666344.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Typewriter_keys_LCCN2004666344.jpg",
-      "width": 1920,
-      "height": 2388,
-      "credit": "Photo: Steiner et al. / Wikimedia Commons (public domain)",
-      "attribution": "\"Typewriter keys LCCN2004666344\" by Steiner et al., Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Typewriter_keys_LCCN2004666344.jpg"
-    },
-    "alt": "Black and white close-up photograph of rows of round typewriter keys on an old machine.",
-    "captions": {
-      "facebook": "'Wag ka raw gumamit ng AI sa pagsulat ng blog o website mo. Ipe-penalize ka raw ng Google.\n\nTotoo ba?\n\nNot that simple.\n\nIn February 2023, Google Search Central released guidance on this. They said:\n\n\"Appropriate use of AI or automation is not against our guidelines.\"\n\nWhat they look at is the quality of the content. Not how it was made.\n\nPero may kasunod: if you use automation, AI included, just to manipulate search rankings, that's against their spam policies.\n\nSo the right question isn't \"Gumamit ba ako ng AI?\"\nIt's: \"Nakakatulong ba talaga 'to sa nagbabasa?\"\n\nIf you use AI:\n1. Make it your assistant, not your replacement.\n2. Edit it. Add your own experience and voice.\n3. Check the facts before publishing.\n\nGumagamit ka ba ng AI sa pagsulat para sa negosyo mo?",
-      "instagram": "Myth: Google penalises anything written with AI.\n\nFact: Google said in 2023 that \"appropriate use of AI or automation is not against our guidelines.\" Quality ang tinitingnan, hindi kung paano ginawa.\n\nBut using AI just to game rankings? That's spam.\n\nDo you use AI for your content?\n\n#seo #aitools #contentmarketing #smallbusinessph #digitalmarketing #mythvsfact #negosyotips",
-      "linkedin": "A common belief among small-business owners: \"Google penalises anything written with AI.\"\n\nGoogle addressed this directly in a Search Central blog post in February 2023: \"Appropriate use of AI or automation is not against our guidelines.\" The post explains that Google focuses on the quality of content rather than how it was produced.\n\nThere is an important limit. Using automation, including AI, to generate content mainly to manipulate search rankings is a violation of Google's spam policies.\n\nSo the useful question is not \"Was AI involved?\" but \"Does this page genuinely help the person reading it?\"\n\nA practical approach:\n1. Use AI to draft, outline or brainstorm, not to publish unedited.\n2. Add what only you know: your process, your examples, your local context.\n3. Check every fact before it goes live.\n\nAI can speed up the writing. Responsibility for quality stays with you.\n\nMore on how I build with AI on my site:\n{website}\n\n#seo #ai #contentmarketing",
-      "x": "Google, 2023: \"Appropriate use of AI or automation is not against our guidelines.\"\n\nThe test is quality, not the tool. Gaming rankings is still spam."
-    }
-  }
 ]

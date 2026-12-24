@@ -192,6 +192,22 @@ return [
             'ph_celebrations' => ['libfull', 'libtop', 'libsplit'],
             '*' => ['libtop', 'libsplit', 'libfull'],
         ],
+        // a company's own templates per pillar, over the ones above (2026-12-24: John Tugare's
+        // posts are words only, in his facets look, on the libw* templates of studio-design-library.js)
+        'brand_templates' => [
+            'johntugare' => [
+                'educational' => ['libwhead', 'libwpanel'],
+                'critical_opinion' => ['libwbold', 'libwhead'],
+                'amazing_share' => ['libwhead', 'libwpanel'],
+                'quotes' => ['libwquote'],
+                'tips' => ['libwtips'],
+                'stories' => ['libwpanel', 'libwhead'],
+                'questions' => ['libwask'],
+                'myth_fact' => ['libwmyth'],
+                'ph_celebrations' => ['libwbold', 'libwhead'],
+                '*' => ['libwhead', 'libwpanel'],
+            ],
+        ],
         // the celebrations PH celebrations posts are for (studio_library_posts.occasion):
         // [name, when, tone, span (days), approx]; "when" is a studio-calendar.js rule (md, nth,
         // after, easter, lunar, hijri; null = any day), so the page shows when each next falls.

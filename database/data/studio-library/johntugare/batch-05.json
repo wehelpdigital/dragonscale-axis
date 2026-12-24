@@ -1,321 +1,187 @@
 [
-  {
-    "key": "johntugare-edu-005",
-    "pillar": "educational",
-    "title": "People remember the peak and the end of an experience",
-    "words": {
-      "label": "CUSTOMER EXPERIENCE",
-      "headline": "People remember the *peak and the end* of an experience",
-      "sub": "In studies of painful medical procedures, patients judged them mostly by the worst moment and how they ended."
+    {
+        "key": "johntugare-v2-edu-005",
+        "pillar": "educational",
+        "title": "AI agent or simple automation: start with the simpler one",
+        "words": {
+            "label": "AI BUILD 101",
+            "headline": "An AI agent *decides its own steps*",
+            "sub": "A workflow follows steps you wrote. Most business tasks only need the workflow."
+        },
+        "thinking": "For owners and managers who hear \"AI agent\" everywhere and assume they need one. The tension: an agent lets the model choose its own next step, which is flexible but slower, costlier and harder to predict, while a workflow runs steps you designed with AI inside a step. Why it is true: Anthropic's \"Building effective agents\" (December 19, 2024) defines workflows as LLMs and tools orchestrated through predefined code paths and agents as LLMs that dynamically direct their own processes and tool usage, recommends finding the simplest solution possible (\"This might mean not building agentic systems at all\") and notes agents often trade latency and cost for better task performance; OpenAI's practical guide to building agents (2025) says that when a use case does not clearly meet its criteria, a deterministic solution may suffice. The design is words only on the dark facets page: the highlight lands on \"decides its own steps\", the one thing that makes an agent an agent. We want comments where people name a task and ask which one it needs.",
+        "sources": [
+            "https://www.anthropic.com/engineering/building-effective-agents",
+            "https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AI BUILD 101. An AI agent decides its own steps. A workflow follows steps you wrote. Most business tasks only need the workflow.",
+        "captions": {
+            "facebook": "Lahat na lang ngayon, \"AI agent.\" Pero ano ba talaga 'yon? 🤖\n\nSimple lang ang difference:\n\nWorkflow: ikaw ang sumulat ng steps. Halimbawa: may bagong order sa form, AI ang nagbabasa at nag-so-sort, tapos may email sa customer. Pareho ang daan araw-araw.\n\nAgent: AI mismo ang nagde-decide ng next step. Siya ang pipili kung anong tool ang gagamitin, ilang beses uulit, at kailan titigil.\n\nSa guide ng Anthropic (ang gumawa ng Claude) noong December 2024 tungkol sa pag-build ng agents, malinaw ang payo: hanapin ang pinakasimpleng solusyon, at magdagdag lang ng complexity kapag kailangan. Minsan, ibig sabihin noon ay huwag nang mag-agent. Madalas kasing mas mabagal at mas mahal ang agents kapalit ng mas magandang resulta sa mahihirap na tasks.\n\nSa totoo lang, karamihan ng tasks sa small business ay workflow lang ang kailangan: pag-sort ng inquiries, pag-draft ng reply, pag-summarize ng reports. Mas mabilis, mas mura, at mas madaling i-check.\n\nKailan agent? Kapag hindi mo kayang isulat in advance ang steps, at okay lang na mas matagal at mas mahal.\n\nAno'ng task sa business mo ang gusto mong i-automate? Comment mo, at sasabihin ko kung workflow o agent ang bagay.",
+            "instagram": "AI agent or simple automation? 🤔\n\nA workflow follows the steps you wrote. AI helps inside a step: read the order, sort the inquiry, draft the reply.\n\nAn agent decides its own next step: which tool to use, when to try again, when to stop.\n\nAnthropic's December 2024 guide on building agents says it plainly: find the simplest solution possible, and only add complexity when needed. Sometimes that means no agent at all.\n\nMost small business tasks need the workflow. Mas mabilis, mas mura, mas madaling i-check.\n\nSave this before your next AI meeting. 📌\n\n#AIforBusiness #AIAgents #Automation #AIPhilippines #BuildWithAI #TechPH",
+            "linkedin": "Everyone wants an AI agent. Most teams need a workflow.\n\nThe difference is simple, and it matters for cost, speed and risk.\n\nA workflow is a set of steps you design. The AI does work inside a step (reads an inquiry, classifies it, drafts a reply), but your code decides what happens next.\n\nAn agent lets the model decide its own next step: which tool to call, whether to try again, when it is done.\n\nAnthropic's guide \"Building effective agents\" (December 2024) draws the same line and gives advice I agree with: find the simplest solution possible, and only increase complexity when needed. That might mean not building an agentic system at all, because agents often trade latency and cost for better task performance. OpenAI's practical guide to building agents makes a similar point: if a use case does not clearly need an agent, a deterministic solution may suffice.\n\nHow I decide when I build:\n1. Can I write the steps down in advance? Then it's a workflow.\n2. Does each case need different steps, and is it fine if it takes longer and costs more? Then an agent may earn its place.\n3. Either way, a person checks what matters before it goes out.\n\nStart with the workflow. Move to an agent when the workflow clearly hits its limits.\n\nWhat task are you being told needs an \"agent\"?\n\n#AIAgents #Automation #AIEngineering",
+            "x": "An AI agent decides its own next step. A workflow follows steps you wrote. Anthropic's advice (Dec 2024): find the simplest solution possible, and only add complexity when needed. For most business tasks, that's the workflow."
+        }
     },
-    "thinking": "For shop owners, service providers and freelancers who try to improve every part of the customer journey at once. The insight: the peak-end rule from Daniel Kahneman and Donald Redelmeier's research: patients' memories of painful procedures such as colonoscopy were driven mostly by the worst moment and the final moments, while duration mattered little; a later randomised trial found a gentler ending made the procedure remembered as less unpleasant (Wikipedia summary, Redelmeier et al. 2003). Practical use: fix your worst moment first and design a good ending (packaging, thank-you, follow-up). The photo is a gift wrapped in dark paper and tied with a white satin ribbon: the finishing touch people remember. We want owners to pick one ending to improve this week.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Peak%E2%80%93end_rule",
-      "https://sparq.stanford.edu/sites/g/files/sbiybj19021/files/media/file/redelmeier_et_al._2003_-_memories_of_colonoscopy.pdf"
-    ],
-    "image": {
-      "ref": "wc:159592917",
-      "why": "A gift wrapped in dark paper and tied with a white satin ribbon: the finishing touch, the ending customers remember when they open the package.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "159592917",
-      "title": "Gift wrapping with long white silk ribbon",
-      "creator": "W.carter",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Gift_wrapping_with_long_white_silk_ribbon.jpg/1920px-Gift_wrapping_with_long_white_silk_ribbon.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Gift_wrapping_with_long_white_silk_ribbon.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: W.carter / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Gift wrapping with long white silk ribbon\" by W.carter, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Gift_wrapping_with_long_white_silk_ribbon.jpg"
+    {
+        "key": "johntugare-v2-opi-005",
+        "pillar": "critical_opinion",
+        "title": "Start AI with one narrow, high-volume task, not an AI for the whole company",
+        "words": {
+            "label": "MY TAKE",
+            "headline": "Don't start with an AI for everything. Start with *one task you repeat*",
+            "sub": "Pick the task your team does 50 times a week. Time it, automate it, then measure again."
+        },
+        "thinking": "For owners and managers planning their first AI project who are tempted by a big \"AI for the whole company\" plan. The tension: wide projects are hard to scope, test and measure, so they tend to stay pilots, while one narrow, high-volume task gives proof within weeks and a clear before-and-after number. This is John's own stated principle on his site (\"Start with a narrow, high-volume task, prove it works, then expand\" and \"No endless pilots and no AI for AI's sake\"); it is written as an opinion with reasons and no statistics. The design is words only on the dark facets page: the headline turns from the big plan to the highlight \"one task you repeat\", the action. We want comments where people name the task their team repeats most.",
+        "sources": [
+            "https://johntugare.com"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MY TAKE. Don't start with an AI for everything. Start with one task you repeat. Pick the task your team does 50 times a week. Time it, automate it, then measure again.",
+        "captions": {
+            "facebook": "Unpopular opinion: huwag kang magsimula sa \"AI para sa buong company.\"\n\nAng madalas na mali sa AI plans: malaki ang vision. Chatbot na sasagot sa lahat, report na gagawa ng lahat. Tapos after six months, pilot pa rin.\n\nMas maganda kung isang task lang muna. 'Yung task na inuulit ng team mo 50 beses a week:\n- pagsagot sa \"magkano po?\" sa Messenger\n- pag-encode ng orders galing sa forms\n- pag-summarize ng daily sales report\n\nBakit ito ang tama sa tingin ko?\n1. Madaling sukatin. I-time mo muna kung ilang minuto ngayon, bago ang AI.\n2. Mabilis makita kung gumagana. Ilang linggo lang, hindi ilang buwan.\n3. Maliit ang risk. Kung may mali, isang task lang ang apektado.\n\nKapag napatunayan mo na, saka ka mag-expand sa susunod na task.\n\nAng rule ko: start narrow, prove it, then expand. No endless pilots, no AI for AI's sake.\n\nAno 'yung task na pinaka-inuulit sa business mo? Comment mo sa baba. 👇",
+            "instagram": "Unpopular opinion: your first AI project should be small.\n\nNot \"AI for the whole company.\" One task your team repeats 50 times a week.\n\nWhy:\n1. Easy to measure. Time it before the AI, time it after.\n2. Quick to prove. Weeks, not months.\n3. Low risk. If something breaks, one task is affected.\n\nProve it works, then expand. Kaya mo 'yan, one task at a time. 💪\n\nWhat's the task you'd start with? Comment below.\n\n#AIforBusiness #AIPhilippines #SmallBusinessPH #Automation #BuildWithAI #AIStrategy",
+            "linkedin": "My view on first AI projects: go narrow before you go wide.\n\nThe plan I would push back on is \"an AI assistant for the whole company.\" It sounds ambitious. In practice it is hard to scope, hard to test and hard to measure, so it tends to stay a pilot.\n\nWhat I recommend instead:\n1. Pick one task your team repeats dozens of times a week. Answering price questions in Messenger, encoding orders from forms, summarizing a daily report.\n2. Measure it before you touch it: minutes per task, error rate, how long customers wait.\n3. Build the smallest version that does that one task, with a person checking the output.\n4. Measure again after a few weeks of real volume. If the numbers moved, expand to the next task. If not, you have lost weeks, not a year.\n\nThe rule I build by: start with a narrow, high-volume task, prove it works, then expand. No endless pilots and no AI for AI's sake.\n\nA narrow win also does something a big plan can't: it gives the team a reason to trust the next project.\n\nWhich task would you pick first?\n\n#AIStrategy #Automation #AIforBusiness",
+            "x": "Your first AI project shouldn't be \"AI for the whole company.\" Pick one task your team repeats 50 times a week. Time it now. Automate it. Time it again. Then expand. No endless pilots."
+        }
     },
-    "alt": "A small gift wrapped in dark paper and tied with a white satin bow, its long ribbon ends curling across a grey surface.",
-    "captions": {
-      "facebook": "Bakit may customers na isang beses lang nagkaproblema, pero 'yon ang naaalala nila? And why do others, kahit walang special na nangyari, leave super happy pa rin?\n\nPsychology has a name for this: the peak-end rule.\n\nIn research by Daniel Kahneman and Donald Redelmeier, patients rated painful medical procedures like colonoscopy. Their memory of the whole experience depended mostly on two moments: the worst part (the peak) and how it ended. How long it lasted barely mattered.\n\nA later trial even found that when the procedure ended more gently, patients remembered it as less unpleasant.\n\nSo what does this mean for your business?\n\n1. Find your customer's \"worst moment.\"\nSlow reply? Delayed delivery? Confusing payment? Ayusin mo muna 'yan.\n\n2. Design the ending.\nMaayos na packaging. A handwritten thank-you. A message after delivery: \"Okay po ba ang order ninyo?\"\n\nYou don't need to make everything perfect. Pero ang last impression, 'yun ang dala nila pauwi.\n\nAno ang \"ending\" ng customer experience mo ngayon?",
-      "instagram": "People remember two moments: the worst part and the ending.\n\nThat's the peak-end rule, from Daniel Kahneman and Donald Redelmeier's research on how patients remembered painful medical procedures. How long it lasted barely mattered.\n\nFor your business:\n1. Find your customer's worst moment and fix it first.\n2. Design a good ending: packaging, a thank-you note, a quick \"Okay po ba ang order?\"\n\nThe last impression is the one they take home.\n\n#customerexperience #psychology #smallbusinessph #negosyotips #entrepreneurph #onlineseller #branding",
-      "linkedin": "Customers do not remember an experience the way it happened. They remember a summary of it, and that summary is shaped by two moments.\n\nIn research by Daniel Kahneman and Donald Redelmeier, patients undergoing painful procedures such as colonoscopy rated their discomfort as it happened and again afterwards. Their overall memory depended mostly on the worst moment and on the final moments. How long the procedure lasted had surprisingly little effect. A later randomised trial found that when the procedure ended more gently, patients remembered it as less unpleasant.\n\nThis is known as the peak-end rule, and it is a useful lens for any business that wants to improve customer experience without fixing everything at once.\n\nTwo practical questions:\n1. What is the worst moment in your customer's journey? A slow first reply, a confusing invoice, a delivery that arrives without notice. Fix that first.\n2. How does the experience end? A clean handover, a thank-you, a short check-in after delivery. Endings are cheap to improve and they stay in memory.\n\nImproving the average helps. Improving the peak and the end is often what people actually notice.\n\nWhat does the last step of your customer journey look like today?\n\n#customerexperience #behavioraleconomics #smallbusiness",
-      "x": "People remember an experience by its worst moment and its ending (the peak-end rule).\n\nFix your worst moment. Design a good ending."
+    {
+        "key": "johntugare-v2-wow-005",
+        "pillar": "amazing_share",
+        "title": "The cost of GPT-3.5-level AI fell more than 280-fold in about 18 months",
+        "words": {
+            "label": "WORTH KNOWING",
+            "headline": "GPT-3.5-level AI got *over 280 times cheaper*",
+            "sub": "From $20 to $0.07 per million tokens, Nov 2022 to Oct 2024 (Stanford AI Index 2025)."
+        },
+        "thinking": "For owners who still think building with AI is too expensive for a small business, and for builders who budget with 2023 prices. The fact: Stanford HAI's 2025 AI Index reports that the cost of querying a model that scores at GPT-3.5's level (64.8% on MMLU) dropped from $20 per million tokens in November 2022 to $0.07 by October 2024, \"a more than 280-fold reduction in approximately 18 months\", driven by increasingly capable small models, and that LLM inference prices fell 9 to 900 times per year depending on the task; OpenAI's rule of thumb that 100 tokens are about 75 English words explains what a token is. The design is words only on the dark facets page: the highlight \"over 280 times cheaper\" is the surprise and the sub carries the numbers and the source. We want shares and comments about which shelved AI idea people would price again, with the reminder that cost still adds up at volume.",
+        "sources": [
+            "https://hai.stanford.edu/news/ai-index-2025-state-of-ai-in-10-charts",
+            "https://hai.stanford.edu/ai-index/2025-ai-index-report",
+            "https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: WORTH KNOWING. GPT-3.5-level AI got over 280 times cheaper. From $20 to $0.07 per million tokens, Nov 2022 to Oct 2024 (Stanford AI Index 2025).",
+        "captions": {
+            "facebook": "Akala mo ba sobrang mahal pa rin ng AI para sa small business? Tingnan mo 'to. 💸\n\nAyon sa 2025 AI Index report ng Stanford HAI: ang cost ng paggamit ng AI model na kasing-galing ng GPT-3.5 (64.8% sa MMLU test) ay bumaba mula $20 per million tokens noong November 2022, papuntang $0.07 per million tokens noong October 2024.\n\nHigit 280 times na mas mura, in about 18 months.\n\nAno ba ang token? Piraso ng salita. Ayon sa OpenAI, ang 100 tokens ay mga 75 English words.\n\nSabi rin ng report: depende sa task, bumababa ang presyo ng AI ng 9 hanggang 900 times bawat taon. Malaking dahilan dito ang mas maliliit na models na gumagaling.\n\nAno ang ibig sabihin nito para sa 'yo?\n- 'Yung AI project na \"too expensive\" noong 2023, i-compute mo ulit ngayon.\n- Pero huwag kampante. Kapag libo-libo ang tasks araw-araw, nag-a-add up pa rin. Sukatin mo muna sa 20 real tasks bago mag-budget.\n\nMas mura na ang AI. Ang mahal ngayon ay 'yung project na walang malinaw na problemang sinosolusyunan.\n\nAnong task ang susubukan mo ngayong mas mura na?",
+            "instagram": "280 times cheaper. In about 18 months. 🤯\n\nStanford HAI's 2025 AI Index: running an AI model at GPT-3.5's level cost $20 per million tokens in November 2022. By October 2024: $0.07.\n\n(A token is a piece of a word. OpenAI's rule of thumb: 100 tokens is about 75 English words.)\n\nWhat this means:\n👉 Price again that AI idea you shelved in 2023.\n👉 Measure on real tasks first. Cheap per task still adds up at volume.\n\nMas mura na ang AI. The expensive part now is building without a clear problem.\n\nShare this with the friend who says AI is \"too expensive.\"\n\n#AIforBusiness #AIPhilippines #TechPH #AICosts #SmallBusinessPH #FutureOfWork",
+            "linkedin": "One number I share when owners tell me AI is too expensive for them.\n\nStanford HAI's 2025 AI Index found that the cost of querying a model that scores at GPT-3.5's level on the MMLU benchmark (64.8%) dropped from $20 per million tokens in November 2022 to $0.07 per million tokens by October 2024. That is a more than 280-fold reduction in about 18 months. The report also notes that, depending on the task, LLM inference prices have fallen anywhere from 9 to 900 times per year.\n\nThree things I take from this as a builder:\n\n1. Old budgets are wrong. If you priced an AI feature in 2023 and shelved it, price it again.\n2. Model size is a cost lever. The report credits increasingly capable small models for much of the drop. A smaller model that passes your tests can cost a fraction of the biggest one.\n3. Cheap per call is not cheap overall. A task that runs thousands of times a day still needs a budget, a spend limit and a measurement plan.\n\nThe price of the model is rarely the blocker now. The blocker is a vague problem statement. Start with one task, price it on 20 real examples, and decide with real numbers.\n\nWhat AI idea would you price again today?\n\n#AICosts #AIforBusiness #AIStrategy",
+            "x": "In Nov 2022, a GPT-3.5-level AI model cost $20 per million tokens. By Oct 2024: $0.07. Over 280 times cheaper in about 18 months (Stanford AI Index 2025). If you shelved an AI idea for cost, price it again."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-005",
+        "pillar": "quotes",
+        "title": "Dijkstra: testing shows the presence of bugs, never their absence",
+        "words": {
+            "quote": "Program testing can be used to show the presence of bugs, but never to show their absence!",
+            "name": "Edsger W. Dijkstra",
+            "quoteType": "verified"
+        },
+        "thinking": "For anyone launching an AI chatbot or automation who feels safe because \"we tried it and it worked.\" Edsger W. Dijkstra wrote this sentence in \"Notes on Structured Programming\" (EWD249, dated August 1969, second edition April 1970), in the section \"On the reliability of mechanisms\"; the transcription is in the University of Texas EWD archive. It applies even more to AI, where the same question can get different answers: a test set proves only that the cases you thought of passed, so keep testing after launch, log real conversations and keep a person on high-stakes answers. The design is the quote alone on the dark facets page with Dijkstra's name below it. We want saves and comments on how people test their AI tools.",
+        "sources": [
+            "https://www.cs.utexas.edu/users/EWD/transcriptions/EWD02xx/EWD249/EWD249.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “Program testing can be used to show the presence of bugs, but never to show their absence!” (Edsger W. Dijkstra)",
+        "captions": {
+            "facebook": "Isa sa paborito kong quote para sa sinumang nagla-launch ng AI chatbot o automation:\n\n\"Program testing can be used to show the presence of bugs, but never to show their absence!\"\nEdsger W. Dijkstra, Notes on Structured Programming (1969)\n\nSinulat niya 'yan para sa regular na software, mahigit 50 taon na ang nakalipas. Mas totoo pa 'yan sa AI ngayon.\n\nKasi sa AI, puwedeng iba-iba ang sagot sa parehong tanong. Kahit pumasa sa 50 test questions mo, may tanong pa rin na hindi mo naisip.\n\nKaya ito ang ginagawa ko:\n- Test set ng real questions bago mag-launch, hindi lang 'yung madadali\n- I-log ang real conversations after launch at basahin linggo-linggo\n- Tao ang nagche-check sa mga sagot na may pera, presyo o policy\n\n\"Gumana noong tinest ko\" ay simula pa lang, hindi finish line.\n\nPaano mo tine-test ang AI tools mo bago ipakita sa customers? 🧪",
+            "instagram": "\"Program testing can be used to show the presence of bugs, but never to show their absence!\"\nEdsger W. Dijkstra, 1969\n\nWritten for regular software. Even truer for AI, where the same question can get different answers.\n\nPassing your tests means you found no bugs in what you checked. That's all.\n\nSo: test with real questions before launch, read real conversations after, and keep a person on the answers that touch money or policy.\n\nSave this for your next launch. 🧪\n\n#AIforBusiness #SoftwareTesting #BuildWithAI #AIPhilippines #TechPH #ResponsibleAI",
+            "linkedin": "\"Program testing can be used to show the presence of bugs, but never to show their absence!\"\n\nEdsger W. Dijkstra wrote that in \"Notes on Structured Programming\" (EWD249, August 1969). He was writing about ordinary programs, where the same input gives the same output every time.\n\nAI systems make his point sharper. A language model can answer the same question in different ways, and customers ask questions no test set anticipated. Passing your tests tells you the system handled the cases you thought of. It says nothing about the ones you didn't.\n\nWhat this means in practice when I build:\n1. Build a test set from real questions, including the awkward ones, before launch.\n2. Run it again after every prompt or model change.\n3. Log real conversations after launch and review a sample every week. Turn each failure into a new test.\n4. Keep a person on the answers where a mistake costs money or trust: prices, refunds, policies.\n\nTesting is not a phase you finish. For AI, it is a habit you keep.\n\nHow does your team test AI features after launch?\n\n#SoftwareTesting #AIEngineering #ResponsibleAI",
+            "x": "\"Program testing can be used to show the presence of bugs, but never to show their absence!\" Edsger W. Dijkstra, 1969. With AI, where answers vary, this matters even more. Test before launch. Keep testing after."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-005",
+        "pillar": "tips",
+        "title": "Three guardrails to set before your chatbot talks to customers",
+        "words": {
+            "label": "GUARDRAILS 101",
+            "headline": "Set *three guardrails* before your chatbot goes live",
+            "points": [
+                "List the topics it may answer and refuse the rest",
+                "Block it from promising prices, refunds or deals",
+                "Hold replies that mention money for a person"
+            ]
+        },
+        "thinking": "For businesses about to switch on an AI chatbot in Messenger or on their website. The tension: a general-purpose model will try to answer anything, including prices, refunds and deals the business never approved. Why it is true: the OWASP Top 10 for LLM Applications (prompt injection entry, 2025) lists as mitigations constraining model behavior with a clear role and limits, defining expected outputs and validating them with deterministic code, and requiring human approval for high-risk actions; this matches John's human-in-the-loop principle that a person checks what matters before it goes out. The design is three verb-first guardrails on the dark facets page, with the highlight on \"three guardrails\". We want saves and comments naming which guardrail their chatbot is missing.",
+        "sources": [
+            "https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
+            "https://johntugare.com"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: GUARDRAILS 101. Set three guardrails before your chatbot goes live. 1. List the topics it may answer and refuse the rest. 2. Block it from promising prices, refunds or deals. 3. Hold replies that mention money for a person.",
+        "captions": {
+            "facebook": "Bago mo i-on ang chatbot sa Messenger o website mo, siguraduhin mong may tatlong guardrails ito. 🚧\n\n1. Listahan ng topics na puwede niyang sagutin.\nOras ng bukas, location, products, paano mag-order. Kapag wala sa listahan: \"Ipapasa ko po kayo sa team namin.\" Hindi siya dapat sumagot tungkol sa politika, medical advice, o kung ano-ano pa.\n\n2. Bawal mangako.\nHindi siya puwedeng magbigay ng presyo na wala sa official price list, mag-alok ng discount, o mag-promise ng refund. Ang presyo ay galing sa system mo, hindi sa imahinasyon ng AI.\n\n3. May check bago lumabas ang reply.\nSimpleng rule sa code: kapag may nabanggit na pera, refund o \"promo,\" i-hold muna para sa tao. Mabilis lang 'yan i-review.\n\nAyon sa OWASP Top 10 for LLM Applications, kasama sa recommended na proteksyon ang malinaw na limits sa role ng AI, pag-check ng output gamit ang regular na code, at human approval para sa high-risk actions.\n\nAng chatbot na walang guardrails ay parang bagong staff na walang training at walang supervisor. Hindi mo gagawin 'yon sa tao, 'di ba?\n\nAlin sa tatlo ang wala pa sa chatbot mo?",
+            "instagram": "3 guardrails before your chatbot goes live. 🚧\n\n1. A list of topics it may answer. Everything else goes to a person.\n2. No promises: no prices outside your price list, no discounts, no refunds.\n3. A check before sending: replies that mention money wait for a person.\n\nThese match OWASP's guidance for AI apps: clear limits, outputs checked by regular code, human approval for high-risk actions.\n\nA chatbot without guardrails is a new hire with no training and no supervisor. Huwag ganoon.\n\nSave this before you launch.\n\n#Chatbots #AIforBusiness #AIPhilippines #CustomerService #ResponsibleAI #SmallBusinessPH",
+            "linkedin": "A general-purpose AI model will try to answer anything. Your business can't stand behind everything. Guardrails close that gap.\n\nThe three I set before any chatbot meets customers:\n\n1. A topic list, with a polite refusal for everything else. The bot answers what the business has approved content for: hours, locations, products, ordering, delivery. Anything outside the list is handed to a person or declined. This follows the first mitigation OWASP lists for prompt injection: constrain the model's behavior with a clear role and limits.\n\n2. No commitments. The model never generates prices, discounts, refunds or eligibility decisions. Prices come from your system of record; exceptions come from a person.\n\n3. An output check in ordinary code. Before a reply is sent, a simple rule scans it. If it mentions money, refunds, promotions or legal terms, it waits for a human. OWASP also recommends validating outputs with deterministic code and requiring human approval for high-risk actions.\n\nNone of this needs a big budget. It needs a decision about what the bot is for, written down before launch.\n\nWhich of the three is missing from the chatbot you use today?\n\n#Chatbots #AIGovernance #ResponsibleAI",
+            "x": "Before your chatbot goes live: 1) a list of topics it may answer, 2) no promises on prices, refunds or deals, 3) replies that mention money wait for a person. A chatbot without guardrails is a new hire with no supervisor."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-005",
+        "pillar": "stories",
+        "title": "Air Canada had to pay for what its website chatbot told a customer",
+        "words": {
+            "label": "TRUE STORY",
+            "headline": "Air Canada said the chatbot was responsible. *The tribunal disagreed.*",
+            "sub": "In 2024 a Canadian tribunal ruled the airline answers for everything on its website, chatbot included."
+        },
+        "thinking": "For any business putting an AI chatbot on its website or Messenger. The story: after his grandmother died in 2022, Jake Moffatt asked the chatbot on Air Canada's website about bereavement fares (he bought his tickets in November 2022); it told him he could get a partial refund if he applied within 90 days, but the airline's policy did not allow refunds for travel already taken. In Moffatt v. Air Canada (2024 BCCRT 149, February 2024), Air Canada argued in effect that the chatbot was \"a separate legal entity that is responsible for its own actions\"; tribunal member Christopher Rivers called this \"a remarkable submission\", said a chatbot \"is still just a part of Air Canada's website\", found the airline did not take reasonable care to ensure its chatbot was accurate, and ordered it to pay about CA$812 (CA$650.88 damages plus interest and fees), as reported by CBS News and Barry Sookman's summary. The design is words only: the headline sets up the airline's argument and the highlight lands on the tribunal's answer. We want saves, shares and owners checking what their own bot says about refunds and prices.",
+        "sources": [
+            "https://www.cbsnews.com/news/aircanada-chatbot-discount-customer/",
+            "https://barrysookman.com/2024/02/16/moffatt-v-air-canada-a-misrepresentation-by-an-ai-chatbot/",
+            "https://www.law360.ca/ca/articles/1804075"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TRUE STORY. Air Canada said the chatbot was responsible. The tribunal disagreed. In 2024 a Canadian tribunal ruled the airline answers for everything on its website, chatbot included.",
+        "captions": {
+            "facebook": "Puwede bang sabihin ng company na \"Hindi kami 'yan, 'yung chatbot 'yon\"? Sa Canada, sinubukan 'yan ng Air Canada. Natalo sila.\n\nIto ang nangyari:\n\n2022. Namatay ang lola ni Jake Moffatt, kaya kailangan niyang lumipad. Nagtanong siya sa chatbot ng Air Canada website tungkol sa bereavement fares (discount para sa may namatayan).\n\nSabi ng chatbot: puwede siyang makakuha ng partial refund kung mag-a-apply siya within 90 days.\n\nMali pala. Hindi pinapayagan ng policy ng airline ang refund para sa biyaheng tapos na.\n\nNang umabot sa tribunal, ang depensa ng Air Canada, in effect: ang chatbot daw ay \"a separate legal entity that is responsible for its own actions.\"\n\nFebruary 2024, sagot ng British Columbia Civil Resolution Tribunal: \"a remarkable submission.\" Bahagi pa rin ng website ng Air Canada ang chatbot, at responsibilidad ng company na tama ang info doon. Pinagbayad ang airline ng about CA$812 (damages, interest at fees).\n\nAng lesson para sa atin:\nAng sagot ng chatbot mo ay sagot ng business mo. Lalo na sa presyo, refund at policy.\n\nKailan mo huling binasa ang mga sagot ng chatbot mo? ✍️",
+            "instagram": "Air Canada told a tribunal, in effect, that its chatbot was \"a separate legal entity that is responsible for its own actions.\"\n\nThe tribunal called it \"a remarkable submission.\" ⚖️\n\nWhat happened: in 2022, after his grandmother died, Jake Moffatt asked the airline's website chatbot about bereavement fares. It told him he could get a partial refund if he applied within 90 days. The real policy said no refunds for travel already taken.\n\nIn February 2024, the British Columbia Civil Resolution Tribunal ruled the chatbot is part of Air Canada's website, and the airline is responsible for it. Air Canada had to pay about CA$812.\n\nYour chatbot's answers are your business's answers. Check them, lalo na sa refunds at prices.\n\nSave this and share it with whoever runs your chatbot.\n\n#AIforBusiness #Chatbots #CustomerService #AIPhilippines #ResponsibleAI #TechPH",
+            "linkedin": "In February 2024, a Canadian tribunal answered a question every business with a chatbot should care about: who is responsible when the bot is wrong?\n\nThe facts, from Moffatt v. Air Canada (2024 BCCRT 149):\n\nAfter his grandmother died in 2022, Jake Moffatt asked the chatbot on Air Canada's website about bereavement fares. It told him he could get a partial refund if he applied within 90 days. He booked on that basis. Air Canada's actual policy did not allow refunds for travel that had already happened.\n\nAir Canada argued, in effect, that the chatbot was a separate legal entity responsible for its own actions. Tribunal member Christopher Rivers called that \"a remarkable submission.\" His reasoning: while a chatbot has an interactive component, it is still just a part of Air Canada's website, and it makes no difference whether the information comes from a static page or a chatbot. He found Air Canada did not take reasonable care to ensure its chatbot was accurate and ordered it to pay about CA$812 in damages, interest and fees.\n\nWhat I take from this as someone who builds these systems:\n1. Your chatbot speaks for you. Treat its answers like published policy.\n2. Ground it in your current policy documents, and update them when policies change.\n3. Keep a person on high-stakes topics: refunds, prices, eligibility. When the bot is unsure, it should hand over, not improvise.\n\nThe amount was small. The principle is not.\n\nWho checks your chatbot's answers today?\n\n#AIGovernance #Chatbots #CustomerExperience",
+            "x": "Air Canada argued its chatbot was, in effect, \"a separate legal entity that is responsible for its own actions.\" A tribunal called that \"a remarkable submission\" and made the airline pay (2024). Your chatbot's answers are your answers."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-005",
+        "pillar": "questions",
+        "title": "Your first AI tool: build custom or buy ready-made?",
+        "words": {
+            "label": "YOUR TAKE",
+            "headline": "Your first AI tool: *build it custom* or buy one ready-made?",
+            "points": [
+                "Build custom, made for how we work",
+                "Buy ready-made, adjust how we work"
+            ]
+        },
+        "thinking": "For owners and managers choosing between a custom AI build and an off-the-shelf tool for their first project. The tension: ready-made tools are cheap and fast to start but may not fit your data or process, while custom fits but costs more time and upkeep. John's view, from his article \"Custom AI vs Off-the-Shelf AI Tools\" on johntugare.com: \"Buy off-the-shelf AI for generic tasks; build custom AI where your data or workflow is your advantage\", often as a hybrid custom layer on top of existing models; it is an opinion, so no statistics. The design is a question with two answers on the dark facets page, the highlight on \"build it custom\". We want comments with A or B and the reason, and a click to the longer article.",
+        "sources": [
+            "https://johntugare-production-jbfjtd.laravel.cloud/insights/custom-ai-vs-off-the-shelf-ai-tools"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: YOUR TAKE. Your first AI tool: build it custom or buy one ready-made? Choices: Build custom, made for how we work or Buy ready-made, adjust how we work.",
+        "captions": {
+            "facebook": "Tanong para sa mga business owner na nagsisimula sa AI:\n\nPara sa una mong AI tool, alin ang pipiliin mo?\nA. Custom AI, ginawa para sa paraan ng trabaho ninyo\nB. Ready-made tool, at kayo ang mag-a-adjust sa paraan ng trabaho\n\nWalang maling sagot, pero may tamang tanong: generic ba ang task, o ito ba ang nagpapalamang sa business mo?\n\nAng rule ko: buy off-the-shelf AI for generic tasks; build custom AI where your data or workflow is your advantage.\n\nHalimbawa:\n- Pagsulat ng caption, meeting notes, translation: ready-made tools na, mura at mabilis.\n- Pagsagot sa inquiries gamit ang sarili mong price list, stock at rules, o pag-process ng orders sa paraan ng business mo: dito madalas nagsisimulang sulit ang custom.\n\nAt madalas, nasa gitna ang sagot: custom na system na nakapatong sa existing na AI models.\n\nMas mahaba ang sinulat ko tungkol dito sa {website}.\n\nIkaw, A o B? Comment mo kung bakit. 👇",
+            "instagram": "Your first AI tool:\nA. Custom AI, built for how you work\nB. Ready-made, and you adjust how you work\n\nMy rule: buy off-the-shelf for generic tasks (captions, notes, translation). Build custom where your data or workflow is your advantage (your prices, stock, rules, process).\n\nOften the answer is both: a custom layer on top of existing AI models.\n\nIkaw, A or B? Comment below. 👇\n\n#AIforBusiness #CustomAI #AIPhilippines #SmallBusinessPH #BuildWithAI #TechPH",
+            "linkedin": "Build or buy is the first real decision in most AI projects. The rule I use: buy off-the-shelf AI for generic tasks; build custom AI where your data or workflow is your advantage.\n\nGeneric tasks look the same in every company: drafting, meeting notes, translation, summarizing. Ready-made tools do these well, cost little and need no maintenance. Building your own would be money spent to match what you can already rent.\n\nCustom starts to make sense when the task depends on what only you have:\n1. Your data. Answers that must come from your price list, inventory, policies or history.\n2. Your workflow. Steps, approvals and rules that a generic tool can't follow without forcing your team to change how it works.\n3. Your scale. At high volume, a purpose-built system can cost less than per-user fees for tools people only partly use.\n\nIn practice the answer is often hybrid: a custom layer (your data, your rules, your integrations, your checks) on top of existing frontier models.\n\nI wrote a longer guide on this on {website}.\n\nWhich way would you go for your first AI tool?\n\n#CustomAI #AIStrategy #AIforBusiness",
+            "x": "Your first AI tool: A) custom, built for how you work, or B) ready-made, and you adjust? My rule: buy off-the-shelf for generic tasks, build custom where your data or workflow is your advantage. You?"
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-005",
+        "pillar": "myth_fact",
+        "title": "Telling AI not to make things up reduces errors but does not stop them",
+        "words": {
+            "label": "MYTH VS FACT",
+            "headline": "Can you just tell AI to *stop making things up*?",
+            "points": [
+                "Just add 'don't make things up' to the prompt and it won't.",
+                "Such prompts reduce errors but don't eliminate them (Anthropic docs; OpenAI, 2025)."
+            ]
+        },
+        "thinking": "For anyone who writes \"do not hallucinate\" in a prompt and then trusts the output. The tension: instructions such as allowing the model to say \"I don't know\" do help, but no prompt guarantees accurate facts. Why it is true: Anthropic's guide \"Reduce hallucinations\" says giving the model permission to admit uncertainty \"can drastically reduce false information\" but that these techniques \"don't eliminate them entirely\" and critical information should always be validated; OpenAI's research piece \"Why language models hallucinate\" (September 5, 2025) says standard training and evaluation reward guessing over acknowledging uncertainty and that \"Hallucinations remain a fundamental challenge for all large language models.\" The design is myth and fact on the dark facets page, with the highlight on \"stop making things up\". We want saves and comments on how people check AI answers.",
+        "sources": [
+            "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+            "https://openai.com/index/why-language-models-hallucinate/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH VS FACT. Can you just tell AI to stop making things up? Myth: Just add 'don't make things up' to the prompt and it won't. Fact: Such prompts reduce errors but don't eliminate them (Anthropic docs; OpenAI, 2025).",
+        "captions": {
+            "facebook": "Isang common na tip online: \"Para hindi mag-imbento ang AI, isulat mo lang sa prompt: 'Do not make things up.'\"\n\nNakakatulong ba? Oo. Sapat ba? Hindi.\n\nAyon sa guide ng Anthropic (ang gumawa ng Claude) sa pag-reduce ng hallucinations: ang pagbigay ng permission sa AI na sabihing \"I don't know\" ay puwedeng magbawas nang malaki ng maling info. Pero sabi rin nila mismo: these techniques reduce hallucinations, but they don't eliminate them entirely.\n\nAng OpenAI naman, sa research nila noong September 2025: hallucinations remain a fundamental challenge for all large language models. Isa sa mga dahilan: mas nire-reward ng training at testing ng models ang panghuhula kaysa pag-amin na hindi sigurado.\n\nKaya ito ang mas maayos na approach:\n1. Ibigay mo ang source. I-paste ang policy, price list o document, at sabihing doon lang kumuha ng sagot.\n2. Payagan mo siyang sabihing \"hindi ko alam.\"\n3. Ipa-check sa tao ang facts na may epekto: presyo, petsa, pangalan, legal.\n\nAng prompt ay instruction, hindi guarantee.\n\nAno'ng ginagawa mo para i-check ang sagot ng AI? 🔍",
+            "instagram": "Myth: add \"don't make things up\" to your prompt and the AI won't. 🙅\n\nFact: it helps, but it doesn't guarantee anything.\n\nAnthropic's own guide says giving the AI permission to say \"I don't know\" can drastically reduce false information, but these techniques don't eliminate hallucinations entirely.\n\nOpenAI (September 2025): hallucinations remain a fundamental challenge for all large language models.\n\nWhat works better:\n1. Paste the source and tell it to answer only from that.\n2. Let it say \"I don't know.\"\n3. Have a person check prices, dates, names and anything legal.\n\nAng prompt ay instruction, hindi guarantee. Save this.\n\n#AIforBusiness #PromptEngineering #AIPhilippines #ChatGPT #ResponsibleAI #AITips",
+            "linkedin": "A common prompting tip: add \"do not hallucinate\" to your instructions and the problem goes away.\n\nIt is half right. The instruction helps. It does not guarantee anything.\n\nAnthropic's guide on reducing hallucinations recommends explicitly allowing the model to say \"I don't know,\" noting this can drastically reduce false information. The same guide is clear that these techniques significantly reduce hallucinations but don't eliminate them entirely, and that critical information should always be validated.\n\nOpenAI's September 2025 research piece, \"Why language models hallucinate,\" explains part of the cause: standard training and evaluation reward guessing over acknowledging uncertainty. Its conclusion: hallucinations remain a fundamental challenge for all large language models.\n\nWhat I do instead of trusting the instruction alone:\n1. Ground the answer. Give the model the policy, price list or document, and tell it to answer only from that.\n2. Make \"I don't know\" an acceptable answer, and route those cases to a person.\n3. Ask for quotes from the source, so a reviewer can check quickly.\n4. Keep a human check on anything where an error costs money, trust or legal exposure.\n\nA prompt is an instruction, not a guarantee. Design the system as if the model will sometimes be wrong, because it will.\n\n#PromptEngineering #AIEngineering #ResponsibleAI",
+            "x": "Myth: write \"don't make things up\" in the prompt and the AI won't. Fact: it helps, but Anthropic's own guide says such techniques don't eliminate hallucinations entirely. Give it the source, allow \"I don't know\", check what matters."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-005",
-    "pillar": "critical_opinion",
-    "title": "Your first AI project should be boring",
-    "words": {
-      "label": "MY TAKE ON AI",
-      "headline": "Your first AI project should be *boring*",
-      "sub": "Draft replies, sort inquiries, summarize reports. Small, frequent, easy to check. Save the flashy stuff for later."
-    },
-    "thinking": "For owners who want to 'do AI' and imagine starting with a big customer-facing chatbot or a full automation. The opinion: start with a boring, internal, frequent task where mistakes are easy to catch, measure the time saved, then expand. It matches the stance on John's site: start with a narrow pilot and measure before scaling, and keep a human in the loop. No numbers or client results are claimed. The photo is a pile of colourful paper clips: unexciting office things that quietly hold everything together. We want owners to name one boring task they would hand to AI first.",
-    "sources": [],
-    "image": {
-      "ref": "wc:9530037",
-      "why": "A heap of colourful paper clips: boring office supplies that quietly hold everything together, like a good first AI project.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "9530037",
-      "title": "Paper-clips colored",
-      "creator": "Malubame",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Paper-clips_colored.JPG/1920px-Paper-clips_colored.JPG",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Paper-clips_colored.JPG",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Malubame / Wikimedia Commons (public domain)",
-      "attribution": "\"Paper-clips colored\" by Malubame, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Paper-clips_colored.JPG"
-    },
-    "alt": "A heap of paper clips in many colours, including green, blue, red, yellow and white, filling the whole frame.",
-    "captions": {
-      "facebook": "Hot take: your first AI project should be boring.\n\nNot the chatbot that talks to all your customers. Not full automation of the whole business.\n\nBetter to start with:\n- Drafting replies to repeat inquiries, pero ikaw pa rin ang magse-send.\n- Sorting inquiries: alin ang order, alin ang tanong, alin ang reklamo.\n- Summarizing long reports or meeting notes.\n\nWhy boring first?\n1. You do it often, so you'll feel the time saved right away.\n2. Easy to check. If the AI gets it wrong, makikita mo agad bago pa makarating sa customer.\n3. Low risk habang natututo ka pa at ang team mo.\n\nOnce the small one works, saka ka mag-level up.\n\nAno ang pinaka-boring na task sa negosyo mo na gusto mong ipasa sa AI?",
-      "instagram": "Your first AI project should be boring.\n\nNot a chatbot for all your customers. Start with:\n- Drafting replies you still review and send\n- Sorting inquiries: order, question, complaint\n- Summarizing long reports and meeting notes\n\nFrequent, easy to check, low risk. Measure the time saved, then go bigger.\n\n#ai #aiforbusiness #automation #smallbusinessph #entrepreneurph #productivity #techph",
-      "linkedin": "The first AI project in a small business should be boring.\n\nWhen owners start exploring AI, the instinct is to aim for something visible: a chatbot that talks to every customer, or an automation that runs a whole department. Those projects are harder to get right, riskier when they fail, and difficult to measure.\n\nA better first project usually has three traits:\n1. It is frequent, so the time saved shows up within weeks.\n2. It is easy to check, so mistakes are caught before they reach a customer.\n3. It is internal or human-reviewed, so the team learns how the tool behaves at low risk.\n\nDrafting replies to common inquiries that a person still approves, sorting incoming messages by type, or summarising long reports all fit.\n\nOnce that works and you can measure the result, you have evidence, a team that trusts the tool, and a much clearer idea of what to build next.\n\nStart narrow, measure, then expand.\n\nWhat boring task would you hand over first?\n\n#ai #automation #smallbusiness",
-      "x": "Your first AI project should be boring.\n\nFrequent. Easy to check. Low risk.\n\nMeasure it. Then go bigger."
-    }
-  },
-  {
-    "key": "johntugare-wow-005",
-    "pillar": "amazing_share",
-    "title": "The first webcam was pointed at a coffee pot",
-    "words": {
-      "label": "INTERNET HISTORY",
-      "headline": "The first webcam was pointed at a *coffee pot*",
-      "sub": "Cambridge, 1991: researchers wanted to know if the pot was empty before walking over. In 1993 it went on the web."
-    },
-    "thinking": "For business owners and teams curious about where everyday tech comes from. The surprising fact: in late 1991, researchers at the University of Cambridge Computer Lab pointed a camera at the coffee pot in the Trojan Room so they could check it from their desks; in November 1993 it was connected to the web, becoming the first webcam; it was switched off on 22 August 2001 and the pot sold on eBay for 3,350 pounds (Cambridge Computer Lab timeline). The lesson: small daily annoyances are where useful tools come from. The photo is a filter coffee pot on a warmer, like the kind the camera watched. We want people to notice one small annoyance in their own day worth fixing.",
-    "sources": [
-      "https://www.cl.cam.ac.uk/coffee/qsf/timeline.html",
-      "https://en.wikipedia.org/wiki/Trojan_Room_coffee_pot"
-    ],
-    "image": {
-      "ref": "wc:78475462",
-      "why": "A filter coffee pot on a warming plate: the same kind of everyday object the first webcam was built to watch.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "78475462",
-      "title": "Coffee pot in Ibaraki Japan Apr 30 2019 09-03AM",
-      "creator": "Nesnad",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Coffee_pot_in_Ibaraki_Japan_Apr_30_2019_09-03AM.jpeg/1920px-Coffee_pot_in_Ibaraki_Japan_Apr_30_2019_09-03AM.jpeg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Coffee_pot_in_Ibaraki_Japan_Apr_30_2019_09-03AM.jpeg",
-      "width": 1920,
-      "height": 1920,
-      "credit": "Photo: Nesnad / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Coffee pot in Ibaraki Japan Apr 30 2019 09-03AM\" by Nesnad, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Coffee_pot_in_Ibaraki_Japan_Apr_30_2019_09-03AM.jpeg"
-    },
-    "alt": "Two glass filter coffee pots with black handles sitting on the warming plates of a coffee machine.",
-    "captions": {
-      "facebook": "The world's first webcam wasn't for meetings or security. Para sa kape.\n\nLate 1991, University of Cambridge. The researchers at the Computer Lab shared one coffee pot in one room. Ang problema: minsan, pupunta ka doon, wala na palang laman.\n\nSo they pointed a camera at the pot and wrote software para makita nila sa screen kung may kape pa bago tumayo.\n\nIn November 1993, they connected it to the web. Anyone in the world could now check their coffee pot. It became known as the first webcam.\n\nIt ran until August 2001. When the lab moved buildings, they switched off the camera, and the coffee pot was sold on eBay for £3,350.\n\nThe lesson: a lot of useful tools started from a small, annoying problem. Hindi kailangan ng big idea.\n\nAno ang isang maliit na abala sa araw mo na pwedeng ayusin?",
-      "instagram": "The first webcam watched a coffee pot.\n\nLate 1991, University of Cambridge: researchers pointed a camera at their shared coffee pot so they could check from their desks if it was empty.\nNovember 1993: it went on the web.\nAugust 2001: switched off. The pot later sold on eBay for £3,350.\n\nUseful tools often start with small, annoying problems.\n\n#techhistory #internethistory #didyouknow #innovation #coffee #funfacts #techph",
-      "linkedin": "The first webcam was built to answer a very small question: is there any coffee left?\n\nIn late 1991, researchers at the University of Cambridge Computer Laboratory shared a coffee pot in a room some of them worked far from. To save wasted trips, they pointed a camera at it and wrote software that showed the image on their screens.\n\nIn November 1993, the system was connected to the web, and anyone with a browser could check the pot. It became known as the first webcam. The camera was switched off in August 2001 when the lab moved buildings, and the pot was auctioned on eBay for £3,350.\n\nOne account of the project, published in Communications of the ACM in 2001, was subtitled \"When convenience was the mother of invention.\"\n\nI like this story because it is a reminder of where useful tools often come from: not from grand plans, but from someone noticing a small, repeated annoyance and deciding to fix it.\n\nMost teams have a coffee-pot problem somewhere. The repeated question, the manual check, the trip to see whether something is ready.\n\nWhat small annoyance in your work deserves a fix?\n\n#innovation #techhistory",
-      "x": "The first webcam (Cambridge, 1991) watched a coffee pot so researchers could see if it was empty.\n\nUseful tools start with small annoyances."
-    }
-  },
-  {
-    "key": "johntugare-quo-005",
-    "pillar": "quotes",
-    "title": "If a customer has to guess, they guess no",
-    "words": {
-      "quote": "If a customer has to guess, they'll usually guess no.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For sellers and service providers whose posts, pages and price lists leave out key details: price, location, how to order, delivery time. The insight: every unanswered question is friction, and when people are unsure they tend to scroll on rather than ask. An original line in John's voice; an opinion, no numbers claimed. It connects to his website and SEO work (clear answers win). The photo is an aerial view of a fork in a country road: a moment of choosing which way to go. We want owners to check one post or page for the questions a customer would have to guess at, and fix them.",
-    "sources": [],
-    "image": {
-      "ref": "wc:146171948",
-      "why": "An aerial view of a fork in a country road: the moment a customer has to choose, and picks the easier way.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "146171948",
-      "title": "Fork in the road",
-      "creator": "Wikideas1",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Fork_in_the_road.jpg/1920px-Fork_in_the_road.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Fork_in_the_road.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Wikideas1 / Wikimedia Commons (CC0)",
-      "attribution": "\"Fork in the road\" by Wikideas1, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Fork_in_the_road.jpg"
-    },
-    "alt": "Aerial view of a rural road splitting into two directions between brown fields and patches of forest, with a single vehicle on the road.",
-    "captions": {
-      "facebook": "If a customer has to guess, they'll usually guess no.\n\nMagkano kaya? Not posted. \"PM is the key.\"\nSaan kaya 'to? No location.\nPaano mag-order? No instructions.\nKailan darating? Bahala na.\n\nEvery question you didn't answer is a customer who just kept scrolling.\n\nNot because they don't like your product. Ayaw lang nilang mag-effort magtanong, o nahihiya, o busy.\n\nBefore you post, read it like a customer:\n- Alam ko ba agad ang price?\n- Alam ko ba kung paano mag-order?\n- Alam ko ba kung kailan ko makukuha?\n\nMake the yes easy.",
-      "instagram": "If a customer has to guess, they'll usually guess no.\n\nPrice? Location? How to order? When it arrives?\n\nEvery unanswered question is a reason to scroll past.\n\nRead your post like a customer before you hit publish. Make the yes easy.\n\n#marketingtips #onlineseller #smallbusinessph #negosyo #copywriting #entrepreneurph #salestips",
-      "linkedin": "If a customer has to guess, they'll usually guess no.\n\nLook at a typical product post or service page and count the questions it leaves open. What does it cost? Where are you? How do I order? How long will it take? What happens if it doesn't work for me?\n\nEach gap is small. Together they add friction, and most people do not message to ask. They are busy, unsure or simply not interested enough yet to make the effort. So they move on.\n\nThis applies well beyond social posts. Proposals without a clear next step, websites that never say who the service is for, price lists with \"starting at\" and nothing else. And as more people get answers from search engines and AI assistants, pages that answer clearly are the ones that get understood and recommended.\n\nA simple habit before publishing anything: read it as a stranger and list every question you would have to guess at. Then answer them.\n\nClarity is one of the cheapest conversion improvements available.\n\nWhat is one question your own page still makes customers guess at?\n\n#marketing #sales #copywriting",
-      "x": "If a customer has to guess, they'll usually guess no.\n\nPrice, location, how to order, when it arrives. Answer them before they ask."
-    }
-  },
-  {
-    "key": "johntugare-tip-005",
-    "pillar": "tips",
-    "title": "Turn your FAQ into a page that sells",
-    "words": {
-      "label": "WEBSITE TIPS",
-      "headline": "Turn your FAQ into a page that *sells*",
-      "points": [
-        "Use the exact questions customers send you",
-        "Answer in the first sentence, then explain",
-        "End each answer with a clear next step"
-      ]
-    },
-    "thinking": "For business owners whose FAQ page is a few vague lines, or who have none and answer the same questions in chat all day. The insight: an FAQ built from real customer questions, with direct first-sentence answers and a next step, saves reply time, removes doubt before purchase, and gives search engines and AI tools clear answers to read. Practical craft tied to John's web and SEO/GEO work, so the LinkedIn caption carries his site link. No statistics claimed. The photo is a blank chalkboard: space for the answers your customers keep asking for. We want owners to collect ten real questions from their inbox this week and rewrite their FAQ.",
-    "sources": [],
-    "image": {
-      "ref": "wc:36633029",
-      "why": "A blank chalkboard: space waiting for the answers customers keep asking for.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "36633029",
-      "title": "BlankChalkboard",
-      "creator": "Raysonho @ Open Grid Scheduler / Grid Engine",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/BlankChalkboard.JPG/1920px-BlankChalkboard.JPG",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:BlankChalkboard.JPG",
-      "width": 1920,
-      "height": 1272,
-      "credit": "Photo: Raysonho @ Open Grid Scheduler / Grid Engine / Wikimedia Commons (CC0)",
-      "attribution": "\"BlankChalkboard\" by Raysonho @ Open Grid Scheduler / Grid Engine, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:BlankChalkboard.JPG"
-    },
-    "alt": "A blank green chalkboard with faint eraser marks, in a thin frame on a brown wall.",
-    "captions": {
-      "facebook": "Ilang beses mo na sinagot ngayong linggo ang \"Magkano po?\" \"Saan location?\" \"Pwede COD?\"\n\nYour FAQ page can answer those for you, kahit tulog ka. Pero kailangan maayos ang pagkakagawa.\n\n1. Use the exact questions customers send you.\nBuksan mo ang Messenger at email mo. Kopyahin ang mga tanong, kahit Taglish. Mas relatable kaysa sa mga tanong na inimbento lang natin.\n\n2. Answer in the first sentence, then explain.\n\"Yes, we deliver within Pangasinan in 1 to 2 days.\" Then the details. Huwag paikutin.\n\n3. End each answer with a next step.\n\"Order here.\" \"Message us for a quote.\" \"See the menu.\" Wag hayaang mabitin ang customer.\n\nBonus: clear question-and-answer pages are also easier for Google and AI tools to understand and show in their answers.\n\nSimulan mo sa 10 tanong na pinakamadalas mong sagutin.",
-      "instagram": "Turn your FAQ into a page that sells:\n\n1. Use the exact questions customers send you, even in Taglish.\n2. Answer in the first sentence, then explain.\n3. End each answer with a clear next step: order, message, book.\n\nClear answers also help Google and AI tools understand your business.\n\nStart with your 10 most-asked questions.\n\n#websitetips #faq #seo #smallbusinessph #digitalmarketing #negosyotips #geo #entrepreneurph",
-      "linkedin": "Most FAQ pages are written once, filled with questions nobody asked, and then forgotten. Done well, an FAQ is one of the hardest-working pages on a small business website.\n\nThree changes make the difference:\n\n1. Use real questions. Go through your inbox, Messenger and call notes, and copy the questions customers actually ask, in their words. Those are the questions new visitors have too.\n\n2. Answer in the first sentence. \"Yes, we deliver nationwide within 3 to 5 working days\" before any explanation. People skim, and so do search engines and AI assistants pulling short answers from pages.\n\n3. Close with a next step. Every answer should point somewhere: order, book a call, see pricing, contact support.\n\nThe result is fewer repeated messages, fewer doubts before purchase, and a page that is easier for both Google and AI tools to understand and cite.\n\nStart with the ten questions you answer most often this month.\n\nWhich question lands in your inbox most often?\n\nMore on how I approach websites and GEO on my site: {website}\n\n#seo #geo #webdesign",
-      "x": "A good FAQ page:\n\n1. Real questions customers ask\n2. Answer in the first sentence\n3. A next step after each answer\n\nIt replies for you while you sleep."
-    }
-  },
-  {
-    "key": "johntugare-sto-005",
-    "pillar": "stories",
-    "title": "Max's started with soldiers who insisted on paying",
-    "words": {
-      "label": "PH BUSINESS STORY",
-      "headline": "Max's started with soldiers who *insisted on paying*",
-      "sub": "1945, Quezon City: Maximo Gimenez hosted American soldiers at home. They kept offering to pay, so he opened a café."
-    },
-    "thinking": "For Filipino entrepreneurs wondering whether their idea is worth turning into a business. The story: in 1945, after World War II, teacher Maximo Gimenez welcomed American soldiers into his Quezon City home; they insisted on paying for drinks and food, so he opened a café serving chicken, steak and drinks; his niece Ruby Trota, who ran the kitchen, created the fried chicken recipe that became the signature; Max's marked 80 years in 2025 (Wikipedia, Interaksyon/Philstar). The lessons: people offering to pay is the clearest signal, and the signature product came from the person in the kitchen. The photo is a tray of golden fried chicken, no brand shown. We want people to notice what customers already ask to pay for.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Max%27s_Restaurant",
-      "https://interaksyon.philstar.com/hobbies-interests/2025/10/21/303816/maxs-restaurant-celebrates-80-years-heritage-innovation-new-concepts/"
-    ],
-    "image": {
-      "ref": "wc:61659983",
-      "why": "A tray of golden fried chicken: the dish that turned a home where soldiers gathered into a restaurant chain.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61659983",
-      "title": "Fried Chicken (Unsplash)",
-      "creator": "Brian Chan tigerrulezzz",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Fried_Chicken_%28Unsplash%29.jpg/1920px-Fried_Chicken_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Fried_Chicken_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Brian Chan tigerrulezzz / Wikimedia Commons (CC0)",
-      "attribution": "\"Fried Chicken (Unsplash)\" by Brian Chan tigerrulezzz, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Fried_Chicken_(Unsplash).jpg"
-    },
-    "alt": "Pieces of golden, crispy fried chicken piled in paper-lined trays, with metal tongs resting on the side.",
-    "captions": {
-      "facebook": "Max's started in a house. Not in a business plan.\n\n1945, right after World War II. Maximo Gimenez, a Stanford-educated teacher, welcomed American soldiers into his home in Quezon City. Kwentuhan, inuman, kain.\n\nNot long after, the soldiers insisted on paying for the drinks and food.\n\nThat's when Maximo thought: bakit hindi gawing café?\n\nIt started with chicken, steak and drinks. His niece Ruby Trota, who ran the kitchen, came up with the fried chicken recipe na nagustuhan ng lahat. That chicken became the signature. Kaya tinawag itong \"the house that fried chicken built.\"\n\nIn 2025, Max's marked 80 years.\n\nTwo lessons here:\n\n1. When people insist on paying, makinig ka. That's the clearest sign na may negosyo ka.\n\n2. The signature product came from the person in the kitchen. Kilalanin mo ang tao behind your product.\n\nMay ginagawa ka bang libre na paulit-ulit na gustong bayaran ng iba?",
-      "instagram": "Max's started at home, not with a business plan.\n\n1945: Maximo Gimenez welcomes American soldiers into his Quezon City home.\nThe soldiers insist on paying for their food and drinks.\nHe opens a café serving chicken, steak and drinks.\nHis niece Ruby Trota, who runs the kitchen, creates the fried chicken recipe that becomes the signature.\n2025: Max's marks 80 years.\n\nWhen people insist on paying, listen.\n\n#phbusiness #filipinoentrepreneur #businessstory #negosyo #entrepreneurph #filipinofood #smallbusinessph",
-      "linkedin": "One of the Philippines' best-known restaurant brands began with a host who did not set out to sell anything.\n\nIn 1945, shortly after World War II, Maximo Gimenez, a Stanford-educated teacher, welcomed American soldiers stationed nearby into his home in Quezon City. They came back often, and eventually insisted on paying for their food and drinks. Gimenez opened a café serving chicken, steak and drinks. His niece, Ruby Trota, ran the kitchen and created the fried chicken recipe that became the signature of Max's, often called \"the house that fried chicken built.\" The company marked its 80th year in 2025.\n\nTwo lessons I take from it:\n\n1. The strongest signal of demand is people insisting on paying. Not compliments, not likes, but someone pushing money across the table for something you were giving away.\n\n2. The signature product came from the person running the kitchen. Many businesses owe their best product to someone who is not the founder, and the smart ones recognise it.\n\nIs there something you currently do for free that people keep offering to pay for?\n\n#entrepreneurship #philippines #business",
-      "x": "Max's began in 1945 when American soldiers visiting Maximo Gimenez's Quezon City home insisted on paying for the food.\n\nWhen people insist on paying, listen."
-    }
-  },
-  {
-    "key": "johntugare-ask-005",
-    "pillar": "questions",
-    "title": "Fast template reply or slower personal reply",
-    "words": {
-      "label": "YOUR CALL",
-      "headline": "As a customer: a fast template reply, or *slower but personal*?",
-      "points": [
-        "A: Fast reply, even if it's a template",
-        "B: Slower reply, written just for me"
-      ]
-    },
-    "thinking": "For business owners deciding how to handle inquiries: saved replies and automation versus personal replies. Asking people to answer as customers makes it easy to respond and reveals what buyers actually value; the comments become useful research for any seller. It also sets up a nuanced point (you can often do both: a fast acknowledgement, then a personal answer), which fits John's human-in-the-loop view of AI without selling. No facts or numbers are claimed. The photo is the nib of a fountain pen: the personal touch. We want people to answer A or B and explain why.",
-    "sources": [],
-    "image": {
-      "ref": "wc:70864707",
-      "why": "Close-up of a fountain pen nib: the personal, written-by-hand side of customer replies.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "70864707",
-      "title": "The Fountain pen",
-      "creator": "Unknown",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ef/The_Fountain_pen.jpeg/1280px-The_Fountain_pen.jpeg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:The_Fountain_pen.jpeg",
-      "width": 1280,
-      "height": 960,
-      "credit": "Photo: Unknown / Wikimedia Commons (CC0)",
-      "attribution": "\"The Fountain pen\" by Unknown, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:The_Fountain_pen.jpeg"
-    },
-    "alt": "Extreme close-up of a silver fountain pen nib with a fine slit, against a dark blurred background.",
-    "captions": {
-      "facebook": "Tanong sa'yo as a customer, not as a seller:\n\nYou message a shop. Which do you prefer?\n\nA: Fast reply, kahit halatang template\nB: Slower reply, pero talagang para sa'yo ang pagkakasulat\n\nComment A or B, and bakit.\n\nCurious ako dito kasi a lot of businesses are deciding kung gagamit ba ng saved replies, chatbot o AI, or stay manual. Customers' answers dapat ang sundin, hindi ang hula natin.",
-      "instagram": "As a customer, which do you prefer?\n\nA: A fast reply, even if it's a template\nB: A slower reply, written just for you\n\nComment A or B and tell us why. Sellers, read the comments.\n\n#customerservice #smallbusinessph #onlineseller #negosyo #customerexperience #entrepreneurph #ai",
-      "linkedin": "A question I would like you to answer as a customer, not as a business owner.\n\nYou send an inquiry to a business. Which do you prefer?\n\nA: A fast reply, even if it is clearly a template\nB: A slower reply that is written specifically for you\n\nMany businesses are deciding right now how much of their customer communication to hand to saved replies, chatbots or AI drafts. Those decisions are often made on assumptions about what customers want.\n\nI am curious what people actually prefer, and why. Reply with A or B.\n\n#customerexperience #ai",
-      "x": "As a customer, which do you prefer?\n\nA: Fast reply, even if it's a template\nB: Slower reply, written just for you\n\nReply A or B."
-    }
-  },
-  {
-    "key": "johntugare-myt-005",
-    "pillar": "myth_fact",
-    "title": "More choices do not always mean more sales",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Does *more choice* always mean more sales?",
-      "points": [
-        "The more options you offer, the more you'll sell.",
-        "Not always. A 2010 review of 50 experiments found more choice sometimes helps, sometimes hurts."
-      ]
-    },
-    "thinking": "For online sellers and shop owners who keep adding variants, sizes and packages assuming more choice means more sales. The fact: in Iyengar and Lepper's 2000 jam study, 30% of shoppers who stopped at the 6-jam table bought a jar versus 3% at the 24-jam table; but a 2010 meta-analysis of 50 experiments (Scheibehenne et al.) found the average effect near zero with large variation, so it depends on context. So the picture leads with 'not always' and the captions treat the jam study as the famous start of the story, not the final word. The honest takeaway is not 'always offer less' but 'don't assume more is better; make choosing easy and test'. The photo is shelves packed with preserve jars: lots of choice. We want sellers to simplify one menu or catalogue, add a 'best seller' pick, and watch what happens.",
-    "sources": [
-      "https://abcwest.cogs.indiana.edu/pmwiki/pdf/scheibehenne.options.2010.pdf",
-      "https://www.bps.org.uk/research-digest/less-always-more-testing-limits-choice-paradox",
-      "https://www.pbs.org/newshour/economy/is-the-famous-paradox-of-choic"
-    ],
-    "image": {
-      "ref": "wc:61688",
-      "why": "Shelves packed with jars of preserves: a wall of choices, like the famous jam display.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61688",
-      "title": "PreservedFood1",
-      "creator": "Unknown",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/PreservedFood1.jpg/1920px-PreservedFood1.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:PreservedFood1.jpg",
-      "width": 1920,
-      "height": 2585,
-      "credit": "Photo: Unknown / Wikimedia Commons (public domain)",
-      "attribution": "\"PreservedFood1\" by Unknown, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:PreservedFood1.jpg"
-    },
-    "alt": "Wooden shelves crowded with glass jars of home-preserved vegetables, fruits and pickles in red, green and yellow.",
-    "captions": {
-      "facebook": "\"Dagdagan natin ang variants, para may mapili lahat!\"\n\nMinsan tama. Pero hindi palagi.\n\nIn a famous 2000 study, researchers set up a jam tasting table in a grocery. Sometimes 24 flavors were on display, sometimes only 6. More people stopped at the 24. Pero sa bumili: about 30% of those who stopped at the 6-jam table bought a jar, compared to only 3% at the 24-jam table.\n\nPero eto ang honest part: later research is mixed. A 2010 review of 50 experiments found that, on average, the effect was close to zero, and it varied a lot depending on the situation.\n\nSo ano ang lesson?\n\nHindi \"laging bawasan.\" The lesson: don't assume more options means more sales.\n\n- If you have lots of options, help the customer choose: \"Best seller,\" \"Pinaka-sulit,\" \"Para sa first-timers.\"\n- Group your products para hindi nakakalula.\n- Test it. Try a simpler menu for a few weeks and see the results.\n\nIlan ang options mo ngayon, at alam mo ba kung alin talaga ang binibili?",
-      "instagram": "Myth: The more options you offer, the more you'll sell.\n\nFact: Not always. A famous 2000 study found 30% of tasters bought from 6 jams vs 3% from 24. But a 2010 review of 50 experiments found the effect varies a lot.\n\nSo don't assume more is better:\nLabel a best seller.\nGroup your products.\nTest a simpler menu.\n\n#marketingmyths #pricing #onlineseller #smallbusinessph #negosyotips #consumerpsychology #entrepreneurph",
-      "linkedin": "\"Give customers more options and you will sell more\" sounds obvious. The evidence is more interesting.\n\nIn a well-known 2000 study by Sheena Iyengar and Mark Lepper, a grocery tasting table displayed either 24 or 6 varieties of jam. The larger display attracted more visitors, but about 30% of shoppers who stopped at the small display bought a jar, compared with 3% of those who stopped at the large one.\n\nThat study launched the idea of choice overload. But the story did not end there. A 2010 meta-analysis by Scheibehenne and colleagues, covering 50 experiments, found an average effect close to zero, with large differences between studies. More choice sometimes hurts, sometimes helps, and often makes little difference. Context matters: how familiar buyers are with the category, how easy the options are to compare, and how much time they have.\n\nThe useful takeaway for a business is not \"always offer fewer options.\" It is \"do not assume more is better\":\n1. Make choosing easy with clear recommendations, such as a best seller or a starter package.\n2. Group options so they are easy to compare.\n3. Test a simpler line-up and measure what customers actually buy.\n\nWhat has your own data shown about the number of options you offer?\n\n#marketing #pricing #consumerbehavior",
-      "x": "Famous jam study: 30% bought from 6 options, 3% from 24.\n\nLater research: it depends.\n\nDon't assume more choice sells more. Test it."
-    }
-  }
 ]

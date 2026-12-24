@@ -1,318 +1,193 @@
 [
-  {
-    "key": "johntugare-edu-015",
-    "pillar": "educational",
-    "title": "Know your break-even point before you set sales targets",
-    "words": {
-      "label": "CASH FLOW",
-      "headline": "Know your *break-even point* before you set targets",
-      "sub": "Fixed costs ÷ (price − cost per piece) = how many you must sell just to cover costs. Profit starts after that."
+    {
+        "key": "johntugare-v2-edu-015",
+        "pillar": "educational",
+        "title": "Each AI answer tool finds your website a different way",
+        "words": {
+            "label": "AI SEARCH 101",
+            "headline": "Each AI tool finds your website *a different way*",
+            "sub": "Google's AI reads Google's index, Copilot reads Bing, ChatGPT and Perplexity send their own bots. Let them in."
+        },
+        "thinking": "For owners and marketers who think 'AI search' is one system, when each tool documents a different way of finding pages. Only vendor documentation is used: Google's generative AI controls page (November 2026) says AI Overviews, AI Mode and the Gemini app ground answers on the Google Search index; Microsoft's Copilot Chat help says Copilot writes a short query and sends it to Bing; OpenAI's crawler docs say OAI-SearchBot surfaces sites in ChatGPT search, and its October 31, 2024 launch post says ChatGPT search also uses third-party search providers and partner content; Perplexity's docs say PerplexityBot surfaces and links websites in its results. The design is words only on the dark facets page: the headline makes the point and the highlight lands on 'a different way', with the four routes in the sub. We want saves, and owners checking Search Console, Bing Webmaster Tools and their robots.txt.",
+        "sources": [
+            "https://developers.google.com/search/docs/fundamentals/gen-ai-controls",
+            "https://support.microsoft.com/en-us/microsoft-365-copilot/how-web-search-works-in-microsoft-365-copilot-chat-and-agents",
+            "https://developers.openai.com/api/docs/bots",
+            "https://openai.com/index/introducing-chatgpt-search/",
+            "https://docs.perplexity.ai/guides/bots"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AI SEARCH 101. Each AI tool finds your website a different way. Google's AI reads Google's index, Copilot reads Bing, ChatGPT and Perplexity send their own bots. Let them in.",
+        "captions": {
+            "facebook": "Akala ng marami, iisa lang ang \"AI search.\" Hindi pala. 🔍\n\nIba-iba ang paraan ng bawat AI tool sa paghanap ng website mo. Ito ang sinasabi mismo ng mga kumpanya:\n\n1. Google AI Overviews, AI Mode at Gemini app: kumukuha sa Google Search index. Kaya kung hindi naka-index ang page mo sa Google, mahirap kang lumabas dito.\n\n2. Microsoft Copilot: gumagawa ng maikling search query at ipinapadala sa Bing. Kaya mahalaga rin ang Bing, kahit maliit ang traffic nito sa 'yo.\n\n3. ChatGPT search: may sarili silang crawler, ang OAI-SearchBot, at gumagamit din ng third-party search providers at content mula sa partners.\n\n4. Perplexity: may sarili ring crawler, ang PerplexityBot, para ma-surface at ma-link ang websites sa results nila.\n\nAno ang gagawin mo?\n- I-verify ang site mo sa Google Search Console at sa Bing Webmaster Tools. Libre pareho.\n- Tingnan ang robots.txt mo. Siguraduhing hindi naka-block ang Googlebot, Bingbot, OAI-SearchBot at PerplexityBot (maliban kung sinadya mo).\n\nNa-setup mo na ba ang Bing Webmaster Tools, o Google lang?",
+            "instagram": "\"AI search\" isn't one system. Each tool finds your site a different way:\n\n• Google AI Overviews, AI Mode, Gemini: the Google Search index\n• Microsoft Copilot: sends a short query to Bing\n• ChatGPT search: its OAI-SearchBot plus search providers and partners\n• Perplexity: its own PerplexityBot\n\nTo do this week: verify your site in Google Search Console AND Bing Webmaster Tools, and check that robots.txt lets these bots in.\n\nSave this checklist.\n\n#AISearch #GEO #SEOPhilippines #TechnicalSEO #DigitalMarketingPH #AIforBusiness",
+            "linkedin": "\"Optimizing for AI search\" sounds like one job. In practice, each major AI answer tool documents a different route to your website.\n\n1. Google (AI Overviews, AI Mode and the Gemini app). Google's documentation says these ground their answers by looking up information in the Google Search index. If a page is not indexed, it is not in the pool.\n\n2. Microsoft Copilot. Microsoft's help for Copilot Chat says it generates a short query from the prompt and sends it to Bing. Bing may be a small source of direct traffic for many Philippine businesses, but it feeds this tool.\n\n3. ChatGPT search. OpenAI runs OAI-SearchBot to surface websites in ChatGPT search, and its launch post (October 31, 2024) says the product also uses third-party search providers and content provided directly by partners.\n\n4. Perplexity. Its documentation says PerplexityBot is designed to surface and link websites in Perplexity's results.\n\nThree practical steps follow from this:\n\n1. Verify your site in both Google Search Console and Bing Webmaster Tools.\n2. Read your robots.txt and confirm you are not blocking Googlebot, Bingbot, OAI-SearchBot or PerplexityBot by accident.\n3. Keep key facts in plain text on the page, so any of these systems can read them.\n\nNone of this guarantees a mention. It removes the reasons you could not be one.\n\n#AISearch #TechnicalSEO #GEO",
+            "x": "\"AI search\" isn't one system.\n\nGoogle's AI: Google's index\nCopilot: Bing\nChatGPT search: OAI-SearchBot + search providers\nPerplexity: PerplexityBot\n\nVerify your site in Search Console AND Bing Webmaster Tools. Check your robots.txt."
+        }
     },
-    "thinking": "For small food sellers, makers and new shop owners who set sales targets by feel (\"sana makabenta ng marami\") without knowing the number that keeps the lights on. The concept and formula come from the U.S. Small Business Administration's break-even calculator page: the break-even point is where total cost and total revenue are equal, and break-even units = fixed costs / (sales price per unit - variable cost per unit). The worked example in the captions (P30,000 fixed costs a month, a P150 price, P90 cost per piece, so 500 pieces) is clearly labelled as an example with round numbers, not anyone's real business. The captions note that profit comes only after break-even and that taxes and other costs still apply. The photo is a hand holding a small brass balance: costs on one side, sales on the other. We want readers to compute their own number this week and save the post.",
-    "sources": [
-      "https://www.sba.gov/breakevenpointcalculator"
-    ],
-    "image": {
-      "ref": "wc:36212827",
-      "why": "A hand holding a small balance scale: costs on one side, sales on the other, which is exactly what break-even means.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "36212827",
-      "title": "Apothecary's balance with steel beam and brass pans in woode",
-      "creator": "Wellcome Collection",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Apothecary%27s_balance_with_steel_beam_and_brass_pans_in_woode_Wellcome_L0058880.jpg/1920px-Apothecary%27s_balance_with_steel_beam_and_brass_pans_in_woode_Wellcome_L0058880.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Apothecary%27s_balance_with_steel_beam_and_brass_pans_in_woode_Wellcome_L0058880.jpg",
-      "width": 1920,
-      "height": 1278,
-      "credit": "Photo: Wellcome Collection / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Apothecary's balance with steel beam and brass pans in woode\" by Wellcome Collection, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Apothecary%27s_balance_with_steel_beam_and_brass_pans_in_woode_Wellcome_L0058880.jpg"
+    {
+        "key": "johntugare-v2-opi-015",
+        "pillar": "critical_opinion",
+        "title": "Specific local facts can beat a big budget in AI answers",
+        "words": {
+            "label": "MY TAKE",
+            "headline": "In AI answers, *specific local facts* can beat a big budget",
+            "sub": "AI answers need details: prices, hours, barangay, what's included. Big national sites rarely have yours."
+        },
+        "thinking": "For provincial and small Filipino businesses who assume AI search will only ever mention big brands. This is John's opinion, and the captions say so. The reasons rest on Google's December 2026 guide to optimizing for generative AI features: it values unique, non-commodity, first-hand content over restated common knowledge, says AI features can include information about local businesses and that Google Business Profiles help, and describes query fan-out, where the model runs related searches for parts of a question, which is where specific details get pulled in. No numbers are claimed. The design is words only on the dark facets page: the highlight lands on 'specific local facts' and the sub lists the kind of details that count. We want comments from small business owners and saves of the detail list.",
+        "sources": [
+            "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
+            "https://developers.google.com/search/docs/fundamentals/gen-ai-attribution-factuality"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MY TAKE. In AI answers, specific local facts can beat a big budget. AI answers need details: prices, hours, barangay, what's included. Big national sites rarely have yours.",
+        "captions": {
+            "facebook": "Ito ang opinion ko, at medyo good news ito para sa maliliit na negosyo. 💪\n\nSa AI answers, hindi laging panalo ang may pinakamalaking budget. Madalas, panalo ang may pinakamalinaw at pinaka-specific na facts.\n\nBakit ko nasabi 'yan?\n\nKapag may nagtanong ng \"resort sa Bolinao na may kiddie pool at pwede ang pets, magkano?\", ang AI ay naghahanap ng specific na sagot. Sabi ng Google, ang AI Mode at AI Overviews ay pwedeng mag-run ng related searches para sa bawat parte ng tanong. 'Yan ang tinatawag nilang query fan-out.\n\nNgayon, sino ang may sagot sa ganyang detalye? Hindi ang malalaking national websites. Ikaw. Ikaw ang may alam ng presyo, ng oras, ng barangay, ng kasama sa package, ng parking.\n\nSinasabi rin ng Google na mas mahalaga ang unique at first-hand na content kaysa sa mga paulit-ulit na \"7 tips\" articles. At ang Google Business Profile ay nakakatulong para makita ang local businesses sa AI responses.\n\nKaya ang payo ko: isulat sa website at sa Business Profile mo ang mga detalyeng ikaw lang ang may alam.\n\nHindi ito guarantee. Pero ito ang pinakamalaking advantage ng maliit na negosyo.\n\nAno ang isang detalye ng business mo na hindi mo pa naisusulat online?",
+            "instagram": "My take: in AI answers, specific local facts can beat a big budget.\n\nCustomers ask things like \"resort in Bolinao with a kiddie pool that allows pets, how much?\" Google says its AI features can run related searches for each part of a question.\n\nWho has those details? Not the big national sites. Ikaw.\n\nWrite down what only you know: prices, hours, barangay, what's included, parking. On your site and your Google Business Profile.\n\nComment one detail you haven't posted online yet.\n\n#LocalSEO #GEO #AISearch #SmallBusinessPH #SEOPhilippines #GoogleBusinessProfile",
+            "linkedin": "An opinion, and I think it is good news for small and provincial businesses: in AI answers, specific local facts can beat a big budget.\n\nMy reasoning:\n\n1. People ask AI tools full, specific questions. \"Family resort in Bolinao with a kiddie pool that allows pets, price per night\" is a different query from \"best resorts Philippines.\"\n\n2. Google describes how its AI features handle this. Its guide says AI Mode and AI Overviews can run related searches (query fan-out) to cover different parts of a question, and that responses can include information about local businesses, helped by Google Business Profiles.\n\n3. Google also says unique, non-commodity content tends to matter more than restated common knowledge. A national listicle cannot say what time your kitchen closes or whether your rooms fit six people. You can.\n\nSo the advantage of a small business is not reach. It is detail. Prices or price ranges, hours, the barangay and landmarks, what is included, who it is best for, what it is not good for.\n\nTwo caveats. This is my view, not a promise: no one can guarantee what an AI model says. And the details must be true and kept current, because a wrong price in an AI answer costs more trust than a missing one.\n\nWhat is one fact about your business that is still not written anywhere online?\n\n#LocalSEO #GEO #SmallBusiness",
+            "x": "My take: in AI answers, specific local facts can beat a big budget.\n\nBig sites don't know your prices, hours, barangay or what's in your package. You do. Write it down, on your site and your Google Business Profile."
+        }
     },
-    "alt": "A hand holds up a small brass apothecary balance with two pans above a wooden case of tiny weights on a grey background.",
-    "captions": {
-      "facebook": "Ilang pieces ang kailangan mong mabenta every month para lang hindi ka malugi?\n\nKung hindi mo alam ang sagot, you're not alone.\n\nPero may simple way para malaman. It's called the break-even point.\n\nHere's the formula:\n\nFixed costs ÷ (price − cost per piece)\n\nExample lang 'to:\n- Your monthly fixed costs: P30,000 (renta, sweldo, kuryente, internet)\n- Price per order: P150\n- Ingredients and packaging per order: P90\n\nEvery order leaves P60 to cover your fixed costs.\n\nP30,000 ÷ P60 = 500 orders a month.\n\n'Yan ang break-even mo. About 17 orders a day.\n\nYour profit only starts at order number 501. (Before taxes and other costs pa 'yan, ha.)\n\nBakit mahalaga 'to?\n1. Malalaman mo kung realistic ang target mo.\n2. You'll see right away the effect of raising prices or cutting costs.\n3. Hindi ka na manghuhula kung kumikita ka ba o hindi.\n\nAlam mo na ba ang break-even point ng negosyo mo?",
-      "instagram": "How many do you need to sell just to cover your costs?\n\nBreak-even = Fixed costs ÷ (price − cost per piece)\n\nExample lang:\nP30,000 fixed costs, P150 price, P90 cost per piece\nP30,000 ÷ P60 = 500 orders a month\n\nProfit starts at order 501.\n\nSave this and compute yours tonight.\n\n#cashflow #breakeven #smallbusinessph #negosyotips #foodbusinessph #entrepreneurph #businessmath #pricing",
-      "linkedin": "Many small businesses set sales targets by instinct. A simpler starting point is the break-even point: the level of sales where total costs and total revenue are equal.\n\nThe U.S. Small Business Administration describes the formula this way:\nBreak-even units = fixed costs ÷ (price per unit − variable cost per unit)\n\nA round-number example:\n- Fixed costs: P30,000 a month (rent, salaries, utilities)\n- Price per order: P150\n- Variable cost per order: P90\n\nEach order contributes P60 toward fixed costs. P30,000 ÷ P60 = 500 orders a month, roughly 17 a day. Profit only begins after that, and taxes and other costs still apply.\n\nWhy it is worth ten minutes:\n1. It tells you whether a target is realistic.\n2. It shows the effect of a price change or a cost cut immediately.\n3. It replaces \"I think we're doing okay\" with a number.\n\nDo you know the break-even point of your business, or your biggest product?\n\n#cashflow #smallbusiness #pricing",
-      "x": "Break-even = fixed costs ÷ (price − cost per piece).\n\nP30,000 ÷ P60 = 500 orders a month before you earn a peso. Know your number."
+    {
+        "key": "johntugare-v2-wow-015",
+        "pillar": "amazing_share",
+        "title": "68% of US Google searches ended without a click in early 2026",
+        "words": {
+            "label": "ZERO-CLICK SEARCH",
+            "headline": "About *2 in 3* US Google searches now end without a click",
+            "sub": "SparkToro, June 2026: 68.01% of US Google searches from Jan to Apr 2026 ended with no click. Ten years ago: about 45%."
+        },
+        "thinking": "For marketers who still judge search only by clicks. The source is SparkToro's June 2026 study by Rand Fishkin, 'In 2026, Less than One Third of Google Searches Still Send a Click': in January to April 2026, 68.01% of US Google searches ended without a click, using Similarweb's desktop and mobile web panel; the same post puts 2024 at 60.45% and about 45% ten years ago, and warns that the panels differ (Jumpshot, Datos, Similarweb), so the comparison is 'apples and oranges'. The captions keep the scope honest: US only, a clickstream panel, browser searches. The design is words only on the dark facets page: the highlight lands on '2 in 3' and the sub gives the exact figure, dates and source. We want saves and a conversation about measuring visibility, not only visits.",
+        "sources": [
+            "https://sparktoro.com/blog/in-2026-less-than-one-third-of-google-searches-still-send-a-click/",
+            "https://support.google.com/webmasters/answer/16984139"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: ZERO-CLICK SEARCH. About 2 in 3 US Google searches now end without a click. SparkToro, June 2026: 68.01% of US Google searches from Jan to Apr 2026 ended with no click. Ten years ago: about 45%.",
+        "captions": {
+            "facebook": "Alam mo ba na halos 2 sa bawat 3 Google searches sa US ay natatapos nang walang click? 😮\n\nAyon sa study ng SparkToro (June 2026), 68.01% ng Google searches sa US mula January hanggang April 2026 ay walang click. Ten years ago, nasa mga 45% lang daw.\n\nBakit? Nakukuha na ng tao ang sagot sa mismong search page: AI Overviews, instant answers, maps, at iba pa.\n\nPaalala sa scope: US data ito, galing sa Similarweb panel ng desktop at mobile browser searches. At sinabi mismo ng SparkToro na magkakaiba ang panels ng mga lumang study, kaya hindi perfect ang comparison.\n\nPero malinaw ang aral para sa atin dito sa Pilipinas:\n\n1. Hindi na sapat na clicks lang ang sukatan mo. Tingnan din kung lumalabas ka sa sagot mismo.\n2. Sa Search Console, may Generative AI performance report na para sa AI Overviews at AI Mode. Doon mo makikita ang impressions at clicks mo sa AI features ng Google.\n3. Siguraduhing tama ang pangalan, presyo at details mo online. Kasi kahit walang click, nababasa pa rin 'yan ng customer sa sagot.\n\nIkaw, kailan ka huling nag-click ng link pagkatapos mabasa ang AI Overview?",
+            "instagram": "About 2 in 3 US Google searches now end without a click.\n\nSparkToro (June 2026): 68.01% of US Google searches from January to April 2026 had no click. Ten years ago it was about 45%. Different data panels, so the trend matters more than the decimal.\n\nWhat this means:\n• Clicks aren't the only measure anymore\n• Being IN the answer matters\n• Your details must be right, even if nobody clicks\n\nSave this for your next report meeting.\n\n#ZeroClick #AISearch #SEOPhilippines #DigitalMarketingPH #GEO #MarketingTips",
+            "linkedin": "A number worth putting in front of anyone who still measures search by clicks alone.\n\nSparkToro's June 2026 study, by Rand Fishkin, found that 68.01% of US Google searches from January to April 2026 ended without a click. The same post puts 2024 at 60.45% and estimates about 45% roughly ten years ago.\n\nThe scope matters, so here it is plainly: US data only, from Similarweb's desktop and mobile web clickstream panel, covering browser searches. SparkToro itself notes that the older figures come from different panels and calls the comparison imperfect. Read it as a strong trend, not a precise law.\n\nWhat I take from it for Philippine businesses:\n\n1. Report visibility, not only visits. Google's Search Console now has a Generative AI performance report showing impressions and clicks for AI Overviews and AI Mode, rolled out to all properties as of August 31, 2026.\n\n2. Treat the answer itself as a touchpoint. If a customer reads your name, price range and location in an AI Overview and never clicks, the facts still did their job, or failed to.\n\n3. Make the click worth it. When someone does click, the page should give more than the summary did: the full price list, the booking link, the proof.\n\nFewer clicks does not mean less influence. It means the influence happens earlier.\n\n#SEO #AISearch #DigitalMarketing",
+            "x": "SparkToro, June 2026: 68.01% of US Google searches (Jan to Apr 2026) ended without a click. About 45% ten years ago.\n\nClicks aren't the whole story anymore. Being in the answer is."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-015",
+        "pillar": "quotes",
+        "title": "Sundar Pichai on Search and human curiosity (Google I/O 2024)",
+        "words": {
+            "quote": "Google Search is generative AI at the scale of human curiosity.",
+            "name": "Sundar Pichai",
+            "quoteType": "verified"
+        },
+        "thinking": "For marketers who want to understand how Google itself frames AI search. The quote is from Sundar Pichai's keynote at Google I/O on May 14, 2024, published by Google as an edited transcript on its blog ('Google I/O 2024: An I/O for a new generation'); in the same keynote he announced AI Overviews would begin rolling out to everyone in the U.S. that week. John's reading in the captions: the curiosity is our customers' questions, so the job is to answer them well. The design is the quote alone on the dark facets page in the serif face, with Pichai's name. We want reflection and comments on which customer questions a business has not answered yet.",
+        "sources": [
+            "https://blog.google/inside-google/message-ceo/google-io-2024-keynote-sundar-pichai/",
+            "https://blog.google/products/search/generative-ai-google-search-may-2024/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “Google Search is generative AI at the scale of human curiosity.” (Sundar Pichai)",
+        "captions": {
+            "facebook": "\"Google Search is generative AI at the scale of human curiosity.\"\nSundar Pichai, CEO ng Google, sa Google I/O noong May 14, 2024.\n\nSa parehong keynote na 'yan, in-announce niya na magsisimula nang i-roll out ang AI Overviews sa lahat ng users sa US.\n\nAng gusto kong pansinin dito ay ang salitang \"curiosity.\"\n\nAng curiosity na 'yan ay ang mga tanong ng customers mo:\n\"Pwede ba ang walk-in?\"\n\"May installment ba?\"\n\"Gaano katagal ang delivery papuntang Tarlac?\"\n\nAng AI sa search ay sumasagot sa mga tanong na 'yan gamit ang mga website na may malinaw na sagot.\n\nKaya ang tanong para sa atin: ilan sa mga tanong ng customers mo ang may sagot na sa website mo?\n\nIsulat mo sa comments ang isang tanong na palagi mong natatanggap.",
+            "instagram": "\"Google Search is generative AI at the scale of human curiosity.\"\nSundar Pichai, Google I/O, May 14, 2024\n\nThat curiosity is your customers' questions. \"Pwede ba ang walk-in?\" \"May installment ba?\" \"How long is delivery to Tarlac?\"\n\nAI answers are built from sites that answer those questions clearly. Does yours?\n\nComment one question your customers always ask.\n\n#AISearch #GoogleSearch #GEO #DigitalMarketingPH #SEOPhilippines #AIforBusiness",
+            "linkedin": "\"Google Search is generative AI at the scale of human curiosity.\"\nSundar Pichai, Google I/O keynote, May 14, 2024\n\nIn the same keynote, he announced that AI Overviews would begin rolling out to everyone in the U.S. that week. Looking back, the line is a useful summary of how Google frames AI search.\n\nThe part I would underline for any business is \"human curiosity.\" That curiosity is not abstract. It is your customers' questions:\n\nCan I walk in without a booking?\nDo you offer installments?\nHow long does delivery to my province take?\nWhat is the difference between your two packages?\n\nGenerative search answers those questions by reading pages that answer them clearly. If the answer only exists in your team's Messenger replies, it does not exist for the system.\n\nSo my practical takeaway: collect the twenty questions your customers ask most, in their own words, and make sure each one has a clear, current answer on your site.\n\nWhat question do your customers ask that your website still does not answer?\n\n#AISearch #ContentStrategy #GEO",
+            "x": "\"Google Search is generative AI at the scale of human curiosity.\" Sundar Pichai, I/O 2024\n\nThat curiosity is your customers' questions. Does your website answer them?"
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-015",
+        "pillar": "tips",
+        "title": "Three free reports that show what AI search sends you",
+        "words": {
+            "label": "ANALYTICS TIPS",
+            "headline": "Measure what *AI search* sends you",
+            "points": [
+                "Open GA4's AI Assistant channel for ChatGPT and Gemini",
+                "Check Search Console's Generative AI report for Google",
+                "Add Bing Webmaster Tools to see Copilot citations"
+            ]
+        },
+        "thinking": "For marketers and owners who cannot tell whether AI search sends them anything. Every report named is documented and free: Google Analytics added an AI Assistant channel to the Default Channel Group on May 13, 2026, and its channel definitions say it covers sources like ChatGPT, Gemini, Deepseek, Copilot or Grok and excludes Google's AI Overviews and AI Mode; Search Console's Generative AI performance report shows clicks and impressions for AI Overviews and AI Mode and was rolled out to all properties as of August 31, 2026; Bing Webmaster Tools' AI Performance report (public preview since February 10, 2026) shows citations in Microsoft Copilot and Bing's AI summaries. The captions add the honest gaps: Google's AI clicks sit in organic search in GA4, and other tools may still show as referrals. The design is words only on the dark facets page with three verb-first steps; the highlight is 'AI search'. We want saves and people sharing what they found.",
+        "sources": [
+            "https://support.google.com/analytics/answer/9164320",
+            "https://support.google.com/analytics/answer/9756891",
+            "https://support.google.com/webmasters/answer/16984139",
+            "https://blogs.bing.com/webmaster/February-2026/Introducing-AI-Performance-in-Bing-Webmaster-Tools-Public-Preview"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: ANALYTICS TIPS. Measure what AI search sends you. 1. Open GA4's AI Assistant channel for ChatGPT and Gemini. 2. Check Search Console's Generative AI report for Google. 3. Add Bing Webmaster Tools to see Copilot citations.",
+        "captions": {
+            "facebook": "\"May nadadala ba talaga ang AI search sa business ko?\"\n\nHindi mo kailangang manghula. May tatlong libreng reports na para dito. 📈\n\n1. GA4: AI Assistant channel\nSimula May 2026, may bagong \"AI Assistant\" channel na sa Google Analytics. Dito makikita ang visits mula sa ChatGPT, Gemini, Copilot at iba pa.\nPaalala: hindi kasama dito ang AI Overviews at AI Mode ng Google. Nasa Organic Search pa rin 'yon. At kung may tool na wala sa listahan ng Google, tingnan mo sa Referral.\n\n2. Search Console: Generative AI performance report\nIto ang para sa Google mismo. Makikita mo ang clicks at impressions mo sa AI Overviews at AI Mode. Available na ito sa lahat ng properties simula August 31, 2026.\n\n3. Bing Webmaster Tools: AI Performance\nMakikita mo kung ilang beses na-cite ang pages mo sa Microsoft Copilot at sa AI summaries ng Bing. Citations ito, hindi clicks, pero useful para malaman kung ano ang ginagamit ng AI.\n\nTry mo ngayong linggo: buksan ang tatlo, tapos isulat ang numbers mo ngayon. 'Yan ang baseline mo.\n\nAlin sa tatlo ang na-setup mo na?",
+            "instagram": "Is AI search sending you anything? Three free reports:\n\n1. GA4 → AI Assistant channel (since May 2026): visits from ChatGPT, Gemini, Copilot and more. Google's own AI Overviews stay in Organic Search.\n2. Search Console → Generative AI performance report: your clicks and impressions in AI Overviews and AI Mode.\n3. Bing Webmaster Tools → AI Performance: how often Copilot cites your pages.\n\nWrite today's numbers down. That's your baseline.\n\nSave this.\n\n#GA4 #AISearch #SEOPhilippines #DigitalMarketingPH #GEO #MarketingAnalytics",
+            "linkedin": "If someone asks whether AI search is sending your business anything, you can now answer with data instead of a guess. Three free reports cover most of it.\n\n1. Google Analytics 4: the AI Assistant channel.\nGoogle added it to the Default Channel Group on May 13, 2026. Google's channel definitions say it covers visits from sources like ChatGPT, Gemini, Deepseek, Copilot or Grok, and that it excludes Google's own AI Overviews and AI Mode, which stay under organic search. For tools not on Google's list, check your Referral traffic.\n\n2. Google Search Console: the Generative AI performance report.\nThis shows clicks and impressions from AI Overviews and AI Mode, by page, country and device. Google says it was rolled out to all properties as of August 31, 2026. It does not include the Gemini app.\n\n3. Bing Webmaster Tools: AI Performance.\nIn public preview since February 2026, it shows how often your pages are cited in Microsoft Copilot and Bing's AI summaries, and the grounding queries behind those citations. It reports citations, not clicks.\n\nHow I would use them: record this month's numbers as a baseline, note which pages get cited or clicked, and compare after each content change. Look at leads and sales from these visits too, not only traffic.\n\n#GA4 #SEO #AISearch",
+            "x": "Is AI search sending you anything? Check 3 free reports:\n\n1. GA4's AI Assistant channel (ChatGPT, Gemini, Copilot)\n2. Search Console's Generative AI report (AI Overviews, AI Mode)\n3. Bing Webmaster Tools' AI Performance (Copilot citations)"
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-015",
+        "pillar": "stories",
+        "title": "When AI Overviews answered a question about eating rocks",
+        "words": {
+            "label": "TRUE STORY",
+            "headline": "Asked how many rocks to eat, Google's AI answered *from satire*",
+            "sub": "Soon after its May 2024 US launch, AI Overviews repeated satire and forum jokes. Google made over a dozen fixes."
+        },
+        "thinking": "For marketers and owners who assume AI answers only use serious, verified sources. Told only from Google's own posts: AI Overviews began rolling out to everyone in the U.S. on May 14, 2024 (Liz Reid's launch post), and on May 30, 2024 Reid's post 'AI Overviews: About last week' explained that 'How many rocks should I eat?' was a data void, answered from satirical content republished on a geological software provider's website, that other overviews used sarcastic or troll-y forum content such as using glue to get cheese to stick to pizza, that many viral screenshots were fake, and that Google made more than a dozen technical improvements, including limiting satire and user-generated content in misleading advice. The lesson: when few good pages answer a question, AI can pick up whatever exists, so businesses should publish the clear, factual answer about themselves. The design is words only on the dark facets page with the highlight on 'from satire'. We want comments and shares.",
+        "sources": [
+            "https://blog.google/products/search/generative-ai-google-search-may-2024/",
+            "https://blog.google/products/search/ai-overviews-update-may-2024/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TRUE STORY. Asked how many rocks to eat, Google's AI answered from satire. Soon after its May 2024 US launch, AI Overviews repeated satire and forum jokes. Google made over a dozen fixes.",
+        "captions": {
+            "facebook": "Totoong nangyari ito: may AI answer ang Google tungkol sa \"ilang bato ang dapat kainin.\" 🪨\n\nMay 14, 2024, sinimulang i-roll out ng Google ang AI Overviews sa lahat ng users sa US.\n\nSa loob ng dalawang linggo, kumalat online ang mga kakaibang sagot. Isa na diyan ang tanong na \"How many rocks should I eat?\"\n\nAyon sa paliwanag ni Liz Reid ng Google noong May 30, 2024:\n- Halos walang nagse-search ng tanong na 'yan dati. \"Data void\" ang tawag nila, kulang ang seryosong content tungkol dito.\n- Ang meron lang ay isang satirical na article, na na-republish pa sa website ng isang geological software company. 'Yon ang na-link ng AI Overview.\n- May ibang AI Overviews na kumuha ng pabirong posts mula sa forums, tulad ng paggamit ng glue para dumikit ang cheese sa pizza.\n- Marami rin daw sa kumalat na screenshots ay peke.\n\nGumawa ang Google ng \"more than a dozen technical improvements,\" kasama ang paglimita sa satire at sa user-generated content na pwedeng magbigay ng maling advice.\n\nAng aral para sa business mo:\nKapag kaunti ang malinaw na sagot online, kukunin ng AI kung ano ang meron. Kaya ikaw mismo ang dapat maglagay ng malinaw at tamang sagot tungkol sa business mo.\n\nMay tanong ba tungkol sa industry mo na wala pang maayos na sagot online?",
+            "instagram": "True story: in May 2024, an AI Overview answered \"How many rocks should I eat?\"\n\nGoogle later explained: almost nobody searched that before, and the only content was a satire piece, republished on a geological software company's site. Other overviews pulled jokes from forums, like glue on pizza.\n\nGoogle made more than a dozen fixes.\n\nLesson: when good answers are missing, AI uses what exists. So publish the clear, correct answer about your own business. Huwag mong hayaang iba ang sumagot para sa 'yo.\n\nShare this with your content team.\n\n#AISearch #AIOverviews #GEO #AIHistory #DigitalMarketingPH #ContentMarketing",
+            "linkedin": "One of the best lessons in AI search came from a question nobody had asked before: \"How many rocks should I eat?\"\n\nOn May 14, 2024, Google began rolling out AI Overviews to everyone in the U.S. Within two weeks, screenshots of strange answers spread online.\n\nOn May 30, 2024, Liz Reid, Google's VP of Search, explained what happened in a post titled \"AI Overviews: About last week\":\n\n1. Practically no one searched that question before it went viral. Google called it a \"data void\" or information gap: very little serious content existed.\n2. What did exist was satirical content, republished on a geological software provider's website, and the AI Overview linked to it.\n3. Other overviews used sarcastic or troll-y forum posts, including advice to use glue to get cheese to stick to pizza.\n4. Many of the screenshots circulating were fake.\n\nGoogle said it made more than a dozen technical improvements, including better detection of nonsensical queries, limits on satire and humor, and limits on user-generated content in responses that could offer misleading advice.\n\nThe lesson I take for businesses: AI systems work with what the web gives them. Where good, plain answers are missing, weaker sources fill the gap. If you do not publish the clear, correct answer about your products, prices and policies, something else may become the answer.\n\n#AISearch #ContentStrategy #AIGovernance",
+            "x": "May 2024: an AI Overview answered \"How many rocks should I eat?\" Google said it was a data void, filled by satire.\n\nLesson: if you don't publish the clear answer about your business, something else becomes the answer."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-015",
+        "pillar": "questions",
+        "title": "For AI search, fix your website or your Google Business Profile first?",
+        "words": {
+            "label": "QUICK POLL",
+            "headline": "For AI search this year, which would you fix *first*?",
+            "points": [
+                "My website's service pages",
+                "My Google Business Profile"
+            ]
+        },
+        "thinking": "A practical either-or for local Filipino businesses with limited time: improve the website's service pages, or the Google Business Profile? Both answers are defensible, which makes it a good comment starter. The facts in the captions are Google's: its December 2026 guide says AI responses can include information about local businesses and that Google Business Profiles can help products and services be visible in AI responses and other results, and that pages must be indexed and eligible for a snippet to be used in its AI features. The design is words only on the dark facets page with two short answers; the highlight lands on 'first'. We want comments with a choice and the reason, and owners realising both need the same true details.",
+        "sources": [
+            "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: QUICK POLL. For AI search this year, which would you fix first? Choices: My website's service pages or My Google Business Profile.",
+        "captions": {
+            "facebook": "Kung isa lang ang kaya mong ayusin ngayong buwan para sa AI search, alin ang uunahin mo? 🤔\n\nA: Ang service pages ng website mo\nB: Ang Google Business Profile mo\n\nPareho silang may laban.\n\nPara sa A: Ayon sa Google, para magamit ang page mo sa AI Overviews at AI Mode, kailangan naka-index ito at pwedeng ipakita sa Search. Ang website ang lugar para sa buong paliwanag: packages, presyo, proseso, FAQs.\n\nPara sa B: Sabi rin ng Google, ang AI responses ay pwedeng magpakita ng info tungkol sa local businesses, at nakakatulong ang Google Business Profile para makita ka doon at sa ibang results. Oras, address, photos, reviews, lahat nandoon.\n\nAng sikreto? Kailangan pareho ang sinasabi nila. Kapag magkaiba ang oras sa website at sa profile mo, malilito ang customer at ang AI.\n\nIkaw, A o B? At bakit? Comment mo.",
+            "instagram": "One month, one fix for AI search. Which one?\n\nA: Your website's service pages\nB: Your Google Business Profile\n\nGoogle says both can feed its AI features: indexed pages for the full answer, Business Profiles for local details.\n\nWhatever you pick, make sure pareho ang sinasabi nila. Same hours, same address, same prices.\n\nComment A or B and why.\n\n#LocalSEO #GoogleBusinessProfile #AISearch #SEOPhilippines #SmallBusinessPH",
+            "linkedin": "A practical question for local business owners and the marketers who support them.\n\nIf you could fix only one thing this month to improve how your business appears in AI search, which would you choose?\n\nA. Your website's service pages\nB. Your Google Business Profile\n\nThere is a real case for both.\n\nFor A: Google's guide to its generative AI features says a page must be indexed and eligible to appear in Search with a snippet to be used. The website is where full answers live: packages, price ranges, process, policies.\n\nFor B: the same guide says AI responses can include information about local businesses, and that Google Business Profiles can help your products and services be visible in AI responses and other Search results. Hours, location, photos and reviews sit there.\n\nWhichever you choose, the two must agree. Different opening hours on your site and your profile confuse customers, and they give any system two answers to choose from.\n\nMy own lean depends on the business, so I am curious about yours. A or B, and why?\n\n#LocalSEO #AISearch #SmallBusiness",
+            "x": "One fix for AI search this month. Which?\n\nA: Your website's service pages\nB: Your Google Business Profile\n\nGoogle says both can feed its AI answers. Just make sure they say the same thing."
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-015",
+        "pillar": "myth_fact",
+        "title": "Myth: you need an llms.txt file to show up in AI answers",
+        "words": {
+            "label": "MYTH BUSTER",
+            "headline": "Do you need *llms.txt* to appear in AI answers?",
+            "points": [
+                "Add an llms.txt file or AI search will never find your website.",
+                "Optional. It's a 2024 proposal, and Google says Google Search ignores it (Google, 2026)."
+            ]
+        },
+        "thinking": "For owners being told that an llms.txt file is now required for AI visibility. The facts: Jeremy Howard proposed llms.txt on September 3, 2024 on the Answer.AI blog, a Markdown file at /llms.txt written for language models; Google's guide to optimizing for generative AI features (December 2026) says you don't need new machine-readable files, AI text files, markup or Markdown to appear in Google Search, including its AI features, that Google Search ignores llms.txt files, and that keeping one for other services is fine and will neither harm nor help. The captions stay honest that John keeps one on his own site (his SEO vs GEO vs AIO article says so), but that it is optional, not the thing that gets you found. The design is words only on the dark facets page, with 'llms.txt' highlighted in the question. We want saves and fewer people paying for a file as a 'GEO fix'.",
+        "sources": [
+            "https://www.answer.ai/posts/2024-09-03-llmstxt.html",
+            "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
+            "https://developers.google.com/search/updates"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH BUSTER. Do you need llms.txt to appear in AI answers? Myth: Add an llms.txt file or AI search will never find your website. Fact: Optional. It's a 2024 proposal, and Google says Google Search ignores it (Google, 2026).",
+        "captions": {
+            "facebook": "\"Kailangan mo ng llms.txt, kung hindi, hindi ka makikita ng AI.\"\n\nNarinig mo na ba 'to? Linawin natin. 📄\n\nMYTH: Required ang llms.txt para lumabas sa AI answers.\n\nFACT: Ang llms.txt ay isang proposal noong September 2024 ni Jeremy Howard ng Answer.AI. Isang Markdown file sa website mo na isinulat para sa language models.\n\nPero sabi ng Google sa guide nila (updated December 2026): hindi mo kailangan ng bagong machine-readable files, AI text files o special markup para lumabas sa Google Search, kasama ang AI Overviews at AI Mode. Ini-ignore daw ng Google Search ang llms.txt. Hindi ito makakasama, pero hindi rin makakatulong sa visibility mo sa Google.\n\nHonest ako dito: may llms.txt ang sarili kong website. Okay lang 'yan para sa ibang tools o services na gumagamit nito. Pero hindi 'yan ang dahilan kung bakit ka makikita.\n\nAng mas mahalaga pa rin:\n- Naka-index ang pages mo\n- Malinaw ang sagot sa mga tanong ng customers\n- Tama at pare-pareho ang business details mo\n\nKung may nag-charge sa 'yo nang malaki para lang sa llms.txt, magtanong ka muna. May nag-offer na ba sa 'yo nito?",
+            "instagram": "MYTH: You need llms.txt or AI will never find you.\nFACT: llms.txt is a 2024 proposal by Jeremy Howard. Google says Google Search ignores it, and it neither helps nor hurts your Google visibility (Google, Dec 2026).\n\nI keep one on my own site for tools that may use it. Optional lang talaga.\n\nWhat actually matters: indexed pages, clear answers, correct business details.\n\nSave this before someone sells you a file.\n\n#llmstxt #GEO #AISearch #SEOPhilippines #TechnicalSEO #DigitalMarketingPH",
+            "linkedin": "Myth: you need an llms.txt file, or AI search will never find your website.\n\nFact: llms.txt is optional, and Google has now said plainly what it does for Google Search.\n\nSome background. Jeremy Howard of Answer.AI proposed llms.txt on September 3, 2024: a Markdown file at the root of a site, written for language models, with a short summary and links to more detail.\n\nGoogle's guide to optimizing for generative AI features (updated December 2026) lists it among the things you can ignore. You don't need new machine-readable files, AI text files, markup or Markdown to appear in Google Search, including its AI features. Google Search ignores llms.txt files; keeping one for other services is fine and will neither help nor harm your visibility or rankings on Google.\n\nFor transparency: my own site has an llms.txt. I see it as a small, optional courtesy for any system that chooses to read it, not as a ranking factor, and I would not sell it to anyone as a fix.\n\nWhere the effort should go instead:\n1. Pages that are crawlable and indexed.\n2. Clear answers to real customer questions, in plain text.\n3. Business details that match across your site and profiles.\n\n#GEO #TechnicalSEO #AISearch",
+            "x": "Myth: no llms.txt, no AI visibility.\n\nFact: it's a 2024 proposal. Google says Google Search ignores it; it neither helps nor hurts there. Optional. Fix your pages first."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-015",
-    "pillar": "critical_opinion",
-    "title": "Let AI draft and let a person decide",
-    "words": {
-      "label": "MY TAKE",
-      "headline": "Let AI draft. Let *a person decide*.",
-      "sub": "Replies, quotations, refunds, anything with your name on it: a human checks it before it goes out."
-    },
-    "thinking": "For small-business owners who are starting to use AI for customer replies, quotations or posts, and are tempted to let it run on its own. This is an opinion and matches the site's stated approach of human-in-the-loop systems and guardrails; no study or result is claimed. The stance: AI is good at first drafts, summaries and sorting, but the decisions that carry the business's name (prices, refunds, promises, sensitive replies) should be checked by a person before they go out. The captions give a simple rule: let AI do the first 80% of the typing, and keep the final yes with a human, especially for anything involving money, promises or upset customers. The \"80%\" is a figure of speech, not a statistic, and is written so. The photo is an aircraft cockpit with the pilot's shoulder in the frame: instruments and autopilot help, a pilot stays in charge. We want readers to decide which tasks always need a human check.",
-    "sources": [],
-    "image": {
-      "ref": "wc:72389372",
-      "why": "A cockpit full of instruments with the pilot at the controls: the machines help, but a person stays in charge.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "72389372",
-      "title": "Cockpit & controls (Pineapple Air - Beechcraft 1900C airplane) (14 June 2012) (Bahamas) (24460866167)",
-      "creator": "James St. John",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Cockpit_%26_controls_%28Pineapple_Air_-_Beechcraft_1900C_airplane%29_%2814_June_2012%29_%28Bahamas%29_%2824460866167%29.jpg/1920px-Cockpit_%26_controls_%28Pineapple_Air_-_Beechcraft_1900C_airplane%29_%2814_June_2012%29_%28Bahamas%29_%2824460866167%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Cockpit_%26_controls_(Pineapple_Air_-_Beechcraft_1900C_airplane)_(14_June_2012)_(Bahamas)_(24460866167).jpg",
-      "width": 1920,
-      "height": 1275,
-      "credit": "Photo: James St. John / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Cockpit & controls (Pineapple Air - Beechcraft 1900C airplane) (14 June 2012) (Bahamas) (24460866167)\" by James St. John, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Cockpit_%26_controls_(Pineapple_Air_-_Beechcraft_1900C_airplane)_(14_June_2012)_(Bahamas)_(24460866167).jpg"
-    },
-    "alt": "Close-up of a small airplane's cockpit panel with dials and digital displays, the pilot's white shirt sleeve at the edge.",
-    "captions": {
-      "facebook": "Gumagamit ka na ba ng AI sa pagsagot sa customers?\n\nMaganda 'yan. Pero may isang tanong ako:\n\nSino ang huling tumitingin bago ma-send?\n\nHere's what I believe:\n\nLet AI write the draft.\nPero tao pa rin ang magde-decide.\n\nAI is great at first versions. At summarizing long messages. At cleaning up messy notes.\n\nPero anything with your name on it should go through you or your people:\n- prices and quotations,\n- refunds and returns,\n- delivery date promises,\n- replies to angry customers.\n\nThink of an airplane. May autopilot. Pero may pilot pa rin sa upuan.\n\nSo if you're setting up AI in your business:\n1. List which replies can go out directly.\n2. List which ones need checking first.\n3. Make sure a person gives the final \"yes.\"\n\nSa negosyo mo, anong klaseng message ang hindi mo ipapaubaya sa AI?",
-      "instagram": "Let AI draft. Let a person decide.\n\nAI is great at first drafts and summaries. But anything with your name on it, check muna bago i-send:\n- Prices and quotations\n- Refunds\n- Delivery promises\n- Replies to upset customers\n\nMay autopilot ang eroplano, pero may piloto pa rin.\n\nWhat would you never leave to AI? Comment below.\n\n#ai #aitools #smallbusinessph #customerservice #negosyotips #automation #entrepreneurph",
-      "linkedin": "A simple rule I recommend for any small business adopting AI: let the AI draft, and let a person decide.\n\nAI tools are genuinely useful for first drafts, summaries and sorting. They can take most of the typing off your plate. But some outputs carry the business's name and commitments:\n- Prices and quotations\n- Refunds and exchanges\n- Delivery dates and promises\n- Replies to customers who are upset\n\nThese are decisions, not drafts. A person should see them before they go out.\n\nThis is what people mean by \"human in the loop\", and it is not a sign of distrust in the tool. Aircraft have autopilot, and there is still a pilot in the seat.\n\nA practical way to set it up:\n1. List the replies that can go out automatically.\n2. List the ones that need a human check.\n3. Make sure someone owns the final yes.\n\nWhich messages in your business would you never let AI send on its own?\n\n#ai #humanintheloop #smallbusiness",
-      "x": "Let AI write the draft. Let a person make the decision.\n\nAnything with a price, a promise or a refund in it gets a human check."
-    }
-  },
-  {
-    "key": "johntugare-wow-015",
-    "pillar": "amazing_share",
-    "title": "For 250 years, galleons linked Manila and Acapulco",
-    "words": {
-      "label": "PH HISTORY",
-      "headline": "For 250 years, *Manila traded with Mexico* by galleon",
-      "sub": "From 1565 to 1815, ships carried Asian silk, porcelain and spices to Acapulco and came back with silver."
-    },
-    "thinking": "For Filipino small-business owners who feel that selling beyond their town or abroad is new and intimidating. The fact, from Wikipedia's Manila galleon article: Spanish galleons sailed between Manila and Acapulco from 1565 to 1815, usually one or two round trips a year; they carried Asian goods such as Chinese silk and porcelain and spices to New Spain in exchange for New World silver; the crossing from Manila to Acapulco took at least four months; and the article calls the route an early instance of globalization (citing Flynn and Giraldez, 2010). No colonial politics or judgement is added; the post stays on trade. The lesson: Manila was a global trading hub centuries ago, and today a small seller can reach buyers abroad in seconds instead of months. The photo is a galleon model at the Royal Ontario Museum, with no flags in view (the Ayala Museum model used before flew small flags, which the library avoids). We want readers to share it and think bigger about their market.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Manila_galleon"
-    ],
-    "image": {
-      "ref": "wc:130498808",
-      "why": "A detailed model of a galleon under full sail at the Royal Ontario Museum: the kind of big sailing ship that made the months-long Manila to Acapulco crossing.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "130498808",
-      "title": "Model of a galleon (52637037826)",
-      "creator": "Thomas Quine",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Model_of_a_galleon_%2852637037826%29.jpg/1920px-Model_of_a_galleon_%2852637037826%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Model_of_a_galleon_(52637037826).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Thomas Quine / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Model of a galleon (52637037826)\" by Thomas Quine, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Model_of_a_galleon_(52637037826).jpg"
-    },
-    "alt": "A small, detailed wooden model of a three-masted sailing ship with cream sails, on a metal stand against a warm orange background.",
-    "captions": {
-      "facebook": "Bago pa may Shopee, Lazada o international shipping...\n\nMay mga barko nang bumibiyahe from Manila to Mexico.\n\nThey were called the Manila galleons.\n\nFrom 1565 to 1815, almost 250 years, galleons sailed between Manila and Acapulco. One or two round trips a year.\n\nFrom Manila: silk and porcelain from China, and spices.\nOn the way back: silver.\n\nGaano katagal ang biyahe? At least four months, from Manila to Acapulco.\n\nHistorians consider it one of the first examples of globalization.\n\nIsipin mo 'yon.\n\nEven back then, Manila was already a trade route between Asia and the Americas.\n\nAnd today? A small business sa probinsya, pwedeng makita ng buyer abroad in seconds.\n\nHindi na four months. One click na lang.\n\nNaisip mo na bang magbenta outside your town, or outside the country?",
-      "instagram": "For almost 250 years (1565 to 1815), galleons sailed between Manila and Acapulco.\n\nSilk, porcelain and spices going out. Silver coming back. At least four months per crossing.\n\nAn early example of globalization, starting from Manila.\n\nToday, your buyer abroad is one click away. Ano pa'ng hinihintay mo?\n\nShare this with a fellow seller.\n\n#philippinehistory #manilagalleon #pinoyhistory #tradehistory #smallbusinessph #exportph #didyouknow #entrepreneurph",
-      "linkedin": "From 1565 to 1815, Spanish galleons sailed between Manila and Acapulco, usually one or two round trips a year.\n\nThey carried Asian goods, such as Chinese silk, porcelain and spices, across the Pacific in exchange for silver from the Americas. The crossing from Manila to Acapulco took at least four months. Historians describe the route as an early instance of globalization, and Manila sat at its center.\n\nIt is a useful piece of history for Filipino businesses today. Reaching buyers in other countries is not a new idea for this part of the world. What has changed is the cost and the speed. A small producer in a province can now be found by a buyer abroad in seconds, through a website, a marketplace or a search result.\n\nThe question is no longer whether you can reach a wider market. It is whether you are ready to be found when someone looks.\n\nHave you considered selling beyond your city, or beyond the country?\n\n#philippines #trade #smallbusiness",
-      "x": "1565 to 1815: galleons sailed Manila to Acapulco, at least four months each way.\n\nToday your buyer abroad is one click away."
-    }
-  },
-  {
-    "key": "johntugare-quo-015",
-    "pillar": "quotes",
-    "title": "A clear no is kinder than a slow maybe",
-    "words": {
-      "quote": "A clear no is kinder than a slow maybe.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For business owners and freelancers who leave clients, suppliers or job applicants waiting because saying no feels rude. An original line signed John Tugare, not attributed to anyone else. The insight: a slow maybe keeps the other person waiting, unable to plan or look elsewhere, while a quick, polite no lets them move on, and it protects your own time too. The captions give a short, kind way to say no and apply it to both sides: customers asking for a discount you cannot give, a supplier pitch you will not take, a project you cannot fit. No study is claimed. The photo is an empty red bench in the sun: someone's place to wait, empty. We want readers to send that pending reply today.",
-    "sources": [],
-    "image": {
-      "ref": "wc:152645031",
-      "why": "A lone empty bench in the sun: a place for waiting, which is what a slow maybe makes people do.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "152645031",
-      "title": "Empty Bench, Springfield, Ohio",
-      "creator": "Cindy Funk",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Empty_Bench%2C_Springfield%2C_Ohio.jpg/1920px-Empty_Bench%2C_Springfield%2C_Ohio.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Empty_Bench,_Springfield,_Ohio.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Cindy Funk / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Empty Bench, Springfield, Ohio\" by Cindy Funk, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Empty_Bench,_Springfield,_Ohio.jpg"
-    },
-    "alt": "A single red wooden park bench sits empty in warm sunlight beside a brick wall and young trees.",
-    "captions": {
-      "facebook": "\"A clear no is kinder than a slow maybe.\"\n- John Tugare\n\nIlang message na ba ang hindi mo pa sinasagot dahil ayaw mong tumanggi?\n\nThe client asking for a discount you can't give.\nThe supplier offering something you don't need.\nThe project na hindi mo na kayang isingit.\n\nAkala natin, mas mabait ang \"Sige, pag-iisipan ko.\"\n\nPero while they wait, they can't plan. They can't find someone else.\n\nA quick, polite \"no\" is a gift too. You free them. And you free yourself.\n\nYou can say it simply:\n\"Salamat sa pag-offer. Hindi ko ito kayang tanggapin ngayon, pero sana makatrabaho kita sa susunod.\"\n\nTapos.\n\nMay \"maybe\" ka bang kailangang gawing malinaw na sagot today?",
-      "instagram": "\"A clear no is kinder than a slow maybe.\"\n- John Tugare\n\nHabang naghihintay sila sa sagot mo, hindi sila makapagplano.\n\nA quick, polite no lets everyone move on. Including you.\n\nSend that pending reply today.\n\n#businessmindset #smallbusinessph #freelancerph #communication #negosyotips #entrepreneurph #boundaries",
-      "linkedin": "\"A clear no is kinder than a slow maybe.\"\n\nMost of us delay difficult replies because saying no feels unkind. The client asking for a discount we cannot give. The supplier pitching something we do not need. The project we simply cannot fit.\n\nBut a slow maybe has a cost. The other person waits, cannot plan, and does not look elsewhere. Meanwhile the unanswered message keeps taking up space in our own heads.\n\nA prompt, polite no is often the more respectful answer:\n\"Thank you for thinking of us. We can't take this on right now, but I hope we can work together another time.\"\n\nIt closes the loop for both sides, and it tends to preserve the relationship better than silence does.\n\nIs there a maybe in your inbox that should become a clear answer today?\n\n#communication #leadership #smallbusiness",
-      "x": "A clear no is kinder than a slow maybe.\n\nSend the reply you've been putting off."
-    }
-  },
-  {
-    "key": "johntugare-tip-015",
-    "pillar": "tips",
-    "title": "Three rules to avoid scam texts about your bank account",
-    "words": {
-      "label": "SCAM ALERT",
-      "headline": "Three rules against *scam texts*",
-      "points": [
-        "Don't click links in texts about your account",
-        "Never share your OTP. Banks won't ask for it",
-        "Call your bank using its official app or card"
-      ]
-    },
-    "thinking": "For small-business owners, sellers and their staff who handle bank and e-wallet accounts on their phones and get texts saying an account is locked or a transaction needs confirming. The rules come from the Bangko Sentral ng Pilipinas advisory reported by Philstar in November 2023: banks and e-money providers will not text, call or email to ask for an OTP or to update information; do not share your OTP and do not click the link; contact your bank or e-money provider through its official channels; scammers can be reported to the DICT's Cybercrime Investigation and Coordinating Center or the PNP Anti-Cybercrime Group. The third tip (use the number on the official app or card) follows from \"official channels\". No figures on losses are claimed. The photo is three fishing hooks: phishing is fishing for your details. We want readers to share this with staff and family.",
-    "sources": [
-      "https://www.philstar.com/business/2023/11/23/2313440/public-warned-vs-fake-transaction-notices"
-    ],
-    "image": {
-      "ref": "wc:1703896",
-      "why": "Three bare fishing hooks: a scam text is bait, fishing for your OTP and account details.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "1703896",
-      "title": "FishHooks",
-      "creator": "own work",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/FishHooks.JPG/1920px-FishHooks.JPG",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:FishHooks.JPG",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: own work / Wikimedia Commons (public domain)",
-      "attribution": "\"FishHooks\" by own work, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:FishHooks.JPG"
-    },
-    "alt": "Three steel fishing hooks of different sizes lying on a plain grey surface.",
-    "captions": {
-      "facebook": "\"Your account has been locked. Click here to verify.\"\n\nPamilyar ba 'tong text na 'to?\n\nIf you run a business and your bank or e-wallet account is on your phone, siguradong nakatanggap ka na ng ganito.\n\nNakakakaba. That's exactly what they want. Para magmadali ka.\n\nAccording to a BSP advisory, your bank or e-wallet will not text, call or email you to ask for your OTP or to update your info.\n\nSo remember these three:\n\n1. Don't click links in texts about your account. Kahit mukhang totoo.\n2. Never give your OTP to anyone. No real bank will ask for it.\n3. If you're worried, call your bank using the number in the official app or on the back of your card. Hindi ang number na nasa text.\n\nAnd if you have staff handling money or accounts, ituro mo rin sa kanila.\n\nThe scam text is the bait. Your OTP is the catch.\n\nI-share mo 'to sa staff at pamilya mo. Sino ang kilala mong muntik nang mabiktima?",
-      "instagram": "\"Your account has been locked. Click here.\"\n\nScam 'yan. Three rules:\n- Don't click links in texts about your account\n- Never share your OTP. Banks won't ask for it (BSP)\n- Call your bank using its official app or card\n\nShare this with your staff and family.\n\n#scamalert #cybersecurity #onlinesafety #smallbusinessph #negosyotips #bankingph #ewallet #staysafe",
-      "linkedin": "Most small businesses in the Philippines now run part of their cash through bank apps and e-wallets on a phone. That makes every staff member who handles those accounts a target for scam texts.\n\nThe messages follow a familiar pattern: your account is locked, a transaction needs confirming, click this link. The goal is to create panic so you act before you think.\n\nThe Bangko Sentral ng Pilipinas has been clear in its advisories: banks and e-money providers will not text, call or email to ask for your OTP or to update your information.\n\nThree rules worth teaching your team:\n1. Do not click links in texts about your account.\n2. Never share an OTP. No legitimate bank will ask for it.\n3. If something worries you, contact the bank through its official app or the number on your card, never through the number in the message.\n\nScammers can be reported to the DICT's Cybercrime Investigation and Coordinating Center or the PNP Anti-Cybercrime Group.\n\nHas your team been briefed on this?\n\n#cybersecurity #scamawareness #smallbusiness",
-      "x": "Your bank will not text you for your OTP. Ever.\n\nDon't click the link. Call the number on your card."
-    }
-  },
-  {
-    "key": "johntugare-sto-015",
-    "pillar": "stories",
-    "title": "Instagram began as a check-in app called Burbn",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "Instagram started as *a different app* called Burbn",
-      "sub": "Its makers saw users loved one feature, photo sharing, and cut the rest. It had 1 million users in two months."
-    },
-    "thinking": "For founders, freelancers and small-business owners who keep adding products, services or features, hoping something sticks. The true story, from Wikipedia's Instagram article: Kevin Systrom and Mike Krieger first built Burbn, a mobile check-in app, in San Francisco; they refocused on photo sharing, which had become a popular feature among its users, and dropped the location concept partly because it resembled Foursquare; Instagram launched on iOS on 6 October 2010 and reached 1 million registered users in two months; Facebook agreed to buy it in April 2012 for about $1 billion in cash and stock. The captions say \"agreed to buy\" because the final value at closing was reported differently. The lesson: watch what customers actually use and love, and have the courage to cut the rest. The photo is a pair of pruning shears with garden gloves: cutting back so the strong part grows. We want readers to name one product or service they could cut.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Instagram"
-    ],
-    "image": {
-      "ref": "wc:82990534",
-      "why": "Pruning shears and gardening gloves: cutting back what doesn't grow, the way Burbn was cut down to photo sharing.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "82990534",
-      "title": "My trusty gardening gloves & secateurs which need a good clean by the look of them (8711272274)",
-      "creator": "shrinkin'violet",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/My_trusty_gardening_gloves_%26_secateurs_which_need_a_good_clean_by_the_look_of_them_%288711272274%29.jpg/1920px-My_trusty_gardening_gloves_%26_secateurs_which_need_a_good_clean_by_the_look_of_them_%288711272274%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:My_trusty_gardening_gloves_%26_secateurs_which_need_a_good_clean_by_the_look_of_them_(8711272274).jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: shrinkin'violet / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"My trusty gardening gloves & secateurs which need a good clean by the look of them (8711272274)\" by shrinkin'violet, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:My_trusty_gardening_gloves_%26_secateurs_which_need_a_good_clean_by_the_look_of_them_(8711272274).jpg"
-    },
-    "alt": "A pair of metal pruning shears lying on two bright blue gardening gloves on a dark metal garden table.",
-    "captions": {
-      "facebook": "Alam mo ba na hindi nagsimula ang Instagram as a photo app?\n\nIts first name: Burbn.\n\nIt was a check-in app, built by Kevin Systrom and Mike Krieger in San Francisco. Maraming features.\n\nPero may napansin sila.\n\nOut of everything you could do in the app, users only really loved one thing: sharing photos.\n\nSo they made a hard decision.\n\nThey removed almost everything. Photo sharing lang ang itinira.\n\nOn October 6, 2010, they launched the new app: Instagram.\n\nWithin two months, 1 million users na.\n\nIn 2012, Facebook agreed to buy it for about $1 billion.\n\nThe lesson for us business owners:\n\nThe answer isn't always to add more. Minsan, bawas.\n\nTingnan mo kung ano ang talagang binabalik-balikan ng customers mo. 'Yun ang palakihin mo.\n\nIf you had to remove one product or service from your business today, alin ang una?",
-      "instagram": "Instagram didn't start as a photo app.\n\nIt was Burbn, a check-in app with lots of features. The founders noticed users loved just one: photo sharing. So they cut the rest.\n\nLaunched October 2010. 1 million users in two months.\n\nHindi laging dagdag ang sagot. Minsan, bawas.\n\nWhat would you cut from your business?\n\n#startupstory #instagramhistory #techhistory #smallbusinessph #entrepreneurph #focus #businesslessons",
-      "linkedin": "Instagram did not begin as Instagram.\n\nKevin Systrom and Mike Krieger first built Burbn, a location check-in app with a long list of features. Watching how people used it, they noticed that one feature stood out: sharing photos.\n\nSo they refocused the app on photo sharing and dropped most of the rest. Instagram launched on iOS on October 6, 2010, and reached one million registered users within two months. In April 2012, Facebook agreed to acquire it for about $1 billion in cash and stock.\n\nThe lesson for small businesses is less about tech and more about focus. Many of us respond to slow growth by adding: another product, another service, another platform. Sometimes the better move is subtraction.\n\nLook at what customers actually come back for. Make that excellent. Consider letting go of the rest.\n\nIf you had to cut one product or service tomorrow, which would it be?\n\n#focus #startups #smallbusiness",
-      "x": "Instagram started as Burbn, a check-in app full of features. Users loved one: photos. They cut the rest.\n\nSometimes the answer is less."
-    }
-  },
-  {
-    "key": "johntugare-ask-015",
-    "pillar": "questions",
-    "title": "Should a first consultation be free or paid?",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "Should a first consultation be *free or paid*?",
-      "points": [
-        "A: Free, para makilala ka muna",
-        "B: Paid, para seryoso ang client"
-      ]
-    },
-    "thinking": "For freelancers, consultants, coaches, designers and agencies who are asked for a free call before every project and are not sure whether to charge. A real debate with good arguments on both sides: a free first call lowers the barrier and builds trust, while a paid one filters out people who only want free advice and values the expert's time. Many settle in between (a short free call to check fit, a paid session for actual advice), which the caption mentions as a third option. No statistics are claimed and the brand does not reveal its own pricing (the site states no prices). The photo shows two people's hands around coffee cups at a small round table, the classic first meeting. We want people to comment A or B and explain why.",
-    "sources": [],
-    "image": {
-      "ref": "wc:61708305",
-      "why": "Two people's hands around coffee cups at a small table: what a first consultation often looks like.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61708305",
-      "title": "Coffee Talks (Unsplash)",
-      "creator": "Joshua Ness theexplorerdad",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Coffee_Talks_%28Unsplash%29.jpg/1920px-Coffee_Talks_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Coffee_Talks_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1281,
-      "credit": "Photo: Joshua Ness theexplorerdad / Wikimedia Commons (CC0)",
-      "attribution": "\"Coffee Talks (Unsplash)\" by Joshua Ness theexplorerdad, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Coffee_Talks_(Unsplash).jpg"
-    },
-    "alt": "Seen from above, two people sit at a round grey marble table, each holding a cup of black coffee.",
-    "captions": {
-      "facebook": "Para sa mga freelancer, consultant, coach, designer at may service business:\n\nSomeone messages you. \"Puwede ba tayong mag-usap muna? Free consultation lang.\"\n\nAno ang sagot mo?\n\nA: Free. So they can get to know you and see if you're a good fit.\nB: Paid. So the client is serious and your time is valued.\n\nBoth have a point.\n\nFree is easier to say yes to. Pero minsan, you end up giving away all your advice for nothing.\n\nPaid feels more serious. Pero baka may umatras na sana'y magandang client.\n\nSome do the middle: a short free call to check the fit, then paid once it's real advice they're asking for.\n\nIkaw, A o B? O may sarili kang paraan? Comment ka.",
-      "instagram": "Freelancers and service businesses, tanong lang:\n\nFirst consultation:\nA: Free, para makilala ka muna\nB: Paid, para seryoso ang client\n\nOr somewhere in between?\n\nComment your answer and why.\n\n#freelancerph #consulting #servicebusiness #smallbusinessph #negosyotips #pricing #tanonglang",
-      "linkedin": "A question for freelancers, consultants and anyone selling expertise.\n\nShould the first consultation be free or paid?\n\nA: Free. It lowers the barrier, builds trust and lets both sides check the fit.\nB: Paid. It filters for serious clients and treats expert time as valuable.\n\nBoth positions have merit. A free call can turn into hours of unpaid advice. A paid call can discourage a prospect who would have become a good long-term client.\n\nMany professionals land somewhere in between: a short free conversation to understand the problem and the fit, and a paid session once actual advice or a plan is being delivered.\n\nWhere do you stand, and what made you choose that approach?\n\n#consulting #freelancing #pricing",
-      "x": "First consultation:\n\nA: Free\nB: Paid\n\nWhere do you stand, and why?"
-    }
-  },
-  {
-    "key": "johntugare-myt-015",
-    "pillar": "myth_fact",
-    "title": "Most new businesses do not fail in their first year",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Do most new businesses *fail in year one*?",
-      "points": [
-        "9 out of 10 new businesses close in their first year.",
-        "US data: about 4 in 5 new businesses survive year one, half reach year five, a third year ten."
-      ]
-    },
-    "thinking": "For aspiring and new business owners who have heard that nine out of ten businesses fail in the first year and either feel doomed or shrug off planning. The fact comes from the U.S. Bureau of Labor Statistics Business Employment Dynamics survival table for private-sector establishments: of those born in the year to March 2014, 79.7% survived one year, 50.8% five years and 34.9% ten years; the 2012 and 2013 cohorts are almost the same. The post says clearly that this is US data and that it counts establishments; other countries will differ. The lesson cuts both ways: year one is not a cliff, but closures keep happening for years, so cash reserves and steady improvement matter more than a strong launch. The photo shows marathon runners strung out along a long road: a long race, not a sprint. We want readers to plan beyond year one.",
-    "sources": [
-      "https://www.bls.gov/bdm/us_age_naics_00_table7.txt"
-    ],
-    "image": {
-      "ref": "wc:155373015",
-      "why": "Marathon runners spread along a long road: business survival is a long race, not a first-year sprint.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "155373015",
-      "title": "Runners exiting a road tunnel during the 2024 Sofia Marathon",
-      "creator": "DemieK07",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Runners_exiting_a_road_tunnel_during_the_2024_Sofia_Marathon.jpg/1920px-Runners_exiting_a_road_tunnel_during_the_2024_Sofia_Marathon.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Runners_exiting_a_road_tunnel_during_the_2024_Sofia_Marathon.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: DemieK07 / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Runners exiting a road tunnel during the 2024 Sofia Marathon\" by DemieK07, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Runners_exiting_a_road_tunnel_during_the_2024_Sofia_Marathon.jpg"
-    },
-    "alt": "Dozens of marathon runners in colourful shirts run along a wide city road lined with cones, coming out of a tunnel.",
-    "captions": {
-      "facebook": "\"9 out of 10 na negosyo, nagsasara sa first year.\"\n\nNarinig mo na siguro 'yan. Baka nga 'yan ang dahilan kung bakit takot kang magsimula.\n\nPero let's look at the data.\n\nAccording to the U.S. Bureau of Labor Statistics, among new business establishments in the US that opened from April 2013 to March 2014:\n- about 4 in 5 were still open after one year,\n- about half made it to five years,\n- about one-third made it to ten years.\n\n(US data 'to. Iba-iba ang sitwasyon sa bawat bansa, pero malinaw ang point.)\n\nSo hindi totoo ang 9 out of 10 sa first year.\n\nPero may dalawang lesson dito:\n\n1. The first year isn't a cliff. Kaya mo 'yan.\n2. Pero businesses keep closing in the years after. So a good launch isn't enough.\n\nBusiness is a marathon. Not a sprint.\n\nBuild a reserve. Fix small things every month. And plan for year 2, year 3, year 5.\n\nIlang taon na ang negosyo mo, o kailan mo balak magsimula?",
-      "instagram": "Myth: 9 out of 10 businesses close in year one.\n\nFact (US Bureau of Labor Statistics): about 4 in 5 new establishments survive year one. About half reach year five. About a third reach year ten.\n\nHindi bangin ang year one. Pero marathon ang negosyo, hindi sprint.\n\nSave this for the days you doubt yourself.\n\n#entrepreneurph #smallbusinessph #startupph #mythvsfact #negosyotips #businessmindset #newbusiness",
-      "linkedin": "\"Nine out of ten businesses fail in their first year\" is repeated so often that it shapes how people feel about starting one. The data says something different.\n\nThe U.S. Bureau of Labor Statistics tracks how long new private-sector establishments survive. Of those that opened in the year to March 2014:\n- 79.7% were still operating after one year\n- 50.8% after five years\n- 34.9% after ten years\n\nEarlier cohorts show nearly the same pattern. This is US data on establishments, and other countries will differ, but the shape of the curve is the point.\n\nTwo takeaways:\n1. The first year is not a cliff. Most new businesses get through it.\n2. Closures continue steadily for years after that. A strong launch is not enough; the business has to keep working in year three and year seven.\n\nThat argues for building cash reserves, improving steadily and planning beyond the first twelve months.\n\nWhat has helped your business last beyond its first few years?\n\n#entrepreneurship #smallbusiness #startups",
-      "x": "Not 9 in 10 in year one. US data: about 4 in 5 new establishments survive year one, half reach year five.\n\nIt's a marathon."
-    }
-  }
 ]

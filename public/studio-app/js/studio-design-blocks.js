@@ -4,7 +4,7 @@
  * fireworks...). Each block is { measure, draw } in Studio.D.blocks; each
  * decoration a function in Studio.D.motifs (a "deco" layer of that kind). They
  * draw in the company's kit (studio-design.js): the game's navy outlines, the
- * playful ledges, anee's glass, John Tugare's clean cards.
+ * playful ledges, anee's glass, John Tugare's faceted night cards.
  *
  * chart     { chart: bar|column|line|area|donut|pie|progress|gauge|pictogram|funnel|venn,
  *             data: [{ label, value }], prefix, suffix, max, hi (the highlighted one; -1 none),
@@ -59,7 +59,7 @@
             bar: arcadePage ? '#ffffff' : k.bar,
             track: onCard ? k.track : k.dark ? R.hexA('#ffffff', 0.14) : arcadePage ? R.hexA(k.navy, 0.3) : k.track,
             bg: onCard ? k.panel : k.page,
-            hiInk: (k.look === 'glass' || k.look === 'pop' || k.look === 'pro') ? k.hl : onCard ? k.panelInk : k.ink,
+            hiInk: (k.look === 'glass' || k.look === 'pop' || k.look === 'pro' || k.look === 'facets') ? k.hl : onCard ? k.panelInk : k.ink,
             outline: arcadePage ? k.navy : null, // the game's words on its page wear a navy outline
         };
     }
@@ -135,7 +135,7 @@
     }
     /** Corner roundness of bars in each look. */
     function barRadius(k, thick) {
-        return ({ glass: thick / 2, pop: thick / 2, pro: thick * 0.28, arcade: thick * 0.34 })[k.look] || thick / 2;
+        return ({ glass: thick / 2, pop: thick / 2, pro: thick * 0.28, arcade: thick * 0.34, facets: thick * 0.3 })[k.look] || thick / 2;
     }
     function niceMax(v) {
         if (v <= 0) return 1;
@@ -868,10 +868,10 @@
             const k = kitOf(doc);
             if (b.style === 'chips') {
                 b.chips.forEach((c) => {
-                    const r = k.look === 'pro' ? b.chipH * 0.28 : k.look === 'arcade' ? b.chipH * 0.3 : b.chipH / 2;
-                    const fill = k.look === 'glass' ? R.hexA(k.labelBg, 0.92) : k.look === 'pro' ? '#f3f4f9' : k.look === 'arcade' ? '#ffffff' : k.labelBg;
+                    const r = k.look === 'pro' ? b.chipH * 0.28 : k.look === 'arcade' ? b.chipH * 0.3 : k.look === 'facets' ? b.chipH * 0.22 : b.chipH / 2;
+                    const fill = k.look === 'glass' || k.look === 'facets' ? R.hexA(k.labelBg, 0.92) : k.look === 'pro' ? '#f3f4f9' : k.look === 'arcade' ? '#ffffff' : k.labelBg;
                     solid(ctx, k, u, fill, () => rr(ctx, c.x, c.y, c.w, b.chipH, r), { drop: 4, line: 4 });
-                    if (k.look === 'glass' || k.look === 'pop' || k.look === 'pro') {
+                    if (k.look === 'glass' || k.look === 'pop' || k.look === 'pro' || k.look === 'facets') {
                         ctx.lineWidth = (k.look === 'pop' ? 3 : 2) * u;
                         ctx.strokeStyle = k.look === 'pro' ? k.line : k.labelLine;
                         rr(ctx, c.x + u, c.y + u, c.w - 2 * u, b.chipH - 2 * u, r);
@@ -880,7 +880,7 @@
                     ctx.font = font(doc, 'body', 700, b.fs);
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
-                    ctx.fillStyle = k.look === 'glass' || k.look === 'pop' ? k.labelInk : k.look === 'arcade' ? k.navy : k.panelInk;
+                    ctx.fillStyle = k.look === 'glass' || k.look === 'pop' || k.look === 'facets' ? k.labelInk : k.look === 'arcade' ? k.navy : k.panelInk;
                     ctx.fillText(c.t, c.x + c.w / 2, c.y + b.chipH / 2 + b.fs * 0.04, c.w - b.fs);
                 });
                 return;

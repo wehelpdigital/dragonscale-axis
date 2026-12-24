@@ -1,322 +1,182 @@
 [
-  {
-    "key": "johntugare-edu-003",
-    "pillar": "educational",
-    "title": "A 19-item checklist cut surgical deaths nearly in half",
-    "words": {
-      "label": "SYSTEMS 101",
-      "headline": "A 19-item checklist cut surgical deaths *nearly in half*",
-      "sub": "8 hospitals in 8 cities, Manila included: deaths after surgery fell from 1.5% to 0.8% (NEJM, 2009)."
+    {
+        "key": "johntugare-v2-edu-003",
+        "pillar": "educational",
+        "title": "Why AI makes up numbers, and how to check every one",
+        "words": {
+            "label": "AI CHECKS",
+            "headline": "AI guesses when it doesn't know. *Check every number.*",
+            "sub": "OpenAI says models are often rewarded for confident guesses. Ask for each figure's source and open it."
+        },
+        "thinking": "For marketers and owners who publish AI-drafted posts, articles, decks and ads that contain statistics. The tension: AI always answers confidently, even when it has no real source. Why it is true: OpenAI's research post \"Why language models hallucinate\" (5 September 2025) argues that standard training and evaluation procedures reward guessing over acknowledging uncertainty, and gives its own example: asked for the title of one author's PhD dissertation, a widely used chatbot confidently gave three different answers, none correct, and three wrong birthdays. The post turns that into a four-step check for every number. The design is words only on the dark facets page, with the highlight on 'Check every number.' We want saves and comments about the rule each team uses for numbers.",
+        "sources": [
+            "https://openai.com/index/why-language-models-hallucinate/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AI CHECKS. AI guesses when it doesn't know. Check every number. OpenAI says models are often rewarded for confident guesses. Ask for each figure's source and open it.",
+        "captions": {
+            "facebook": "Napansin mo na ba? Kapag humingi ka ng \"marketing stats\" sa AI, laging may sagot. Laging confident. Kumpleto pa sa percentage at pangalan ng \"study.\"\n\nPero saan ba talaga galing 'yan?\n\nNoong September 2025, nag-publish ang OpenAI ng paliwanag kung bakit nag-iimbento minsan ang language models. Ang buod: sa training at evaluation, mas nagagantimpalaan ang paghula kaysa sa pag-amin na \"hindi ko alam.\"\n\nAng example nila mismo: tinanong ang isang sikat na chatbot tungkol sa title ng PhD dissertation ng isa sa mga author. Tatlong magkakaibang sagot ang binigay. Lahat mali.\n\nKaya ito ang rule ko bago mag-post ng kahit anong AI draft na may numero:\n\n1. Ipalista sa AI ang bawat number at ang source link nito.\n2. Buksan mo mismo ang link.\n3. Hanapin ang number sa page. Kung wala, burahin.\n4. Kung meron, isulat kung kanino galing at anong taon.\n\nMas mabuti nang walang stat kaysa may stat na imbento. Isang maling numero lang, kuwestiyonable na ang buong post.\n\nNakahuli ka na ba ng AI na nag-imbento ng number?",
+            "instagram": "AI always has an answer. Even when it shouldn't.\n\nOpenAI explained in 2025 that models are often rewarded for confident guesses over saying \"I don't know.\"\n\nBefore you post an AI draft with numbers:\n1. Ask for every number with its source link\n2. Open the link yourself\n3. Can't find the number on the page? Delete it.\n\nNo stat beats a made-up stat.\n\nSave this checklist. ✅\n\n#AIforBusiness #FactCheck #ContentMarketing #DigitalMarketingPH #AItips #MarketingPH",
+            "linkedin": "If your team publishes AI-assisted content, this is the habit I would make non-negotiable: check every number.\n\nIn September 2025, OpenAI published \"Why language models hallucinate.\" Its central point is that standard training and evaluation procedures reward guessing over acknowledging uncertainty. Under accuracy-only scoring, a confident guess can earn points that an honest \"I don't know\" cannot.\n\nThe post's own example is telling. Asked for the title of one author's PhD dissertation, a widely used chatbot confidently produced three different answers, none of them correct. Asked for his birthday, it gave three different dates, all wrong.\n\nMarketing drafts are full of exactly this kind of detail: market sizes, survey percentages, growth rates, dates. A made-up statistic in a sales deck or a blog post is not a small error. It undermines every true claim around it.\n\nThe process I use:\n1. Ask the AI to list every number in the draft with its source URL.\n2. Open each source and find the number on the page.\n3. If it is not there, delete it or replace it with a figure you verified yourself.\n4. Name the source and the year in the text.\n\nA post with no statistics is fine. A post with an invented one is a liability.\n\nWhat is your team's rule for numbers in AI drafts?\n\n#AIforMarketing #FactChecking #ContentQuality",
+            "x": "AI is often rewarded for confident guesses, OpenAI explained in 2025. So before you post an AI draft: list every number, open its source, and delete what you can't find."
+        }
     },
-    "thinking": "For owners and team leads who rely on memory and good intentions to get repeat work right. The insight: a 19-item Surgical Safety Checklist, tested in 8 hospitals in 8 cities including Manila, cut deaths after surgery from 1.5% to 0.8% and complications from 11.0% to 7.0% (NEJM 2009, reported by Harvard). If trained surgical teams benefit from a short list, so does a team packing orders or sending quotes. It also matches John's own approach: write the process down before automating it. The photo is a preserved operating room staged with mannequins, so no real patient or staff is shown. We want people to pick one repeat task and write its first checklist this week.",
-    "sources": [
-      "https://news.harvard.edu/gazette/story/2009/01/surgical-safety-checklist-drops-deaths-and-complications-by-more-than-one-third/",
-      "https://www.hsph.harvard.edu/news/press-releases/hospital-sites-demonstrate-surgical-safety-checklist-drops-deaths-and-complications/",
-      "https://pubmed.ncbi.nlm.nih.gov/19144931/"
-    ],
-    "image": {
-      "ref": "wc:203950899",
-      "why": "A preserved operating room staged with masked mannequins: the setting of the checklist study, without showing any real patient or staff.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "203950899",
-      "title": "2026-11-22 Operating room aboard Gil Eannes 2",
-      "creator": "Alexkom000",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/2026-11-22_Operating_room_aboard_Gil_Eannes_2.jpg/1920px-2026-11-22_Operating_room_aboard_Gil_Eannes_2.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:2026-11-22_Operating_room_aboard_Gil_Eannes_2.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Alexkom000 / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"2026-11-22 Operating room aboard Gil Eannes 2\" by Alexkom000, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:2026-11-22_Operating_room_aboard_Gil_Eannes_2.jpg"
+    {
+        "key": "johntugare-v2-opi-003",
+        "pillar": "critical_opinion",
+        "title": "Hours saved is the wrong way to measure AI in marketing",
+        "words": {
+            "label": "IN MY VIEW",
+            "headline": "Stop measuring AI by hours saved. Measure *what customers do*.",
+            "sub": "Faster posting means nothing if inquiries, bookings and sales stay flat. Pick one business number first."
+        },
+        "thinking": "For owners and marketing leads who report AI wins as hours saved or posts produced. This is John's opinion, built on his own principles from his site (start with a narrow, high-volume task, prove it works, then expand; no endless pilots and no AI for AI's sake): time saved is an input, the outcome is what customers do (reply time, inquiries, bookings, sales). No statistics are used, and the 20-hours line in the Facebook caption is framed as a typical claim people make, not a fact. The design is words only on the dark facets page, with the highlight on 'what customers do'. We want debate in the comments and people naming the one number they want AI to move.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: IN MY VIEW. Stop measuring AI by hours saved. Measure what customers do. Faster posting means nothing if inquiries, bookings and sales stay flat. Pick one business number first.",
+        "captions": {
+            "facebook": "Medyo kontra ako sa isang linyang madalas kong marinig:\n\n\"Naka-save kami ng 20 hours a week dahil sa AI!\"\n\nOkay. Saan napunta ang 20 hours?\n\nKung mas marami lang kayong posts, pero pareho pa rin ang inquiries, bookings at benta, hindi pa panalo 'yan. Mas mabilis lang.\n\nAng tingin ko: ang hours saved ay input. Hindi siya resulta. Ang resulta ay kung ano ang ginawa ng customer.\n\nBago ka mag-AI sa marketing, pumili ka muna ng isang business number:\n• Gaano kabilis kayo sumagot sa Messenger\n• Ilan ang inquiries bawat linggo\n• Ilan ang nag-book o bumili galing sa email\n\nKunin ang numero ngayon, bago ang AI. Tapos tingnan ulit pagkatapos ng isang buwan.\n\n'Yan ang prinsipyo ko: magsimula sa isang task, patunayan na gumagana, saka palawakin. Walang AI para lang masabing may AI.\n\nAno ang isang numero na gusto mong gumalaw sa negosyo mo sa susunod na taon?",
+            "instagram": "Hot take: hours saved is the wrong AI metric.\n\nIf you post twice as much but inquiries, bookings and sales stay flat, AI made you faster, not better.\n\nPick one business number before you start:\nReply time on Messenger\nInquiries per week\nSales from email\n\nMeasure before. Measure again after a month.\n\nWhat number do you want AI to move? 👇\n\n#AIforBusiness #MarketingROI #SmallBusinessPH #DigitalMarketingPH #GrowthMarketing #AIstrategy",
+            "linkedin": "An opinion that sometimes surprises people who expect an AI builder to celebrate every efficiency gain: hours saved is the wrong headline metric for AI in marketing.\n\nTime saved is an input. It matters, but only for what the team does with it. If an AI workflow doubles the number of posts and the number of inquiries does not move, the business is busier, not better.\n\nWhen I scope an AI project for a marketing team, I ask for one business number first, measured before anything is built:\n1. Median reply time to inquiries.\n2. Qualified inquiries per week.\n3. Booked calls or sales attributed to email or ads.\n\nThen we automate one narrow, high-volume task, prove that the number moves, and only then expand. It is slower to announce, but it avoids the two failure modes I see most: endless pilots, and AI adopted for its own sake.\n\nHours saved can still go in the report. It just should not be the reason the project exists.\n\nWhat is the one number you would want AI to move in your marketing next year? If that is a conversation worth having for your business, you can book a discovery call at {website}.\n\n#AIstrategy #MarketingROI #AIforMarketing",
+            "x": "Hours saved is an input, not a result. If AI doubles your posts but inquiries stay flat, you're faster, not better. Pick one business number, measure it before, then again after a month."
+        }
     },
-    "alt": "A preserved ship's operating room with an operating table, surgical lamps and mannequins dressed as a masked surgical team.",
-    "captions": {
-      "facebook": "Surgeons are some of the most highly trained people on earth. Pero kahit sila, natulungan ng isang simpleng listahan.\n\nIn a study published in 2009 in the New England Journal of Medicine, 8 hospitals in 8 cities started using a 19-item Surgical Safety Checklist. Isa sa kanila, sa Manila.\n\nBefore the checklist: 1.5% of patients died after surgery.\nAfter: 0.8%.\nComplications went from 11.0% to 7.0%.\n\nWalang bagong makina. Walang bagong gamot. Just a short list, checked before and after each operation.\n\nKung nakakatulong ito sa operating room, makakatulong din ito sa negosyo mo.\n\nWhere to start:\n- Pick one task your team does every day that sometimes goes wrong: packing orders, sending quotes, onboarding a new client.\n- Write only the steps people tend to skip. Maikli lang, hindi manual.\n- Use it every time, even when you're sure you remember.\n\nIt's not about careless people. Even experts skip steps when they're busy and confident.\n\nAno ang unang checklist na gagawin mo?",
-      "instagram": "A 19-item checklist. 8 hospitals in 8 cities, Manila included.\n\nDeaths after surgery: 1.5% down to 0.8%.\nComplications: 11.0% down to 7.0%.\n(New England Journal of Medicine, 2009)\n\nNo new machines. Just a short list, checked every time.\n\nYour business has its own \"operations\": packing orders, sending quotes, onboarding clients. Pick the one that goes wrong most often and write down the steps people skip.\n\nShort list. Every time. Even when you're sure.\n\n#systems #checklist #sop #smallbusinessph #negosyotips #entrepreneurph #operations #productivity",
-      "linkedin": "In 2009, the New England Journal of Medicine published a study that anyone who runs a team should know about.\n\nEight hospitals in eight cities, including Manila, introduced a 19-item Surgical Safety Checklist developed for the World Health Organization. Across all sites:\n- Deaths after surgery fell from 1.5% to 0.8%.\n- Inpatient complications fell from 11.0% to 7.0%.\n\nThese were trained surgical teams. They did not lack skill. What the checklist caught was the step that gets skipped when everyone is busy and confident.\n\nMost businesses have the same problem on a smaller scale: the quote that goes out without the delivery terms, the order packed without the promised freebie, the new client who never received the onboarding email.\n\nA useful checklist is not a manual. It is short, it lists the steps people actually miss, and it is used every time, including the times you are sure you remember.\n\nIt is also where I start before any automation or AI work. If the steps are not written down, there is nothing reliable to automate yet.\n\nWhich process in your team would you put on a checklist first?\n\n#operations #sop #leadership",
-      "x": "A 19-item checklist cut deaths after surgery from 1.5% to 0.8% across 8 hospitals, Manila included (NEJM, 2009).\n\nYour business needs a checklist too."
+    {
+        "key": "johntugare-v2-wow-003",
+        "pillar": "amazing_share",
+        "title": "In 2019, AI made David Beckham appear to speak nine languages for a malaria appeal",
+        "words": {
+            "label": "WORTH KNOWING",
+            "headline": "AI made David Beckham *speak nine languages*",
+            "sub": "A 2019 Malaria No More UK appeal used video synthesis so survivors' and doctors' voices came through his face."
+        },
+        "thinking": "For marketers thinking about AI dubbing and translation, including for regional audiences in Ilocano, Bisaya or Kapampangan. The verified facts: Global News (9 April 2019) reported that Beckham launched a 55-second global video appeal for Malaria No More UK, asking people to sign a petition before the Global Fund's October conference, in nine languages (English, Spanish, Arabic, French, Hindi, Mandarin, Swahili, Kinyarwanda and Yoruba), with \"video synthesis technology\" making it look like he spoke them while he fronts male and female voices including malaria survivors and doctors; Synthesia's case study says its AI video synthesis was used, working with R/GA. Synthesia's own reach figures are left out. The lesson in the captions: the person on screen took part, the method was explained, the voices were real people. The design is words only on the dark facets page, with the highlight on 'speak nine languages'. We want comments on which language their audience would want.",
+        "sources": [
+            "https://globalnews.ca/news/5146086/david-beckham-9-languages-malaria",
+            "https://www.synthesia.io/case-studies/malaria-no-more"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: WORTH KNOWING. AI made David Beckham speak nine languages. A 2019 Malaria No More UK appeal used video synthesis so survivors' and doctors' voices came through his face.",
+        "captions": {
+            "facebook": "Noong 2019, may video si David Beckham kung saan nagsasalita siya ng siyam na wika. 🌍\n\nEnglish, Spanish, Arabic, French, Hindi, Mandarin, Swahili, Kinyarwanda at Yoruba.\n\nHindi niya talaga sinasalita lahat 'yan. Ginamit ng \"Malaria Must Die\" appeal ng Malaria No More UK ang tinatawag na video synthesis technology, AI na nagpapagalaw ng mukha niya para tumugma sa ibang boses. At ang mga boses? Galing sa malaria survivors at doctors.\n\nAng layunin: papirmahin ang mga tao sa isang petition bago ang isang malaking global health conference sa Paris.\n\nBakit ko ito shine-share?\n\nKasi ganito na rin ang kaya ng AI dubbing tools ngayon, mas mura at mas mabilis. Isipin mo: isang video ng negosyo mo, sa Ilocano, Bisaya o Kapampangan.\n\nPero tingnan mo kung paano ito ginawa ng campaign: kasama si Beckham mismo, sinabi nila kung paano ginawa, at totoong tao ang mga boses.\n\nKung may AI dubbing ka, anong wika ang una mong susubukan?",
+            "instagram": "In 2019, David Beckham appeared to speak nine languages in one video.\n\nThe Malaria Must Die appeal by Malaria No More UK used AI video synthesis so the voices of malaria survivors and doctors came through his face.\n\nDone openly, with Beckham taking part, for a cause.\n\nAI dubbing is far cheaper now. Imagine your brand video in Ilocano, Bisaya or Kapampangan.\n\nWhich language would you try first? 👇\n\n#AIvideo #AIdubbing #MarketingStory #DigitalMarketingPH #ContentCreationPH #AIforGood",
+            "linkedin": "A 2019 campaign that showed early what AI video could do for multilingual marketing.\n\nIn April 2019, Malaria No More UK released a 55-second appeal in which David Beckham appears to speak nine languages: English, Spanish, Arabic, French, Hindi, Mandarin, Swahili, Kinyarwanda and Yoruba. He does not speak them. The filmmakers used video synthesis technology, from the AI company Synthesia working with R/GA, so that the voices of malaria survivors and doctors came through Beckham's face. The film asked people to sign a petition ahead of the Global Fund's conference in Paris that October.\n\nThree things made it work, and they still apply to AI dubbing today:\n1. The person on screen took part in the campaign.\n2. The technique was explained openly, not hidden.\n3. Real people supplied the voices, in the languages of the audiences most affected.\n\nFor Philippine brands, the opportunity is clear: one video, several regional languages, at a cost that was unthinkable a few years ago. The responsibility is the same one this campaign showed: consent from anyone whose face or voice is used, a native speaker checking every line, and a clear note when a voice is synthetic.\n\nWhich regional language would your audience most want to hear?\n\n#AIvideo #Localization #AIforMarketing",
+            "x": "In 2019, AI video synthesis made David Beckham appear to speak nine languages for a malaria appeal, with survivors' and doctors' voices. AI dubbing is cheap now. Consent and disclosure still matter."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-003",
+        "pillar": "quotes",
+        "title": "AI made content cheap, so trust became the expensive part",
+        "words": {
+            "quote": "AI made content cheap. That is exactly why trust became the expensive part.",
+            "name": "John Tugare",
+            "quoteType": "original"
+        },
+        "thinking": "An original John Tugare line for marketers and owners whose feeds, and whose competitors' feeds, are filling with AI-made posts. The tension: when anyone can produce a hundred competent posts in an afternoon, volume stops signalling effort, and customers start asking whether they can believe a brand. The line makes no factual claim and needs no source; the captions list the slow things that still build trust (real photos, correct prices, fast human replies, owning mistakes). The design is the quote alone on the dark facets page. We want shares to people who post for a brand and comments on what makes them trust a page they do not know yet.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “AI made content cheap. That is exactly why trust became the expensive part.” (John Tugare)",
+        "captions": {
+            "facebook": "Isang bagay na lagi kong iniisip ngayong puro AI content na ang feed:\n\n\"AI made content cheap. That is exactly why trust became the expensive part.\"\n\nDati, ang mahal ay ang paggawa ng content. Kailangan mo ng writer, designer, editor.\n\nNgayon, kahit sino puwedeng gumawa ng 100 posts sa isang hapon.\n\nKaya ang tanong ng customer ay hindi na \"May content ba sila?\" Kundi: \"Totoo ba 'to? Mapagkakatiwalaan ko ba sila?\"\n\nAng tiwala, hindi mo makukuha sa prompt. Nakukuha mo 'yan sa:\n• Totoong photos ng produkto at ng team mo\n• Presyo at detalye na laging tama\n• Mabilis at maayos na sagot sa Messenger\n• Pag-amin kapag nagkamali\n\nGamitin ang AI para bumilis. Pero ang tiwala, ikaw pa rin ang gagawa niyan.\n\nAno ang isang bagay na nagpapatiwala sa'yo sa isang page na hindi mo pa kilala?",
+            "instagram": "\"AI made content cheap. That is exactly why trust became the expensive part.\"\n\nAnyone can make 100 posts in an afternoon now.\n\nWhat still takes time: real photos, correct prices, fast replies, and owning your mistakes.\n\nUse AI for speed. Build trust by hand.\n\nShare this with someone who posts for a brand.\n\n#AIforBusiness #BrandTrust #ContentMarketing #SmallBusinessPH #DigitalMarketingPH #MarketingQuotes",
+            "linkedin": "A thought I keep returning to as feeds fill with AI-generated content:\n\nAI made content cheap. That is exactly why trust became the expensive part.\n\nFor most of marketing history, producing content was the bottleneck. You needed writers, designers and editors, so the volume of content itself signalled effort and seriousness.\n\nThat signal is gone. Anyone can now produce a hundred competent posts in an afternoon. When supply becomes nearly free, customers stop asking whether a brand has content and start asking whether they can believe it.\n\nThe things that build trust are still slow, and that is why they work:\n1. Real photos of the product, the place and the people.\n2. Prices and details that are always correct.\n3. Fast, human replies when someone has a problem.\n4. Owning a mistake publicly when you make one.\n\nUse AI for speed wherever it helps. Spend the time it saves on the things it cannot fake for you.\n\nWhat makes you trust a brand you have never bought from before?\n\n#BrandTrust #AIforMarketing #ContentStrategy",
+            "x": "AI made content cheap. That is exactly why trust became the expensive part. Real photos, correct prices, fast human replies: the slow stuff is what works now."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-003",
+        "pillar": "tips",
+        "title": "Use AI to read your reviews and comments as market research",
+        "words": {
+            "label": "RESEARCH TIPS",
+            "headline": "Let AI read your reviews, *then check its work*",
+            "points": [
+                "Remove names and contact details before pasting",
+                "Ask for themes, each with real quotes and a count",
+                "Read 20 raw reviews yourself to test the summary"
+            ]
+        },
+        "thinking": "For owners and marketers sitting on hundreds of Google reviews, marketplace ratings, Facebook comments, chat logs or interview notes they have never fully read. Why the tips hold: the National Privacy Commission's Advisory No. 2024-04 (19 December 2024) includes data minimisation, saying personal data unlikely to improve the AI processing should be excluded by default; Anthropic's prompting best practices (2026) recommend asking the model to quote the relevant parts of long documents first before carrying out the task, which keeps it grounded, and counts show how big each theme is; a hand check of raw reviews catches a summary that is wrong or inflated. The design is a words-only tips list on the dark facets page, with the highlight on 'then check its work'. We want saves and comments about surprising feedback.",
+        "sources": [
+            "https://privacy.gov.ph/wp-content/uploads/2025/02/Advisory-2024.12.19-Guidelines-on-Artificial-Intelligence-w-SGD.pdf",
+            "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: RESEARCH TIPS. Let AI read your reviews, then check its work. 1. Remove names and contact details before pasting. 2. Ask for themes, each with real quotes and a count. 3. Read 20 raw reviews yourself to test the summary.",
+        "captions": {
+            "facebook": "May daan-daang Google reviews, Shopee ratings o Facebook comments ka ba na hindi mo pa talaga nababasa lahat?\n\nDiyan nakatago ang pinaka-murang market research mo. At dito talaga magaling ang AI. Pero tatlong rules muna:\n\n1. Tanggalin ang pangalan at contact details bago i-paste. Hindi kailangan ng AI ang pangalan ng customer para makita ang reklamo. Sa NPC Advisory No. 2024-04, sinasabi rin na by default, hindi dapat isama ang personal data na hindi naman nakakatulong sa AI processing.\n\n2. Humingi ng themes, bawat isa may totoong quotes at bilang. Hindi lang \"customers love the service.\" Dapat ganito: \"matagal ang delivery, ilang reviews ang nagsabi, at tatlong quotes.\" Sabi ng Anthropic sa prompting guide nila, makakatulong na ipa-quote muna sa AI ang relevant na parts bago ang task.\n\n3. Basahin mo mismo ang 20 raw reviews. Tugma ba sa summary? Kung may napansin kang wala sa listahan ng AI, ulitin mo ang tanong.\n\nAng AI ang mabilis magbasa. Ikaw ang nakakaalam kung ano ang mahalaga. 🔍\n\nAno ang pinaka-madalas na feedback sa reviews mo na hindi mo inaasahan?",
+            "instagram": "Your reviews and comments are free market research. Let AI read them, the right way:\n\n1. Remove names and contact details before you paste.\n2. Ask for themes, each with real quotes and a count.\n3. Read 20 raw reviews yourself to test the summary.\n\nAI reads fast. You decide what matters.\n\nSave this for your next review check. 🔍\n\n#MarketResearch #AIforBusiness #CustomerReviews #SmallBusinessPH #DigitalMarketingPH #MarketingTips",
+            "linkedin": "Most businesses already own a large, honest market research dataset: Google reviews, marketplace ratings, Facebook comments, sales chat logs and customer interview notes. Very few read all of it. AI can, if the process is set up carefully.\n\nThree rules I use:\n\n1. Remove personal details first. Names, phone numbers and order IDs do not help a model find themes. The National Privacy Commission's Advisory No. 2024-04 includes data minimisation: personal data unlikely to improve the AI processing should be excluded by default.\n\n2. Ask for themes with evidence. Request each theme with the number of reviews that mention it and two or three verbatim quotes. Anthropic's prompting guide recommends asking the model to quote the relevant parts of long documents before carrying out the task, which keeps the analysis grounded in the text.\n\n3. Spot-check by hand. Read twenty raw reviews yourself and compare them with the summary. If something you noticed is missing, or a theme looks inflated, ask again with more specific instructions.\n\nUsed this way, AI turns a pile of comments into a ranked list of what customers praise, what frustrates them and the exact words they use, which is also the best source of copy you will find.\n\nWhat has your customers' feedback told you that surprised you?\n\n#MarketResearch #VoiceOfCustomer #AIforMarketing",
+            "x": "Your reviews are free market research. Let AI read them: remove names first, ask for themes with real quotes and counts, then read 20 raw reviews yourself to check the summary."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-003",
+        "pillar": "stories",
+        "title": "Coca-Cola's AI holiday ad: called soulless online, made again the next year",
+        "words": {
+            "label": "WHAT HAPPENED",
+            "headline": "Coca-Cola remade a classic with AI. *Viewers pushed back.*",
+            "sub": "Its 2024 AI version of the 1995 holiday ad was called soulless online. Coca-Cola made another AI one in 2025."
+        },
+        "thinking": "For marketers and brand owners weighing AI-made video ads. The story from the sources: NBC News (18 November 2024), citing Forbes, reported that three AI studios (Secret Level, Silverside AI and Wild Card) made Coca-Cola's remake of its 1995 \"Holidays Are Coming\" ad using four generative AI models; online users called it \"soulless\"; a spokesperson said the films came from \"a collaboration of human storytellers and the power of generative AI.\" The AJC (20 November 2024) reported Silverside's claim that such a project would typically take more than 12 months and that it made the ad in two months with 40 people, and a Georgia Tech professor's view that it broke the brand's promise of authenticity. Marketing Dive (5 November 2025) reported the refreshed 2025 AI version and global VP Islam ElDessouky saying it \"scored off the charts\" with consumers, with no figures published, which the captions say. The design is words only on the dark facets page, with the highlight on 'Viewers pushed back.' We want comments on whether customers care how an ad is made.",
+        "sources": [
+            "https://www.nbcnews.com/news/amp/rcna180665",
+            "https://www.ajc.com/news/business/not-so-real-thing-coca-colas-ai-holiday-ad-gets-mixed-reviews/KTWVDPPESFGPHIZGJT2YOJJJEU/",
+            "https://www.marketingdive.com/news/why-coca-cola-keeps-pushing-limits-generative-ai-despite-backlash/804739/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: WHAT HAPPENED. Coca-Cola remade a classic with AI. Viewers pushed back. Its 2024 AI version of the 1995 holiday ad was called soulless online. Coca-Cola made another AI one in 2025.",
+        "captions": {
+            "facebook": "Isang AI ad story na hati ang opinion ng mga tao. 🎄\n\nNoong November 2024, inilabas ng Coca-Cola ang bagong version ng classic nilang \"Holidays Are Coming\" ad mula 1995. Ang pagkakaiba: ginawa ito gamit ang generative AI, ng tatlong AI studios.\n\nSabi ng isa sa mga studio, ang ganitong project ay karaniwang inaabot ng mahigit 12 months. Natapos nila sa dalawang buwan, kasama ang 40 tao.\n\nPero online, maraming hindi natuwa. \"Soulless\" daw. Sabi pa ng isang Georgia Tech professor na dating nagtrabaho sa brand management ng Coca-Cola, taliwas ito sa brand promise nila na authenticity.\n\nAng sagot ng Coca-Cola: collaboration daw ito ng \"human storytellers and the power of generative AI.\"\n\nAt noong 2025, gumawa ulit sila ng AI version. Sabi ng isang global VP nila, \"scored off the charts\" daw ito sa consumers. Pero walang numero na inilabas.\n\nAng lesson para sa atin:\n• Totoo na mas mabilis at mas mura ang AI production\n• Pero ang pakiramdam ng tao sa brand mo ay parte ng produkto\n• Minsan magkaiba ang sinasabi ng comments at ng tests. Tingnan mo pareho.\n\nIkaw, okay lang ba sa'yo ang AI-made na ad ng paborito mong brand?",
+            "instagram": "Coca-Cola remade its 1995 \"Holidays Are Coming\" ad with generative AI in 2024.\n\nOne studio said a project like that normally takes 12+ months. They did it in two.\n\nOnline, many called it \"soulless\". Coca-Cola called it human storytellers plus generative AI, and made another AI version in 2025 that an executive said \"scored off the charts\" with consumers.\n\nSpeed is real. So is how people feel about your brand.\n\nWould an AI-made ad change how you see a brand? Comment below.\n\n#CocaCola #AIads #MarketingStory #AdvertisingPH #DigitalMarketingPH #BrandTrust",
+            "linkedin": "Coca-Cola's AI holiday ads are one of the most useful case studies of 2024 and 2025, because the evidence points in two directions at once.\n\nIn November 2024, Coca-Cola released a generative AI remake of its 1995 \"Holidays Are Coming\" commercial. NBC News, citing Forbes, reported it was made by three AI studios, Secret Level, Silverside AI and Wild Card, using four generative AI models. Silverside said a project of that scale would typically take more than 12 months and that it produced the ad in two months with a team of 40.\n\nThe online reaction was harsh. Many viewers called it soulless, and a Georgia Tech professor who had worked on Coca-Cola brand management argued it broke the brand's promise of authenticity. Coca-Cola described the work as a collaboration of human storytellers and the power of generative AI.\n\nThe company went ahead with a refreshed AI version in 2025. In Marketing Dive, global VP Islam ElDessouky said it \"scored off the charts\" with consumers and was one of its top-tested ads, without publishing figures.\n\nWhat I take from it:\n1. The production gains from AI are real and large.\n2. For some brands, how the ad was made becomes part of what it says.\n3. Online comments and pre-tests can disagree. Watch both, and be clear which audience you are really serving.\n\nWould your customers care how your next ad was made?\n\n#AIinAdvertising #BrandStrategy #AIforMarketing",
+            "x": "Coca-Cola remade its 1995 holiday ad with AI in 2024: two months instead of 12+, said one studio. Online it was called soulless. In 2025 Coke did it again and said it tested great. Watch both signals."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-003",
+        "pillar": "questions",
+        "title": "An email that knows what you bought last month: helpful or creepy?",
+        "words": {
+            "label": "BE HONEST",
+            "headline": "An email that knows what you bought last month: *helpful or creepy*?",
+            "points": [
+                "Helpful, if it saves me time",
+                "Creepy, unless I clearly said yes"
+            ]
+        },
+        "thinking": "For marketers and online sellers who can now use AI to time offers from each customer's purchase history. The tension: relevance versus the feeling of being watched. No statistic is claimed; John's view, given as an opinion, is that personalisation lands better when it uses data customers knowingly gave the shop and says why the message was sent. The LinkedIn caption notes, without legal advice, that the NPC's Advisory No. 2024-04 (19 December 2024) asks controllers to inform data subjects about how AI systems process their personal data, and points to the NPC. The coffee beans email is an illustrative example. The design shows the two answers with A and B badges on the dark facets page, with the highlight on 'helpful or creepy'. We want many A or B comments and where people draw the line.",
+        "sources": [
+            "https://privacy.gov.ph/wp-content/uploads/2025/02/Advisory-2024.12.19-Guidelines-on-Artificial-Intelligence-w-SGD.pdf"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: BE HONEST. An email that knows what you bought last month: helpful or creepy? Choices: Helpful, if it saves me time or Creepy, unless I clearly said yes.",
+        "captions": {
+            "facebook": "Imagine: may email ka galing sa isang shop. \"Mukhang paubos na ang coffee beans na binili mo noong isang buwan. Gusto mo bang mag-reorder?\"\n\nAno ang reaction mo?\n\nA: Helpful! Natipid ang oras ko\nB: Creepy, maliban kung malinaw na pumayag ako\n\nKaya na itong gawin ng AI nang mabilisan para sa libo-libong customers. Pero ang tanong ay hindi na kung kaya. Ang tanong ay kung gusto ba ito ng customer.\n\nAng tingin ko: okay ang personalization kapag galing sa data na alam ng customer na binigay niya sa'yo, tulad ng orders niya sa shop mo, at kapag malinaw kung bakit niya natatanggap ang message. Nagiging creepy kapag galing sa data na hindi niya alam na hawak mo.\n\nAt oo, may Data Privacy Act tayo. Para sa detalye, ang National Privacy Commission ang tamang tanungan.\n\nIkaw, A o B?",
+            "instagram": "An email that says: \"Your coffee beans from last month are probably running low. Reorder?\"\n\nA: Helpful, it saves me time\nB: Creepy, unless I clearly said yes\n\nMy line: personalise with data customers knowingly gave you, and tell them why they're getting the message.\n\nComment A or B. 👇\n\n#Personalization #EmailMarketing #DataPrivacyPH #AIforBusiness #DigitalMarketingPH #CustomerExperience",
+            "linkedin": "AI has made one kind of personalisation cheap: using each customer's purchase history to time a message. \"The coffee beans you bought last month are probably running low. Want to reorder?\"\n\nAs a customer, how does that land?\n\nA: Helpful, if it saves me time\nB: Creepy, unless I clearly said yes\n\nI think both answers are reasonable, and the difference usually comes down to two things.\n\nFirst, where the data came from. Purchase history with your own shop is data customers know they gave you. Inferences drawn from data they did not knowingly share feel very different, even when the message is identical.\n\nSecond, whether the reason is visible. \"You are getting this because you bought from us in November\" turns a surprising message into an understandable one.\n\nIn the Philippines there is also the Data Privacy Act of 2012, and the National Privacy Commission's Advisory No. 2024-04 asks organisations to inform people about how AI systems process their personal data. The NPC is the right source for what that means for a specific business.\n\nWhere do you draw the line, A or B?\n\n#Personalization #DataPrivacy #AIforMarketing",
+            "x": "An email that knows what you bought last month:\n\nA: Helpful, it saves me time\nB: Creepy, unless I clearly said yes\n\nMy line: use data customers knowingly gave you, and say why they're getting it."
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-003",
+        "pillar": "myth_fact",
+        "title": "Google's AI ad campaigns still depend on the inputs you give them",
+        "words": {
+            "label": "MYTH VS FACT",
+            "headline": "Do AI ad campaigns *run themselves*?",
+            "points": [
+                "Performance Max and AI Max do everything. Just add a budget.",
+                "Google says stronger assets and audience signals improve results; AI Max learns from your keywords."
+            ]
+        },
+        "thinking": "For owners and marketers running Google Ads who treat AI campaign types as set-and-forget. Why the fact is true: Google Ads Help's optimisation tips for Performance Max say stronger and more diverse assets help improve performance, recommend at least 20 text assets (15 headlines, 5 descriptions) and Good or Excellent Ad Strength, and say audience signals speed up ramp-up and can significantly impact performance; Google's page \"How AI Max for Search campaigns works\" says AI Max will learn from your current keywords, creatives and URLs, and lists the controls advertisers keep (brand inclusions and exclusions, URL exclusions, negative keywords, text guidelines). The design is myth versus fact on the dark facets page, with the highlight on 'run themselves'. We want saves and comments naming the weakest input in their account.",
+        "sources": [
+            "https://support.google.com/google-ads/answer/11385582?hl=en",
+            "https://support.google.com/google-ads/answer/15910187",
+            "https://support.google.com/google-ads/answer/11189316?hl=en"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH VS FACT. Do AI ad campaigns run themselves? Myth: Performance Max and AI Max do everything. Just add a budget. Fact: Google says stronger assets and audience signals improve results; AI Max learns from your keywords.",
+        "captions": {
+            "facebook": "Myth: \"Mag-Performance Max ka na lang. AI na ang bahala sa lahat.\"\n\nKalahati lang ang totoo diyan.\n\nOo, ang Performance Max at ang AI Max for Search ng Google ay gumagamit ng AI para pumili kung saan at kanino lalabas ang ad mo. Pero natututo ang AI sa ibinibigay mo.\n\nAyon mismo sa Google Ads Help:\n• Mas gumaganda ang performance kapag mas malakas at mas iba-iba ang assets mo. Recommended nila ang at least 15 headlines at 5 descriptions.\n• Malaki ang epekto ng audience signals, tulad ng listahan ng dati mong customers.\n• Ang AI Max ay natututo sa current keywords, ads at landing pages mo. At may controls ka pa rin: brand exclusions, URL exclusions, negative keywords at text guidelines.\n\nKaya kung malabo ang landing page, iisa ang photo, at mali ang conversion tracking, mabilis ding matututo ang AI, pero sa maling direksyon.\n\nAng AI ang nagda-drive. Ikaw pa rin ang may hawak ng mapa.\n\nNaka-Performance Max ka ba? Ano ang pinaka-nakatulong sa'yo?",
+            "instagram": "Myth: Performance Max and AI Max run themselves.\n\nFact, from Google Ads Help:\nStronger, more varied assets improve performance (aim for 15 headlines and 5 descriptions).\nAudience signals can significantly affect results.\nAI Max learns from your keywords, ads and pages, and you keep controls like brand and URL exclusions.\n\nBad inputs teach the AI the wrong lesson, fast.\n\nSave this before your next campaign.\n\n#GoogleAds #PerformanceMax #PPCPhilippines #AIforBusiness #DigitalMarketingPH #SEMtips",
+            "linkedin": "A myth worth retiring: Google's AI campaign types run themselves, so the job is just setting a budget.\n\nGoogle's own documentation says otherwise.\n\nFor Performance Max, the Google Ads Help optimisation tips say that stronger and more diverse assets help improve performance, recommend at least 20 text assets (15 headlines and 5 descriptions) and an Ad Strength of Good or Excellent, and note that audience signals help the system ramp up and can significantly affect performance.\n\nFor AI Max for Search, Google describes a suite of targeting and creative features layered on existing Search campaigns. It learns from your current keywords, creatives and URLs, and advertisers keep controls: brand inclusions and exclusions, URL exclusions, negative keywords, and text guidelines for generated copy.\n\nIn other words, the automation is real, but it amplifies the inputs. A campaign with one image, a vague landing page and broken conversion tracking will learn quickly, in the wrong direction.\n\nThe work moves from manual bidding to feeding the system well:\n1. Accurate conversion tracking for the outcomes that matter.\n2. Varied, specific assets that reflect real offers.\n3. Audience signals from your own customer data, used within privacy rules.\n4. Regular review of search terms and generated text.\n\nWhich of these is weakest in your account today?\n\n#GoogleAds #PerformanceMax #AIforMarketing",
+            "x": "Myth: Performance Max and AI Max run themselves. Google's own help pages say varied assets and audience signals improve results, and AI Max learns from your keywords. Bad inputs teach AI fast."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-003",
-    "pillar": "critical_opinion",
-    "title": "Check for a ready-made tool before building custom AI",
-    "words": {
-      "label": "AI, HONESTLY",
-      "headline": "Before you build custom AI, check if a *ready-made tool* already does it",
-      "sub": "Custom is worth it when the work is core, frequent, and no tool fits. Otherwise subscribe and move on."
-    },
-    "thinking": "For owners who hear 'custom AI' and assume they need their own system. The opinion: a custom build pays off only when the workflow is core to how the business earns, runs often, and existing tools truly do not fit; otherwise it becomes something to maintain. This is the honest build-vs-buy stance John's site takes (sometimes the answer is not to build custom), and it builds trust because it comes from someone who does build custom AI. The photo is a handmade wooden toolbox: beautiful, and worth making only when nothing store-bought fits. We want owners to list the AI jobs they want done and check for an existing tool first, and to share their own build-or-buy stories.",
-    "sources": [],
-    "image": {
-      "ref": "wc:105145431",
-      "why": "A handmade wooden toolbox with old tools: worth building yourself only when nothing ready-made fits the job.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "105145431",
-      "title": "Toolbox (49985663631)",
-      "creator": "Jim Griffin",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Toolbox_%2849985663631%29.jpg/1920px-Toolbox_%2849985663631%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Toolbox_(49985663631).jpg",
-      "width": 1920,
-      "height": 1612,
-      "credit": "Photo: Jim Griffin / Wikimedia Commons (CC0)",
-      "attribution": "\"Toolbox (49985663631)\" by Jim Griffin, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Toolbox_(49985663631).jpg"
-    },
-    "alt": "An old handmade wooden toolbox with a wooden handle, holding a few hand tools, with a chisel and scraper laid in front of it.",
-    "captions": {
-      "facebook": "Unpopular take from someone who builds custom AI:\n\nMinsan, hindi mo kailangan ng custom AI.\n\nKung ang kailangan mo ay mag-transcribe ng meetings, mag-draft ng captions, o mag-summarize ng mahahabang emails, may mga ready-made tools na para diyan. Subscribe, set up, gamitin this week. Tapos.\n\nCustom only makes sense when:\n1. The work is core to how you make money.\n2. You do it often, every day or every week.\n3. You've tried the existing tools and they really don't fit your process.\n\nKapag hindi pa pasado sa tatlong 'yan, ang custom build ay isa pang bagay na kailangan mong alagaan: updates, fixes, at isang taong nakakaintindi kung paano ito gumagana.\n\nBuy what's common. Build what makes you different.\n\nIkaw, may AI tool ka bang binabayaran pero hindi mo naman nagagamit?",
-      "instagram": "Before you build custom AI, check if a ready-made tool already does it.\n\nBuild custom only when:\n1. The work is core to how you earn.\n2. You do it every day or every week.\n3. The existing tools truly don't fit your process.\n\nEverything else? Subscribe, use it this week, move on.\n\nBuy what's common. Build what makes you different.\n\n#ai #aiforbusiness #smallbusinessph #entrepreneurph #automation #techph #negosyo",
-      "linkedin": "I build custom AI systems, and part of the job is saying when not to build one.\n\nTranscribing meetings, drafting first versions of posts, summarising long email threads: there are mature tools for these. A subscription and an afternoon of setup will get you most of the value.\n\nA custom build earns its cost when three things are true:\n1. The workflow is core to how the business makes money.\n2. It runs often, daily or weekly, so small gains add up.\n3. Existing tools have been tried and genuinely do not fit the process or the data.\n\nIf those are not all true, a custom system becomes one more thing to maintain: model updates, broken integrations, and someone who understands how it works when it misbehaves.\n\nMy rule of thumb: buy what is common, build what makes you different. And when you do build, start with one narrow workflow and measure it before expanding.\n\nWhere have you seen a custom build that should have been a subscription, or the other way around?\n\n#ai #buildvsbuy #digitaltransformation",
-      "x": "Before you build custom AI, check if a ready-made tool already does it.\n\nBuy what's common. Build what makes you different."
-    }
-  },
-  {
-    "key": "johntugare-wow-003",
-    "pillar": "amazing_share",
-    "title": "The first text message ever sent said Merry Christmas",
-    "words": {
-      "label": "TECH HISTORY",
-      "headline": "The first text message ever sent said *Merry Christmas*",
-      "sub": "3 December 1992: an engineer typed it on a computer. The phone that received it couldn't reply."
-    },
-    "thinking": "For Filipino business owners who grew up texting and now sell through messages every day. The surprising fact: the first SMS, sent on 3 December 1992 by engineer Neil Papworth from a computer over Vodafone's network, said 'Merry Christmas', and the receiving phone could not reply because handsets then could only receive texts (HISTORY.com, Vodafone). It was a test, not a grand launch, which makes the point that big things often start as small, rough tests. Timely in December. The photo is a brick-sized portable phone from 1994 with a coiled cord, the chunky hardware of that era. We want nostalgia comments (first phones) and the idea that a first version can be simple.",
-    "sources": [
-      "https://www.history.com/this-day-in-history/december-3/first-sms-text-message-sent",
-      "https://www.vodafone.com/news/technology/25-anniversary-text-message"
-    ],
-    "image": {
-      "ref": "wc:164272212",
-      "why": "A brick-sized portable phone with a coiled cord (this one from 1994): the kind of chunky hardware of the era when the first text was sent.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "164272212",
-      "title": "Mobira Nokia NMT 450 phone TMF 4SP from 1994 Made in Finland",
-      "creator": "R. Henrik Nilsson",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Mobira_Nokia_NMT_450_phone_TMF_4SP_from_1994_Made_in_Finland.jpg/1920px-Mobira_Nokia_NMT_450_phone_TMF_4SP_from_1994_Made_in_Finland.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Mobira_Nokia_NMT_450_phone_TMF_4SP_from_1994_Made_in_Finland.jpg",
-      "width": 1920,
-      "height": 1987,
-      "credit": "Photo: R. Henrik Nilsson / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Mobira Nokia NMT 450 phone TMF 4SP from 1994 Made in Finland\" by R. Henrik Nilsson, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Mobira_Nokia_NMT_450_phone_TMF_4SP_from_1994_Made_in_Finland.jpg"
-    },
-    "alt": "A brick-sized 1990s mobile phone with a handset, keypad, coiled cord and long antenna lying on green grass.",
-    "captions": {
-      "facebook": "The first text message ever sent was just two words: \"Merry Christmas.\"\n\nDecember 3, 1992. Neil Papworth, a 22-year-old engineer, typed it on a computer and sent it over the Vodafone network in the UK to a colleague's mobile phone.\n\nHis colleague couldn't reply. Phones back then could receive texts, pero hindi pa makapag-send.\n\nWalang nag-isip noon na magiging ganito kalaki. It was a test.\n\nFast forward: tayong mga Pinoy, lumaki sa unli text, GM forwards at pasaload. And a lot of small businesses here still close orders through a simple message.\n\nAng aral: hindi kailangan perfect ang simula. A small test can turn into something everyone uses.\n\nAno ang pinaka-unang cellphone mo?",
-      "instagram": "The first text message ever: \"Merry Christmas.\"\n\n3 December 1992. Engineer Neil Papworth typed it on a computer and sent it to a colleague's phone on the Vodafone network.\n\nThe colleague couldn't reply. Phones then could receive texts but not send them.\n\nIt was just a test. Today, so much of our selling and kumustahan happens in messages.\n\nBig things often start as small tests.\n\nWhat was your first phone?\n\n#techhistory #sms #didyouknow #texting #techph #filipino #funfacts",
-      "linkedin": "On 3 December 1992, Neil Papworth, a 22-year-old engineer, typed \"Merry Christmas\" on a computer and sent it over Vodafone's network to a colleague's mobile phone. It is remembered as the first SMS text message.\n\nTwo details I like:\n1. His colleague could not reply. Handsets at the time could receive text messages but could not send them.\n2. Nobody was trying to change how the world communicates that day. It was a test of a short-message service.\n\nFrom that small test came a channel many businesses still run on, especially here in the Philippines, where so much selling and customer service happens in messages.\n\nThe lesson for anyone building something new: the first version does not need to be complete. It needs to work well enough for someone to try it, so you can learn what people actually do with it.\n\nWhat small test in your business turned out bigger than you expected?\n\n#techhistory #innovation",
-      "x": "The first text message, 3 Dec 1992: \"Merry Christmas.\"\n\nSent from a computer. The phone that got it couldn't reply.\n\nBig things start as small tests."
-    }
-  },
-  {
-    "key": "johntugare-quo-003",
-    "pillar": "quotes",
-    "title": "Being the cheapest is a selling point someone can copy",
-    "words": {
-      "quote": "If your only selling point is being the cheapest, someone cheaper is already on the way.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For freelancers and online sellers who cut prices to win customers and end up in price wars. The insight: price is the easiest advantage to copy; speed, certainty and ease are harder to copy and many buyers pay more for less hassle and risk. An original line in John's voice, an opinion with no numbers claimed. The photo is a crowded Baguio produce market where many sellers offer the same vegetables, so price is the easy way to stand out; it replaces a photo of US coins, which did not fit a Philippine audience. We want people to name one thing they compete on besides price and to share the line with a friend stuck in a price war.",
-    "sources": [],
-    "image": {
-      "ref": "wc:32166978",
-      "why": "A packed Philippine produce market where row after row of sellers offer the same vegetables: when the goods look alike, price becomes the only difference left.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "32166978",
-      "title": "Fruit and vegetable market in the Philippines - 1 (10697227843)",
-      "creator": "Department of Foreign Affairs and Trade",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Fruit_and_vegetable_market_in_the_Philippines_-_1_%2810697227843%29.jpg/1920px-Fruit_and_vegetable_market_in_the_Philippines_-_1_%2810697227843%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Fruit_and_vegetable_market_in_the_Philippines_-_1_(10697227843).jpg",
-      "width": 1920,
-      "height": 2560,
-      "credit": "Photo: Department of Foreign Affairs and Trade / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Fruit and vegetable market in the Philippines - 1 (10697227843)\" by Department of Foreign Affairs and Trade, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Fruit_and_vegetable_market_in_the_Philippines_-_1_(10697227843).jpg"
-    },
-    "alt": "View over a crowded produce market in Baguio, with many sellers sitting beside the same bagged vegetables and baskets of greens.",
-    "captions": {
-      "facebook": "If your only selling point is being the cheapest, someone cheaper is already on the way.\n\nNangyayari 'to sa online selling every day. You lower your price. Someone lowers theirs. Then you go lower again, until wala nang natitirang tubo.\n\nIn a price war, walang talagang nananalo. The one left standing is the cheapest one... na wala na ring kita.\n\nInstead of asking \"Paano ako magiging pinakamura?\", try asking:\n- Saan ako mas mabilis? Replies, delivery, turnaround.\n- Saan ako mas sigurado? Warranty, clear terms, proof of past work.\n- Saan ako mas madali? Easy ordering, easy payment, follow-up na talagang nangyayari.\n\nA lot of buyers are willing to pay a bit more for less hassle and less worry.\n\nCompete on something you can keep improving. Hindi lang sa presyo.\n\nIkaw, saan ka nakikipagsabayan bukod sa presyo?",
-      "instagram": "If your only selling point is being the cheapest, someone cheaper is already on the way.\n\nCompete on what you can keep improving:\nFaster replies and delivery.\nClearer terms and proof of past work.\nEasier ordering and payment.\n\nMany buyers will pay a bit more for less hassle and less worry.\n\nShare this with a seller friend stuck in a price war.\n\n#pricing #negosyo #smallbusinessph #onlineseller #entrepreneurph #businesstips #marketingph",
-      "linkedin": "If your only selling point is being the cheapest, someone cheaper is already on the way.\n\nThis is common among freelancers and new online sellers. Lowering the price feels like the safest way to win the first customers. The trouble is that price is the easiest advantage to copy. Anyone can undercut you with one edit.\n\nAdvantages that are harder to copy:\n- Speed: replying within the hour, delivering when you said you would.\n- Certainty: clear scope, clear terms, real examples of past work.\n- Ease: simple ordering, simple payment, a follow-up that actually happens.\n\nNone of these show up as a lower number on a price list, but buyers feel them, and many will pay more for less hassle and less risk.\n\nBeing affordable can be part of your offer. It just should not be the whole offer.\n\nWhat do you compete on besides price?\n\n#pricing #freelancing #smallbusiness",
-      "x": "If your only selling point is being the cheapest, someone cheaper is already on the way.\n\nCompete on speed, certainty and ease too."
-    }
-  },
-  {
-    "key": "johntugare-tip-003",
-    "pillar": "tips",
-    "title": "Three habits to get found on Google Maps",
-    "words": {
-      "label": "LOCAL SEO",
-      "headline": "Get found on *Google Maps* with three habits",
-      "points": [
-        "Fill in every field: category, hours, phone, area",
-        "Add real photos of your place and products",
-        "Reply to every review, the good and the bad"
-      ]
-    },
-    "thinking": "For shops, clinics, restaurants and service businesses with a physical place or service area. The insight: Google says local results depend on relevance, distance and prominence; distance is fixed, but a complete profile, real photos and review replies help the other two, and all of it is free (Google Business Profile Help). Local SEO is part of John's Grow work. The photo is a blue map pin on a paper map: being findable on the map. We want owners to spend an afternoon fixing their profile and to share the post with a friend whose business is not on Google Maps yet.",
-    "sources": [
-      "https://support.google.com/business/answer/7091?hl=en"
-    ],
-    "image": {
-      "ref": "wc:112788745",
-      "why": "A blue map pin lying on a paper map: the goal of a Business Profile is to be the pin people find.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "112788745",
-      "title": "Map tack uninserted",
-      "creator": "Arlo James Barnes",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Map_tack_uninserted.jpg/1920px-Map_tack_uninserted.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Map_tack_uninserted.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Arlo James Barnes / Wikimedia Commons (public domain)",
-      "attribution": "\"Map tack uninserted\" by Arlo James Barnes, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Map_tack_uninserted.jpg"
-    },
-    "alt": "A blue-headed map tack lying on a topographic paper map with faint red contour lines.",
-    "captions": {
-      "facebook": "May physical na tindahan, clinic, resto o service area ka? Your Google Business Profile might be one of your most underrated marketing tools.\n\nKapag may nag-search ng \"salon near me\" o \"hardware sa bayan namin,\" Google shows a map with a few businesses. Google says three things decide who shows up: relevance (does your profile match the search), distance, and prominence (how well-known you are).\n\nHindi mo mailalapit ang store mo. Pero kaya mong ayusin ang profile mo:\n\n1. Fill in every field.\nTamang category, hours (including holiday hours), phone number, at service area. Kung sarado ka pero nakalagay \"Open,\" sayang ang biyahe ng customer, at baka bad review pa.\n\n2. Add real photos.\nStorefront para madaling hanapin, products, loob ng shop. Photos help people decide before they even visit.\n\n3. Reply to every review.\nThank the good ones. Sa negative, sumagot nang kalmado at may solusyon. Other customers read your replies too.\n\nLibre lahat 'to. One free afternoon, malaking tulong.\n\nI-share mo sa kakilala mong may negosyo na wala pa sa Google Maps.",
-      "instagram": "Get found on Google Maps:\n\n1. Fill in every field: category, hours, phone, service area. Keep holiday hours updated.\n2. Add real photos of your storefront, products and space.\n3. Reply to every review, good or bad. Future customers read your replies.\n\nGoogle says local results depend on relevance, distance and prominence. You can't move your shop, but you can fix your profile.\n\nFree. Do it this weekend.\n\n#localseo #googlemaps #googlebusinessprofile #smallbusinessph #negosyotips #marketingph #seo #digitalmarketing",
-      "linkedin": "If you run a business people visit, or one that serves a specific area, your Google Business Profile deserves more attention than it usually gets.\n\nGoogle's own help page says local results are based mainly on three things: relevance (how well your profile matches the search), distance (how far you are from the person searching) and prominence (how well-known your business is).\n\nDistance you cannot change. The other two you can influence:\n\n1. Complete every field. The right primary category, accurate hours including holidays, phone number, website and service area. A profile that says \"open\" when you are closed costs a customer a wasted trip and may cost you a review.\n2. Add real photos. Storefront, products, interior. They help people recognise the place and decide before they visit.\n3. Reply to reviews, positive and negative. Google notes that replying shows you value feedback, and prospective customers read how you handle complaints.\n\nNone of this costs money. It costs a free afternoon and the discipline to keep it updated.\n\nWhen did you last check your own listing?\n\n#localseo #googlebusinessprofile #smallbusiness",
-      "x": "Get found on Google Maps: fill in every field, add real photos, reply to every review.\n\nFree, and easy to put off."
-    }
-  },
-  {
-    "key": "johntugare-sto-003",
-    "pillar": "stories",
-    "title": "SM started as a shoe store in downtown Manila",
-    "words": {
-      "label": "PH BUSINESS STORY",
-      "headline": "SM started as a *shoe store* in downtown Manila",
-      "sub": "October 1958: Henry Sy opened the first Shoemart. It grew into a department store, then the first SM mall in 1985."
-    },
-    "thinking": "For Filipino entrepreneurs who try to sell everything to everyone from day one. The story: in October 1958 Henry Sy opened the first Shoemart store in downtown Manila, focused on shoes; it grew into a department store, and in 1985 he opened the first SM mall, SM City North EDSA (Philstar, 2008). The lesson is the order of growth: one product category first, then bigger formats, which matches John's 'start narrow, then expand' approach. Sources disagree on the exact street and date details, so only the Philstar facts are used. The photo is men's leather shoes on a shelf, with no brand shown. We want people to name the one thing their business should master before expanding.",
-    "sources": [
-      "https://www.philstar.com/lifestyle/sunday-life/2008/10/26/410018/fifty-years-great-shopping",
-      "https://en.wikipedia.org/wiki/Henry_Sy"
-    ],
-    "image": {
-      "ref": "wc:61844263",
-      "why": "Leather shoes and boots lined up on a shelf: the one product line that came before the department store and the malls.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61844263",
-      "title": "Leather shoes and boots (Unsplash)",
-      "creator": "Dương Trần Quốc fanhungry",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Leather_shoes_and_boots_%28Unsplash%29.jpg/1920px-Leather_shoes_and_boots_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Leather_shoes_and_boots_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1080,
-      "credit": "Photo: Dương Trần Quốc fanhungry / Wikimedia Commons (CC0)",
-      "attribution": "\"Leather shoes and boots (Unsplash)\" by Dương Trần Quốc fanhungry, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Leather_shoes_and_boots_(Unsplash).jpg"
-    },
-    "alt": "Close-up of brown and black leather shoes and boots lined up on a shop shelf in soft, dark light.",
-    "captions": {
-      "facebook": "Bago naging mall ang SM, sapatos muna.\n\nOctober 1958. Henry Sy opened the first Shoemart store in downtown Manila. One store, one kind of product: shoes.\n\nOver the years, the shoe store grew into a department store. Then in 1985, he opened the first SM mall: SM City North EDSA.\n\nFrom one shoe store to the malls we now go to every weekend. Pero hindi overnight. From the first Shoemart to the first SM mall took 27 years.\n\nMadalas, gusto natin ibenta lahat agad. Every product, every service, for everyone.\n\nPero ang SM, nagsimula sa isang klase ng product, saka lumawak.\n\nAng tanong para sa'yo: ano ang \"sapatos\" ng negosyo mo? 'Yung isang bagay na kaya mong gawin better than anyone else, bago ka mag-expand?",
-      "instagram": "Before SM was a mall, it was a shoe store.\n\nOctober 1958: Henry Sy opens the first Shoemart in downtown Manila.\nLater: the shoe store grows into a department store.\n1985: the first SM mall, SM City North EDSA, opens.\n\n27 years from the first shoe store to the first mall. One product line first, then the next step.\n\nWhat's the one thing your business should master before expanding?\n\n#phbusiness #entrepreneurph #negosyo #businessstory #filipinoentrepreneur #smallbusinessph #startsmall",
-      "linkedin": "One of the biggest retail groups in the Philippines started with a single shoe store.\n\nIn October 1958, Henry Sy opened the first Shoemart store in downtown Manila. The focus was shoes. Over the following years the shoe store grew into a department store, and in 1985 he opened the first SM mall, SM City North EDSA.\n\nWhat I find useful in this story is the order of things. It was not a mall on day one. It was one product category, done long enough to learn the customers and the trade, then a bigger format, then another.\n\nMany small businesses do the reverse. They launch with every product and service they can think of, for every kind of customer, and spread thin before anything works well.\n\nA narrower start is not a smaller ambition. It is a way to learn fast with less at risk, and then expand on something proven.\n\nWhat is the \"shoe store\" in your business, the one thing worth mastering first?\n\n#entrepreneurship #philippines #retail",
-      "x": "SM started in October 1958 as one shoe store in downtown Manila. The first SM mall came in 1985.\n\nStart narrow. Grow on what works."
-    }
-  },
-  {
-    "key": "johntugare-ask-003",
-    "pillar": "questions",
-    "title": "Keep only one: a website or a Facebook page",
-    "words": {
-      "label": "YOUR TAKE",
-      "headline": "If you could keep only one, *website or Facebook page*?",
-      "points": [
-        "A: A website I fully own",
-        "B: A Facebook page where my buyers are"
-      ]
-    },
-    "thinking": "For small business owners deciding where to put their limited time online. The tension: a Facebook page is fast and is where many Filipino customers already message, while a website is an asset you control and the thing search engines and AI assistants can read and cite. Both answers are defensible, so it invites real comments, and it touches John's web, SEO and GEO work without selling. No facts or numbers are claimed. The photo shows a person holding a phone in front of an open laptop, the two screens where the page and the site are seen (it replaced a phone photo with a visible Apple logo). We want people to answer A or B and explain why.",
-    "sources": [],
-    "image": {
-      "ref": "wc:58816981",
-      "why": "Over-the-shoulder view of someone holding a phone in front of an open laptop: the two screens where customers find a Facebook page and a website.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "58816981",
-      "title": "Man with smartphone and laptop (Unsplash)",
-      "creator": "Alejandro Escamilla alejandroescamilla",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Man_with_smartphone_and_laptop_%28Unsplash%29.jpg/1920px-Man_with_smartphone_and_laptop_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Man_with_smartphone_and_laptop_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Alejandro Escamilla alejandroescamilla / Wikimedia Commons (CC0)",
-      "attribution": "\"Man with smartphone and laptop (Unsplash)\" by Alejandro Escamilla alejandroescamilla, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Man_with_smartphone_and_laptop_(Unsplash).jpg"
-    },
-    "alt": "Over-the-shoulder view of a man holding a smartphone in front of an open laptop on a wooden table, with a notebook and a coffee cup beside it.",
-    "captions": {
-      "facebook": "Tanong lang, gusto ko marinig ang sagot mo.\n\nIf you could keep only one for your business:\n\nA: A website you fully own\nB: A Facebook page where your customers already are\n\nBoth have a real case.\n\nFacebook: nandiyan na ang customers mo. Easy to message, easy to share, mabilis magsimula.\n\nWebsite: sa'yo talaga. It doesn't depend on a platform's new policy or on one account na pwedeng ma-hack. And it's what Google and AI search tools can read and recommend.\n\nComment A or B, and tell me why.",
-      "instagram": "If you could keep only one for your business:\n\nA: A website you fully own\nB: A Facebook page where your buyers already are\n\nFacebook is fast and your customers are already there. A website is yours, and it's what search engines and AI tools can read.\n\nComment A or B and why.\n\n#websitedesign #facebookmarketing #smallbusinessph #digitalmarketing #negosyo #onlinebusiness #entrepreneurph",
-      "linkedin": "A question for business owners. I would like honest answers.\n\nIf you could keep only one online asset for your business, which would it be?\n\nA: A website you fully own\nB: A Facebook page where your customers already are\n\nThere is a real case for both.\n\nA Facebook page lets you start fast, reach people where they already spend time, and handle inquiries in Messenger. For many Filipino small businesses, that is where a lot of sales conversations happen.\n\nA website is an asset you control. It does not depend on a platform's rules or on one account staying safe, and it is what search engines and AI assistants can crawl, understand and cite when someone asks for a recommendation.\n\nWhich would you choose, and why? Reply with A or B.\n\n#digitalmarketing #smallbusiness",
-      "x": "Keep only one for your business:\n\nA: A website you fully own\nB: A Facebook page where your buyers already are\n\nReply A or B."
-    }
-  },
-  {
-    "key": "johntugare-myt-003",
-    "pillar": "myth_fact",
-    "title": "SEO still matters in the age of AI answers",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Is SEO *dead* now that AI answers everything?",
-      "points": [
-        "AI search killed SEO. Websites don't matter anymore.",
-        "Google says SEO best practices still apply to AI Overviews and AI Mode."
-      ]
-    },
-    "thinking": "For business owners who have heard that AI answers make websites and SEO pointless. The fact: Google's own guide on AI features in Search says SEO best practices remain relevant for AI Overviews and AI Mode, that you don't need to write in a special way for AI search, and that no special schema markup is needed (Google Search Central). SEO and GEO are core to John's Grow work, so this post carries his site link in the LinkedIn caption. The photo is a wooden library card catalog: search before search engines; the tools change, the need for clear, well-organised answers stays. We want people to check whether their site answers their customers' most common question, and to stop putting off their website.",
-    "sources": [
-      "https://developers.google.com/search/docs/appearance/ai-features"
-    ],
-    "image": {
-      "ref": "wc:68147692",
-      "why": "Wooden library card catalog drawers: search before Google. The tools changed; the need for clear, well-organised answers did not.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "68147692",
-      "title": "Wooden Card Catalog Furniture",
-      "creator": "MarkBuckawicki",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Wooden_Card_Catalog_Furniture.jpg/1920px-Wooden_Card_Catalog_Furniture.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Wooden_Card_Catalog_Furniture.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: MarkBuckawicki / Wikimedia Commons (CC0)",
-      "attribution": "\"Wooden Card Catalog Furniture\" by MarkBuckawicki, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Wooden_Card_Catalog_Furniture.jpg"
-    },
-    "alt": "Rows of small wooden card catalog drawers with brass handles and label holders in a public library.",
-    "captions": {
-      "facebook": "\"Patay na ang SEO. AI na ang sumasagot sa lahat.\"\n\nNarinig mo na siguro 'to. Here's what Google itself says.\n\nIn its guide for site owners about AI features like AI Overviews and AI Mode, Google says the usual SEO best practices still apply. It also says you don't need to write in a special way for AI search, and there's no special markup to add.\n\nIbig sabihin: AI search still pulls from websites. Lalo na sa pages na malinaw, useful, at madaling ma-crawl.\n\nAng nagbabago? Kung paano magtanong ang tao. Mas mahahabang tanong, parang may kausap. So your pages should answer real questions clearly.\n\nWhat still works:\n- Pages that answer one question clearly, near the top.\n- Content from real experience with your product or service.\n- A site that loads fast and works well on phones.\n\nSEO isn't dead. Lazy SEO is.\n\n'Yung pinakamadalas na tanong ng customers mo, nasa website mo na ba ang sagot?",
-      "instagram": "Myth: AI search killed SEO.\nFact: Google says SEO best practices still apply to AI Overviews and AI Mode. No special AI writing style, no special markup needed.\n\nWhat still works:\nClear answers near the top of the page.\nContent from real experience.\nA fast site that works on phones.\n\nSEO isn't dead. Lazy SEO is.\n\n#seo #geo #aisearch #digitalmarketing #websitetips #smallbusinessph #marketingph #googleseo",
-      "linkedin": "\"SEO is dead now that AI answers everything\" is one of the most repeated lines in marketing right now. Google's own documentation says otherwise.\n\nIn its guidance on AI features in Search, including AI Overviews and AI Mode, Google states that SEO best practices remain relevant. It also says there is no special way you need to write for generative AI search, and no special schema markup to add.\n\nWhat has changed is the shape of the search, not the basics. People ask longer, more specific questions, and the answers they see are built from pages that are crawlable, clear and useful.\n\nSo the work looks familiar:\n1. Make sure your important pages can be crawled and indexed.\n2. Answer specific customer questions directly, near the top of the page.\n3. Show real experience with the product or service, not generic filler.\n4. Keep the site fast and usable on mobile.\n\nThis is where SEO and what people now call GEO overlap: being the clearest, most trustworthy answer, whether a person or an AI system is reading.\n\nDoes your website answer your customers' most common question near the top of a page?\n\nMore on how I approach SEO and GEO on my site: {website}\n\n#seo #geo #aisearch",
-      "x": "SEO isn't dead. Google says its SEO best practices still apply to AI Overviews and AI Mode.\n\nLazy SEO is dead."
-    }
-  }
 ]

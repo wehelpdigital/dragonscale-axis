@@ -1,319 +1,184 @@
 [
-  {
-    "key": "johntugare-edu-022",
-    "pillar": "educational",
-    "title": "How AI chat tools write: predicting the next word",
-    "words": {
-      "label": "AI BASICS",
-      "headline": "AI chat tools work by *predicting the next word*",
-      "sub": "They write in small pieces called tokens, choosing what likely comes next. That's why they can sound sure and be wrong."
+    {
+        "key": "johntugare-v2-edu-022",
+        "pillar": "educational",
+        "title": "Measure AI with four numbers before and after",
+        "words": {
+            "label": "AI ROI",
+            "headline": "Measure AI with *four numbers*, not a feeling",
+            "sub": "Hours saved, cost per task, errors caught and sales from faster replies. Count them before you start."
+        },
+        "thinking": "For owners and managers who already pay for AI tools but cannot say whether they paid off. The tension: AI feels productive, but without a 'before' number nobody can tell what changed. Why it is true: Brynjolfsson, Li and Raymond's study in the Quarterly Journal of Economics (2025, vol. 140, issue 2) measured AI assistance for 5,172 customer-support agents with one clear number, issues resolved per hour, and found a 15% average gain, with less experienced workers improving most; one honest metric made the result checkable. The four numbers (hours saved, cost per task, errors caught, sales from faster replies) are John's practical version for SMEs. The design is words only on the dark facets page: the highlight lands on 'four numbers', the tool the reader takes away. We want saves and comments naming which number they would track first.",
+        "sources": [
+            "https://economics.mit.edu/sites/default/files/2026-11/GenerativeAIatWork_qjae044.pdf",
+            "https://econpapers.repec.org/RePEc:oup:qjecon:v:140:y:2025:i:2:p:889-942",
+            "https://johntugare.com/insights/ai-business-development-southeast-asia"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AI ROI. Measure AI with four numbers, not a feeling. Hours saved, cost per task, errors caught and sales from faster replies. Count them before you start.",
+        "captions": {
+            "facebook": "Ang tanong na lagi kong naririnig: \"Sulit ba talaga ang AI sa business namin?\"\n\nSa totoo lang, hindi 'yan masasagot ng feeling. Kailangan ng numbers. 📊\n\nIto ang apat na binibilang ko bago at pagkatapos ng kahit anong AI project:\n\n1. Hours saved. Ilang oras kada linggo ang nabawas sa task?\n2. Cost per task. Magkano ang gastos per reply, per report o per order, kasama ang tool at ang oras ng taong nagche-check?\n3. Errors caught. Ilang mali ang nahuli bago umabot sa customer?\n4. Sales from faster replies. Ilang inquiries ang naging order dahil mas mabilis kayong sumagot?\n\nBilangin mo muna ang \"before\" ng isang buong linggo. Kung wala kang before, wala kang maikukumpara.\n\nMay magandang halimbawa nito sa research. Sa isang pag-aaral sa Quarterly Journal of Economics (2025), sinukat ang 5,172 customer support agents gamit ang isang malinaw na number: issues resolved per hour. Tumaas ito nang mga 15% on average nang may AI assistant sila, at mas malaki ang tulong sa mga bagong agents.\n\nIsang number. Malinaw. Kayang i-check.\n\nAlin sa apat ang uunahin mong bilangin ngayong linggo?",
+            "instagram": "Is AI really paying off for your business? Don't answer with a feeling. 📊\n\nCount these four, before and after:\n1. Hours saved per week\n2. Cost per task (tool + the person who checks)\n3. Errors caught before they reach a customer\n4. Sales from faster replies\n\nA 2025 study in the Quarterly Journal of Economics tracked 5,172 support agents with one clear number: issues resolved per hour. With an AI assistant it rose about 15% on average.\n\nOne number, measured honestly. Start there.\n\nSave this for your next AI project. Which number will you track first?\n\n#AIforBusiness #AIPhilippines #DigitalMarketingPH #SMEPhilippines #BusinessTips #ROI",
+            "linkedin": "A common gap in AI projects: no baseline. The team feels faster, the tool feels useful, but nobody can say what changed.\n\nI measure four numbers, before and after:\n\n1. Hours saved. Time per week spent on the task, measured for a full week before the tool goes live.\n2. Cost per task. Tool fees plus the human time spent checking, divided by the replies, reports or orders handled.\n3. Errors caught. How many mistakes the process stops before they reach a customer. AI can lower this number or raise it, so count it.\n4. Sales from faster replies. For inquiry-heavy businesses, the share of inquiries that become orders, and how fast you answer them.\n\nResearch gives a useful model. Brynjolfsson, Li and Raymond (Quarterly Journal of Economics, 2025) studied 5,172 customer-support agents and measured one thing: issues resolved per hour. Access to an AI assistant raised it by 15% on average, with the largest gains among less experienced and lower-skilled agents. One clear metric made the result easy to check.\n\nYou do not need a research team. A spreadsheet and one honest week of 'before' numbers is enough to know whether a pilot deserves to scale. I wrote more about turning AI into revenue on {website}.\n\nWhich of the four would be hardest to measure in your business?\n\n#AIStrategy #ROI #AIforBusiness",
+            "x": "Is AI paying off? Count 4 numbers, before and after:\nhours saved, cost per task, errors caught, sales from faster replies.\nNo baseline week, no answer. Just a feeling."
+        }
     },
-    "thinking": "For owners and staff who use AI chat tools every day without knowing how they produce text, and who are surprised when a confident answer turns out wrong. The facts: Wikipedia's Large language model article says that before fine-tuning, most LLMs are next-token predictors, and GPT-style models are pre-trained to predict the next word; OpenAI's help article on tokens gives the rules of thumb that in English one token is about 4 characters or about three-quarters of a word, and that text is split into tokens, processed, and output as tokens. The post keeps the explanation simple and accurate: chat versions are further trained to follow instructions, but they still write one token at a time based on patterns, which is why they produce fluent text that can contain errors, and why giving context and checking facts matters. It avoids claiming anything about a specific product's accuracy. It connects to earlier posts on RAG and AI making up facts without repeating them. The photo is a tray of metal movable type: words built one small piece at a time. The LinkedIn caption has a soft {website} line. We want readers to save it and use AI with the right expectations.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Large_language_model",
-      "https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them"
-    ],
-    "image": {
-      "ref": "wc:154912",
-      "why": "Metal movable type in a printer's case: text built one small piece at a time, the way AI tools write token by token.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "154912",
-      "title": "Metal movable type",
-      "creator": "Willi Heidelbach",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.5",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Metal_movable_type.jpg/1920px-Metal_movable_type.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Metal_movable_type.jpg",
-      "width": 1920,
-      "height": 1276,
-      "credit": "Photo: Willi Heidelbach / Wikimedia Commons, CC BY 2.5",
-      "attribution": "\"Metal movable type\" by Willi Heidelbach, CC BY 2.5 (https://creativecommons.org/licenses/by/2.5). Source: https://commons.wikimedia.org/wiki/File:Metal_movable_type.jpg"
+    {
+        "key": "johntugare-v2-opi-022",
+        "pillar": "critical_opinion",
+        "title": "Every AI pilot needs an end date and a decision",
+        "words": {
+            "label": "MY TAKE",
+            "headline": "An AI pilot without an end date is *just a hobby*",
+            "sub": "Pick one task, one number to beat and one end date. Then scale it, fix it or stop it."
+        },
+        "thinking": "For owners and managers stuck in months of 'testing' AI with no decision. The tension: open-ended pilots burn time and goodwill, and quietly teach the team that AI does not work, because nobody agreed what 'works' means. This is John's own principle, stated on johntugare.com with his Discover, Design, Build, Scale process: 'No endless pilots and no AI for AI's sake', together with starting on a narrow, high-volume task, proving it, then expanding. It is an opinion post with no statistics; the 30-day window is offered as a usual rule of thumb, not a fact. The design is words only on the dark facets page: the wry highlight 'just a hobby' carries the stand. We want comments on how long their longest pilot has run, and shares to whoever owns the pilot.",
+        "sources": [
+            "https://johntugare.com"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MY TAKE. An AI pilot without an end date is just a hobby. Pick one task, one number to beat and one end date. Then scale it, fix it or stop it.",
+        "captions": {
+            "facebook": "Unpopular opinion: kung ang AI pilot ninyo ay walang end date, hobby 'yan, hindi project. 😅\n\nCommon 'to sa maraming teams. \"Tine-test pa namin.\" Three months. Six months. Wala pa ring desisyon.\n\nAng resulta? Pagod ang team, naiinis ang boss, at walang natututunan kasi walang sinusukat.\n\nGanito ang gusto kong pilot:\n- Isang task lang. 'Yung paulit-ulit at maraming volume, like sagot sa common inquiries o pag-encode ng orders.\n- Isang number na tatalunin. Example: oras kada linggo, o ilang inquiries ang nasagot within 10 minutes.\n- Isang end date. Kadalasan, sapat na ang mga 30 days para makita kung may pag-asa.\n\nSa end date, tatlong choice lang:\nScale it. Fix it. Or stop it.\n\nOkay lang mag-stop. Ang hindi okay ay 'yung forever na \"testing.\"\n\nNo endless pilots and no AI for AI's sake. 'Yan ang rule ko.\n\nGaano katagal na tumatakbo ang pinakamahabang AI pilot ninyo?",
+            "instagram": "An AI pilot without an end date is just a hobby. 😅\n\nMy rule for every pilot:\n✔ One task, repetitive and high-volume\n✔ One number to beat\n✔ One end date (often about 30 days)\n\nOn that date, decide: scale it, fix it or stop it. Stopping is allowed. Forever \"testing\" is not.\n\nNo endless pilots and no AI for AI's sake.\n\nShare this with the person running your AI pilot.\n\n#AIforBusiness #AIPhilippines #BusinessStrategy #DigitalTransformation #SMEPhilippines #MarketingPH",
+            "linkedin": "My view: an AI pilot without an end date is a hobby, not a project.\n\nOpen-ended pilots are common. The team says it is still testing. Months pass. Nobody can say whether the tool works, because nobody agreed on what 'works' means.\n\nI set up every pilot with three things before anyone writes a prompt:\n\n1. One task. Narrow, repetitive and high-volume, such as answering the 20 most common inquiries or extracting data from order forms.\n2. One number to beat. Hours per week, response time, error rate or cost per task, measured before the pilot starts.\n3. One end date. Often 30 days is enough to see whether the idea has legs.\n\nOn the end date there are three acceptable outcomes: scale it, fix it, or stop it. Stopping is a valid result. It is cheaper than a pilot that drifts for a year and quietly teaches the team that AI does not work.\n\nThis is what I mean by 'no endless pilots and no AI for AI's sake.' Start narrow, prove it, then expand.\n\nHow long has your longest AI pilot been running?\n\n#AIStrategy #AIAdoption #Leadership",
+            "x": "An AI pilot without an end date is just a hobby.\nOne task. One number to beat. One end date.\nThen scale it, fix it or stop it."
+        }
     },
-    "alt": "Close-up of a printer's wooden type case full of small metal letter blocks, with a line of set type resting across the compartments.",
-    "captions": {
-      "facebook": "Paano ba talaga sumusulat ang AI chat tools?\n\nHindi sila \"nag-iisip\" gaya natin. And they don't look up answers in a big book of correct facts.\n\nIn the simplest terms:\n\nThey predict the next word.\n\nMore exactly, the next \"token.\" A small piece of text 'yan. In English, one token is about 4 characters (letters, spaces or punctuation), or about three-quarters of a word.\n\nThey were trained on huge amounts of text. Kaya magaling silang hulaan kung ano ang usual na kasunod.\n\nOne token. Then another. Then another. Hanggang mabuo ang sagot.\n\n(The chat versions were also trained to follow instructions. Pero same pa rin ang paraan ng pagsulat: one token at a time.)\n\nSo here's what to remember:\n\nAI writes what sounds right. That's not a guarantee that it is right.\n\nSo:\n1. Give clear context. Mas maganda ang hula kapag alam niya ang sitwasyon.\n2. Check the facts, numbers and names before using them.\n3. Use it for drafts and ideas. The final decision, sa tao.\n\nAlam mo na ba ito dati, o ngayon mo lang nalaman?",
-      "instagram": "How AI chat tools write, in one sentence:\n\nThey predict the next small piece of text (a \"token\"), then the next, then the next.\n\nIn English, 1 token is about 4 characters, or 3/4 of a word.\n\nThat's why AI sounds fluent and confident. Mukhang tama, pero hindi laging tama.\n\nSo: give context, check the facts, and let a person decide.\n\nSave this and share it with your team.\n\n#ai #aitools #artificialintelligence #chatgpt #smallbusinessph #techexplained #digitalliteracy #negosyotips",
-      "linkedin": "A short explanation I think every business owner using AI should have.\n\nLarge language models, the technology behind AI chat tools, are trained on huge amounts of text to predict what comes next. Before fine-tuning, most of them are simply next-token predictors. A token is a small piece of text: in English, roughly 4 characters, or about three-quarters of a word.\n\nChat versions are trained further to follow instructions and hold a conversation. But they still produce their answer one token at a time, choosing what is likely to come next based on patterns in their training.\n\nThat explains two things people notice:\n1. They are fluent. Producing likely-sounding text is exactly what they are built for.\n2. They can be confidently wrong. Likely-sounding is not the same as checked.\n\nSo the practical rules follow naturally: give clear context, verify facts, numbers and names, and keep a person responsible for the final decision. Systems that let the model look up your own documents first (retrieval) help a lot with accuracy.\n\nDid this change how you think about the answers you get from AI?\n\nExplaining AI in plain words is part of the training I do:\n{website}\n\n#ai #artificialintelligence #smallbusiness",
-      "x": "AI chat tools write by predicting the next token, one small piece of text at a time.\n\nThat's why they sound sure even when wrong. Check the facts."
+    {
+        "key": "johntugare-v2-wow-022",
+        "pillar": "amazing_share",
+        "title": "Deep Blue lost to Kasparov in 1996, then won the 1997 rematch",
+        "words": {
+            "label": "AI HISTORY",
+            "headline": "Deep Blue *lost first*. Then it beat Kasparov.",
+            "sub": "Kasparov won their 1996 match 4 to 2. In May 1997, an upgraded Deep Blue won the rematch 3.5 to 2.5 (IBM)."
+        },
+        "thinking": "For owners and teams who tried an AI tool once, got a poor result and gave up. The surprise: the famous Deep Blue lost its first match. IBM's own history page says Garry Kasparov won the 1996 match 4 to 2 (although Deep Blue's Game 1 win was the first by a computer against a reigning world champion under regular time controls), and that in May 1997, at the Equitable Center in New York, the upgraded Deep Blue won the six-game rematch 3.5 to 2.5; it could evaluate 200 million chess positions per second. The lesson is about iteration: a first result is information, not a verdict. The design is words only on the dark facets page: the highlight 'lost first' is the twist most people do not know. We want comments on an AI tool they gave up on too early.",
+        "sources": [
+            "https://www.ibm.com/history/deep-blue"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AI HISTORY. Deep Blue lost first. Then it beat Kasparov. Kasparov won their 1996 match 4 to 2. In May 1997, an upgraded Deep Blue won the rematch 3.5 to 2.5 (IBM).",
+        "captions": {
+            "facebook": "Alam mo ba na natalo muna ang Deep Blue bago siya naging sikat? ♟️\n\nAyon sa IBM, nanalo si Garry Kasparov, ang world chess champion noon, sa una nilang match noong 1996, 4 to 2. May history pa rin doon: ang Game 1, na napanalunan ng Deep Blue, ang unang panalo ng computer laban sa reigning world champion under regular time controls.\n\nHindi tumigil ang IBM team. In-upgrade nila ang machine.\n\nMay 1997, rematch sa New York. Deep Blue won, 3.5 to 2.5. Kaya na nitong mag-evaluate ng 200 million chess positions per second.\n\nAng lesson para sa negosyo:\nKung sinubukan mo ang isang AI tool, pangit ang unang resulta, at sinabi mong \"hindi 'to para sa amin\"... baka masyadong maaga ang judgment.\n\nAyusin ang brief. Ayusin ang data. Sukatin ulit. Saka mag-decide.\n\nBihira na final answer ang version 1, sa AI man o sa kahit anong bagong system.\n\nAnong AI tool ang sinukuan mo agad na baka dapat subukan ulit?",
+            "instagram": "Deep Blue lost first. ♟️\n\nGarry Kasparov beat IBM's Deep Blue 4 to 2 in 1996. IBM upgraded it. In May 1997, Deep Blue won the rematch 3.5 to 2.5, evaluating 200 million positions per second (IBM).\n\nThe first version lost. The improved one made history.\n\nIf your first try with an AI tool disappointed you, fix the brief, fix the data, measure again. Then decide.\n\nSave this for the next time someone says \"we tried AI, it didn't work.\"\n\n#AIHistory #AIforBusiness #AIPhilippines #TechHistory #DigitalMarketingPH #Chess",
+            "linkedin": "A detail people forget about Deep Blue: it lost first.\n\nAccording to IBM's history of the project, Garry Kasparov won the first match in 1996, 4 to 2. Even then, Deep Blue's win in Game 1 was the first victory by a computer against a reigning world champion under regular time controls.\n\nIBM upgraded the system. In May 1997, at the Equitable Center in New York, Deep Blue won the six-game rematch 3.5 to 2.5. It could evaluate 200 million chess positions per second.\n\nThe version that made history was the second one.\n\nI think of this whenever I hear 'we tried AI and it didn't work.' Often the first try had a vague brief, messy data and no measure of success. A poor first result is information, not a verdict.\n\nA better sequence:\n1. Write down what good looks like before the test.\n2. Run it on a narrow task.\n3. Fix the brief, the examples or the data based on what went wrong.\n4. Measure again, then decide to scale or stop.\n\nWhat is one AI tool your team gave up on too early?\n\n#AIStrategy #AIHistory #Innovation",
+            "x": "Deep Blue lost to Kasparov 4 to 2 in 1996. IBM upgraded it, and in May 1997 it won the rematch 3.5 to 2.5 (IBM).\nYour first AI test failing isn't a verdict. Fix the brief, measure again."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-022",
+        "pillar": "quotes",
+        "title": "Roy Amara on overestimating the short run and underestimating the long run",
+        "words": {
+            "quote": "We tend to over-estimate the impact of a phenomenon in the short run and under-estimate it in the long run.",
+            "name": "Roy Amara",
+            "quoteType": "verified"
+        },
+        "thinking": "For owners and teams who swing between AI hype and AI disappointment. Roy Amara (1925 to 2007) was a futurist and president of the Institute for the Future. Quote Investigator documents him quoted with exactly this wording in Natalie Maclean's column 'The Winning Edge: Predictions key to marketing', Calgary Herald, January 4, 1997, with two related versions from him in the 1989 book What Futurists Believe; QI also notes similar sayings existed earlier (a 1965 Licklider book), so we credit Amara with this documented wording, not with being first to have the idea. The line is widely known as Amara's law. The design is the quote alone on the dark facets page. We want comments on which AI expectation was too high or too low in their own business.",
+        "sources": [
+            "https://quoteinvestigator.com/2019/01/03/estimate/",
+            "https://en.wikipedia.org/wiki/Roy_Amara"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “We tend to over-estimate the impact of a phenomenon in the short run and under-estimate it in the long run.” (Roy Amara)",
+        "captions": {
+            "facebook": "\"We tend to over-estimate the impact of a phenomenon in the short run and under-estimate it in the long run.\" Roy Amara\n\nSi Roy Amara ay isang futurist at naging president ng Institute for the Future. Ang ideyang 'yan, tinatawag na ngayon ng marami na \"Amara's law.\"\n\nBagay na bagay sa AI ngayon.\n\nShort run: inaasahan natin na sa isang buwan, AI na ang gagawa ng lahat. Hindi nangyari, kaya sasabihin ng iba, \"Hype lang pala.\"\n\nLong run: tahimik na nagbabago ang paraan ng pagtatrabaho. Paano sumagot sa customers, paano gumawa ng content, paano mag-report.\n\nAng practical na gawin:\n- Huwag mag-expect ng milagro this quarter.\n- Pero huwag din tumigil mag-aral at mag-test.\n- Maliit na hakbang, tuloy-tuloy.\n\nSa AI, alin ang na-overestimate mo, at alin ang baka na-underestimate mo?",
+            "instagram": "\"We tend to over-estimate the impact of a phenomenon in the short run and under-estimate it in the long run.\" Roy Amara\n\nNow known as Amara's law, and very true for AI.\n\nShort run: we expect miracles this quarter, then call it hype.\nLong run: the way we work quietly changes.\n\nExpect less this month. Keep learning anyway.\n\nShare this with someone who's either too hyped or too tired of AI. 🔁\n\n#AmarasLaw #AIforBusiness #AIPhilippines #FutureOfWork #Leadership #TechQuotes",
+            "linkedin": "'We tend to over-estimate the impact of a phenomenon in the short run and under-estimate it in the long run.' Roy Amara\n\nAmara, a futurist who served as president of the Institute for the Future, was quoted with these words in a 1997 Calgary Herald column, and versions of the idea appear in the 1989 book What Futurists Believe. Quote Investigator notes that similar sayings existed even earlier. Today the idea is widely called Amara's law.\n\nIt describes two common mistakes with AI in business.\n\nThe short-run mistake is expecting a tool to change everything within a quarter, then concluding it was all hype when it does not.\n\nThe long-run mistake is stopping there, and missing the slower shift in how customer service, content, reporting and operations get done.\n\nThe practical middle path is unexciting: small pilots with clear numbers, steady training for the team, and patience measured in years, not weeks.\n\nWhich AI expectation in your organization has been too high, and which one might be too low?\n\n#AIStrategy #AmarasLaw #Leadership",
+            "x": "\"We tend to over-estimate the impact of a phenomenon in the short run and under-estimate it in the long run.\" Roy Amara\nAI in one sentence. Expect less this quarter. Keep learning anyway."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-022",
+        "pillar": "tips",
+        "title": "Three rules for a one-page team AI policy",
+        "words": {
+            "label": "AI POLICY",
+            "headline": "A team AI policy can fit *on one page*",
+            "points": [
+                "List the data that never goes into public AI tools",
+                "Turn off model training or use a business plan",
+                "Name who checks AI work before it goes out"
+            ]
+        },
+        "thinking": "For SME owners and team leads whose staff already use ChatGPT and similar tools without written rules. The tension: policies feel like big-company paperwork, so small teams skip them, and customer data ends up pasted into public chatbots. Why the tips hold: OpenAI's Help Center says content from ChatGPT Free, Plus and Pro may be used to train its models unless the user turns off 'Improve the model for everyone' in Settings > Data controls, while its business offerings (ChatGPT Business, Enterprise, Edu and the API) are not used for training by default; the National Privacy Commission's Advisory No. 2024-04 (19 December 2024) says the Data Privacy Act of 2012 applies to AI systems that process personal data. The post points to the NPC and the DPO and gives no legal advice. The design is words only on the dark facets page: the highlight 'on one page' makes it feel doable. We want saves and shares to team chats.",
+        "sources": [
+            "https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance",
+            "https://privacy.gov.ph/wp-content/uploads/2024/12/Advisory-2024.12.19-Guidelines-on-Artificial-Intelligence-w-SGD.pdf"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AI POLICY. A team AI policy can fit on one page. 1. List the data that never goes into public AI tools. 2. Turn off model training or use a business plan. 3. Name who checks AI work before it goes out.",
+        "captions": {
+            "facebook": "Kung gumagamit na ng ChatGPT o ibang AI tools ang team mo, kailangan n'yo na ng AI policy. Hindi kailangan ng 30 pages. Kasya sa isang page. 📄\n\nTatlong rules na pang-simula:\n\n1. Ilista ang data na HINDI pwedeng ilagay sa public AI tools.\nCustomer names, phone numbers, addresses, GCash o bank details, IDs, passwords, contracts, payroll. Kung hindi mo ipo-post sa public group, huwag mong i-paste.\n\n2. I-off ang training o gumamit ng business plan.\nAyon sa OpenAI Help Center, pwedeng gamitin ang content sa ChatGPT Free, Plus at Pro para i-train ang models nila, unless i-off mo ang \"Improve the model for everyone\" sa Settings > Data controls. Sa business plans nila (Business, Enterprise, API), hindi ito ginagamit for training by default.\n\n3. Pangalanan kung sino ang nagche-check.\nAI drafts, a person decides. Bago lumabas ang reply, post o report, may isang taong responsable.\n\nDagdag pa: sa Pilipinas, sakop ng Data Privacy Act of 2012 ang AI na gumagamit ng personal data. Basahin ang guidance ng National Privacy Commission sa privacy.gov.ph o kausapin ang DPO ninyo.\n\nI-share mo 'to sa team mo. Ano pa ang idadagdag mo sa list?",
+            "instagram": "Your team AI policy can fit on one page. 📄\n\n1. List the data that never goes into public AI tools: customer details, GCash or bank info, IDs, passwords, contracts, payroll.\n2. Turn off model training (ChatGPT: Settings > Data controls > \"Improve the model for everyone\") or use a business plan, which OpenAI doesn't train on by default.\n3. Name who checks AI work before it goes out.\n\nIn the Philippines, the Data Privacy Act still applies when AI handles personal data. Check the National Privacy Commission's guidance.\n\nSave this and share it with your team.\n\n#AIPolicy #DataPrivacyPH #AIforBusiness #AIPhilippines #SMEPhilippines #CyberSecurity",
+            "linkedin": "If your team already uses AI tools, you need a written AI policy. It does not need to be long. The version I recommend for small teams fits on one page and starts with three rules.\n\n1. List the data that never goes into public AI tools.\nCustomer names and contact details, payment and bank information, government IDs, passwords and API keys, contracts, payroll, health information. A simple test: if you would not post it in a public group, do not paste it into a public chatbot.\n\n2. Turn off model training, or use a business plan.\nOpenAI's Help Center says content from ChatGPT Free, Plus and Pro may be used to train its models unless the user turns off 'Improve the model for everyone' in Data controls. Its business offerings, including ChatGPT Business, Enterprise and the API, are not used for training by default. Check the equivalent settings for every tool your team uses.\n\n3. Name who checks AI work before it goes out.\nA reply to a customer, a social post, a report for management: each needs one accountable person who reviews it.\n\nIn the Philippines, the National Privacy Commission's Advisory No. 2024-04 (December 2024) sets out how the Data Privacy Act of 2012 applies to AI systems that process personal data. This is not legal advice; read the NPC's guidance and talk to your Data Protection Officer.\n\nWhat would you add as rule four?\n\n#AIPolicy #DataPrivacy #AIGovernance",
+            "x": "A team AI policy can fit on one page:\n1. List data that never goes into public AI tools\n2. Turn off model training or use a business plan\n3. Name who checks AI work before it goes out"
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-022",
+        "pillar": "stories",
+        "title": "ELIZA, 1966: people confided in a chatbot that understood nothing",
+        "words": {
+            "label": "TRUE STORY",
+            "headline": "In 1966, people *confided in a chatbot*",
+            "sub": "MIT's ELIZA mostly turned your words into questions. Its maker's secretary still asked him to leave the room."
+        },
+        "thinking": "For marketers and owners putting chatbots in front of customers. The story: Joseph Weizenbaum of MIT published his ELIZA paper in Communications of the ACM in January 1966; its best-known script, DOCTOR, imitated a therapist by restating a user's remark as a question (The New Republic, 2024). His secretary, who had watched him build the program over many months, asked him to leave the room so she could talk to it in private, and users formed attachments even after he explained it understood nothing (IEEE Spectrum, 2019); in Computer Power and Human Reason (1976) he wrote: 'Since we do not now have any ways of making computers wise, we ought not now to give computers tasks that demand wisdom' (quoted by The New Republic). Lesson: people read understanding into fluent machines, so tell customers it is a bot and keep judgment with people. The design is words only on the dark facets page: the highlight 'confided in a chatbot' carries the surprise. We want comments and shares to whoever runs their chatbot.",
+        "sources": [
+            "https://courses.cs.umbc.edu/331/papers/eliza.html",
+            "https://spectrum.ieee.org/why-people-demanded-privacy-to-confide-in-the-worlds-first-chatbot",
+            "https://newrepublic.com/article/181189/inventor-chatbot-tried-warn-us-ai-joseph-weizenbaum-computer-power-human-reason"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TRUE STORY. In 1966, people confided in a chatbot. MIT's ELIZA mostly turned your words into questions. Its maker's secretary still asked him to leave the room.",
+        "captions": {
+            "facebook": "Noong 1966 pa lang, may mga taong nag-open up na sa isang chatbot. 🤖\n\nAng pangalan niya: ELIZA. Ginawa ni Joseph Weizenbaum sa MIT, at inilathala niya ang paper tungkol dito noong January 1966.\n\nSimple lang ang trick. Ang pinakasikat na script nito, DOCTOR, ay ginagaya ang isang therapist. Kinukuha lang nito ang sinabi mo at ibinabalik bilang tanong. \"Malungkot ako.\" \"Bakit ka malungkot?\"\n\nWalang naiintindihan si ELIZA. Pero ayon sa kuwento ni Weizenbaum, ang secretary niya, na nakakita mismo kung paano niya ito ginawa, ay nakiusap na lumabas muna siya ng kwarto. Gusto niyang kausapin si ELIZA nang private.\n\nNabahala si Weizenbaum. Sa libro niyang Computer Power and Human Reason (1976), sinabi niyang hindi natin dapat ibigay sa computers ang mga gawain na nangangailangan ng wisdom.\n\nAng lesson para sa negosyo ngayon:\nMas magaling na ang chatbots ngayon, at mas madali pang pagkatiwalaan. Kaya:\n- Sabihin sa customer na bot ang kausap nila.\n- Gawing madali ang paraan para makausap ang tao.\n- Ang mga desisyong may bigat, tao ang gumagawa.\n\nKung chatbot ang unang sumasagot sa page mo, alam ba ng customers mo na bot 'yon?",
+            "instagram": "In 1966, people confided in a chatbot. 🤖\n\nELIZA, built by Joseph Weizenbaum at MIT, mostly turned your words back into questions. It understood nothing.\n\nYet his secretary, who had watched him build it, asked him to leave the room so she could talk to it privately.\n\nWeizenbaum later warned, in his 1976 book, against giving computers tasks that demand wisdom.\n\nToday's bots are far better at sounding human. So tell customers it's a bot, make a human easy to reach, and keep big decisions with people.\n\nShare this with whoever runs your chatbot.\n\n#AIHistory #Chatbots #AIforBusiness #AIPhilippines #CustomerExperience #DigitalMarketingPH",
+            "linkedin": "In January 1966, MIT computer scientist Joseph Weizenbaum published a paper in Communications of the ACM about ELIZA, a program that held text conversations. Its best-known script, DOCTOR, imitated a therapist by restating what the user said as a question.\n\nELIZA understood nothing. It matched patterns and reflected words back.\n\nPeople confided in it anyway. Weizenbaum told the story of his secretary, who had watched him build the program over many months, asking him to leave the room so she could talk to it in private. Users formed attachments even after he explained how it worked (IEEE Spectrum, 2019).\n\nThe experience changed him. In Computer Power and Human Reason (1976) he wrote: 'Since we do not now have any ways of making computers wise, we ought not now to give computers tasks that demand wisdom.'\n\nSixty years later, chatbots are vastly more capable and far more convincing. The human tendency he observed has not changed. For any business putting AI in front of customers, three rules follow:\n\n1. Tell people when they are talking to a bot.\n2. Make a human easy to reach.\n3. Keep decisions that need judgment with people.\n\nFluency is not understanding. Customers deserve to know the difference.\n\n#AIEthics #AIHistory #CustomerExperience",
+            "x": "1966: MIT's ELIZA mostly turned your words into questions. People still confided in it. Its maker's secretary asked him to leave the room.\nFluent isn't the same as understanding. Tell customers when they're talking to a bot."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-022",
+        "pillar": "questions",
+        "title": "Your first AI project: save hours or win more sales?",
+        "words": {
+            "label": "YOUR TAKE",
+            "headline": "Your first AI project: *save hours* or win more sales?",
+            "points": [
+                "Save hours on back-office work",
+                "Reply faster to win more sales"
+            ]
+        },
+        "thinking": "For owners and managers choosing their very first AI project. The tension: back-office time savings are lower risk and easy to measure, while faster customer replies sit closer to revenue but are customer-facing, so they need a person checking before anything is sent. Both fit John's rule of starting with a narrow, high-volume task with one number to beat; the post gives his own leaning (start where the pain is sharpest and the volume highest) without pretending there is one right answer. No statistics, so no sources are needed. The design is words only on the dark facets page, with the A and B badges drawn by the template: the highlight 'save hours' frames the first option. We want comments with A or B and the reason, which also tells John what his audience struggles with.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: YOUR TAKE. Your first AI project: save hours or win more sales? Choices: Save hours on back-office work or Reply faster to win more sales.",
+        "captions": {
+            "facebook": "Tanong para sa mga business owners: kung isang AI project lang ang pwede mong simulan this quarter, alin? 🤔\n\nA: Save hours sa back-office work.\nEncoding ng orders, pag-summarize ng reports, pag-sort ng emails, inventory notes. Hindi nakikita ng customer, kaya mas mababa ang risk. Madali ring sukatin: ilang oras ang nabawas.\n\nB: Mas mabilis na reply para manalo ng sales.\nDraft replies sa Messenger inquiries, follow-ups sa leads, quotes. Direkta sa revenue. Pero customer-facing, kaya kailangan ng taong nagche-check bago mag-send.\n\nPareho silang pwede, basta:\n- isang task lang muna,\n- marami ang volume,\n- at may number kang susukatin bago at pagkatapos.\n\nAko, depende sa kung saan pinakamasakit ang problema. Pero curious ako sa sagot mo.\n\nA o B? I-comment mo at sabihin kung bakit.",
+            "instagram": "Your first AI project: A or B? 🤔\n\nA: Save hours on back-office work (orders, reports, sorting emails). Lower risk, easy to measure.\n\nB: Reply faster to win more sales (Messenger inquiries, follow-ups, quotes). Closer to revenue, but a person should check before it sends.\n\nEither way: one task, high volume, one number to track.\n\nComment A or B and tell me why. 👇\n\n#AIforBusiness #AIPhilippines #SMEPhilippines #SmallBusinessPH #DigitalMarketingPH #BusinessTips",
+            "linkedin": "A useful question for any leadership team before AI work starts: if you could fund only one AI project this quarter, which would it be?\n\nA. Save hours on back-office work. Order encoding, report summaries, email sorting, document extraction. Customers never see it, so the risk is lower, and the result is easy to measure in hours.\n\nB. Reply faster to win more sales. Drafting replies to inquiries, following up on leads, preparing quotes. It sits closer to revenue, but it is customer-facing, so a person should review before anything is sent.\n\nThere is no universally right answer. My own rule is to start where the pain is sharpest and the volume is highest, and to agree on the number to beat before the pilot begins: hours per week for A, response time and inquiry-to-order rate for B.\n\nWhich would you pick for your business, and why?\n\n#AIStrategy #AIAdoption #SalesAndMarketing",
+            "x": "Your first AI project:\nA) Save hours on back-office work\nB) Reply faster to win more sales\nOne task, high volume, one number to beat. Which one first?"
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-022",
+        "pillar": "myth_fact",
+        "title": "Myth: Filipino workers are slow to use AI at work",
+        "words": {
+            "label": "MYTH VS FACT",
+            "headline": "Are Filipino workers *slow to use AI*?",
+            "points": [
+                "Filipino workers are slow to use AI at work.",
+                "86% of Filipino knowledge workers use AI at work, vs 75% globally (Microsoft, 2024)."
+            ]
+        },
+        "thinking": "For Philippine owners and managers who assume their teams are behind on AI and must be pushed to start. Why the fact is true: Microsoft and LinkedIn's 2024 Work Trend Index release for the Philippines (Manila, May 23, 2024) says 86% of Filipino knowledge workers use AI at work, higher than the global average of 75% and the regional average of 83%. The same release gives the real gap: 89% of Filipino leaders believe their company needs to adopt AI to stay competitive, yet 55% are worried their organization lacks a plan and vision for implementing AI. The lesson is that usage is already there, so the leader's job is direction (which tasks, which tools, which rules), not persuasion. The design is words only on the dark facets page: myth and fact in the two badges, with the highlight on 'slow to use AI'; we want comments on whether their organization has a written AI plan yet.",
+        "sources": [
+            "https://news.microsoft.com/en-ph/2024/05/23/microsoft-and-linkedin-release-2024-work-trend-index-on-ai-use-at-work-in-the-philippines/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH VS FACT. Are Filipino workers slow to use AI? Myth: Filipino workers are slow to use AI at work. Fact: 86% of Filipino knowledge workers use AI at work, vs 75% globally (Microsoft, 2024).",
+        "captions": {
+            "facebook": "\"Mabagal ang Pinoy pagdating sa AI. Kailangan pa silang pilitin.\"\n\nMyth 'yan. ❌\n\nFact: sa 2024 Work Trend Index ng Microsoft at LinkedIn, 86% ng Filipino knowledge workers ang gumagamit na ng AI sa trabaho. Mas mataas pa 'yan sa global average na 75% at sa regional average na 83%.\n\nSo hindi usage ang problema. Ito ang mas malaking gap, mula rin sa parehong report:\n- 89% ng Filipino leaders ang naniniwalang kailangan ng kumpanya nila ang AI para manatiling competitive.\n- Pero 55% ang nag-aalala na wala pang plan at vision ang organization nila para dito.\n\nIbig sabihin, gumagamit na ang team mo, may plano man o wala. Ang kailangan nila ay direksyon:\n- anong tasks ang pwedeng gamitan ng AI,\n- anong tools ang aprubado,\n- anong data ang bawal ilagay.\n\nKayo, may nakasulat na bang AI plan sa team ninyo?",
+            "instagram": "Myth: Filipino workers are slow to use AI. ❌\n\nFact: 86% of Filipino knowledge workers already use AI at work, vs 75% globally (Microsoft and LinkedIn Work Trend Index, 2024).\n\nThe real gap is the plan. 55% of Filipino leaders worry their organization lacks a plan and vision for AI.\n\nYour team is already using it. Give them direction: which tasks, which tools, which data stays out.\n\nDoes your team have a written AI plan? Comment below.\n\n#AIPhilippines #FutureOfWork #AIAdoption #Leadership #SMEPhilippines #AIforBusiness",
+            "linkedin": "A common assumption among Philippine business leaders is that their teams are slow to adopt AI and need to be pushed.\n\nThe data says otherwise. In Microsoft and LinkedIn's 2024 Work Trend Index release for the Philippines, 86% of Filipino knowledge workers said they use AI at work, higher than the global average of 75% and the regional average of 83%.\n\nThe same release points to where the real gap is. 89% of Filipino leaders believe their company needs to adopt AI to stay competitive, yet 55% are worried that their organization lacks a plan and vision for implementing it.\n\nSo the leadership job is not persuasion. It is direction:\n1. Which tasks AI should help with first, and how results will be measured.\n2. Which tools are approved, and on which accounts.\n3. Which data must never go into an AI tool.\n\nPeople will keep using AI with or without that guidance. A short, written plan decides whether that use adds up to results or stays scattered.\n\nDoes your organization have a written AI plan yet?\n\n#AIStrategy #Leadership #Philippines",
+            "x": "Myth: Filipino workers are slow to use AI.\nFact: 86% of Filipino knowledge workers use AI at work, vs 75% globally (Microsoft and LinkedIn, 2024).\nThe gap is the plan: 55% of PH leaders worry they lack one."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-022",
-    "pillar": "critical_opinion",
-    "title": "Learn the basics of anything before you outsource it",
-    "words": {
-      "label": "UNPOPULAR OPINION",
-      "headline": "Learn the basics *before you outsource* it",
-      "sub": "You don't have to do it yourself. But know enough to judge the work, ask the right questions and spot a bad deal."
-    },
-    "thinking": "For owners who hand off their website, ads, bookkeeping or AI setup completely because \"hindi ko 'yan alam\", and then cannot tell whether the work is good, the price is fair or the results are real. This is an opinion, no statistics: outsourcing is smart, but outsourcing blind is risky; a few hours learning the basics (what a domain and hosting are, what a good ad report shows, how your books should balance) lets the owner ask good questions and spot problems. It carefully says the goal is not to do it yourself or to distrust everyone, and it links to earlier posts (vetting freelancers, accounts in your own name, learn AI vs hire) without repeating them: this one is about the owner's own baseline knowledge. The car-mechanic analogy is familiar to Filipinos. The photo shows an open engine bay: you don't need to be a mechanic, but you should know what you're looking at. We want readers to comment which area they would learn first.",
-    "sources": [],
-    "image": {
-      "ref": "wc:54825115",
-      "why": "An open car engine: you don't need to be a mechanic, but knowing the basics keeps you from being fooled.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "54825115",
-      "title": "Classic Hot Rod Engine Bay (5048828221)",
-      "creator": "emilydickinsonridesabmx",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Classic_Hot_Rod_Engine_Bay_%285048828221%29.jpg/1920px-Classic_Hot_Rod_Engine_Bay_%285048828221%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Classic_Hot_Rod_Engine_Bay_(5048828221).jpg",
-      "width": 1920,
-      "height": 1277,
-      "credit": "Photo: emilydickinsonridesabmx / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Classic Hot Rod Engine Bay (5048828221)\" by emilydickinsonridesabmx, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Classic_Hot_Rod_Engine_Bay_(5048828221).jpg"
-    },
-    "alt": "Close-up of a shiny chrome and red hot rod engine under an open hood, with a polished air cleaner, valve covers and hoses.",
-    "captions": {
-      "facebook": "You don't need to be a mechanic to get your car fixed.\n\nPero kung wala kang kaalam-alam, kahit ano ang sabihin ng mekaniko, oo ka na lang.\n\n\"Kailangan palitan lahat 'yan, sir.\"\nSige po.\n\nSame thing sa negosyo.\n\nWebsite. Ads. Bookkeeping. AI setup.\n\nOkay lang na ipaubaya mo sa iba. Smart decision pa nga 'yon.\n\nPero here's my opinion:\n\nBefore you hand it off, learn the basics first.\n\nNot so you can do it yourself. But so:\n- You know what to ask.\n- You know if the price is fair.\n- You know if the result is really good, or maganda lang ang report.\n\nA few hours of learning lang. For example:\n- What are domain and hosting, and kanino dapat nakapangalan?\n- What does a good ad report look like?\n- How should your sales, expenses and bank balance match up?\n\nThis isn't about not trusting people. It's about being a good client.\n\nKung isang bagay ang aaralin mo this month bago ipasa sa iba, ano 'yon?",
-      "instagram": "Learn the basics before you outsource it.\n\nHindi para ikaw ang gumawa. Para:\n- alam mo ang itatanong\n- alam mo kung patas ang presyo\n- alam mo kung maganda talaga ang resulta\n\nWebsite, ads, bookkeeping, AI. A few hours of learning goes a long way.\n\nWhich one would you learn first? Comment below.\n\n#outsourcing #smallbusinessph #entrepreneurph #negosyotips #freelancerph #businesstips #learning",
-      "linkedin": "An opinion that sometimes surprises people: before you outsource something important, learn its basics.\n\nNot so you can do it yourself. Outsourcing is often exactly the right call. But owners who hand off their website, advertising, bookkeeping or AI setup without any baseline knowledge are in a weak position. They cannot tell whether the price is fair, whether the work is sound, or whether a report reflects real results.\n\nA few hours of learning changes that:\n- Know what a domain and hosting are, and make sure they are registered to your business.\n- Know what a useful ad report shows, beyond impressions and likes.\n- Know how sales, expenses and the bank balance should reconcile.\n\nThe goal is not to distrust providers. The best freelancers and agencies prefer clients who understand the basics, because the conversations are clearer and expectations are realistic.\n\nIt is the same reason it helps to know a little about cars before visiting a mechanic.\n\nWhat is one area you would want to understand better before handing it off?\n\n#outsourcing #smallbusiness #leadership",
-      "x": "Learn the basics before you outsource it.\n\nNot to do it yourself. To know what to ask, what's fair, and what good looks like."
-    }
-  },
-  {
-    "key": "johntugare-wow-022",
-    "pillar": "amazing_share",
-    "title": "The Ifugao rice terraces were one of UNESCO's first cultural landscapes",
-    "words": {
-      "label": "PINOY HERITAGE",
-      "headline": "Ifugao's rice terraces: *one of UNESCO's first* cultural landscapes",
-      "sub": "Inscribed in 1995. Built and kept by the Ifugao, watered from mountaintop forests, cared for across generations."
-    },
-    "thinking": "For Filipinos proud of their heritage, and owners who can learn from a system that must be maintained every season. Facts from Wikipedia's Rice Terraces of the Philippine Cordilleras article: inscribed by UNESCO in 1995; five clusters (Batad, Bangaan, Hungduan, Mayoyao, Nagacadan) built and kept by the Ifugao; each capped by a communally managed muyong forest whose water irrigates the terraces; on the danger list 2001-2012. That article calls it the first cultural landscape, but Wikipedia's Cultural landscape article names Tongariro (1993) as the first, so the reviewer changed every 'first' to 'one of the first'. The age is disputed (over 2,000 years vs about 400 years per the Ifugao Archaeological Project), and the captions say both. Banaue's viewpoint terraces are not in the inscription; the photo is the inscribed Hapao terraces in Hungduan. Lesson: what lasts is what a community keeps maintaining. We want readers to share it with pride.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Rice_Terraces_of_the_Philippine_Cordilleras",
-      "https://en.wikipedia.org/wiki/Cultural_landscape"
-    ],
-    "image": {
-      "ref": "wc:134275022",
-      "why": "The Hapao rice terraces in Hungduan, Ifugao: part of the UNESCO-listed Rice Terraces of the Philippine Cordilleras.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "134275022",
-      "title": "01 Hungduan Rice Terraces in Hapao - UNESCO site Rice Terraces of the Philippine Cordilleras",
-      "creator": "Marek Ślusarczyk (Tupungato) Photo portfolio",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "3.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/01_Hungduan_Rice_Terraces_in_Hapao_-_UNESCO_site_Rice_Terraces_of_the_Philippine_Cordilleras.jpg/1920px-01_Hungduan_Rice_Terraces_in_Hapao_-_UNESCO_site_Rice_Terraces_of_the_Philippine_Cordilleras.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:01_Hungduan_Rice_Terraces_in_Hapao_-_UNESCO_site_Rice_Terraces_of_the_Philippine_Cordilleras.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Marek Ślusarczyk (Tupungato) Photo portfolio / Wikimedia Commons, CC BY 3.0",
-      "attribution": "\"01 Hungduan Rice Terraces in Hapao - UNESCO site Rice Terraces of the Philippine Cordilleras\" by Marek Ślusarczyk (Tupungato) Photo portfolio, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:01_Hungduan_Rice_Terraces_in_Hapao_-_UNESCO_site_Rice_Terraces_of_the_Philippine_Cordilleras.jpg"
-    },
-    "alt": "Green rice terraces of Hapao in Hungduan, Ifugao, curving down a forested mountain valley beside a winding road and a river.",
-    "captions": {
-      "facebook": "Alam mo ba na one of the first \"cultural landscapes\" on UNESCO's World Heritage List ay nasa Pilipinas?\n\nThe Rice Terraces of the Philippine Cordilleras in Ifugao. Added to the list in 1995.\n\nFive clusters: Batad, Bangaan, Hungduan, Mayoyao and Nagacadan.\n\nBuilt and cared for by the Ifugao.\n\nAnd the system is brilliant: each cluster has a muyong above it, a forest the community takes care of. Doon nanggagaling ang tubig na dumadaloy pababa sa mga palayan.\n\nGaano na sila katanda? Matagal nang sinasabing more than 2,000 years. Pero newer archaeological research says they may be only about 400 years old. Pinag-uusapan pa rin ito.\n\nPero ito ang hindi pinagtatalunan:\n\nHindi sila tatagal kung walang nag-aalaga. In 2001, they were even put on the World Heritage in Danger list. They were removed from it in 2012, after care improved.\n\nThe lesson, even in business:\n\nIt's not enough to build something. What lasts is what's cared for, every day, by people na may malasakit.\n\nNakapunta ka na ba sa Ifugao rice terraces?",
-      "instagram": "One of the first sites UNESCO listed as a cultural landscape: the Rice Terraces of the Philippine Cordilleras, inscribed in 1995.\n\nBuilt and cared for by the Ifugao. Watered by community-kept forests (muyong) on the mountaintops.\n\nPinoy pride talaga.\n\nHave you been? Tag someone you'd go with.\n\n#ifugao #riceterraces #unesco #philippines #pinoypride #itsmorefuninthephilippines #heritage #cordillera",
-      "linkedin": "In 1995, the Rice Terraces of the Philippine Cordilleras became one of the first properties inscribed on UNESCO's World Heritage List as a cultural landscape, a category whose first inscription had come only two years earlier.\n\nThe terraces, in five clusters across Ifugao (Batad, Bangaan, Hungduan, Mayoyao and Nagacadan), were built and are maintained by the Ifugao people. Each cluster is capped by a muyong, a communally managed forest, and water from these mountaintop forests keeps the terraces irrigated.\n\nTheir age is debated. They have long been described as more than 2,000 years old, while recent archaeological work suggests construction about 400 years ago. What is not debated is how much care they need. The site was on UNESCO's List of World Heritage in Danger from 2001 to 2012, and was removed after conservation improved.\n\nThere is a quiet business lesson here. The terraces endure not because they were built well once, but because a community keeps maintaining the whole system: forest, water, walls and fields. Many business systems fail the same way terraces would, through neglect rather than bad design.\n\nWhat system in your organisation depends most on steady maintenance?\n\n#philippines #heritage #sustainability",
-      "x": "One of the first cultural landscapes on UNESCO's World Heritage List: the Ifugao rice terraces, inscribed in 1995.\n\nBuilt, and still kept, by the Ifugao."
-    }
-  },
-  {
-    "key": "johntugare-quo-022",
-    "pillar": "quotes",
-    "title": "Every customer question is a post you haven't written yet",
-    "words": {
-      "quote": "Every question a customer asks is a post you haven't written yet.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For small-business owners who say they do not know what to post, while answering the same customer questions in their inbox every day. An original line signed John Tugare, not attributed to anyone else. The insight: the questions customers already ask (price, delivery, how to use it, which one to choose) are the best content ideas, because other customers have the same questions. The caption gives a simple habit: keep a running list of questions, answer one per post in plain words, and send the post link the next time someone asks. It fits the site's SEO/GEO theme (answer-first content) and complements the earlier FAQ-page tip by focusing on social posts and a simple list. No numbers or results are claimed. The photo is a stack of blank paper with a pen: the posts waiting to be written. We want readers to share the questions they get most often.",
-    "sources": [],
-    "image": {
-      "ref": "wc:92593181",
-      "why": "A stack of blank paper and a pen: the posts waiting to be written from customers' questions.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "92593181",
-      "title": "Silver Pen and Envelopes in Office by Martin Vorel",
-      "creator": "Martin Vorel",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "https://web.archive.org/web/20230926203737/https://creativecommons.org/licenses/publicdomain/",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Silver_Pen_and_Envelopes_in_Office_by_Martin_Vorel.jpeg/1920px-Silver_Pen_and_Envelopes_in_Office_by_Martin_Vorel.jpeg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Silver_Pen_and_Envelopes_in_Office_by_Martin_Vorel.jpeg",
-      "width": 1920,
-      "height": 1345,
-      "credit": "Photo: Martin Vorel / Wikimedia Commons (public domain)",
-      "attribution": "\"Silver Pen and Envelopes in Office by Martin Vorel\" by Martin Vorel, Public Domain Mark (https://web.archive.org/web/20230926203737/https://creativecommons.org/licenses/publicdomain/). Source: https://commons.wikimedia.org/wiki/File:Silver_Pen_and_Envelopes_in_Office_by_Martin_Vorel.jpeg"
-    },
-    "alt": "A stack of blank white paper on a brown surface with a silver pen lying beside it.",
-    "captions": {
-      "facebook": "\"Every question a customer asks is a post you haven't written yet.\"\n- John Tugare\n\n\"Wala akong maisip na i-post.\"\n\nPero tingnan mo ang inbox mo.\n\n\"Magkano po?\"\n\"Nagde-deliver po ba kayo sa amin?\"\n\"Paano po gamitin 'to?\"\n\"Alin po ang mas bagay sa akin?\"\n\n'Yan na ang content mo.\n\nBecause if one person asked, there are probably ten more with the same question. Hindi lang sila nag-message.\n\nTry this:\n1. List the questions you get over and over.\n2. Answer one per post. Simple, direct, with a photo or short video.\n3. Next time someone asks, send them the link to the post.\n\nLess repeat answering. More content sa page mo.\n\nAno ang tanong na pinakamadalas mong natatanggap?",
-      "instagram": "\"Every question a customer asks is a post you haven't written yet.\"\n- John Tugare\n\n\"Magkano po?\" \"Saan kayo?\" \"Paano gamitin?\"\n\nIf one person asked, many more are wondering. Answer one question per post.\n\nWhat question do you get the most? Comment below.\n\n#contentideas #contentmarketing #smallbusinessph #socialmediatips #negosyotips #onlineseller #entrepreneurph",
-      "linkedin": "\"Every question a customer asks is a post you haven't written yet.\"\n\nMany small businesses struggle to decide what to post, while answering the same questions in their inbox every week: how much, how long delivery takes, how to use the product, which option fits.\n\nThose questions are the best content brief available. They come from real customers, in their own words, and for every person who asks there are others who wonder and never message.\n\nA simple system:\n1. Keep a running list of the questions you receive.\n2. Answer one per post, plainly, with a photo or short video.\n3. When the question comes again, reply with the link.\n\nThis also happens to be how search engines and AI assistants find useful answers: clear questions, answered directly.\n\nWhat question does your business answer most often?\n\n#contentmarketing #smallbusiness #marketing",
-      "x": "Every question a customer asks is a post you haven't written yet.\n\n- John Tugare"
-    }
-  },
-  {
-    "key": "johntugare-tip-022",
-    "pillar": "tips",
-    "title": "Write a profile bio that says what you actually do",
-    "words": {
-      "label": "PROFILE TIPS",
-      "headline": "Write a bio that says *what you actually do*",
-      "points": [
-        "Who you help, in plain words",
-        "What you do or sell, in one line",
-        "How to order, book or reach you next"
-      ]
-    },
-    "thinking": "For small businesses and freelancers whose Facebook, Instagram or LinkedIn bio is a slogan, a quote or a list of emojis, so a new visitor cannot tell in a few seconds what they offer. Practical advice, no statistics: a useful bio answers three questions, who it is for, what you do or sell, and what to do next (order, book, message, location and hours). The caption gives a simple before-and-after example built for the post (clearly illustrative, not a real client) and reminds readers to keep it consistent across platforms. It differs from the earlier website first-screen tip because it is about social profile bios. The photo is a clean blank chalkboard: a space waiting for the right words. We want readers to rewrite their bio today and comment with it.",
-    "sources": [],
-    "image": {
-      "ref": "wc:42356942",
-      "why": "A blank chalkboard: an empty space waiting for clear words, like a bio that hasn't said what you do yet.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "42356942",
-      "title": "BlankChalkboard4",
-      "creator": "Raysonho @ Open Grid Scheduler / Grid Engine",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/BlankChalkboard4.jpg/1920px-BlankChalkboard4.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:BlankChalkboard4.jpg",
-      "width": 1920,
-      "height": 1272,
-      "credit": "Photo: Raysonho @ Open Grid Scheduler / Grid Engine / Wikimedia Commons (CC0)",
-      "attribution": "\"BlankChalkboard4\" by Raysonho @ Open Grid Scheduler / Grid Engine, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:BlankChalkboard4.jpg"
-    },
-    "alt": "A wide, freshly wiped green chalkboard with a wooden frame and chalk ledge, mounted on a beige brick wall.",
-    "captions": {
-      "facebook": "May bumisita sa page mo. First time.\n\nTiningnan ang bio mo.\n\n\"Living my dream. ✨ Blessed. DM for inquiries.\"\n\nAno'ng gagawin niya? Malamang, aalis na lang.\n\nYour bio is like the signboard in front of a store. In a few seconds, people should know what you're for.\n\nThree questions it should answer:\n\n1. Who do you help?\n2. What do you do or sell?\n3. What's the next step? How to order, book or message?\n\nExample lang:\n\nBefore: \"Passion for baking. 💕\"\nAfter: \"Custom cakes for birthdays and weddings in Dagupan. Order 3 days ahead. Message us to book.\"\n\nMas malinaw, diba?\n\nBonus: keep your bio the same on Facebook, Instagram and everywhere else.\n\nI-type mo sa comments ang bago mong bio. Titingnan natin.",
-      "instagram": "Your bio is your signboard. In a few seconds, people should know:\n\n1. Who you help\n2. What you do or sell\n3. How to order, book or message you\n\n\"Passion for baking\" tells them nothing.\n\"Custom cakes in Dagupan. Order 3 days ahead. DM to book.\" tells them everything.\n\nRewrite yours today. Drop it in the comments.\n\n#instagramtips #socialmediatips #smallbusinessph #branding #onlineseller #negosyotips #entrepreneurph #marketingtips",
-      "linkedin": "A profile bio has one job: tell a stranger, in a few seconds, whether you can help them.\n\nMany small-business and freelancer bios do not. They use a slogan, a favourite quote or a list of values. Visitors are left guessing, and most will not take the time to find out.\n\nA useful bio answers three questions:\n1. Who do you help?\n2. What do you do or sell?\n3. What should they do next: order, book, message, visit?\n\nAn illustrative example:\nBefore: \"Passionate about design. Dream big.\"\nAfter: \"Logo and packaging design for small food brands in Pangasinan. Message for a quote.\"\n\nKeep it consistent across your profiles, so people who find you on one platform recognise you on another. It also helps search engines and AI assistants describe you correctly.\n\nDoes your current bio pass the three-question test?\n\n#personalbranding #smallbusiness #marketing",
-      "x": "A good bio answers three things: who you help, what you do, and how to reach you next.\n\n\"Passion for baking\" isn't a bio."
-    }
-  },
-  {
-    "key": "johntugare-sto-022",
-    "pillar": "stories",
-    "title": "Nintendo started in 1889 making hanafuda playing cards",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "Nintendo started in 1889 *making playing cards*",
-      "sub": "Hanafuda cards in Kyoto. Its 1960s taxi, instant rice and vacuum ventures failed. Toys, close to what it knew, worked."
-    },
-    "thinking": "For owners tempted to jump into unrelated ventures when their main business slows. The facts, from Wikipedia's History of Nintendo article: founded on September 23, 1889 by Fusajiro Yamauchi in Kyoto to make and sell hanafuda playing cards, popular enough that he hired assistants to mass-produce them; in the 1960s, under Hiroshi Yamauchi, it tried a Kyoto taxi firm (Daiya Taxi, sold after labour-union difficulties), a food company selling instant rice, and a vacuum cleaner called Chiritory, and the article states all of these other ventures eventually failed; the card business reached saturation in 1964 and the stock fell from 900 yen to 60 yen; toymaking succeeded because of its card-business experience; in 1966, Yamauchi noticed an extending arm toy that maintenance engineer Gunpei Yokoi had built for fun, and it became the Ultra Hand. The love hotel claim is left out: the article finds no evidence for it. Lessons: grow near your strengths, and notice good ideas from inside your team. The photo shows hanafuda cards laid out for a game, with no logos. We want readers to comment on how their business has changed.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/History_of_Nintendo"
-    ],
-    "image": {
-      "ref": "wc:100222272",
-      "why": "Hanafuda cards laid out for a game: the playing cards Nintendo was founded to make in 1889.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "100222272",
-      "title": "Hanafuda Koi-Koi Setup 1",
-      "creator": "Marcus Richert",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Hanafuda_Koi-Koi_Setup_1.jpg/1920px-Hanafuda_Koi-Koi_Setup_1.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hanafuda_Koi-Koi_Setup_1.jpg",
-      "width": 1920,
-      "height": 1298,
-      "credit": "Photo: Marcus Richert / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Hanafuda Koi-Koi Setup 1\" by Marcus Richert, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Hanafuda_Koi-Koi_Setup_1.jpg"
-    },
-    "alt": "Colourful Japanese hanafuda flower cards laid out on a red patterned cloth, with two small stacks of black-backed cards.",
-    "captions": {
-      "facebook": "Before video games, ano ang unang tinda ng Nintendo?\n\nPlaying cards.\n\nSeptember 23, 1889. Sa Kyoto, Japan, Fusajiro Yamauchi started making and selling hanafuda, Japanese playing cards na may flower designs.\n\nSumikat ito. Nag-hire pa siya ng helpers para makagawa nang marami.\n\nFast forward to the 1960s. The playing card market was saturated. The company's stock fell from 900 yen to 60 yen.\n\nKaya sinubukan nila ang kung anu-ano:\n- A taxi company in Kyoto.\n- Instant rice.\n- Vacuum cleaners.\n\nLahat, pumalya.\n\nAng gumana? Toys.\n\nBakit? Kasi malapit ito sa alam na nila: making and selling things that bring joy.\n\nAnd one of their first big hits came from inside. In 1966, the president noticed an extending arm toy built by maintenance engineer Gunpei Yokoi, just for his own fun. They turned it into a product: the Ultra Hand.\n\nTwo lessons:\n1. When you expand, stay close to your strengths.\n2. Minsan, the best idea comes from someone you don't expect sa sarili mong team.\n\nPaano na nagbago ang negosyo mo mula noong nagsimula ka?",
-      "instagram": "Nintendo started in 1889 making hanafuda playing cards in Kyoto.\n\nIn the 1960s they tried a taxi company, instant rice and a vacuum cleaner. All failed.\n\nWhat worked? Toys, close to what they already knew. One early hit, the Ultra Hand, came from a maintenance engineer's hobby project.\n\nGrow near your strengths. Listen to your team.\n\n#nintendo #businesshistory #entrepreneurship #gaming #startupstory #entrepreneurph #negosyo #innovation",
-      "linkedin": "Nintendo was founded on September 23, 1889, in Kyoto, by Fusajiro Yamauchi. Its product was hanafuda, Japanese playing cards, and they sold well enough that he hired assistants to mass-produce them.\n\nBy the 1960s, the playing card market was saturated, and the share price fell from 900 yen to 60 yen. Under Hiroshi Yamauchi, the company diversified widely: a Kyoto taxi firm, a food company selling instant rice, even a vacuum cleaner. According to the company's history, all of those other ventures eventually failed.\n\nToys succeeded, and the reason matters. Making and selling products for entertainment was close to what the company already knew. One of its early toy hits, the Ultra Hand in 1966, came from an extending arm that maintenance engineer Gunpei Yokoi had built for his own amusement. Yamauchi noticed it and turned it into a product, then moved Yokoi into product development.\n\nTwo lessons for any business looking for its next move:\n1. Diversify near your strengths, not away from them.\n2. Good ideas often come from people whose job title would not suggest it.\n\nWhere is your business's next move: close to what you know, or far from it?\n\n#strategy #innovation #businesshistory",
-      "x": "Nintendo started in 1889 making playing cards.\n\nIn the 1960s it tried taxis, instant rice and a vacuum. All failed. Toys, close to what it knew, worked."
-    }
-  },
-  {
-    "key": "johntugare-ask-022",
-    "pillar": "questions",
-    "title": "For your business right now: more time or more money?",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "For your business right now: *more time or more money*?",
-      "points": [
-        "A: More time to think and plan",
-        "B: More money to invest and hire"
-      ]
-    },
-    "thinking": "For owners and freelancers who feel stretched, and who will have a quick, honest answer to this. A simple A or B question with no statistics: some owners have cash but no hours (doing everything themselves), others have time but no budget to grow. The caption briefly explains why both answers make sense and asks a follow-up (what would you do with it?), which gives richer comments and shows what followers actually struggle with. It differs from the earlier time-drain and pricing questions because it asks which resource is scarcer right now. The photo is a classic alarm clock on a wooden table: time, the resource at the centre of the question. We want lots of A or B comments with what they would do with it.",
-    "sources": [],
-    "image": {
-      "ref": "wc:61859183",
-      "why": "A classic alarm clock on a wooden table: time, the resource weighed against money in the question.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61859183",
-      "title": "Alarm clock on a chair (Unsplash)",
-      "creator": "Szűcs László szucslaszlo",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Alarm_clock_on_a_chair_%28Unsplash%29.jpg/1920px-Alarm_clock_on_a_chair_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Alarm_clock_on_a_chair_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Szűcs László szucslaszlo / Wikimedia Commons (CC0)",
-      "attribution": "\"Alarm clock on a chair (Unsplash)\" by Szűcs László szucslaszlo, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Alarm_clock_on_a_chair_(Unsplash).jpg"
-    },
-    "alt": "A black twin-bell alarm clock standing on a slatted wooden outdoor table, with a grey stone wall behind it.",
-    "captions": {
-      "facebook": "Honest question para sa mga may negosyo:\n\nIf you could add only one thing to your business right now, alin ang pipiliin mo?\n\nA: More TIME to think and plan\nB: More MONEY to invest and hire\n\nSome owners have money but no time. Sila pa rin ang gumagawa ng lahat.\n\nOthers have time pero walang puhunan para lumago.\n\nBoth are real. Parehong mabigat.\n\nIkaw, A o B?\n\nAnd if you got it tomorrow, ano ang una mong gagawin?",
-      "instagram": "For your business right now, which do you need more?\n\nA: More time to think and plan\nB: More money to invest and hire\n\nComment A or B, plus what you'd do with it first.\n\n#tanonglang #smallbusinessph #entrepreneurph #negosyo #businessowner #timemanagement #negosyotips",
-      "linkedin": "A simple question that tends to reveal a lot about where a business is stuck.\n\nIf you could add only one of these to your business right now, which would it be?\n\nA: More time to think and plan\nB: More money to invest and hire\n\nSome owners have the cash but no hours left, because they are still doing most of the work themselves. Others have time, but not the budget to grow. Both are real constraints, and the answer often points to the next decision: delegate, automate, raise prices, or find funding.\n\nWhich would you choose, and what would you do with it first?\n\n#entrepreneurship #smallbusiness #leadership",
-      "x": "For your business right now:\n\nA: More time\nB: More money\n\nWhich one, and what would you do with it first?"
-    }
-  },
-  {
-    "key": "johntugare-myt-022",
-    "pillar": "myth_fact",
-    "title": "Deleted files are often still recoverable",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Once you delete a file, *is it really gone*?",
-      "points": [
-        "Deleting a file or emptying the trash erases it for good.",
-        "Per CISA, deleted files are often still recoverable. Wipe and encrypt devices before selling them."
-      ]
-    },
-    "thinking": "For small businesses that sell, donate or hand down old office laptops, phones and USB drives that held customer lists, invoices or IDs. The fact, from the US Cybersecurity and Infrastructure Security Agency's guidance \"Protecting Data on Old Devices You Don't Use Anymore\": when you delete a file it is often still recoverable, because the operating system simply allows that data to be overwritten eventually; you cannot be sure deleted data was overwritten; encrypt devices and storage media to protect all data including deleted data; follow the manufacturer's guidance for securely wiping before selling or recycling; physical destruction may leave critical parts that allow recovery, so a professional service is best. The FTC's consumer page adds the practical steps: back up, then use the operating system's tool to erase the drive and reset it to factory settings. It ties to the earlier Data Privacy Act post (customer data is personal data). No product is recommended. The photo is a close-up of a hard disk's head above its platters, where deleted data can remain. We want readers to check their old devices before passing them on.",
-    "sources": [
-      "https://cisa.gov/resources-tools/training/protecting-data-old-devices-you-dont-use-anymore",
-      "https://consumer.ftc.gov/articles/how-protect-your-data-you-get-rid-your-computer"
-    ],
-    "image": {
-      "ref": "wc:31418094",
-      "why": "A hard disk's read head over its shiny platters: where deleted files can quietly remain until overwritten.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "31418094",
-      "title": "Hard Disk Head, Seagate 80GB",
-      "creator": "Fletcher6",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "3.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Hard_Disk_Head%2C_Seagate_80GB.jpg/1920px-Hard_Disk_Head%2C_Seagate_80GB.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hard_Disk_Head,_Seagate_80GB.jpg",
-      "width": 1920,
-      "height": 1277,
-      "credit": "Photo: Fletcher6 / Wikimedia Commons, CC BY 3.0",
-      "attribution": "\"Hard Disk Head, Seagate 80GB\" by Fletcher6, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:Hard_Disk_Head,_Seagate_80GB.jpg"
-    },
-    "alt": "Close-up of an opened hard disk drive, with the read-write arm resting above the stacked, mirror-like platters.",
-    "captions": {
-      "facebook": "Ibebenta mo na ang lumang laptop ng office.\n\nBinura mo ang files. Emptied the Recycle Bin.\n\nSafe na?\n\nHindi pa.\n\nAccording to CISA, the US cybersecurity agency: when you delete a file, it can often still be recovered.\n\nBakit? Because the computer doesn't really erase the content. It just marks the space as free to be overwritten by new data someday. And you don't know kung napatungan na nga.\n\nThink about what's on your business's old laptop or phone:\n- Customer lists\n- Invoices and receipts\n- Copies of IDs\n- Saved passwords\n\nBefore you sell, give away or recycle it:\n1. Back up what you need.\n2. Sign out of all accounts.\n3. Use the device's proper erase or factory reset, following the manufacturer's guide.\n4. Encrypt your devices while you're still using them, para protected kahit ang mga na-delete.\n\nMay lumang device ba sa drawer mo na may laman pang data ng negosyo?",
-      "instagram": "Myth: delete the file, empty the trash, gone forever.\n\nFact: per CISA (US cybersecurity agency), deleted files are often still recoverable.\n\nBefore you sell or donate an old laptop or phone:\n1. Back up\n2. Sign out of accounts\n3. Securely erase or factory reset (follow the maker's guide)\n4. Encrypt devices while you use them\n\nShare this with someone na magbebenta ng lumang phone.\n\n#cybersecurity #dataprivacy #mythvsfact #smallbusinessph #techtips #onlinesafety #negosyotips",
-      "linkedin": "A common assumption in small businesses: once a file is deleted and the trash is emptied, it is gone.\n\nAccording to the US Cybersecurity and Infrastructure Security Agency (CISA), deleted files are often still recoverable. The operating system usually just allows that space to be overwritten later, and you cannot be sure it ever was.\n\nThat matters when old laptops, phones and USB drives are sold, donated or handed to staff. They often contain customer lists, invoices, copies of IDs and saved passwords, which in the Philippines are covered by the Data Privacy Act.\n\nA simple routine before any device leaves the business:\n1. Back up what you need.\n2. Sign out of accounts.\n3. Use the manufacturer's secure erase or factory reset process.\n4. Encrypt devices during normal use, so even deleted data stays protected.\n\nFor drives that held very sensitive data, CISA recommends a professional recycling or destruction service, since parts can survive improvised destruction.\n\nDoes your business have a written process for retiring old devices?\n\n#cybersecurity #dataprivacy #smallbusiness",
-      "x": "Deleted is not always gone.\n\nPer CISA, deleted files are often still recoverable. Wipe and reset devices before you sell or donate them."
-    }
-  }
 ]

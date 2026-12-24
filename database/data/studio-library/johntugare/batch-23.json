@@ -1,315 +1,188 @@
 [
-  {
-    "key": "johntugare-edu-023",
-    "pillar": "educational",
-    "title": "The mere-exposure effect: people warm up to what they see often",
-    "words": {
-      "label": "MARKETING PSYCHOLOGY",
-      "headline": "Why people warm up to *what they see often*",
-      "sub": "The mere-exposure effect: familiarity tends to build liking. Show up steadily, but too much repetition can backfire."
+    {
+        "key": "johntugare-v2-edu-023",
+        "pillar": "educational",
+        "title": "The Data Privacy Act of 2012 already applies to AI that uses personal data",
+        "words": {
+            "label": "DATA PRIVACY PH",
+            "headline": "The Data Privacy Act *already covers AI*",
+            "sub": "The NPC's December 2024 advisory applies RA 10173 to AI that uses personal data. Read it before you build."
+        },
+        "thinking": "For Philippine owners and marketers who feed customer data (chat logs, CRM lists, lead forms) into AI and assume AI rules are 'not here yet'. Why it is true: the National Privacy Commission issued Advisory No. 2024-04 on 19 December 2024, guidelines on applying RA 10173, its implementing rules and NPC issuances to AI systems that process personal data. As summarised from the advisory (NPC PDF; Securiti's summary), it covers transparency (purpose, inputs, outputs and risks in clear language), accountability (the deploying organisation stays responsible even when a vendor processes the data, with privacy impact assessments and privacy by design), fairness and accuracy (including not overstating what the AI does), data minimisation, and meaningful human intervention by qualified people for automated decisions with significant risks. The post explains and points to privacy.gov.ph and the company's DPO; it gives no legal advice. The design is words only on the dark facets page, the highlight 'already covers AI' correcting the assumption, and we want shares to DPOs and admin teams.",
+        "sources": [
+            "https://privacy.gov.ph/wp-content/uploads/2024/12/Advisory-2024.12.19-Guidelines-on-Artificial-Intelligence-w-SGD.pdf",
+            "https://securiti.ai/philippines-data-privacy-act-application-to-ai-systems-processing-personal-data",
+            "https://privacy.gov.ph"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: DATA PRIVACY PH. The Data Privacy Act already covers AI. The NPC's December 2024 advisory applies RA 10173 to AI that uses personal data. Read it before you build.",
+        "captions": {
+            "facebook": "\"Wala pa namang AI law sa Pilipinas, 'di ba?\"\n\nAkala ng marami, okay lang muna maghintay. Pero sa totoo lang, kapag personal data ang ginagamit ng AI mo, sakop na 'yan ng Data Privacy Act of 2012 (RA 10173).\n\nNoong December 19, 2024, naglabas ang National Privacy Commission (NPC) ng Advisory No. 2024-04. Guidelines ito kung paano ina-apply ang Data Privacy Act sa AI systems na nagpo-process ng personal data.\n\nIlan sa mga laman nito, in simple terms:\n- Transparency. Sabihin sa tao, sa malinaw na salita, kung para saan ang AI at paano ginagamit ang data nila.\n- Accountability. Ikaw pa rin ang responsable kahit ibang vendor ang gumawa o nagpapatakbo ng AI mo.\n- Data minimization. Huwag isama ang personal data na hindi naman kailangan.\n- Human intervention. Kapag may malaking epekto ang automated decision, dapat may qualified na tao na pwedeng mag-review.\n\nHindi ito legal advice. Ang tamang gawin: basahin ang advisory sa privacy.gov.ph at kausapin ang Data Protection Officer ninyo bago mag-launch. 🔐\n\nMay DPO ba ang business ninyo, at kasama ba siya sa AI plans ninyo?",
+            "instagram": "The Data Privacy Act already covers AI. 🔐\n\nOn December 19, 2024, the National Privacy Commission issued Advisory No. 2024-04: guidelines on applying RA 10173 to AI systems that process personal data.\n\nIn plain terms:\n• Tell people what the AI does with their data, in clear language\n• You stay accountable, even if a vendor runs it\n• Use only the personal data you need\n• Let a qualified person review big automated decisions\n\nNot legal advice. Read the advisory at privacy.gov.ph and loop in your DPO.\n\nShare this with your team's DPO.\n\n#DataPrivacyPH #AIPhilippines #AIGovernance #NPC #AIforBusiness #DigitalMarketingPH",
+            "linkedin": "A common assumption in Philippine business: 'We don't have an AI law yet, so we can wait.'\n\nIf your AI touches personal data, the Data Privacy Act of 2012 (RA 10173) already applies. On 19 December 2024 the National Privacy Commission issued Advisory No. 2024-04, guidelines on applying the DPA, its implementing rules and NPC issuances to AI systems that process personal data.\n\nPoints every marketing and operations team should know:\n\n1. Transparency. Tell data subjects the purpose and scope of the processing, and the AI system's inputs, outputs and risks, in clear, understandable language.\n2. Accountability. The organization deploying the AI remains responsible, including when a vendor does the processing. Privacy impact assessments and privacy by design are part of that.\n3. Fairness and accuracy. Monitor for bias and keep personal data accurate. The guidance also warns against overstating what the AI does.\n4. Data minimization. Leave out personal data that does not meaningfully contribute to the system.\n5. Human intervention. For automated decisions with significant risks, enable meaningful review by qualified people, and let people contest decisions that significantly affect them.\n\nThis is a summary, not legal advice. Read the advisory on privacy.gov.ph and involve your Data Protection Officer before you launch an AI project that uses customer data.\n\nDoes your DPO sit in your AI planning meetings?\n\n#DataPrivacy #AIGovernance #Philippines",
+            "x": "No AI law in the PH yet? If your AI uses personal data, the Data Privacy Act already applies. The NPC's Advisory No. 2024-04 (Dec 2024) explains how. Read it on privacy.gov.ph and talk to your DPO."
+        }
     },
-    "thinking": "For small businesses that post once, get no response, and conclude that social media or advertising does not work for them. The concept, from Wikipedia's Mere-exposure effect article: people tend to develop a liking for things merely because they are familiar with them; Robert Zajonc's lab experiments found repeated exposure led people to rate stimuli (nonsense words, Chinese characters, photographs of faces) more positively; Bornstein's 1989 meta-analysis of 208 experiments found the effect robust, strongest with brief exposures to unfamiliar things, typically peaking within 10 to 20 presentations; liking can decline with overexposure (an inverted U), exposure to things people already dislike can make it worse, research on advertising is mixed, and exposure helps most when a company or product is new to consumers. So the post recommends steady, recognisable presence, warns against spamming, and says exposure will not fix a bad experience. The radio question in the caption is a relatable prompt, not a research claim. The photo is a close-up of a vintage radio dial. We want readers to commit to a steady posting rhythm and save the post.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Mere-exposure_effect"
-    ],
-    "image": {
-      "ref": "wc:194140257",
-      "why": "A vintage radio dial: the everyday place where something heard again and again slowly becomes familiar.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "194140257",
-      "title": "Old vintage radio - Offenburg",
-      "creator": "th_norge",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Old_vintage_radio_-_Offenburg.jpg/1920px-Old_vintage_radio_-_Offenburg.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Old_vintage_radio_-_Offenburg.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: th_norge / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Old vintage radio - Offenburg\" by th_norge, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Old_vintage_radio_-_Offenburg.jpg"
+    {
+        "key": "johntugare-v2-opi-023",
+        "pillar": "critical_opinion",
+        "title": "Before you sign with an AI vendor, plan your exit",
+        "words": {
+            "label": "STRONG OPINION",
+            "headline": "Before you sign with an AI vendor, *plan your exit*",
+            "sub": "Own your data, your prompts and your workflows. Models and prices change. Your business should be able to move."
+        },
+        "thinking": "For owners choosing chatbot builders, AI platforms, agencies or developers. The tension: easy setup today can trap the FAQs, chat history, automations, prompts and customer data in one platform tomorrow, just as AI models and prices keep changing. This is John's opinion, framed with reasons and no statistics; it fits his custom vs off-the-shelf article on johntugare.com, which treats privacy and control over models and data processing as reasons to build, and says off-the-shelf tools are right for generic work. The three exit questions (export, ownership, model switching) are practical checks, not legal advice. The design is words only on the dark facets page: the highlight 'plan your exit' is the stand. We want comments from people who have been stuck with a tool they could not leave.",
+        "sources": [
+            "https://johntugare.com/insights/custom-ai-vs-off-the-shelf-ai-tools"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: STRONG OPINION. Before you sign with an AI vendor, plan your exit. Own your data, your prompts and your workflows. Models and prices change. Your business should be able to move.",
+        "captions": {
+            "facebook": "Strong opinion: bago ka pumirma sa kahit anong AI vendor, planuhin mo na kung paano ka aalis. 🚪\n\nHindi dahil masama ang vendor. Kundi dahil mabilis magbago ang AI. Ang best model ngayon, baka hindi na best next year. Ang presyo, nagbabago rin.\n\nAng problema: kapag nasa loob na ng isang platform ang lahat, ang FAQs mo, ang chat history, ang automations, ang customer list, mahirap nang lumipat. 'Yan ang vendor lock-in.\n\nTatlong tanong na dapat itanong bago pumirma:\n1. Pwede ko bang i-export ang data ko, sa format na magagamit ko sa iba?\n2. Kanino ang prompts, knowledge base at workflows na gagawin natin?\n3. Kung magpalit tayo ng AI model, kailangan bang ulitin lahat?\n\nKung \"hindi\" o \"hindi ko alam\" ang sagot, mag-ingat.\n\nHindi ibig sabihin na huwag nang bumili ng tools. Ibig sabihin, kahit off-the-shelf, siguraduhing ikaw ang may hawak ng susi.\n\nNa-stuck ka na ba sa isang tool o platform na hirap kang iwan?",
+            "instagram": "Before you sign with an AI vendor, plan your exit. 🚪\n\nAI models and prices change fast. Your business should be able to move.\n\nAsk before you sign:\n1. Can I export my data in a usable format?\n2. Who owns the prompts, knowledge base and workflows we build?\n3. If we switch AI models, do we start over?\n\nIf the answer is \"no\" or \"not sure\", slow down.\n\nComment: have you ever been stuck with a tool you couldn't leave?\n\n#AIforBusiness #AIPhilippines #VendorLockIn #BusinessStrategy #SMEPhilippines #TechTips",
+            "linkedin": "My view: the most important clause in an AI vendor decision is the exit.\n\nAI is moving quickly. The model that leads today may not lead next year, and pricing changes often. That is a reason to stay flexible, not a reason to avoid buying.\n\nLock-in rarely happens on day one. It builds up as your FAQs, conversation history, automations, prompts and customer data accumulate inside one platform, in formats only that platform can read. By the time you want to move, moving means rebuilding.\n\nThree questions I would put to any AI vendor, agency or developer before signing:\n\n1. Can we export all our data, including conversation logs and knowledge base content, in a standard format?\n2. Who owns the prompts, workflows and configurations created during the project?\n3. If we change the underlying AI model, what has to be rebuilt?\n\nClear answers are a good sign. Vague answers are a risk worth pricing in.\n\nThis applies to off-the-shelf tools and custom builds alike. Buy where buying makes sense, but keep the keys to your own data and logic.\n\nHave you ever stayed with a tool longer than you wanted because leaving was too hard?\n\n#AIStrategy #VendorManagement #AIAdoption",
+            "x": "Before you sign with an AI vendor, plan your exit.\nCan you export your data? Who owns the prompts and workflows? What breaks if you switch models?\nVague answers now = lock-in later."
+        }
     },
-    "alt": "Black-and-white close-up of an old valve radio, showing its long tuning dial, round knob and row of piano-key buttons.",
-    "captions": {
-      "facebook": "Napansin mo na ba ito?\n\nMay kanta kang narinig sa radyo. First time, wala lang.\n\nSecond, third, fourth...\n\nBigla, gusto mo na.\n\nPsychology has a name for this: the mere-exposure effect.\n\nIn simple words: madalas, mas nagugustuhan natin ang mga bagay na familiar sa atin.\n\nIn Robert Zajonc's experiments, people rated words, characters and faces higher when they'd seen them more often. And a big review of 208 experiments found the effect is solid.\n\nAno'ng ibig sabihin nito sa negosyo?\n\nOne post isn't enough. Kailangan ka munang makita ng tao nang paulit-ulit bago ka maging familiar.\n\nPero three reminders:\n1. There's such a thing as too much. Kapag nakakasawa na, people can start liking you less.\n2. If their first impression of you is bad, showing up more won't fix it.\n3. The effect is strongest when you're still new to them.\n\nSo: regular, recognizable, at hindi makulit. Same name, same look, steady presence.\n\nGaano ka kadalas mag-post sa page ng negosyo mo?",
-      "instagram": "Ever liked a song more after hearing it a few times?\n\nThat's close to the mere-exposure effect: people tend to like what feels familiar.\n\nFor your business:\n- Show up regularly\n- Keep the same name and look\n- Don't spam (overexposure can backfire)\n\nOne post is rarely enough. Consistency builds familiarity.\n\nSave this for your content plan.\n\n#marketingpsychology #branding #consistency #socialmediatips #smallbusinessph #contentmarketing #negosyotips #marketingtips",
-      "linkedin": "One of the oldest findings in social psychology explains why a single post or ad rarely works on its own.\n\nThe mere-exposure effect describes our tendency to like things more simply because they are familiar. In Robert Zajonc's experiments, people rated nonsense words, characters and faces more positively the more often they had seen them. A 1989 meta-analysis by Robert Bornstein across 208 experiments found the effect robust, strongest when the thing was unfamiliar and the exposures were brief, and typically peaking within 10 to 20 exposures.\n\nThe limits matter as much as the effect:\n1. Overexposure can reduce liking.\n2. Repeated exposure to something people already dislike can make it worse.\n3. Evidence on advertising is mixed, and exposure helps most when a brand is new to people.\n\nFor a small business, that suggests a sensible middle path: a steady, recognisable presence (same name, same look, a rhythm you can keep), not a flood of posts, and never a substitute for a good customer experience.\n\nHow consistent is your business's presence where your customers spend their time?\n\n#marketing #branding #psychology",
-      "x": "People tend to like what feels familiar. That's the mere-exposure effect.\n\nOne post won't do it. Show up steadily, but don't spam."
+    {
+        "key": "johntugare-v2-wow-023",
+        "pillar": "amazing_share",
+        "title": "80% say AI improved their productivity, but only 37% see it in profit (McKinsey, 2026)",
+        "words": {
+            "label": "AI BY THE NUMBERS",
+            "headline": "80% say AI made them more productive. Only 37% *see it in profit*.",
+            "sub": "McKinsey's State of AI 2026: personal gains are common, but company-level returns lag far behind."
+        },
+        "thinking": "For owners and managers whose staff clearly save time with AI while the business numbers barely move. The surprise, from McKinsey's survey 'The state of AI in 2026: On the road to ROI' (1,719 respondents across 97 countries, as reported by TechTarget on September 25, 2026 and diginomica on November 4, 2026): 80% of respondents say AI has improved their individual productivity, but only 37% attribute at least some EBIT impact to AI, roughly unchanged from the year before, and only about 6% are high performers with at least 5% of EBIT coming from AI; 44% report scaling AI across the enterprise, up from 38%. These are self-reported survey results, and the captions say so. The lesson: time saved only becomes ROI when it is redirected into more sales, faster follow-ups or lower costs. The design is words only on the dark facets page, with the highlight 'see it in profit' landing on the gap; we want comments on where the time their team saves actually goes.",
+        "sources": [
+            "https://www.techtarget.com/it-strategy/opinion/Enterprise-AI-got-better-but-the-ROI-didnt",
+            "https://diginomica.com/were-road-roi-mckinseys-verdict-ai-2026",
+            "https://www.mckinsey.com/capabilities/quantumblack/our-insights/the-state-of-ai"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AI BY THE NUMBERS. 80% say AI made them more productive. Only 37% see it in profit. McKinsey's State of AI 2026: personal gains are common, but company-level returns lag far behind.",
+        "captions": {
+            "facebook": "Ito ang isa sa pinaka-interesting na AI numbers ngayong 2026. 📊\n\nSa State of AI 2026 survey ng McKinsey (1,719 respondents sa 97 countries):\n- 80% ang nagsabing gumanda ang productivity nila dahil sa AI.\n- Pero 37% lang ang may nakikitang kahit anong epekto sa EBIT, ibig sabihin sa kita ng kumpanya. Halos pareho pa rin ito noong nakaraang taon.\n- Mga 6% lang ang tinatawag nilang \"high performers,\" kung saan galing sa AI ang hindi bababa sa 5% ng EBIT.\n\nBakit may gap?\nKasi ang oras na natipid ng isang tao ay hindi automatic na nagiging pera. Kung natapos mo ang report nang mas mabilis pero walang nagbago sa proseso, sa benta o sa gastos, hindi 'yan lalabas sa bottom line.\n\nAng tanong na dapat itanong: saan napupunta ang oras na natipid?\n- Mas maraming inquiries na nasagot?\n- Mas mabilis na follow-up sa leads?\n- Mas kaunting overtime?\n\nDoon nagiging ROI ang productivity.\n\nSa team mo, saan napupunta ang oras na natitipid sa AI?",
+            "instagram": "80% say AI made them more productive. Only 37% see it in profit. 📊\n\nMcKinsey's State of AI 2026 survey (1,719 respondents, 97 countries): 80% report better individual productivity, 37% report any EBIT impact from AI, and only about 6% are \"high performers.\"\n\nTime saved isn't money saved until it goes somewhere: more inquiries answered, faster follow-ups, less overtime.\n\nWhere does the time your team saves actually go? Comment below.\n\n#AIforBusiness #AIPhilippines #ROI #AIStrategy #SMEPhilippines #FutureOfWork",
+            "linkedin": "One of the most telling numbers in AI this year is a gap.\n\nIn McKinsey's 'The state of AI in 2026: On the road to ROI', a survey of 1,719 respondents across 97 countries, 80% said AI has improved their individual productivity. Only 37% attributed any EBIT impact to AI, roughly unchanged from the previous year. About 6% qualify as high performers, with at least 5% of EBIT coming from AI. Meanwhile 44% now report scaling AI across the enterprise, up from 38%.\n\nThese are self-reported survey results, but the pattern is familiar: people feel faster, and the company's numbers barely move.\n\nThe reason is simple. Hours saved by one person do not turn into money on their own. If a report is finished in half the time and nothing else changes, the saving disappears into the week.\n\nTurning productivity into ROI means deciding in advance where the saved time goes:\n1. More inquiries answered, or answered faster.\n2. Quicker follow-up on leads and quotes.\n3. Less overtime or outsourced work.\n4. New work the team never had time for.\n\nThen measure that, not just the time saved.\n\nWhere does the time your team saves with AI actually go?\n\n#AIStrategy #ROI #Productivity",
+            "x": "McKinsey State of AI 2026: 80% say AI improved their productivity. Only 37% see any impact on EBIT.\nTime saved isn't money until you decide where it goes: more inquiries answered, faster follow-ups, less overtime."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-023",
+        "pillar": "quotes",
+        "title": "Start with the problem you're tired of, not the tool everyone is talking about",
+        "words": {
+            "quote": "Start with the problem you're tired of, not the tool everyone is talking about.",
+            "name": "John Tugare",
+            "quoteType": "original"
+        },
+        "thinking": "An original John Tugare line for owners and marketers pulled by a new 'must-try' AI tool every week. The tension: starting from the tool leads to AI for AI's sake, while starting from a tiring, repeated problem leads to projects that pay off. It reflects his principle 'No endless pilots and no AI for AI's sake' and the advice in his guide on choosing a custom AI developer (johntugare.com) to begin with business questions such as which workflow costs the most hours every week and what a 20% improvement would be worth in pesos. The design is the quote alone on the dark facets page, short enough to read in five seconds. We want shares and comments naming the problem they are most tired of, which doubles as research for future posts.",
+        "sources": [
+            "https://johntugare.com/insights/how-to-choose-a-custom-ai-developer-in-the-philippines"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “Start with the problem you're tired of, not the tool everyone is talking about.” (John Tugare)",
+        "captions": {
+            "facebook": "\"Start with the problem you're tired of, not the tool everyone is talking about.\"\n\nEvery week may bagong AI tool na trending. Bagong app, bagong agent, bagong \"must-try.\"\n\nPero ang tanong na dapat unahin ay hindi \"Anong AI ang gagamitin natin?\"\n\nAng tanong: \"Ano ang problema na pagod na pagod na tayo?\"\n\nHalimbawa:\n- 'Yung parehong tanong sa Messenger na sinasagot ninyo 50 times a day.\n- 'Yung weekly report na tatlong oras ginagawa.\n- 'Yung leads na hindi na-follow up kasi nakalimutan.\n\nKapag malinaw ang problema, mas madaling pumili ng tool. At minsan, malalaman mo na hindi pala AI ang kailangan. Process lang pala. 😄\n\nNo AI for AI's sake.\n\nAnong problema sa trabaho ang pinaka-pagod ka na?",
+            "instagram": "\"Start with the problem you're tired of, not the tool everyone is talking about.\"\n\nNew AI tools trend every week. Your problems don't change that fast.\n\nStart with:\n• The same Messenger question you answer 50 times a day\n• The weekly report that eats three hours\n• The leads nobody followed up\n\nClear problem first. Then the tool. Sometimes the fix is a better process, not AI.\n\nComment the problem you're most tired of. 👇\n\n#AIforBusiness #AIPhilippines #BusinessStrategy #SMEPhilippines #ProductivityTips #DigitalMarketingPH",
+            "linkedin": "'Start with the problem you're tired of, not the tool everyone is talking about.'\n\nNew AI products launch every week, and it is easy to start from the tool: what can we do with this? I prefer to start from the work: which task costs us the most hours, frustration or lost customers?\n\nUseful questions to begin with:\n1. Which workflow costs the most hours every week?\n2. Where do leads or customers slip through the cracks?\n3. What would a 20% improvement in that process be worth in pesos?\n\nOnce the problem is clear, choosing a tool is much easier, and sometimes the answer turns out not to be AI at all. A clearer process, a shared template or a better handover can fix more than a new subscription.\n\nNo AI for AI's sake. Problem first, then the tool.\n\nWhat problem would you solve first if you had one AI project this year?\n\n#AIStrategy #ProblemSolving #Leadership",
+            "x": "Start with the problem you're tired of, not the tool everyone is talking about.\nSometimes the fix isn't even AI. It's a better process."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-023",
+        "pillar": "tips",
+        "title": "Three questions to ask a custom AI developer in the Philippines",
+        "words": {
+            "label": "HIRING AI HELP",
+            "headline": "Hiring a custom AI developer? *Ask these first*",
+            "points": [
+                "Ask what workflow they'd fix first, in pesos",
+                "Ask to try a product they have shipped",
+                "Ask where your data goes and who checks answers"
+            ]
+        },
+        "thinking": "For Philippine owners about to hire a custom AI developer or agency and unsure how to judge them. The tips come from John's own article 'How to Choose a Custom AI Developer in the Philippines (2026 Guide)' on johntugare.com: start with business questions (which workflow costs the most hours, what a 20% improvement is worth), look for shipped production software rather than demos, expect clear answers on where data goes, which providers are used and how answers are kept accurate, and start with a narrow pilot; its red flags are guaranteed results, no portfolio, vague data answers and a large fixed build with no pilot or milestones. The design is words only on the dark facets page, with the highlight 'Ask these first' turning the three points into a checklist. This is the batch's one {website} post, linking to the full guide, with a soft discovery-call line on LinkedIn only. We want saves before developer meetings and comments adding their own questions.",
+        "sources": [
+            "https://johntugare.com/insights/how-to-choose-a-custom-ai-developer-in-the-philippines"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: HIRING AI HELP. Hiring a custom AI developer? Ask these first. 1. Ask what workflow they'd fix first, in pesos. 2. Ask to try a product they have shipped. 3. Ask where your data goes and who checks answers.",
+        "captions": {
+            "facebook": "Planning mo bang mag-hire ng custom AI developer o agency? Bago ka magbayad ng downpayment, itanong mo muna ang tatlong ito. 🧠\n\n1. \"Anong workflow ang uunahin mong ayusin, at magkano ang value niyan in pesos?\"\nAng magaling na developer, business case muna bago code. Hindi puro model names ang bukambibig.\n\n2. \"Pwede ko bang subukan ang isang product na na-ship mo na?\"\nHindi demo. Hindi slides. Isang tunay na system na ginagamit na ng mga tao.\n\n3. \"Saan mapupunta ang data ko, at paano n'yo sinisigurong tama ang sagot ng AI?\"\nDapat malinaw kung aling data ang lalabas sa systems mo, aling provider ang gagamitin, at may human approval ba sa mga importanteng actions.\n\nRed flags:\n- Guaranteed results kahit hindi pa nila naiintindihan ang business mo.\n- Malaking fixed build na walang pilot o milestones.\n- Malabong sagot tungkol sa data.\n\nIsinulat ko ang buong guide sa {website}.\n\nAno pa ang tanong na idadagdag mo?",
+            "instagram": "Hiring a custom AI developer in the Philippines? Ask these first: 🧠\n\n1. Which workflow would you fix first, and what's it worth in pesos?\n2. Can I try a product you've already shipped? (Not a demo.)\n3. Where does my data go, and how do you check the AI's answers?\n\nRed flags: guaranteed results, no pilot, vague answers about data.\n\nFull guide on {website}.\n\nSave this before your next developer meeting. 📌\n\n#CustomAI #AIPhilippines #AIforBusiness #SoftwareDevelopmentPH #SMEPhilippines #TechTips",
+            "linkedin": "Choosing a custom AI developer is a business decision before it is a technical one. Three questions separate strong candidates quickly.\n\n1. Which workflow would you improve first, and what is it worth?\nA good developer starts with your numbers: the workflow that costs the most hours each week, the place where leads slip through, the value of a 20% improvement in pesos. If the first conversation is all model names, be careful.\n\n2. Can I try something you have shipped?\nNot a demo or a slide deck. A production system people use, such as a portal, a SaaS product or an internal tool.\n\n3. Where does our data go, and how do you keep answers accurate?\nExpect specific answers: which data leaves your systems, which AI providers are involved and on what terms, how answers are grounded in your own documents, and where a human approves high-stakes actions.\n\nRed flags: guaranteed results before they understand your business, a large fixed build with no pilot or milestones, and vague answers about data.\n\nI wrote a longer guide on {website}. If you are weighing a project, I am happy to talk it through on a discovery call.\n\n#CustomAI #AIStrategy #Philippines",
+            "x": "Hiring a custom AI developer? Ask:\n1. Which workflow would you fix first, and what's it worth?\n2. Can I try something you've shipped?\n3. Where does my data go?\nRed flag: guaranteed results."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-023",
+        "pillar": "stories",
+        "title": "Kodak built a digital camera in 1975 and filed for bankruptcy in 2012",
+        "words": {
+            "label": "BUSINESS HISTORY",
+            "headline": "Kodak built a digital camera *in 1975*",
+            "sub": "Steve Sasson's prototype took 23 seconds to save one photo. Bosses saw no market. Kodak filed for bankruptcy in 2012."
+        },
+        "thinking": "For owners and managers whose most profitable habit might be the thing AI changes. The story, only as sources tell it: IEEE Spectrum (2022) says Kodak electronics engineer Steven Sasson took his first photo with his digital camera in December 1975, that it weighed 3.6 kg, used a 100-by-100-pixel sensor and took 23 seconds to record an image to cassette tape, and that Kodak executives said they did not see a market for it and he was not allowed to discuss it publicly; an AP report (NBC News, 2005) says the company was in no hurry to move away from film, its most profitable product; and ABC News reported Eastman Kodak's Chapter 11 filing on January 19, 2012. The captions say plainly that many decisions over many years led there, so the story does not claim one cause. The design is words only on the dark facets page, with the highlight 'in 1975' as the surprise. We want comments naming the 'film' in their own industry.",
+        "sources": [
+            "https://spectrum.ieee.org/first-digital-camera-history",
+            "https://www.nbcnews.com/id/wbna9261340",
+            "https://abcnews.com/Business/kodak-files-chapter-11-bankruptcy/story?id=15392485"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: BUSINESS HISTORY. Kodak built a digital camera in 1975. Steve Sasson's prototype took 23 seconds to save one photo. Bosses saw no market. Kodak filed for bankruptcy in 2012.",
+        "captions": {
+            "facebook": "Alam mo ba na Kodak ang gumawa ng unang digital camera? Noong 1975 pa. 📷\n\nAng engineer: si Steve Sasson. Ayon sa IEEE Spectrum, December 1975 niya kinuhanan ang unang litrato. Ang camera ay 3.6 kilos, 100 by 100 pixels lang ang sensor, at 23 seconds bago ma-save ang isang photo sa cassette tape.\n\nAno ang reaction ng Kodak executives? Wala raw silang nakitang market para dito. Hindi rin siya pinayagang pag-usapan ito in public.\n\nFilm ang pinaka-kumikitang produkto ng Kodak noon, at hindi sila nagmamadaling iwan ito (AP, 2005).\n\nFast forward: January 2012, nag-file ang Eastman Kodak ng Chapter 11 bankruptcy.\n\nHindi lang isang desisyon ang dahilan niyan. Pero malinaw ang lesson:\nHindi sapat na hawak mo ang bagong technology. Kailangan mo itong subukan nang seryoso, kahit nakakatakot para sa kasalukuyang kita.\n\nSa AI ngayon, tanungin mo ang sarili: may \"film\" ba tayong pinoprotektahan, kahit nakikita na nating nagbabago ang customers?\n\nAno ang \"film\" ng industry mo?",
+            "instagram": "Kodak built a digital camera in 1975. 📷\n\nEngineer Steve Sasson's prototype weighed 3.6 kg, had a 100 by 100 pixel sensor and took 23 seconds to save one photo to cassette tape (IEEE Spectrum).\n\nExecutives didn't see a market. Film was Kodak's most profitable product.\n\nIn January 2012, Eastman Kodak filed for Chapter 11 bankruptcy.\n\nHaving the new technology isn't enough. You have to test it seriously, even when it threatens today's income.\n\nWhat's the \"film\" in your industry? Comment below.\n\n#BusinessHistory #Innovation #AIforBusiness #AIPhilippines #Kodak #DigitalTransformation",
+            "linkedin": "In December 1975, Kodak electronics engineer Steven Sasson took the first photo with a digital camera he had built. According to IEEE Spectrum, it weighed 3.6 kilograms, used a 100-by-100-pixel sensor, and needed 23 seconds to record each image to cassette tape.\n\nKodak executives said they did not see a market for it, and Sasson was not allowed to discuss it publicly. As an AP report put it in 2005, the company was in no hurry to move away from film, its most profitable product.\n\nIn January 2012, Eastman Kodak filed for Chapter 11 bankruptcy protection.\n\nMany decisions over many years led there, and hindsight makes everything look obvious. But one lesson holds up: owning a new technology is not the same as acting on it. The hardest experiments are the ones that compete with what pays the bills today.\n\nFor AI, the questions are uncomfortable but useful:\n1. Which of our profitable habits would AI change most?\n2. Are we testing that change, or only testing AI where it is safe?\n3. Who in the company is allowed to say what nobody wants to hear?\n\nWhat is the 'film' in your industry right now?\n\n#Innovation #AIStrategy #BusinessHistory",
+            "x": "Kodak engineer Steve Sasson built a digital camera in 1975. Executives saw no market; film paid the bills. Kodak filed for bankruptcy in 2012.\nOwning the new technology isn't the same as acting on it."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-023",
+        "pillar": "questions",
+        "title": "Your staff already use AI on their own: ban it or guide it?",
+        "words": {
+            "label": "QUICK POLL",
+            "headline": "Your staff already use AI on their own. *Ban or guide*?",
+            "points": [
+                "Ban it until we have approved tools",
+                "Allow it with clear rules and training"
+            ]
+        },
+        "thinking": "For owners, HR and operations leads deciding how to handle staff who already use personal AI tools at work. The fact behind the tension: Microsoft and LinkedIn's 2024 Work Trend Index (31,000 knowledge workers in 31 markets, fieldwork February to March 2024 by Edelman Data & Intelligence) found that 78% of AI users bring their own AI tools to work, 80% at small and medium-sized companies, and that 52% of people who use AI at work are reluctant to admit using it for their most important tasks. A ban gives control but may push use out of sight; open use needs rules, approved tools and training; John shares his lean toward B with a short list of data that never goes into public tools, but leaves the question open. The design is words only on the dark facets page, with the highlight 'Ban or guide' as the choice. We want comments with A or B and what has worked in their team.",
+        "sources": [
+            "https://www.microsoft.com/en-us/worklab/work-trend-index/ai-at-work-is-here-now-comes-the-hard-part",
+            "https://blogs.microsoft.com/blog/2024/05/08/microsoft-and-linkedin-release-the-2024-work-trend-index-on-the-state-of-ai-at-work/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: QUICK POLL. Your staff already use AI on their own. Ban or guide? Choices: Ban it until we have approved tools or Allow it with clear rules and training.",
+        "captions": {
+            "facebook": "Malaki ang chance na may staff ka nang gumagamit ng AI nang sarili lang nila. 🤫\n\nAyon sa 2024 Work Trend Index ng Microsoft at LinkedIn (survey ng 31,000 workers sa 31 markets):\n- 78% ng AI users ay nagdadala ng sariling AI tools sa trabaho.\n- Sa small at medium-sized companies, 80%.\n- 52% ang ayaw aminin na gumagamit sila ng AI sa pinaka-importanteng tasks nila.\n\nKaya ang tanong ko sa'yo:\n\nA: I-ban muna hanggang may approved tools na tayo.\nMas kontrolado. Pero baka ituloy pa rin nila, patago lang.\n\nB: Payagan, pero may malinaw na rules at training.\nMas bukas. Pero kailangan ng policy at taong magbabantay.\n\nAlin ang pipiliin mo para sa team mo, A o B? I-comment kung bakit.",
+            "instagram": "Your staff may already be using AI on their own. 🤫\n\nMicrosoft and LinkedIn's 2024 Work Trend Index: 78% of AI users bring their own AI tools to work, 80% at small and medium-sized companies. And 52% are reluctant to admit using it for their most important tasks.\n\nSo what do you do?\nA: Ban it until we have approved tools\nB: Allow it with clear rules and training\n\nComment A or B. 👇\n\n#AIPolicy #AIforBusiness #AIPhilippines #FutureOfWork #SMEPhilippines #HRPhilippines",
+            "linkedin": "Microsoft and LinkedIn's 2024 Work Trend Index, based on a survey of 31,000 knowledge workers in 31 markets, found that 78% of AI users bring their own AI tools to work. At small and medium-sized companies the figure was 80%. And 52% of people who use AI at work said they were reluctant to admit using it for their most important tasks.\n\nIn other words, in many organizations the first AI decision has already been made by the staff. The question for leaders is what to do about it.\n\nA. Ban personal AI tools until approved ones are in place. This gives more control over data, but people who already rely on these tools may keep using them out of sight.\n\nB. Allow AI use with clear rules and training. This brings usage into the open where it can be guided, but it requires a written policy, approved tools for sensitive work, and someone accountable.\n\nI lean toward B, with a short list of data that never goes into public tools. But I would like to hear how others are handling it.\n\nWhich would you choose, and what has worked in your team?\n\n#AIPolicy #FutureOfWork #Leadership",
+            "x": "78% of AI users bring their own AI tools to work, 80% at SMEs (Microsoft & LinkedIn, 2024).\nYour move:\nA) Ban it until tools are approved\nB) Allow it with rules and training"
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-023",
+        "pillar": "myth_fact",
+        "title": "Myth: AI is so easy that teams need no training",
+        "words": {
+            "label": "MYTH BUSTER",
+            "headline": "Is AI so easy that *no training is needed*?",
+            "points": [
+                "AI is so easy to use, we don't need to train anyone.",
+                "Culture, managers and talent practices outweigh individual use by over 2 to 1 (Microsoft, 2026)."
+            ]
+        },
+        "thinking": "For owners who hand out AI accounts and expect results without training. Why the fact is true: Microsoft's 2026 Work Trend Index, in its Philippine release of August 10, 2026, says organizational factors (culture, manager support and talent practices) account for more than twice the impact of individual mindset and behavior alone (67% vs 32%), and that only 35% of Filipino AI users say their leadership is clearly and consistently aligned on AI; the 2024 edition found only 39% of people who use AI at work had received AI training from their company. The post keeps the remedy short (time, guidance from managers, clear expectations) because the how-to of teaching teams is a separate post. The design is words only on the dark facets page: myth and fact in the two badges, with the highlight on 'no training is needed'. We want shares to HR and team leads and comments on when their team last had AI training.",
+        "sources": [
+            "https://news.microsoft.com/source/asia/2026/08/10/filipino-workers-outpace-global-peers-in-ai-driven-reinvention-new-microsoft-work-trend-index-reveals/",
+            "https://www.microsoft.com/en-us/worklab/work-trend-index/ai-at-work-is-here-now-comes-the-hard-part"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH BUSTER. Is AI so easy that no training is needed? Myth: AI is so easy to use, we don't need to train anyone. Fact: Culture, managers and talent practices outweigh individual use by over 2 to 1 (Microsoft, 2026).",
+        "captions": {
+            "facebook": "\"Madali lang naman gamitin ang AI. Hindi na kailangan ng training.\"\n\nMyth 'yan. ❌\n\nOo, madaling mag-type sa chat box. Pero ang mahirap ay ang tamang paggamit: paano mag-brief, paano mag-check, ano ang bawal i-paste, at kailan hindi dapat gumamit ng AI.\n\nFact: sa 2026 Work Trend Index ng Microsoft, lumabas na ang culture, suporta ng managers at talent practices ng company ay may mahigit dobleng epekto kumpara sa individual mindset at behavior lang (67% vs 32%).\n\nAt dito sa Pilipinas, 35% lang ng Filipino AI users ang nagsabing malinaw at consistent ang leadership nila pagdating sa AI.\n\nIbig sabihin: hindi sapat na bigyan ng account ang staff. Ang AI adoption ay hindi lang IT setup. People project ito: kailangan ng oras para matuto, gabay mula sa managers, at malinaw na expectations.\n\nKailan ang huling AI training ng team mo?",
+            "instagram": "Myth: AI is so easy, nobody needs training. ❌\n\nFact: Microsoft's 2026 Work Trend Index found that culture, manager support and talent practices have more than twice the impact of individual mindset and behavior (67% vs 32%).\n\nIn the Philippines, only 35% of Filipino AI users say their leadership is clearly aligned on AI.\n\nAccounts aren't adoption. Give people time, guidance and clear expectations.\n\nShare this with your HR or team lead.\n\n#AIMyths #AITraining #AIPhilippines #FutureOfWork #Leadership #AIforBusiness",
+            "linkedin": "Myth: AI tools are so easy to use that training is unnecessary.\n\nTyping into a chat box is easy. Using AI well at work is not. It takes judgment about what to delegate, how to brief, how to check output, and what data must never be pasted into a public tool.\n\nThe data points the same way. Microsoft's 2026 Work Trend Index found that organizational factors, namely culture, manager support and talent practices, account for more than twice the impact of individual mindset and behavior alone (67% vs. 32%). In the Philippine findings, released in August 2026, only 35% of Filipino AI users said their leadership is clearly and consistently aligned on AI.\n\nTwo years earlier, the 2024 edition found that only 39% of people who use AI at work had received AI training from their company.\n\nHanding out licenses is not adoption. Adoption is a people project: time to learn, guidance from managers, and clear expectations about quality and data.\n\nWhen did your team last have AI training built around its own work?\n\n#AITraining #FutureOfWork #Leadership",
+            "x": "Myth: AI is so easy nobody needs training.\nFact: culture, managers and talent practices have over twice the impact of individual habits on AI results (Microsoft Work Trend Index, 2026).\nLicenses aren't adoption."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-023",
-    "pillar": "critical_opinion",
-    "title": "Win your own town before chasing the whole country",
-    "words": {
-      "label": "MY TAKE",
-      "headline": "Win your own town *before chasing the whole country*",
-      "sub": "Local customers can visit, refer and come back. Be the known name nearby first, then grow outward."
-    },
-    "thinking": "For new and small businesses that try to market to the whole Philippines from day one, spreading a small budget thin and competing with everyone online. This is an opinion with no numbers claimed: nearby customers are easier to reach, can visit or meet, refer neighbours and relatives, and come back, so becoming the known name in a town or province first builds a stable base and real reviews before expanding. The caption gives concrete local moves (a complete Google Business Profile, local groups and events, partnering with nearby businesses, word of mouth) and says this applies less to purely online products. It is consistent with the site (based in Pangasinan, building for local businesses and farmers) and differs from the earlier \"for everyone means for no one\" post, which was about the customer type, not geography. The photo shows a row of arched shop fronts with a clock tower in the town proper of Alcala, Pangasinan: small-town commerce (the reviewer replaced the earlier Urbiztondo market photo because it carried a large readable sign and feed-brand logos). We want readers to say where their business is based and which local step they will take.",
-    "sources": [],
-    "image": {
-      "ref": "wc:84163238",
-      "why": "Arched shop fronts and a small clock tower in the town proper of Alcala, Pangasinan: small-town commerce, the local base the post says to win first.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "84163238",
-      "title": "6954Alcala, Pangasinan Town Proper 17",
-      "creator": "Judgefloro",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/6954Alcala%2C_Pangasinan_Town_Proper_17.jpg/1920px-6954Alcala%2C_Pangasinan_Town_Proper_17.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:6954Alcala,_Pangasinan_Town_Proper_17.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Judgefloro / Wikimedia Commons (CC0)",
-      "attribution": "\"6954Alcala, Pangasinan Town Proper 17\" by Judgefloro, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:6954Alcala,_Pangasinan_Town_Proper_17.jpg"
-    },
-    "alt": "A long row of arched shop fronts with a small clock tower in the town proper of Alcala, Pangasinan, under a blue sky, with a motorcycle parked by the road.",
-    "captions": {
-      "facebook": "\"Gusto ko, buong Pilipinas ang customers ko.\"\n\nMaganda 'yan. Pero saan ka magsisimula?\n\nMy opinion:\n\nGet known in your own town before you chase the whole country.\n\nBakit?\n\nBecause nearby customers:\n- Can visit or meet up.\n- Nagkukuwento sa kapitbahay, kamag-anak at ka-opisina.\n- Bumabalik.\n\nAnd once you're known locally, may solid base ka na. Real reviews. Mga suki. Saka ka lumawak.\n\nIf you chase everyone at once, manipis ang budget mo, and you're up against the whole internet.\n\nA few ways to become a \"kilalang pangalan\" sa lugar mo:\n1. Complete your Google Business Profile.\n2. Join local groups and events.\n3. Partner with other businesses near you.\n4. Take care of word of mouth: every customer could refer someone.\n\n(Of course, iba ang usapan if your product is purely online.)\n\nTaga-saan ang negosyo mo? I-comment mo, baka kapitbahay mo lang ang next customer mo.",
-      "instagram": "Win your own town before chasing the whole country.\n\nLocal customers can visit, refer and come back. That's a strong base.\n\nStart here:\n- Complete your Google Business Profile\n- Join local groups and events\n- Partner with nearby businesses\n\nSaan ang negosyo mo? Comment your town.\n\n#localbusiness #supportlocal #smallbusinessph #pangasinan #negosyo #entrepreneurph #marketingtips #negosyotips",
-      "linkedin": "A strategic opinion I hold for most small businesses: become the known name in your own town or province before trying to reach the whole country.\n\nNearby customers have advantages that are easy to underestimate. They can visit or meet you. They refer neighbours, relatives and colleagues. They come back. And their reviews carry weight with the next local customer.\n\nTrying to market nationally from day one usually means a thin budget spread across a huge audience, competing with everyone on the internet at once.\n\nLocal-first moves that cost little:\n1. A complete, accurate Google Business Profile.\n2. Showing up in local groups, events and associations.\n3. Partnerships with complementary businesses nearby.\n4. A deliberate approach to word of mouth.\n\nThis matters less for purely online products, of course. But for service businesses, food, retail and professional services, a strong local base is often what makes later expansion possible.\n\nWorking from Pangasinan, I see the value of being known close to home.\n\nWhere is your business based, and how well known is it there?\n\n#localbusiness #smallbusiness #strategy",
-      "x": "Win your own town before chasing the whole country.\n\nLocal customers visit, refer and come back. Build that base first."
-    }
-  },
-  {
-    "key": "johntugare-wow-023",
-    "pillar": "amazing_share",
-    "title": "A 2,000-year-old Greek computer was found in a shipwreck",
-    "words": {
-      "label": "ANCIENT TECH",
-      "headline": "A 2,000-year-old *Greek computer* was found in a shipwreck",
-      "sub": "The Antikythera mechanism used bronze gears to predict eclipses. Nothing as complex appeared again until the 1300s."
-    },
-    "thinking": "For history and tech lovers, and owners who overlook what they already have. Facts from Wikipedia's Antikythera mechanism article: sponge divers found the wreck in 1900 and the mechanism was raised in 1901; it went unnoticed while museum staff worked on more obvious treasures, until a gear was spotted in 1902; it is the oldest known example of an analogue computer, built in the late 2nd or early 1st century BC (so the captions say more than 2,000 years ago); it survives as 82 fragments; it predicted astronomical positions and eclipses decades ahead and tracked the four-year cycle of games like the Olympics; machines of similar complexity did not appear again until the 14th century in western Europe. The reviewer changed the lesson from writing processes down (wow-021 already ends on that) to taking a closer look at what a business overlooks. The photo is the main surviving fragment with its bronze gear. We want readers to share it and name something worth a closer look.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Antikythera_mechanism"
-    ],
-    "image": {
-      "ref": "wc:164647291",
-      "why": "The main surviving fragment of the Antikythera mechanism, its corroded bronze gear still visible after 2,000 years.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "164647291",
-      "title": "Antikythera Fragment A (Front)",
-      "creator": "Logg Tandy",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Antikythera_Fragment_A_%28Front%29.webp/1920px-Antikythera_Fragment_A_%28Front%29.webp",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Antikythera_Fragment_A_(Front).webp",
-      "width": 1920,
-      "height": 1920,
-      "credit": "Photo: Logg Tandy / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Antikythera Fragment A (Front)\" by Logg Tandy, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Antikythera_Fragment_A_(Front).webp"
-    },
-    "alt": "The largest corroded bronze fragment of the Antikythera mechanism, showing the outline of a large gear wheel, displayed on a dark background.",
-    "captions": {
-      "facebook": "In 1900, sponge divers found a shipwreck near the island of Antikythera in Greece.\n\nIn 1901, they pulled up a strange lump of corroded bronze.\n\nIt was taken to a museum. Pero hindi muna ito pinansin. The staff focused first on the more obvious treasures from the ship.\n\nIn 1902, someone noticed: may gear sa isa sa mga piraso.\n\nIt turned out to be what we now call the Antikythera mechanism. Made more than 2,000 years ago.\n\nWhat it could do:\n- Predict the positions of the sun, moon and planets.\n- Predict eclipses, decades before they happened.\n- Track the four-year cycle of the games, including the Olympics.\n\nHand-powered. Made of bronze gears. Kaya tinatawag itong oldest known analogue computer.\n\nAnd here's the most surprising part:\n\nNo machine this complex showed up again until the 14th century in Europe. More than a thousand years later.\n\nThe lesson?\n\nMinsan, the most important thing looks worthless at first glance.\n\nSa negosyo, ganyan din ang madalas nating lampasan: the repeat complaint, the old customer list, the small inquiry na mukhang hindi seryoso.\n\nAno ang isang bagay sa negosyo mo na dapat mong tingnan ulit, nang mas malapitan?",
-      "instagram": "Found in a shipwreck off Antikythera, Greece, in 1901: a lump of corroded bronze with gears inside.\n\nBuilt more than 2,000 years ago, it could predict eclipses decades ahead and track the Olympic games cycle.\n\nNothing as complex appeared again until the 1300s.\n\nGrabe! Share this with a history buff.\n\n#antikythera #ancienthistory #techhistory #greece #archaeology #didyouknow #engineering #history",
-      "linkedin": "In 1901, divers recovered a lump of corroded bronze from an ancient shipwreck off the Greek island of Antikythera. Inside were gears.\n\nThe Antikythera mechanism, built more than 2,000 years ago, is described as the oldest known analogue computer. Turned by hand, its bronze gearing could predict astronomical positions and eclipses decades in advance, track the phases of the Moon, and follow the four-year cycle of athletic games such as the Olympics. Today it survives in 82 fragments at the National Archaeological Museum in Athens.\n\nThe most striking fact may be this: machines of similar complexity did not appear again until the 14th century in western Europe.\n\nA smaller detail is just as useful. When the lump reached the museum, staff set it aside while they worked on more obvious treasures from the wreck. Only in 1902 did someone notice a gear wheel in one of the pieces.\n\nBusinesses overlook things the same way. The complaint that keeps coming back, the old customer list, the small inquiry that did not look serious: the valuable thing is often the one that looked least impressive at first.\n\nWhat in your business deserves a second, closer look?\n\n#history #knowledgemanagement #innovation",
-      "x": "A 2,000-year-old Greek device with bronze gears could predict eclipses.\n\nNothing as complex appeared again until the 1300s.\n\nAt first, nobody noticed the gears. Look closer."
-    }
-  },
-  {
-    "key": "johntugare-quo-023",
-    "pillar": "quotes",
-    "title": "Price is what you pay, value is what you get",
-    "words": {
-      "quote": "Price is what you pay; value is what you get.",
-      "name": "Warren Buffett, quoting Ben Graham (2008)",
-      "quoteType": "verified"
-    },
-    "thinking": "For small sellers who compete only on price, and for owners who buy tools and services by picking the cheapest. Verified from the primary source: Warren Buffett's 2008 letter to Berkshire Hathaway shareholders says, \"Long ago, Ben Graham taught me that 'Price is what you pay; value is what you get.'\" followed by \"Whether we're talking about socks or stocks, I like buying quality merchandise when it is marked down.\" The name line credits both (Buffett quoting his teacher Graham) to be accurate. The caption applies it to selling and buying in a small business, not to investing: customers compare price, but they return for value, so make the value visible; and when you buy, judge what you get, not just the price. No investment or financial advice is given. The photo is an antique gold-weighing scale in a wooden case: weighing what something is really worth. We want readers to save it and say how they show value to customers.",
-    "sources": [
-      "https://www.berkshirehathaway.com/letters/2008ltr.pdf"
-    ],
-    "image": {
-      "ref": "wc:51684277",
-      "why": "An antique scale for weighing gold in its wooden case: judging what something is really worth, not just what it costs.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "51684277",
-      "title": "Scales for weighing gold (26175943152)",
-      "creator": "Thomas Quine",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Scales_for_weighing_gold_%2826175943152%29.jpg/1920px-Scales_for_weighing_gold_%2826175943152%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Scales_for_weighing_gold_(26175943152).jpg",
-      "width": 1920,
-      "height": 2880,
-      "credit": "Photo: Thomas Quine / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Scales for weighing gold (26175943152)\" by Thomas Quine, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Scales_for_weighing_gold_(26175943152).jpg"
-    },
-    "alt": "An antique brass balance for weighing gold, set in an open wooden case with small square weights, displayed in a museum.",
-    "captions": {
-      "facebook": "\"Price is what you pay; value is what you get.\"\n\nWarren Buffett wrote this in his 2008 letter to shareholders. He said he learned it long ago from his teacher, Ben Graham.\n\nSimple, pero malalim.\n\nPrice is just a number. Nakikita agad.\nValue is what you actually get. Minsan, hindi agad nakikita.\n\nFor sellers:\n\nIf you only talk about price, palaging may mas mura.\n\nSo show the value:\n- What's included?\n- How long will it last?\n- Ano ang mangyayari kapag may problema?\n- What did past customers get?\n\nFor those buying for their business:\n\nBefore you pick the cheapest, ask: ano talaga ang makukuha ko?\n\nA cheap tool you can't use is still expensive.\n\nPaano mo ipinapakita sa customers ang value ng product o service mo?",
-      "instagram": "\"Price is what you pay; value is what you get.\"\n- Warren Buffett, 2008, quoting his teacher Ben Graham\n\nSellers: if you only talk about price, may mas mura palagi. Show the value.\n\nBuyers: the cheapest tool you never use is still expensive.\n\nSave this for your next pricing talk.\n\n#pricing #value #warrenbuffett #smallbusinessph #negosyotips #entrepreneurph #businessquotes #salestips",
-      "linkedin": "\"Price is what you pay; value is what you get.\"\n\nWarren Buffett used this line in his 2008 letter to Berkshire Hathaway shareholders, crediting it to his teacher, Ben Graham. He followed it with: \"Whether we're talking about socks or stocks, I like buying quality merchandise when it is marked down.\"\n\nThe idea applies well beyond investing.\n\nFor sellers, price is the easiest thing for a customer to compare, and there will always be someone cheaper. Value is harder to see, so it has to be made visible: what is included, how long it lasts, what happens when something goes wrong, what previous customers achieved.\n\nFor buyers, including business owners choosing software, suppliers or service providers, the question is not only \"what does it cost?\" but \"what will we actually get?\" An inexpensive tool nobody uses is not a saving.\n\nHow do you make your value visible before the customer compares prices?\n\n#pricing #sales #smallbusiness",
-      "x": "\"Price is what you pay; value is what you get.\"\n- Warren Buffett, 2008, quoting Ben Graham\n\nShow the value, or customers compare price only."
-    }
-  },
-  {
-    "key": "johntugare-tip-023",
-    "pillar": "tips",
-    "title": "How to announce a price increase to customers",
-    "words": {
-      "label": "PRICING TIPS",
-      "headline": "Raising your prices? *Tell customers the right way*",
-      "points": [
-        "Give notice ahead, with the date it starts",
-        "Explain the reason in one or two honest lines",
-        "Honor quotes and bookings already made"
-      ]
-    },
-    "thinking": "For small-business owners who know they need to raise prices (costs went up, they have been undercharging) but fear losing customers, so they delay or raise quietly and surprise people. Practical advice, no statistics: announce ahead with a clear start date, give a short honest reason without over-apologising, keep promises already made (existing quotes, bookings, prepaid packages), and give regulars a way to lock in or order before the change. The caption includes a short sample message, clearly marked as an example. It does not promise that no customers will leave; it says some may, and that is part of pricing for a sustainable business. It complements the earlier posts on the 1% price lever, holding price at \"pa-less\" and the Rule of 72 (rising costs), but focuses on how to communicate the change. The photo is a flight of worn stone steps: going up, one step at a time. We want readers to save it for when they need it.",
-    "sources": [],
-    "image": {
-      "ref": "wc:27993304",
-      "why": "A flight of old stone steps going up: a price increase handled one clear, steady step at a time.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "27993304",
-      "title": "Stairs Château de Beynac Dordogne 12",
-      "creator": "Jebulon",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Stairs_Ch%C3%A2teau_de_Beynac_Dordogne_12.jpg/1920px-Stairs_Ch%C3%A2teau_de_Beynac_Dordogne_12.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Stairs_Ch%C3%A2teau_de_Beynac_Dordogne_12.jpg",
-      "width": 1920,
-      "height": 1595,
-      "credit": "Photo: Jebulon / Wikimedia Commons (CC0)",
-      "attribution": "\"Stairs Château de Beynac Dordogne 12\" by Jebulon, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Stairs_Ch%C3%A2teau_de_Beynac_Dordogne_12.jpg"
-    },
-    "alt": "Worn stone steps with a carved stone balustrade climbing upward inside an old castle stairwell.",
-    "captions": {
-      "facebook": "Tumaas ang gastos mo. Tumaas ang presyo ng supplier. Matagal ka nang hindi nagtataas.\n\nYou know you need to raise your prices.\n\nPero takot ka. \"Baka umalis ang customers.\"\n\nThe common mistake: raising it quietly, tapos nagugulat ang customer sa resibo.\n\nA better way:\n\n1. Give notice early.\nSay when the new price starts. Hindi bukas agad.\n\n2. Explain briefly and honestly.\nOne or two lines lang. No need for a long apology.\n\n3. Honor what you've already promised.\nQuotes already given and bookings already made, sa dating presyo pa rin.\n\nBonus: give your suki a chance to order before the date.\n\nSample message:\n\"Hi po! Starting March 1, magiging P___ na ang presyo ng ___ dahil sa pagtaas ng cost ng materials. Lahat ng orders at bookings bago ang date na 'yan, sa dating presyo pa rin. Salamat po sa tiwala!\"\n\nWill some leave? Possible. Pero a business that doesn't make money won't last for anyone.\n\nKailan ka huling nagtaas ng presyo?",
-      "instagram": "Raising your prices? Do it the right way:\n\n1. Give notice ahead, with the start date\n2. Explain the reason in one or two honest lines\n3. Honor quotes and bookings already made\n\nBonus: let your suki order before the change.\n\nMas okay ang malinaw na abiso kaysa gulat sa resibo.\n\nSave this for when you need it.\n\n#pricing #pricingstrategy #smallbusinessph #negosyotips #onlineseller #entrepreneurph #customerservice #businesstips",
-      "linkedin": "Most small businesses raise prices too rarely, and then do it badly: quietly, suddenly, or with a long apology. All three erode trust more than the increase itself.\n\nA clearer approach:\n1. Announce in advance, with a specific start date.\n2. Give a short, honest reason. One or two sentences is enough; over-explaining sounds defensive.\n3. Honour existing commitments. Quotes already sent and bookings already made stay at the old price.\n4. Give regular customers a chance to order or book before the change.\n\nA sample message: \"Starting March 1, the price of [product] will be [new price], due to higher material costs. Orders and bookings confirmed before then will keep the current price. Thank you for your continued trust.\"\n\nSome customers may leave. That is a real cost. But a business that cannot cover its costs will not be around to serve anyone, and most customers understand that when they are treated with respect.\n\nWhen did your business last review its prices?\n\n#pricing #smallbusiness #customerexperience",
-      "x": "Raising prices? Give notice with a start date, explain in one honest line, and honor quotes already made.\n\nNo surprises at checkout."
-    }
-  },
-  {
-    "key": "johntugare-sto-023",
-    "pillar": "stories",
-    "title": "Picture this: the website that was just one more page",
-    "words": {
-      "label": "PICTURE THIS",
-      "headline": "The website that was *just one more page*",
-      "sub": "An example of scope creep: small extra requests, no written scope, and a project that never seems to end."
-    },
-    "thinking": "For freelancers and service businesses (web designers, editors, VAs, contractors) who accept vague jobs and end up doing far more work for the same fee, and for clients who do not see how small extras add up. A clearly labelled illustrative scenario (\"Halimbawa lang\", \"Picture this\") about a made-up web designer, Carlo; no real person, client, price or result is claimed. The definition comes from Wikipedia's Scope creep article: continuous or uncontrolled growth in a project's scope after it begins, often from a poorly defined scope and small changes that seem cheap; prevention includes clear scope documents, an agreed way to handle changes, and evaluating each change. The fix in the captions follows that: a written scope (included and not included), new requests priced in money and time, and a polite return to the agreement. It differs from the earlier proposal and freelancer-vetting posts by focusing on mid-project changes. The photo is an unfinished building with open upper floors: a project that keeps growing. We want freelancers to share their scope-creep stories and save the fix.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Scope_creep"
-    ],
-    "image": {
-      "ref": "wc:122492834",
-      "why": "An unfinished concrete building with open upper floors: a project that keeps growing and never seems to be done.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "122492834",
-      "title": "Posietskaya street unfinished building 2022",
-      "creator": "Svetlov Artem",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Posietskaya_street_unfinished_building_2022.jpg/1920px-Posietskaya_street_unfinished_building_2022.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Posietskaya_street_unfinished_building_2022.jpg",
-      "width": 1920,
-      "height": 1083,
-      "credit": "Photo: Svetlov Artem / Wikimedia Commons (CC0)",
-      "attribution": "\"Posietskaya street unfinished building 2022\" by Svetlov Artem, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Posietskaya_street_unfinished_building_2022.jpg"
-    },
-    "alt": "An unfinished multi-storey concrete building with bare floors and open sides, behind trees and a fence on a sunny street.",
-    "captions": {
-      "facebook": "Halimbawa lang ito. Pero baka pamilyar sa'yo.\n\nSi Carlo, web designer. May client na nagpagawa ng 5-page website. Fixed price. Usapan sa chat lang.\n\nWeek 1: \"Pa-add naman ng isang page para sa promos.\"\nSige, maliit lang naman.\n\nWeek 2: \"Pwede bang may online booking din?\"\nSige, kaya naman.\n\nWeek 3: \"Palitan natin ang buong kulay, hindi na bagay.\"\nSige...\n\nWeek 6: \"Isa pang page na lang, promise.\"\n\nTwo months na. Double the work. Same pay. At hindi pa rin \"tapos.\"\n\nThe client isn't a bad person. Hindi rin tamad si Carlo. They just didn't have a clear agreement.\n\nThis is called scope creep. Small additions you don't notice until they pile up.\n\nHow to avoid it:\n1. Write down the scope: what's included, and what's NOT included.\n2. When there's a new request, answer politely: \"Pwede po! Dagdag na P___ at ___ araw. Go po ba?\"\n3. Bring it back to the agreement when it drifts: \"Sa original nating napagkasunduan...\"\n\nFor clients: okay lang magdagdag. Just ask if there's extra cost and time.\n\nNaranasan mo na ba ang scope creep, as a freelancer or as a client?",
-      "instagram": "Picture this: a 5-page website, fixed price, agreed in chat.\n\n\"One more page.\" \"Add booking na rin.\" \"Change all the colours.\" \"Last na 'to, promise.\"\n\nTwo months later: double the work, same pay.\n\nThat's scope creep. The fix:\n1. Write the scope, including what's NOT included\n2. New request = new cost and time, said politely\n3. Refer back to the agreement\n\nFreelancers, save this.\n\n#freelancerph #scopecreep #webdesign #freelancetips #smallbusinessph #projectmanagement #clientmanagement",
-      "linkedin": "Picture this, an illustrative example many freelancers will recognise.\n\nA web designer agrees to build a five-page website for a fixed price. The details are settled in a chat thread.\n\nWeek one, the client asks for one more page. Reasonable. Week two, online booking. Still manageable. Week three, a new colour scheme. Week six, \"just one more page.\"\n\nTwo months in, the work has doubled, the fee has not, and the project is still not finished. Nobody acted in bad faith. There was simply no clear agreement about where the work ended.\n\nThat is scope creep, and it is preventable:\n1. Put the scope in writing, including what is not included.\n2. Treat new requests as changes: \"Happy to add that. It adds [cost] and [time]. Shall I go ahead?\"\n3. When the project drifts, refer back to the agreement politely.\n\nClients benefit too. Clear scope means clearer timelines and no surprise invoices.\n\nHow do you handle extra requests in the middle of a project?\n\n#freelancing #projectmanagement #smallbusiness",
-      "x": "\"One more page.\" \"Add booking na rin.\" \"Last na 'to.\"\n\nThat's scope creep. Write the scope, including what's NOT included."
-    }
-  },
-  {
-    "key": "johntugare-ask-023",
-    "pillar": "questions",
-    "title": "What's the best business advice you've ever received?",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "What's the *best business advice* you've ever received?",
-      "points": []
-    },
-    "thinking": "For the whole community of owners, freelancers and aspiring entrepreneurs: an open question that invites stories, gives newer followers practical wisdom from peers, and makes the comments section the content. No statistics, no answer options, so people answer freely. The caption gives a few prompts to get people started (who told you, when, did you follow it) and does not put words in John's mouth or claim advice he received, since no such story is on the site. It differs from earlier questions, which were A or B choices. The photo is a compass on a map: advice as direction. We want many comments, and readers coming back to read others' answers.",
-    "sources": [],
-    "image": {
-      "ref": "wc:197143385",
-      "why": "A compass resting on a map: good advice is direction when you are not sure where to go next.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "197143385",
-      "title": "Compass 20260810 131055",
-      "creator": "Ka23 13",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Compass_20260810_131055.jpg/1920px-Compass_20260810_131055.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Compass_20260810_131055.jpg",
-      "width": 1920,
-      "height": 1081,
-      "credit": "Photo: Ka23 13 / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Compass 20260810 131055\" by Ka23 13, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Compass_20260810_131055.jpg"
-    },
-    "alt": "A clear baseplate compass with a red needle lying on a printed topographic map.",
-    "captions": {
-      "facebook": "Quick question, and I want to read everyone's answers:\n\nWhat's the best business advice you've ever received?\n\nCould be from your parents. Your old boss. A suki. 'Yung kapitbahay na may tindahan. Or a book you read.\n\nKahit one line lang.\n\nAnd if you followed it, ano ang nangyari?\n\nComment it below. Malay mo, 'yan ang kailangang marinig ng ibang nagbabasa ngayon.",
-      "instagram": "What's the best business advice you've ever received?\n\nFrom a parent, a boss, a suki, a book...\n\nIsang linya lang, okay na. Drop it in the comments.\n\nLet's make this a thread worth saving.\n\n#businessadvice #entrepreneurph #smallbusinessph #negosyo #mentorship #tanonglang #negosyotips",
-      "linkedin": "An open question, and I would genuinely like to read the answers.\n\nWhat is the best piece of business advice you have ever received?\n\nIt might have come from a parent, a former manager, a customer, a mentor, or a book you read at the right time. It might be a single sentence.\n\nAnd if you followed it, what happened?\n\nShare it below. Someone reading this thread may need exactly that advice today.\n\n#advice #entrepreneurship #careers",
-      "x": "What's the best business advice you've ever received?\n\nOne line is enough."
-    }
-  },
-  {
-    "key": "johntugare-myt-023",
-    "pillar": "myth_fact",
-    "title": "Group brainstorming does not produce the most ideas",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Do groups come up with *more ideas* together?",
-      "points": [
-        "Group brainstorming produces more ideas than people working alone.",
-        "A 1987 review of 22 studies: people working alone, then pooling ideas, came up with more."
-      ]
-    },
-    "thinking": "For team leaders and small-business owners who call a meeting whenever they need ideas, and for quieter staff who rarely speak in those meetings. The facts, from Wikipedia's Brainstorming article: the term was popularised by advertising executive Alex Osborn, notably in Applied Imagination (1953); a review of 22 studies by Diehl and Stroebe (1987) found that groups brainstorming together produce fewer ideas than individuals working separately; explanations include production blocking (only one person can speak at a time, so others forget or hold back ideas) and social matching; alternatives include brainwriting, where people write ideas and pass them on. The captions do not say meetings are useless; the practical fix is to have people think and write alone first, then share and build on ideas together. The photo is a single light bulb hanging against the sky: one person's idea, which often gets lost in a loud room. We want readers to try silent idea time in their next meeting.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Brainstorming"
-    ],
-    "image": {
-      "ref": "wc:200722365",
-      "why": "A single light bulb hanging against the sky: one person's idea, the kind that often gets lost in a group brainstorm.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "200722365",
-      "title": "Hanging Filament Lightbulb",
-      "creator": "Barkathnisa Ashaqilahi",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Hanging_Filament_Lightbulb.jpg/1920px-Hanging_Filament_Lightbulb.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hanging_Filament_Lightbulb.jpg",
-      "width": 1920,
-      "height": 2560,
-      "credit": "Photo: Barkathnisa Ashaqilahi / Wikimedia Commons (CC0)",
-      "attribution": "\"Hanging Filament Lightbulb\" by Barkathnisa Ashaqilahi, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Hanging_Filament_Lightbulb.jpg"
-    },
-    "alt": "A single vintage filament light bulb hanging from a black cable against a bright blue sky with white clouds.",
-    "captions": {
-      "facebook": "\"Mag-meeting tayo, mag-brainstorm tayo. Mas maraming ideas kapag sama-sama.\"\n\nSounds right, diba?\n\nThe word \"brainstorming\" was made popular by Alex Osborn, an advertising executive, in the 1950s.\n\nPero in 1987, Diehl and Stroebe reviewed 22 studies.\n\nThe finding: people who thought separately, then pooled their ideas, came up with more than groups who brainstormed together.\n\nBakit kaya?\n\nOnly one person can talk at a time. Habang naghihintay ka ng turn mo, nakakalimutan mo na ang idea mo. O hindi mo na lang sinasabi.\n\nAnd often, the loudest voice wins.\n\nThat doesn't mean meetings are useless. Iba lang dapat ang order:\n\n1. Give everyone quiet time to write down their own ideas.\n2. Then pool them and read them.\n3. Then discuss and build on them together.\n\nTry it in your next meeting. Sa tingin mo, mas marami bang ideas ang lalabas?",
-      "instagram": "Myth: group brainstorming gives you more ideas.\n\nFact: a 1987 review of 22 studies found people working alone, then pooling their ideas, came up with more than groups brainstorming together.\n\nWhy? Only one person can talk at a time. Ideas get forgotten or never shared.\n\nTry this: silent writing first, then share and build together.\n\nShare this with your team lead.\n\n#mythvsfact #brainstorming #teamwork #meetings #productivity #leadership #smallbusinessph #creativity",
-      "linkedin": "Brainstorming, popularised by advertising executive Alex Osborn in the 1950s, is still the default way many teams look for ideas: get everyone in a room and talk.\n\nThe research is not kind to it. A review of 22 studies by Diehl and Stroebe (1987) found that groups brainstorming together produce fewer ideas than the same number of individuals working separately and then pooling their ideas.\n\nOne major reason is production blocking: only one person can speak at a time, so others wait, forget, or quietly drop their ideas. Group dynamics add to it, with people matching the pace of the room and the loudest voices dominating.\n\nMeetings still have value for combining and improving ideas. The fix is the order:\n1. Give everyone silent time to write their own ideas first.\n2. Collect and read them all.\n3. Then discuss, combine and build on them as a group.\n\nApproaches like brainwriting formalise exactly this.\n\nHow does your team generate ideas today?\n\n#leadership #teamwork #innovation",
-      "x": "A 1987 review of 22 studies: people working alone, then pooling ideas, beat group brainstorming.\n\nWrite first. Talk second."
-    }
-  }
 ]

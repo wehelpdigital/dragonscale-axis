@@ -1,316 +1,183 @@
 [
-  {
-    "key": "johntugare-edu-024",
-    "pillar": "educational",
-    "title": "Google ranks your website using its mobile version",
-    "words": {
-      "label": "SEO BASICS",
-      "headline": "Google judges your website by *its mobile version*",
-      "sub": "Mobile-first indexing: Google crawls with a smartphone agent. Content missing on mobile may not count."
+    {
+        "key": "johntugare-v2-edu-024",
+        "pillar": "educational",
+        "title": "The four skills that last in AI work: brief, judge, check, measure",
+        "words": {
+            "label": "AI SKILLS",
+            "headline": "Your team's lasting AI skills: *brief, judge, check, measure*",
+            "sub": "Write a clear brief, judge the draft, check the facts, read the numbers. Tools change. These skills don't."
+        },
+        "thinking": "For marketers, staff and managers deciding what to learn when tools change every few months. The tension: people chase 'prompt hacks' while employers keep asking for judgment. Why it is true: the World Economic Forum's Future of Jobs Report 2025 (a survey of over 1,000 employers representing more than 14 million workers in 55 economies) lists AI and big data as the fastest-growing skills, says analytical thinking remains the top core skill, considered essential by seven out of ten companies, and says employers expect 39% of workers' core skills to change by 2030; Microsoft's 2026 Work Trend Index (Philippine release, August 2026) found 65% of Filipino AI users call critical thinking the most important human skill as AI takes on more work (46% globally) and 93% treat AI output as a starting point rather than a final answer. The design is words only on the dark facets page, with the four verbs as the highlight so the post works as a checklist. We want saves for team training and comments naming the weakest of the four.",
+        "sources": [
+            "https://www.weforum.org/publications/the-future-of-jobs-report-2025/digest/",
+            "https://www.weforum.org/publications/the-future-of-jobs-report-2025/in-full/3-skills-outlook/",
+            "https://news.microsoft.com/source/asia/2026/08/10/filipino-workers-outpace-global-peers-in-ai-driven-reinvention-new-microsoft-work-trend-index-reveals/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AI SKILLS. Your team's lasting AI skills: brief, judge, check, measure. Write a clear brief, judge the draft, check the facts, read the numbers. Tools change. These skills don't.",
+        "captions": {
+            "facebook": "Ano ba talaga ang skills na kailangan ng marketers at staff ngayong may AI na? 🧠\n\nHindi \"prompt hacks.\" Mabilis magbago ang tools. Ito ang apat na tumatagal:\n\n1. Brief. Kaya mo bang ipaliwanag nang malinaw ang goal, ang audience at ang tono? Kung hindi mo kayang i-brief ang tao, mahihirapan ka ring i-brief ang AI.\n2. Judge. Alam mo ba kung maganda talaga ang draft, o maayos lang tingnan?\n3. Check. Facts, numbers, pangalan, presyo. Bago lumabas.\n4. Measure. Kaya mo bang basahin ang numbers para malaman kung gumana?\n\nHindi lang ako ang nagsasabi nito. Sa Future of Jobs Report 2025 ng World Economic Forum, AI and big data ang pinakamabilis lumaking skills, pero analytical thinking pa rin ang top core skill para sa employers, mga 7 sa 10 companies.\n\nAt sa 2026 Work Trend Index ng Microsoft, 65% ng Filipino AI users ang nagsabing critical thinking ang pinaka-importanteng human skill habang mas marami nang trabaho ang AI. Mas mataas 'yan kaysa global average na 46%.\n\nAlin sa apat ang pinaka-kailangan ng team mo ngayon?",
+            "instagram": "The AI skills that last: brief, judge, check, measure. 🧠\n\n1. Brief: explain the goal, the reader and the tone clearly\n2. Judge: tell a good draft from a merely neat one\n3. Check: facts, numbers, names, prices\n4. Measure: read the results\n\nWEF's Future of Jobs Report 2025: AI and big data are the fastest-growing skills, while analytical thinking is still the top core skill for employers.\n\nMicrosoft's 2026 Work Trend Index: 65% of Filipino AI users call critical thinking the most important human skill.\n\nSave this for your next team training. 📌\n\n#AISkills #FutureOfWork #AIPhilippines #MarketingPH #CareerGrowth #AIforBusiness",
+            "linkedin": "Tools change every few months. The skills that make people good at working with AI change much more slowly. For marketers and operations staff, I would focus training on four.\n\n1. Briefing. Stating the goal, the audience, the constraints and an example of good work. Someone who cannot brief a colleague will struggle to brief a model.\n2. Judgment. Telling a strong draft from one that is merely fluent, on-brand from generic, useful from padded.\n3. Checking. Verifying facts, figures, names, prices and claims before anything reaches a customer.\n4. Measuring. Reading the numbers that show whether the work achieved anything.\n\nThe research supports this mix. The World Economic Forum's Future of Jobs Report 2025, based on a survey of more than 1,000 employers, lists AI and big data as the fastest-growing skills, while analytical thinking remains the top core skill, considered essential by seven in ten companies. Employers expect 39% of workers' core skills to change by 2030.\n\nLocally, Microsoft's 2026 Work Trend Index found that 65% of Filipino AI users see critical thinking as the most important human skill as AI takes on more work, compared with a 46% global average, and 93% treat AI output as a starting point rather than a final answer.\n\nWhich of the four is weakest on your team?\n\n#AISkills #FutureOfWork #Marketing",
+            "x": "AI skills that last: brief, judge, check, measure.\nWEF 2025: analytical thinking is still the top core skill for employers. Microsoft 2026: 65% of Filipino AI users rank critical thinking first.\nTools change. These don't."
+        }
     },
-    "thinking": "For owners whose website looks fine on a laptop but was never properly checked on a phone, or whose mobile layout hides sections to look clean. The facts, from Google Search Central's mobile-first indexing best practices: Google uses the mobile version of a site's content, crawled with the smartphone agent, for indexing and ranking; Google asks that the mobile site contain the same content as the desktop site, the same structured data, equivalent title elements and meta descriptions, and the same image alt text; it says not to lazy-load primary content upon user interaction, because Google won't load content that needs swiping, clicking or typing. The post turns this into a side-by-side phone check. It differs from the earlier page-speed post: this one is about content parity, not speed. The photo shows a hand holding up a smartphone, its screen glowing with soft coloured lights. The LinkedIn caption has a soft {website} line. We want readers to open their own site on a phone today and compare.",
-    "sources": [
-      "https://developers.google.com/search/docs/crawling-indexing/mobile/mobile-sites-mobile-first-indexing"
-    ],
-    "image": {
-      "ref": "wc:62154565",
-      "why": "A hand holding a smartphone, its screen catching soft coloured lights: the screen Google now uses first to judge a website.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "62154565",
-      "title": "Cellphone (Unsplash)",
-      "creator": "Rodion Kutsaev frostroomhead",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Cellphone_%28Unsplash%29.jpg/1920px-Cellphone_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Cellphone_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Rodion Kutsaev frostroomhead / Wikimedia Commons (CC0)",
-      "attribution": "\"Cellphone (Unsplash)\" by Rodion Kutsaev frostroomhead, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Cellphone_(Unsplash).jpg"
+    {
+        "key": "johntugare-v2-opi-024",
+        "pillar": "critical_opinion",
+        "title": "Label AI-made content whenever someone could be fooled",
+        "words": {
+            "label": "MY VIEW",
+            "headline": "Label AI content whenever *someone could be fooled*",
+            "sub": "Realistic images, voices and videos, and bots that chat like staff. AI help on a caption needs no label."
+        },
+        "thinking": "For marketers and brands using AI images, AI voices and chatbots, unsure when to disclose. The stand: label AI-made content when a reasonable person could be misled (realistic media, staff-like chatbots), not every use of AI. The platforms draw a similar line: YouTube's Help Center requires creators to disclose realistic generative AI content (a real person appearing to say or do something they did not, altered footage of real events or places, realistic scenes that did not happen) and says help with scripts, ideas and captions does not need disclosure; Meta's newsroom post on labeling, updated December 2, 2026, asks people to self-disclose photorealistic images and video and realistic-sounding audio made with AI and says undisclosed content that needs a label can have its reach limited and become ineligible for recommendations. The opinion parts are written as John's view ('in my view, customers forgive a bot that says it is a bot'), and the platform facts are cited. The design is words only on the dark facets page, with the highlight 'someone could be fooled' as the test, and we want comments on where readers draw the line.",
+        "sources": [
+            "https://support.google.com/youtube/answer/14328491?hl=en",
+            "https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MY VIEW. Label AI content whenever someone could be fooled. Realistic images, voices and videos, and bots that chat like staff. AI help on a caption needs no label.",
+        "captions": {
+            "facebook": "Dapat bang i-label ang AI-made content? My view: oo, kapag may pwedeng maloko. 🏷️\n\nGanito ang simpleng test ko:\nKung iisipin ng customer na totoo ito, o na tao ang kausap nila, at mali sila, i-label mo.\n\nHalimbawa:\n- AI photo ng resort na mukhang totoong litrato.\n- AI voice na parang totoong tao ang nagsasalita.\n- Chatbot sa Messenger na sumasagot na parang staff.\n\nPero kung AI lang ang tumulong sa caption o sa idea ng post, hindi na kailangan ng label. Ganyan din ang approach ng YouTube: kailangan i-disclose ang realistic AI content, pero hindi ang AI help sa script, ideas o captions.\n\nAt may epekto na ito sa reach. Sa December 2, 2026 update ng Meta, ang AI content na kailangan ng label pero hindi na-disclose ay pwedeng ma-limit ang reach at hindi na i-recommend sa Facebook at Instagram.\n\nPero para sa akin, hindi lang ito tungkol sa algorithm. Tungkol ito sa tiwala. Sa tingin ko, mas madaling magpatawad ang customer sa bot na umaming bot siya.\n\nSang-ayon ka ba? Saan mo ilalagay ang linya?",
+            "instagram": "Label AI content whenever someone could be fooled. 🏷️\n\nLabel it: realistic AI photos, AI voices, chatbots that sound like staff.\nNo label needed: AI help on a caption or an idea.\n\nYouTube asks creators to disclose realistic AI content, not AI help with scripts or captions. Meta's December 2026 update says undisclosed AI content that needs a label can lose reach and recommendations.\n\nTrust first, algorithm second.\n\nAgree or disagree? Comment below.\n\n#AIEthics #AIDisclosure #AIPhilippines #ContentMarketing #SocialMediaPH #DigitalMarketingPH",
+            "linkedin": "My position on AI disclosure: label AI-made content whenever a reasonable person could be misled by it. Do not label everything, and do not label nothing.\n\nThe test I use is simple. If a customer would believe the content is real, or believe they are talking to a person, and they would be wrong, it needs a label. That covers photorealistic images of a product or place, synthetic voices, edited footage of real events, and chatbots that write like staff.\n\nIt does not cover AI help with an outline, an idea or a caption. That is a writing tool, like a spell checker.\n\nThe platforms draw a similar line. YouTube requires creators to disclose realistic content made with generative AI, such as a real person appearing to say something they did not, while scripts, idea generation and captions do not need disclosure. Meta asks people to self-disclose photorealistic images, video and realistic-sounding audio, and its December 2026 update says undisclosed AI content that requires a label can have its reach limited and become ineligible for recommendations.\n\nPlatform rules are the floor, though. The stronger reason is trust. In my view, customers forgive a bot that says it is a bot. They are far less forgiving when they find out later.\n\nWhere would you draw the line for your brand?\n\n#AIEthics #Marketing #Trust",
+            "x": "My rule on AI labels: if someone could be fooled, label it.\nRealistic AI photos, voices, staff-like chatbots: label.\nAI help on a caption: no label needed.\nMeta now limits reach for undisclosed AI content that needs a label."
+        }
     },
-    "alt": "A hand holds up a smartphone in a dim room, its glossy screen reflecting soft pink, orange and blue lights against a purple blur.",
-    "captions": {
-      "facebook": "Maganda ang website mo sa laptop.\n\nPero nasubukan mo na bang buksan sa phone?\n\nHere's what you need to know: according to Google, they use the mobile version of your website to index and rank it. It's called mobile-first indexing.\n\nSo kung may nawawala sa phone version mo, puwedeng hindi rin 'yon makita ng Google.\n\nReminders straight from Google:\n1. Mobile and desktop should have the same content. Huwag itago sa phone ang important text o sections.\n2. Same title and meta description.\n3. Same alt text on images.\n4. Don't make main content load only when someone swipes, clicks or types. Hindi ito ilo-load ng Google.\n\nA simple check today:\nOpen your website on your phone and on your laptop. Pagtabihin. May nawawala ba sa phone?\n\nAno'ng nakita mo?",
-      "instagram": "Google looks at the mobile version of your website to index and rank it.\n\nThat's mobile-first indexing.\n\nQuick check:\n- Same content on phone and laptop?\n- Same titles and descriptions?\n- Same image alt text?\n- Main content visible without extra taps?\n\nOpen your site on your phone today and compare.\n\n#seo #seotips #websitetips #mobilefirst #smallbusinessph #digitalmarketingph #webdesign #googlesearch",
-      "linkedin": "If your website looks great on a laptop but has never been properly checked on a phone, it is worth knowing how Google sees it.\n\nGoogle's own documentation is direct: it \"uses the mobile version of a site's content, crawled with the smartphone agent for indexing and ranking.\" This is called mobile-first indexing.\n\nThat has practical consequences. Google's guidance includes:\n1. Make sure the mobile site contains the same content as the desktop site.\n2. Keep the title element and meta description equivalent across both versions.\n3. Use the same structured data and the same image alt text.\n4. Don't lazy-load primary content upon user interaction. Google won't load content that needs swiping, clicking or typing to appear.\n\nSome mobile layouts trim sections to keep the screen clean. If that removes real content, it may also remove it from what Google evaluates.\n\nA simple test: open your site on a phone and a laptop side by side, and compare page by page.\n\nBuilding sites that work for both people and search engines is part of the SEO work I do:\n{website}\n\n#seo #webdevelopment #smallbusiness",
-      "x": "Google indexes and ranks the mobile version of your website. If something is missing on your phone version, it may not count. Check it today."
+    {
+        "key": "johntugare-v2-wow-024",
+        "pillar": "amazing_share",
+        "title": "The name 'artificial intelligence' came from a 1955 proposal for a summer study",
+        "words": {
+            "label": "WHERE AI GOT ITS NAME",
+            "headline": "AI got its name from *a summer project* proposal",
+            "sub": "In 1955, McCarthy, Minsky, Rochester and Shannon asked for a 2-month, 10-person study at Dartmouth in 1956."
+        },
+        "thinking": "For marketers and owners who think of AI as brand new. The surprise: the name comes from a short funding proposal. The proposal, dated August 31, 1955 and signed by J. McCarthy (Dartmouth College), M. L. Minsky (Harvard), N. Rochester (IBM) and C. E. Shannon (Bell Telephone Laboratories), opens 'We propose that a 2 month, 10 man study of artificial intelligence be carried out during the summer of 1956 at Dartmouth College in Hanover, New Hampshire' and says 'a significant advance can be made in one or more of these problems if a carefully selected group of scientists work on it together for a summer' (Stanford's copy of the proposal); Dartmouth credits the 1956 workshop with coining the term. The lesson is about format (a small team, a written question, a time box), with a light joke that the summer has lasted seventy years. The design is words only on the dark facets page, the highlight 'a summer project' carrying the surprise, and we want shares and comments on the question they would put in their own proposal.",
+        "sources": [
+            "https://www-formal.stanford.edu/jmc/history/dartmouth/dartmouth.html",
+            "https://home.dartmouth.edu/about/artificial-intelligence-ai-coined-dartmouth"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: WHERE AI GOT ITS NAME. AI got its name from a summer project proposal. In 1955, McCarthy, Minsky, Rochester and Shannon asked for a 2-month, 10-person study at Dartmouth in 1956.",
+        "captions": {
+            "facebook": "Saan galing ang salitang \"artificial intelligence\"? Sa isang proposal para sa summer project. ☀️\n\nAugust 31, 1955. Apat na scientists, sina John McCarthy (Dartmouth), Marvin Minsky (Harvard), Nathaniel Rochester (IBM) at Claude Shannon (Bell Labs), ang sumulat ng proposal.\n\nAng unang linya:\n\"We propose that a 2 month, 10 man study of artificial intelligence be carried out during the summer of 1956 at Dartmouth College...\"\n\nGusto nilang pag-aralan kung paano gagamit ng language ang machines, bubuo ng concepts, at lulutas ng mga problemang pang-tao lang noon.\n\nSabi pa nila, \"a significant advance can be made\" kung magtutulungan ang isang maliit na grupo \"for a summer.\"\n\nIsang summer daw. Seventy years later, tuloy pa rin ang trabaho. 😄\n\nPero ito ang gusto kong lesson: ang malalaking bagay, madalas nagsisimula sa maliit na team, isang malinaw na tanong na nakasulat, at fixed na oras.\n\nKung bibigyan ka ng 10 tao at dalawang buwan para sa AI project ng business mo, anong tanong ang uunahin mo?",
+            "instagram": "\"Artificial intelligence\" got its name from a summer project proposal. ☀️\n\nAugust 31, 1955: John McCarthy, Marvin Minsky, Nathaniel Rochester and Claude Shannon proposed \"a 2 month, 10 man study of artificial intelligence\" at Dartmouth College in the summer of 1956.\n\nThey believed \"a significant advance can be made\" if a small group worked on it \"for a summer.\"\n\nSeventy years later, the work goes on. 😄\n\nBig fields often start with a small team and a clear question. So can your first AI project.\n\nShare this with your team's history buff.\n\n#AIHistory #ArtificialIntelligence #AIPhilippines #TechHistory #AIforBusiness #FunFacts",
+            "linkedin": "The term 'artificial intelligence' comes from a funding proposal for a summer project.\n\nOn August 31, 1955, John McCarthy of Dartmouth, Marvin Minsky of Harvard, Nathaniel Rochester of IBM and Claude Shannon of Bell Telephone Laboratories wrote: 'We propose that a 2 month, 10 man study of artificial intelligence be carried out during the summer of 1956 at Dartmouth College in Hanover, New Hampshire.'\n\nTheir questions are still familiar: how to make machines use language, form abstractions and concepts, solve problems then reserved for humans, and improve themselves. They believed 'a significant advance can be made in one or more of these problems if a carefully selected group of scientists work on it together for a summer.'\n\nThe summer became seventy years and counting.\n\nWhat I take from it as a builder is the format, not the forecast. A small team, a clear written question and a fixed time box is still the best way I know to start something new, including an AI project inside a business.\n\nIf you had ten people and two months for an AI project, which question would you put at the top of the proposal?\n\n#AIHistory #Innovation #AIStrategy",
+            "x": "\"Artificial intelligence\" was named in a 1955 proposal for \"a 2 month, 10 man study\" at Dartmouth in summer 1956.\nThey hoped for real progress in one summer. Seventy years later, the work goes on."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-024",
+        "pillar": "quotes",
+        "title": "The real AI rollout is every Monday after launch",
+        "words": {
+            "quote": "Launch day is easy. The real AI rollout is every Monday after, when the team chooses the new way or the old one.",
+            "name": "John Tugare",
+            "quoteType": "original"
+        },
+        "thinking": "An original John Tugare line for managers who launch AI tools and watch usage fade after the first weeks. The tension: a launch has energy, but ordinary pressure pushes people back to whatever is fastest, so adoption is a habit and change-management problem more than a technology problem. It reflects his builder's principle of starting small, proving it and then expanding, and gives four practical habits (put the AI step inside the real checklist, make the new way the easy way, review weekly in the first month, managers use it first) with no statistics. The design is the quote alone on the dark facets page; the line is long enough to tell a small story and short enough to read in a few seconds. We want comments from managers on what made a new habit stick in their team.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “Launch day is easy. The real AI rollout is every Monday after, when the team chooses the new way or the old one.” (John Tugare)",
+        "captions": {
+            "facebook": "\"Launch day is easy. The real AI rollout is every Monday after, when the team chooses the new way or the old one.\"\n\nIto ang madalas makalimutan sa AI projects.\n\nMasaya ang launch. May demo, may training, may group photo pa. 😄\n\nPero pagdating ng Monday, busy na ulit ang lahat. Maraming messages, maraming deadlines. At kapag mas madali pa rin ang lumang paraan, doon babalik ang team.\n\nIlang paraan para dumikit ang bagong habit:\n- Ilagay ang AI step sa mismong checklist o SOP, hindi sa hiwalay na file.\n- Gawing mas madali ang bagong paraan kaysa sa luma. Ready na ang templates at prompts.\n- Mag-check in every week sa unang buwan. Ano ang gumana, ano ang hindi.\n- Ang managers mismo ang unang gumamit.\n\nChange management 'yan, hindi tech problem.\n\nAno ang nakatulong sa team mo para dumikit ang isang bagong habit?",
+            "instagram": "\"Launch day is easy. The real AI rollout is every Monday after, when the team chooses the new way or the old one.\"\n\nMake the new way stick:\n• Put the AI step inside the actual checklist\n• Make it easier than the old way (ready templates and prompts)\n• Check in weekly for the first month\n• Managers use it first\n\nIt's a habit problem, not a tech problem.\n\nShare this with the manager leading your AI rollout. 🔁\n\n#ChangeManagement #AIAdoption #AIPhilippines #Leadership #FutureOfWork #AIforBusiness",
+            "linkedin": "'Launch day is easy. The real AI rollout is every Monday after, when the team chooses the new way or the old one.'\n\nA tool launch has energy: a demo, a training session, a kickoff message. Then the ordinary week returns, the inbox fills up, and people reach for whatever is fastest under pressure. If the old way is still easier, the old way wins.\n\nWhat helps a new way of working last:\n\n1. Put the AI step inside the workflow people already follow: the checklist, the SOP, the CRM stage. Not in a separate document.\n2. Make the new way the easy way, with ready templates, saved prompts and examples of good output.\n3. Review weekly for the first month: what worked, what did not, what to change.\n4. Have managers use it visibly first.\n\nMost of this is change management, not technology. It is also why I see the build as only half of an AI project. The other half happens on ordinary Mondays.\n\nWhat has helped your team make a new habit stick?\n\n#ChangeManagement #AIAdoption #Leadership",
+            "x": "Launch day is easy. The real AI rollout is every Monday after, when the team chooses the new way or the old one.\nMake the new way the easy way."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-024",
+        "pillar": "tips",
+        "title": "Three tips to make AI work for provincial businesses",
+        "words": {
+            "label": "PROVINCE-READY AI",
+            "headline": "Make your AI work *in the province*",
+            "points": [
+                "Test it on a cheap phone with weak mobile data",
+                "Let it answer in Filipino and the local language",
+                "Keep a human fallback: a phone number or a person"
+            ]
+        },
+        "thinking": "For SMEs outside the big cities (farm supply stores, resorts, clinics, schools, sari-sari stores) and for developers who build for them. The tension: many AI tools are designed and tested on fast internet and new laptops in English, while many Filipino customers use budget phones on mobile data and message in Filipino or a regional language. The tips follow John's own rule, 'If it doesn't work in a rice field at noon, it doesn't ship', and mention anee.io, the free farm app he runs for Filipino farmers, as the same thinking; the post makes no claims about how well any AI model handles regional languages and advises testing and native-speaker review instead. The design is words only on the dark facets page, with the highlight 'in the province' naming the audience. We want saves and comments naming the language their customers message in.",
+        "sources": [
+            "https://johntugare.com",
+            "https://anee.io"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: PROVINCE-READY AI. Make your AI work in the province. 1. Test it on a cheap phone with weak mobile data. 2. Let it answer in Filipino and the local language. 3. Keep a human fallback: a phone number or a person.",
+        "captions": {
+            "facebook": "\"If it doesn't work in a rice field at noon, it doesn't ship.\" 🌾\n\n'Yan ang rule ko kapag gumagawa ng AI tools para sa totoong Pilipinas. Hindi lahat ng customer ay nasa siyudad na may fiber at bagong laptop.\n\nTatlong tips para gumana ang AI mo sa province:\n\n1. I-test sa murang phone at mahinang signal.\nKung mabagal mag-load ang chat o form mo sa mobile data, hindi na nila hihintayin. Mas maikling sagot, mas magaan na page.\n\n2. Pasagutin sa Filipino at sa local language ng customers mo.\nIlocano, Pangasinan, Cebuano, Hiligaynon. Kung ganoon sila mag-message, i-test kung kaya ng system mo na sumagot nang malinaw. At ipa-check sa native speaker bago i-launch.\n\n3. Laging may human fallback.\nPhone number, Messenger ng staff, o oras kung kailan may tao. Kapag nalito ang AI, dapat may tao.\n\n'Yan din ang iniisip ko sa anee.io, ang free farm app para sa Filipino farmers: simple, para sa busy na tao sa field.\n\nAnong local language ang ginagamit ng customers mo?",
+            "instagram": "If it doesn't work in a rice field at noon, it doesn't ship. 🌾\n\n3 tips for AI that works in the province:\n1. Test it on a cheap phone with weak mobile data\n2. Let it answer in Filipino and your customers' local language (and have a native speaker check it)\n3. Keep a human fallback: a phone number or a person\n\nBuilt for real conditions, not just the demo room.\n\nSave this, and comment the language your customers message in.\n\n#AIPhilippines #ProvincialBusiness #SMEPhilippines #AIforBusiness #DigitalMarketingPH #Pangasinan",
+            "linkedin": "A rule I hold myself to: if it doesn't work in a rice field at noon, it doesn't ship.\n\nMany AI tools are designed and tested in offices with fast internet, new laptops and English-speaking users. Many Philippine customers reach a business from a budget phone, on mobile data, in Filipino or a regional language, between other tasks. A tool that only works in the demo room will not work for them.\n\nThree practical checks for SMEs outside the big cities, and for anyone building for them:\n\n1. Test on a low-cost phone with weak mobile data. Keep pages light, answers short, and forms forgiving of a dropped connection.\n2. Support the languages customers actually use. If they message in Filipino, Ilocano, Pangasinan or Cebuano, test how the system handles it, and have a native speaker review responses before launch.\n3. Keep a human fallback. A phone number, a staff Messenger account, or clear hours when a person replies. When the AI is unsure, someone should be reachable.\n\nThese checks cost little and decide whether people keep using what you built. It is the same thinking behind anee.io, the free farm app I run for Filipino farmers.\n\nWhat language do most of your customers message you in?\n\n#AIPhilippines #InclusiveDesign #SME",
+            "x": "If it doesn't work in a rice field at noon, it doesn't ship.\nFor province-ready AI: test on a cheap phone with weak data, answer in the local language, keep a human fallback."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-024",
+        "pillar": "stories",
+        "title": "In 2000, Blockbuster passed on buying Netflix for $50 million",
+        "words": {
+            "label": "LESSON FROM 2000",
+            "headline": "In 2000, Blockbuster could have bought *Netflix for $50M*",
+            "sub": "Netflix's co-founder says the CEO was struggling not to laugh. Blockbuster filed for bankruptcy in 2010."
+        },
+        "thinking": "For owners who dismiss a new channel because the hype around it seems overblown. The story as Netflix co-founder Marc Randolph tells it in That Will Never Work (excerpted by The Independent, February 2022): in 2000 he and Reed Hastings met Blockbuster CEO John Antioco and adviser Ed Stead in Dallas; Hastings proposed joining forces, with Netflix running the online business and Blockbuster the stores, and asked for fifty million; Antioco said 'The dot-com hysteria is completely overblown', and Randolph wrote that 'John Antioco was struggling not to laugh' (Fortune, 2023, also reports the rejection and Antioco's 'overblown' line). Blockbuster filed for Chapter 11 on September 23, 2010 (Engadget, with the company's press release). The captions say clearly that this is Randolph's account and that hindsight favours winners; the lesson is to judge AI by your own customers' behaviour, not by the noise. The design is words only on the dark facets page, the highlight 'Netflix for $50M' carrying the hook, and we want comments on something they once laughed at and now take seriously.",
+        "sources": [
+            "https://www.yahoo.com/news/blockbuster-ceo-struggled-not-laugh-191553438.html",
+            "https://fortune.com/2023/04/14/netflix-cofounder-marc-randolph-recalls-blockbuster-rejecting-chance-to-buy-it/",
+            "https://www.engadget.com/2010-09-23-blockbuster-files-for-chapter-11.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: LESSON FROM 2000. In 2000, Blockbuster could have bought Netflix for $50M. Netflix's co-founder says the CEO was struggling not to laugh. Blockbuster filed for bankruptcy in 2010.",
+        "captions": {
+            "facebook": "Year 2000. Dallas, Texas. Dalawang founders ng isang maliit na startup ang humarap sa CEO ng Blockbuster. 🎬\n\nAyon sa kuwento ni Marc Randolph, co-founder ng Netflix, sa libro niyang That Will Never Work:\n\nAng proposal ni Reed Hastings: mag-join forces. Netflix ang hahawak ng online business, Blockbuster ang sa stores.\n\nTinanong sila kung magkano. \"Fifty million.\"\n\nSagot ni John Antioco, CEO ng Blockbuster: \"The dot-com hysteria is completely overblown.\"\n\nSulat ni Randolph: \"John Antioco was struggling not to laugh.\"\n\nSeptember 2010, nag-file ang Blockbuster ng Chapter 11 bankruptcy. Alam na natin kung saan napunta ang Netflix.\n\nAng lesson para sa AI ngayon:\nPwedeng sabay na totoo ang dalawang bagay. Pwedeng overblown ang hype, AT totoo pa rin ang pagbabago sa ugali ng customers.\n\nKaya huwag i-judge ang AI sa ingay sa news. I-judge mo sa sarili mong customers: paano sila nagtatanong, naghahanap at bumibili ngayon?\n\nMay bagay ka bang tinawanan dati na seryoso na ngayon?",
+            "instagram": "In 2000, Blockbuster could have bought Netflix for $50 million. 🎬\n\nAs Netflix co-founder Marc Randolph tells it in That Will Never Work: Reed Hastings proposed Netflix run the online side, Blockbuster the stores. The price: fifty million.\n\nCEO John Antioco: \"The dot-com hysteria is completely overblown.\" Randolph: \"John Antioco was struggling not to laugh.\"\n\nBlockbuster filed for Chapter 11 in September 2010.\n\nHype can be overblown while the customer shift is real. Judge AI by your customers, not the headlines.\n\nShare this with someone who still laughs at AI.\n\n#BusinessHistory #Netflix #AIforBusiness #AIPhilippines #Innovation #DigitalMarketingPH",
+            "linkedin": "In 2000, Netflix's founders went to Dallas to meet Blockbuster CEO John Antioco and his adviser Ed Stead.\n\nIn Marc Randolph's account in his book That Will Never Work, Reed Hastings proposed that the two companies join forces: Netflix would run the online business, Blockbuster would focus on its stores. Asked for a number, Hastings said fifty million dollars.\n\nAntioco's reply, as Randolph tells it: 'The dot-com hysteria is completely overblown.' Randolph wrote that Antioco 'was struggling not to laugh.'\n\nOn September 23, 2010, Blockbuster filed for Chapter 11 bankruptcy protection.\n\nIt is Randolph's version of the meeting, and hindsight is generous to the winners. Still, the lesson travels well. Antioco's view of the hype was not unreasonable in 2000. His mistake, if we accept the account, was letting the noise around a technology stand in for a judgment about where customers were going.\n\nAI invites the same error in both directions. The headlines are often overblown. That says little about how your own customers will ask, search and buy in three years. The cheaper move is a small, measured test, not a confident dismissal.\n\nWhat have you dismissed that you now take seriously?\n\n#BusinessHistory #AIStrategy #Innovation",
+            "x": "2000: Netflix asked Blockbuster for $50M. CEO John Antioco: \"The dot-com hysteria is completely overblown\" (per co-founder Marc Randolph). Blockbuster filed for bankruptcy in 2010.\nHype can be overblown while the shift is real."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-024",
+        "pillar": "questions",
+        "title": "Who should lead AI in your team: one champion or everyone?",
+        "words": {
+            "label": "TEAM QUESTION",
+            "headline": "Who leads AI in your team: *one AI champion* or everyone?",
+            "points": [
+                "Name one AI champion to lead it",
+                "Everyone learns and shares together"
+            ]
+        },
+        "thinking": "For owners and managers of small and mid-sized Filipino teams deciding how to organise AI adoption. The tension: one AI champion gives focus and clear accountability but can become a bottleneck, or take all the know-how when they leave; everyone learning together spreads skills faster but can drift when nobody owns the work. John shares his lean (one accountable person whose job is to teach the others, not to do everything) and leaves the question open; there are no statistics, so no sources are needed. The design is words only on the dark facets page, with the A and B badges and the highlight 'one AI champion' framing the first option. We want comments with A or B and how their team is set up today.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TEAM QUESTION. Who leads AI in your team: one AI champion or everyone? Choices: Name one AI champion to lead it or Everyone learns and shares together.",
+        "captions": {
+            "facebook": "Tanong para sa mga may team, maliit man o malaki: sino ang dapat mag-lead ng AI sa inyo? 🙋\n\nA: Isang AI champion.\nIsang tao na in charge: sinusubukan ang tools, gumagawa ng templates, sumasagot sa tanong ng iba. Malinaw kung sino ang responsable. Pero kapag umalis siya o na-busy, baka tumigil ang lahat.\n\nB: Lahat sabay-sabay matututo at magshe-share.\nLahat may basic skills, lahat nagshe-share ng natutunan sa group chat o sa weekly huddle. Mas mabilis kumalat ang skills. Pero kung walang may-ari, baka walang tumapos.\n\nAng lean ko: isang taong accountable, pero hindi siya lang ang marunong. Ang trabaho ng champion ay turuan ang iba, hindi gawin ang lahat.\n\nPero curious ako sa setup ninyo. A o B? I-comment kung bakit.",
+            "instagram": "Who leads AI in your team? 🙋\n\nA: One AI champion. Clear ownership, but a bottleneck if they leave or get busy.\n\nB: Everyone learns and shares together. Skills spread faster, but it can drift without an owner.\n\nMy lean: one accountable person whose job is to teach, not to do everything.\n\nComment A or B and tell me how your team does it. 👇\n\n#AIAdoption #AIPhilippines #TeamLeadership #SMEPhilippines #FutureOfWork #AIforBusiness",
+            "linkedin": "A practical question for any team starting with AI: who leads it?\n\nA. One AI champion. A single person tests tools, builds templates and prompts, and answers everyone's questions. Ownership is clear and progress is visible. The risk is a bottleneck, and a gap if that person gets busy or leaves.\n\nB. Everyone learns and shares together. Each person builds basic skills and shares what works in a group chat or a weekly huddle. Skills spread faster and the know-how does not sit with one person. The risk is drift, because when everyone owns it, nobody finishes it.\n\nMy own lean is a mix: one accountable person, whose real job is to teach the others and keep a shared playbook, not to do all the AI work personally.\n\nWhich setup does your team use, and how is it working?\n\n#AIAdoption #Leadership #ChangeManagement",
+            "x": "Who leads AI in your team?\nA) One AI champion\nB) Everyone learns and shares together\nMy lean: one accountable person whose job is to teach, not to do everything."
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-024",
+        "pillar": "myth_fact",
+        "title": "Myth: you need a data scientist before you can start with AI",
+        "words": {
+            "label": "COMMON MYTH",
+            "headline": "Do you need *a data scientist* to start?",
+            "points": [
+                "We can't start with AI until we hire a data scientist.",
+                "Ready tools are enough. Google's AI Essentials course needs no coding or experience (Google, 2024)."
+            ]
+        },
+        "thinking": "For SME owners who delay AI until they can hire specialists. Why the fact is true: when Google launched its Grow with Google AI Essentials course on April 26, 2024, it said 'No programming skills or other experience required', and the course teaches using AI tools for brainstorming, decisions and daily tasks such as summarising emails, writing effective prompts and recognising potential bias; most first SME projects (drafting replies, summarising meetings, organising FAQs, extracting details from documents) run on ready tools. The post is balanced: data scientists and ML engineers matter later, for training or fine-tuning models and large-scale analysis, which is a stage rather than a prerequisite. The design is words only on the dark facets page: myth and fact in the two badges, with the highlight on 'a data scientist'. We want comments on what has held their team back and a push to try one task this week.",
+        "sources": [
+            "https://blog.google/outreach-initiatives/grow-with-google/google-ai-essentials-course/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: COMMON MYTH. Do you need a data scientist to start? Myth: We can't start with AI until we hire a data scientist. Fact: Ready tools are enough. Google's AI Essentials course needs no coding or experience (Google, 2024).",
+        "captions": {
+            "facebook": "\"Hindi pa kami pwedeng mag-AI. Wala pa kaming data scientist.\"\n\nMyth 'yan. ❌\n\nPara sa karamihan ng first AI projects ng SMEs, ready tools lang ang kailangan: pag-draft ng replies, pag-summarize ng meetings, pag-organize ng FAQs, pagkuha ng details mula sa documents.\n\nAng kailangan mo ay:\n- isang taong kabisado ang trabaho,\n- isang malinaw na task,\n- at isang taong magche-check ng output.\n\nKahit ang Google, nang i-launch nila ang AI Essentials course noong 2024, sinabi nilang \"No programming skills or other experience required.\" Tinuturo doon kung paano gumamit ng AI tools sa daily tasks, paano sumulat ng effective prompts, at paano makita ang posibleng bias ng AI.\n\nKailan kailangan ng data scientist? Kapag gagawa na kayo ng sariling models o malalim na analysis ng napakaraming data. Hindi 'yan ang unang hakbang.\n\nAng unang hakbang: isang task, ngayong linggo.\n\nAnong task ang pwede mong subukan with AI this week?",
+            "instagram": "Myth: you need a data scientist before you can start with AI. ❌\n\nFact: most first projects use ready tools. When Google launched its AI Essentials course in 2024, it said \"No programming skills or other experience required.\"\n\nTo start, you need:\n• someone who knows the work\n• one clear task\n• someone who checks the output\n\nData scientists come later, if you build your own models.\n\nSave this and start with one task this week.\n\n#AIMyths #AIforBeginners #AIPhilippines #SMEPhilippines #AIforBusiness #Upskilling",
+            "linkedin": "Myth: we cannot start with AI until we hire a data scientist.\n\nFor most small and mid-sized businesses, the first useful AI projects run on ready tools: drafting replies, summarizing meetings, organizing FAQs, extracting details from documents. None of these requires a data science team.\n\nWhat they do require:\n1. Someone who knows the work well enough to define what good output looks like.\n2. One clearly scoped task with enough volume to matter.\n3. Someone accountable for checking the output before it is used.\n\nEven the training market reflects this. When Google launched its AI Essentials course in April 2024, it stated: 'No programming skills or other experience required.' The course covers using AI tools for everyday tasks, writing effective prompts and recognizing potential bias.\n\nData scientists and ML engineers become important later, when you train or fine-tune models, build complex data pipelines or analyze large datasets. That is a stage, not a prerequisite.\n\nWhat has held your team back from starting?\n\n#AIAdoption #SME #AIStrategy",
+            "x": "Myth: you need a data scientist to start with AI.\nFact: first projects run on ready tools. Google's AI Essentials course says no programming skills or experience required.\nStart with one task this week."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-024",
-    "pillar": "critical_opinion",
-    "title": "If one client pays most of your bills, spread the risk",
-    "words": {
-      "label": "MY TAKE",
-      "headline": "If one client pays most of your bills, *you have a boss*",
-      "sub": "One big client feels safe until they leave, pay late or push your price down. Spread the risk while things are good."
-    },
-    "thinking": "For freelancers, small agencies and suppliers who rely on one large client for most of their income. This is an opinion with no statistic claimed: when one client is most of your income, losing them becomes a crisis, their late payment becomes your cash-flow problem, and saying no to scope changes or price cuts gets very hard, so the business starts to behave like a job. The post does not tell anyone to drop a good client; it says to spread the risk while things are going well: keep marketing even when busy, set a personal ceiling for any one client's share and check it monthly, add smaller recurring clients, and keep a business emergency fund. It differs from earlier posts on bad-fit clients, overdue payments and separating money. The photo is eggs in a wire basket, the old saying about putting all your eggs in one basket. We want readers to check what share of last month's income came from their biggest client.",
-    "sources": [],
-    "image": {
-      "ref": "wc:62091661",
-      "why": "Eggs piled in one wire basket: the old warning about putting all your eggs in one basket.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "62091661",
-      "title": "Basket Eggs Colors (Unsplash)",
-      "creator": "Autumn Mott autumnmott",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Basket_Eggs_Colors_%28Unsplash%29.jpg/1920px-Basket_Eggs_Colors_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Basket_Eggs_Colors_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1917,
-      "credit": "Photo: Autumn Mott autumnmott / Wikimedia Commons (CC0)",
-      "attribution": "\"Basket Eggs Colors (Unsplash)\" by Autumn Mott autumnmott, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Basket_Eggs_Colors_(Unsplash).jpg"
-    },
-    "alt": "Pastel blue, white and light brown eggs piled in a black wire basket on a wooden floor, seen from above.",
-    "captions": {
-      "facebook": "May isang malaking client ka ba na halos lahat ng kita mo ay galing sa kanya?\n\nFeels good. Sure payment. Steady work.\n\nPero isipin mo ito:\n\nIf they leave, ano'ng matitira?\nIf their payment is late, kaya ba ng cash mo?\nIf they ask for a lower price, kaya mo bang tumanggi?\n\nKung hindi, hindi na siya client lang. Parang boss mo na siya.\n\nI'm not saying leave them. Alagaan mo ang magandang client.\n\nPero while things are going well:\n1. Don't stop marketing kahit busy.\n2. Set a limit: how much of your income can come from one client. Check it every month.\n3. Add smaller but regular clients.\n4. Build an emergency fund for the business.\n\nIt's easier to do this while money is still coming in, kaysa kapag nawala na.\n\nIlang percent ng kita mo last month ang galing sa pinakamalaki mong client?",
-      "instagram": "One big client paying most of your bills feels safe.\n\nUntil they leave. Or pay late. Or ask for a lower price.\n\nKeep the big client, but protect yourself:\n- Keep marketing even when busy\n- Set a limit for any one client's share\n- Add smaller regular clients\n- Build an emergency fund\n\nSpread the eggs while things are good.\n\n#freelancerph #smallbusinessph #businesstips #clientmanagement #negosyotips #entrepreneurph #cashflow",
-      "linkedin": "Many freelancers and small agencies have one client who pays most of the bills. It feels like stability. In my view, it is closer to employment without the benefits.\n\nWhen one client is most of your income:\n- Losing them is a crisis, not a setback.\n- Their late payment becomes your cash-flow problem.\n- Saying no to scope changes or price cuts gets very hard.\n\nNone of this means dropping a good client. It means spreading the risk while things are going well, because that is when you have the time and cash to do it:\n\n1. Keep marketing, even in your busiest months.\n2. Decide on a ceiling for how much of your income any one client should be, and track it monthly.\n3. Add smaller, recurring clients who together make up a real share.\n4. Keep a business emergency fund for the months in between.\n\nWhat share of your income does your largest client represent today?\n\n#freelancing #smallbusiness #entrepreneurship",
-      "x": "If one client pays most of your bills, they're closer to a boss than a client. Keep them, but spread the risk while things are good."
-    }
-  },
-  {
-    "key": "johntugare-wow-024",
-    "pillar": "amazing_share",
-    "title": "The jeepney began as a leftover army jeep",
-    "words": {
-      "label": "PINOY INGENUITY",
-      "headline": "The jeepney started as *a leftover army jeep*",
-      "sub": "After WWII, surplus US military jeeps got metal roofs, long benches and bright paint, and became everyday transport."
-    },
-    "thinking": "For Filipino followers, and for owners who think they need new, expensive equipment before they can start. The facts, from Wikipedia's Jeepney article: the first jeepneys were based on the Willys MB military jeep; after World War II, departing American forces left hundreds of surplus jeeps that were sold or given to Filipinos; these were modified with metal roofs, bright paint, chrome ornaments and two long benches facing each other for passengers; the name is a blend of \"jeep\" and \"jitney\"; a Sarao jeepney was shown at the 1964 New York World's Fair. The post stays away from the current modernization debate and makes no claim about numbers on the road today. The lesson: start with what is available, adapt it to what local customers need, and make it recognisably yours. The photo is a colourful vintage jeepney with chrome trim. We want readers to share it and say what they started with what they already had.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Jeepney"
-    ],
-    "image": {
-      "ref": "wc:81848676",
-      "why": "A colourful vintage jeepney with chrome trim: an army surplus jeep turned into a Filipino original.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "81848676",
-      "title": "1988 Jeepney (47410757451)",
-      "creator": "Sicnag",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/1988_Jeepney_%2847410757451%29.jpg/1920px-1988_Jeepney_%2847410757451%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:1988_Jeepney_(47410757451).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Sicnag / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"1988 Jeepney (47410757451)\" by Sicnag, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:1988_Jeepney_(47410757451).jpg"
-    },
-    "alt": "A brightly painted vintage jeepney with chrome trim, side mirrors and a MABUHAY sign above the windshield, parked indoors on display.",
-    "captions": {
-      "facebook": "Alam mo ba kung saan nagsimula ang jeepney?\n\nAfter World War II, when the American soldiers left, hundreds of military jeeps were left behind. They were sold or given to Filipinos.\n\nHindi ito itinabi lang.\n\nNilagyan ng steel roof. Dalawang mahabang upuan na magkaharap para sa pasahero. Bright colors. Chrome na palamuti.\n\nFrom leftover military vehicles to the people's ride.\n\nThe name? A mix of \"jeep\" and \"jitney.\"\n\nAnd in 1964, a jeepney made by Sarao was shown at the New York World's Fair.\n\nThe lesson for business:\nYou don't need to wait for perfect equipment before starting. Tingnan kung ano ang meron ka na, and adapt it to what the people around you need.\n\nAno ang nasimulan mo gamit lang ang kung ano'ng meron ka?",
-      "instagram": "The jeepney started as a leftover.\n\nAfter World War II, surplus US military jeeps were sold or given to Filipinos. They added metal roofs, two long facing benches, bright paint and chrome.\n\nAn army vehicle became everyday transport.\n\nStart with what you have. Make it fit the people around you.\n\n#jeepney #pinoyingenuity #philippinehistory #proudpinoy #smallbusinessph #negosyotips #entrepreneurph #filipinoculture",
-      "linkedin": "The Philippine jeepney is one of the clearest examples of resourcefulness I can think of.\n\nAfter World War II, departing American forces left hundreds of surplus military jeeps, which were sold or given to Filipinos. The first jeepneys were built on these Willys MB jeeps. Instead of waiting for purpose-built buses, people adapted what was there: metal roofs for shade, two long benches facing each other to carry passengers, bright paint and chrome ornaments. The name itself blends \"jeep\" and \"jitney\". By 1964, a Sarao jeepney was on display at the New York World's Fair.\n\nFor anyone building a business, the lesson is practical:\n- Start with the resources you already have.\n- Adapt them to what local customers actually need.\n- Make the result recognisably yours.\n\nWhat is something in your business that began as a workaround and became part of your identity?\n\n#innovation #entrepreneurship #philippines",
-      "x": "Jeepneys began as surplus WWII army jeeps. Filipinos added roofs, long benches and bright paint. Start with what you have, then make it fit."
-    }
-  },
-  {
-    "key": "johntugare-quo-024",
-    "pillar": "quotes",
-    "title": "Trust is built one kept promise at a time",
-    "words": {
-      "quote": "Trust is built one kept promise at a time.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For small-business owners and freelancers who invest in big gestures (promos, branding) while small everyday commitments slip: the reply promised for later, the delivery date, the call back after lunch. An original line signed John Tugare, not attributed to anyone else. The insight: customers judge reliability from small, ordinary promises; each one kept adds a little trust, each one forgotten takes some away. The caption gives simple habits: promise only what you control, give realistic times, warn before a deadline is missed, and write commitments down. It differs from the earlier quote about price as a promise, which was about pricing and service quality; this one is about everyday small commitments. No numbers or results are claimed. The photo shows two hands in a pinky swear. We want readers to share it and name the small promise businesses most often forget.",
-    "sources": [],
-    "image": {
-      "ref": "wc:34843347",
-      "why": "Two hands hooked in a pinky swear: a small promise, the kind trust is built from.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "34843347",
-      "title": "Pinky swear closeup",
-      "creator": "Oreo Priest",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Pinky_swear_closeup.JPG/1920px-Pinky_swear_closeup.JPG",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Pinky_swear_closeup.JPG",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Oreo Priest / Wikimedia Commons (public domain)",
-      "attribution": "\"Pinky swear closeup\" by Oreo Priest, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Pinky_swear_closeup.JPG"
-    },
-    "alt": "Close-up of two hands hooking their little fingers together in a pinky swear.",
-    "captions": {
-      "facebook": "\"Trust is built one kept promise at a time.\"\n- John Tugare\n\n\"Sige po, i-chat ko kayo mamaya.\"\n\"Ma-deliver po 'yan bukas.\"\n\"Tatawagan ko po kayo pagkatapos ng lunch.\"\n\nMaliit na pangako lang, 'di ba?\n\nPero for the customer, dito ka niya sinusukat.\n\nEvery promise kept, dagdag tiwala.\nEvery promise forgotten, bawas.\n\nYou don't need a big promo to be trusted. Tuparin mo lang ang maliliit.\n\nA few ways:\n1. Only promise what you can control.\n2. Give realistic times. Mas okay ang \"bukas ng hapon\" na natupad kaysa \"mamaya\" na hindi.\n3. If you'll be late, say so before the deadline, not after.\n4. Write down your promises para hindi makalimutan.\n\nAnong maliit na pangako ang madalas makalimutan sa negosyo?",
-      "instagram": "\"Trust is built one kept promise at a time.\"\n- John Tugare\n\nThe reply you said you'd send.\nThe delivery date you gave.\nThe call back after lunch.\n\nSmall promises. Big signals.\n\nPromise only what you control, and if you'll be late, say so early.\n\n#trust #customerservice #smallbusinessph #businesstips #negosyotips #entrepreneurph #reliability #quotes",
-      "linkedin": "\"Trust is built one kept promise at a time.\"\n\nMost businesses think about trust in big terms: branding, reviews, guarantees. Those matter. But customers also form their judgment from much smaller moments.\n\n\"I'll send the quote this afternoon.\"\n\"It will arrive on Thursday.\"\n\"I'll call you back after lunch.\"\n\nEach kept promise adds a little. Each forgotten one takes a little away.\n\nA few habits help:\n1. Promise only what is within your control.\n2. Give realistic times, not hopeful ones.\n3. If you will miss a commitment, say so before the deadline, not after.\n4. Write your commitments down so nothing depends on memory.\n\nWhich small promise does your business find hardest to keep consistently?\n\n#trust #customerexperience #smallbusiness",
-      "x": "Trust is built one kept promise at a time. Promise only what you control, and if you'll be late, say so early."
-    }
-  },
-  {
-    "key": "johntugare-tip-024",
-    "pillar": "tips",
-    "title": "Make a week of posts in one sitting",
-    "words": {
-      "label": "CONTENT TIPS",
-      "headline": "Make a week of posts *in one sitting*",
-      "points": [
-        "Plan: list the week's topics before opening any app",
-        "Create: write and shoot them all in one block of time",
-        "Schedule: queue them so they post while you work"
-      ]
-    },
-    "thinking": "For owners who post only when they remember, and lose a bit of every day deciding what to post, taking a photo and writing a caption between other work. The method is batching: grouping the same kind of task into one block instead of switching back and forth (related to the earlier multitasking post, without repeating its numbers). Three steps: plan the week's topics first (customer questions, products, how things are made), create all the posts in one sitting, and schedule them with the platform's scheduler or a scheduling tool. The caption adds the limit: posts can be scheduled, but replies to comments and messages still need a person. It differs from the earlier keepable-schedule opinion by giving the how. No numbers or results are claimed, and no tool is named. The photo is a tray of turtle-shaped buns baked as one batch. We want readers to block one hour this week and try it.",
-    "sources": [],
-    "image": {
-      "ref": "wc:39235053",
-      "why": "A tray of identical buns baked together: making a whole batch at once instead of one at a time.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "39235053",
-      "title": "Japanese bakery (3925769379)",
-      "creator": "buyalex",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Japanese_bakery_%283925769379%29.jpg/1920px-Japanese_bakery_%283925769379%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Japanese_bakery_(3925769379).jpg",
-      "width": 1920,
-      "height": 1285,
-      "credit": "Photo: buyalex / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Japanese bakery (3925769379)\" by buyalex, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Japanese_bakery_(3925769379).jpg"
-    },
-    "alt": "Rows of freshly baked turtle-shaped sweet buns with crisscross tops on a wooden tray.",
-    "captions": {
-      "facebook": "Araw-araw ka bang nag-iisip kung ano'ng ipo-post?\n\nBubuksan ang phone. Titingin sa product. Take a picture. Think of a caption. Back to work. Bukas, ganoon ulit.\n\nTry batching. Parang panadero: hindi siya nagluluto ng isang tinapay every hour. One batch, one full tray.\n\nHere's how:\n\n1. PLAN\nBefore opening any app, list the topics for the whole week. Puwedeng galing sa customer questions, new products, or how your product is made.\n\n2. MAKE THEM ALL AT ONCE\nOne sitting lang. Write all the captions, take all the pictures.\n\n3. SCHEDULE\nUse your platform's scheduler para kusa silang lumabas habang nagtatrabaho ka.\n\nOne reminder: posts can be scheduled. Replying to comments and messages can't. Maglaan pa rin ng oras doon.\n\nKailan ka puwedeng maglaan ng isang oras this week para dito?",
-      "instagram": "Stop deciding what to post every single day.\n\nBatch it:\n1. Plan the week's topics first\n2. Create all the posts in one sitting\n3. Schedule them to go out on their own\n\nThen spend your daily time where it matters: replying to comments and messages.\n\nSave this and block one hour this week.\n\n#contentcreation #socialmediatips #smallbusinessph #contentplanning #negosyotips #productivity #marketingtips #entrepreneurph",
-      "linkedin": "If posting for your business feels like a daily chore, the problem may be the method, not the content.\n\nMany owners create posts one at a time: open the app, take a photo, think of a caption, go back to work, repeat tomorrow. Every post means switching context.\n\nBatching is a simpler way:\n\n1. Plan. List the week's topics before opening any app. Customer questions, new products, how things are made and common mistakes are reliable sources of ideas.\n2. Create. Write the captions and take the photos in one focused block.\n3. Schedule. Use your platform's scheduler or a scheduling tool so posts go out while you work.\n\nWhat batching does not cover is conversation. Comments and messages still need a person, in real time.\n\nHow do you plan your business content today: daily, weekly, or whenever there is time?\n\n#contentmarketing #productivity #smallbusiness",
-      "x": "Don't decide what to post every day. Plan the week's topics, create them in one sitting, schedule them. Then spend daily time replying."
-    }
-  },
-  {
-    "key": "johntugare-sto-024",
-    "pillar": "stories",
-    "title": "Nutella began with a cocoa shortage",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "Nutella began as a way *to stretch scarce cocoa*",
-      "sub": "In post-war Italy, a baker in a hazelnut town used what was plentiful. Three names and 17 years later: Nutella."
-    },
-    "thinking": "For small food sellers and makers who see shortages and limits as reasons not to start. The facts, from Wikipedia's Nutella article: Pietro Ferrero owned a bakery in Alba, a town known for the production of hazelnuts; Nutella was developed in Piedmont due to a lack of cocoa beans after post-war rationing reduced supply; in 1946 Ferrero sold an initial 300 kg batch of Pasta Giandujot, originally a solid block; in 1951 a creamy, spreadable version was sold as Supercrema gianduja; in 1963 Michele Ferrero, with Francesco Rivella, revamped it and renamed it Nutella; the first jar left the factory in Alba on 20 April 1964. From 1946 to 1963 is 17 years. Lessons: a constraint can point to a local advantage, first versions evolve, and names can change. No claims about today's sales or company size. The photo is green hazelnuts on the branch. We want readers to name a resource that is plentiful where they live.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Nutella"
-    ],
-    "image": {
-      "ref": "wc:107599302",
-      "why": "Green hazelnuts growing on the branch: the local, plentiful ingredient that stood in for scarce cocoa.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "107599302",
-      "title": "Hazelnut (51283027793)",
-      "creator": "Guilhem Vellut",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Hazelnut_%2851283027793%29.jpg/1920px-Hazelnut_%2851283027793%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hazelnut_(51283027793).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Guilhem Vellut / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Hazelnut (51283027793)\" by Guilhem Vellut, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Hazelnut_(51283027793).jpg"
-    },
-    "alt": "A cluster of green hazelnuts in their leafy husks growing on a branch among broad green leaves.",
-    "captions": {
-      "facebook": "1946. Alba, a town in Italy.\n\nThe war had just ended. Kulang ang cocoa dahil sa rasyon.\n\nPietro Ferrero had a bakery there. And their town was known for one thing: hazelnuts.\n\nKaya ginamit niya ang sagana sa paligid nila.\n\nThe first version? \"Pasta Giandujot.\" A solid block, not yet spreadable. First batch: 300 kilos.\n\nIn 1951, they sold a creamy version na puwedeng ipahid. Name: \"Supercrema.\"\n\nIn 1963, Michele Ferrero, with Francesco Rivella, reworked it and changed the name:\n\nNutella.\n\nOn April 20, 1964, the first jar came out of the factory in Alba.\n\nThe lesson:\n1. A shortage can be a start. Kulang sa cocoa, kaya ginamit ang sagana sa paligid.\n2. The first version isn't perfect. Solid block muna bago naging spread.\n3. You can fix the name and form habang natututo ka. 17 years bago naging \"Nutella.\"\n\nAno ang sagana sa lugar ninyo na puwedeng maging product?",
-      "instagram": "Nutella started with a shortage.\n\nPost-war Italy. Cocoa was scarce. A baker in Alba, a town known for hazelnuts, used what was plentiful.\n\n1946: a solid block called Pasta Giandujot\n1951: a spreadable Supercrema\n1963: renamed Nutella\n\nUse what's plentiful around you. Then keep improving.\n\n#businessstory #brandstory #entrepreneurship #smallbusinessph #negosyotips #foodbusiness #entrepreneurph #productdevelopment",
-      "linkedin": "Nutella began as a workaround for a shortage.\n\nIn post-war Italy, rationing had reduced the supply of cocoa beans. Pietro Ferrero owned a bakery in Alba, in Piedmont, a town known for producing hazelnuts. He used what was plentiful locally.\n\nThe first version, sold in 1946, was \"Pasta Giandujot\", a solid block. In 1951 a creamy, spreadable version went on sale as \"Supercrema\". In 1963, Michele Ferrero, with Francesco Rivella, revamped the product and renamed it Nutella. The first jar left the factory in Alba on 20 April 1964.\n\nThree lessons for small businesses:\n1. A constraint can point you to your advantage. Cocoa was scarce, hazelnuts were not.\n2. The first version is rarely the final one. It went from a block to a spread.\n3. Names and formats can change as you learn. It took 17 years to become Nutella.\n\nWhat resource is plentiful where you are that others might be overlooking?\n\n#entrepreneurship #innovation #smallbusiness",
-      "x": "Nutella began in post-war Italy when cocoa was scarce. A baker in a hazelnut town used what was plentiful. Your constraint may be your edge."
-    }
-  },
-  {
-    "key": "johntugare-ask-024",
-    "pillar": "questions",
-    "title": "On your business page: show your face or just the products?",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "On your business page: *show your face*, or just the products?",
-      "points": [
-        "A: Show my face and my story",
-        "B: Products only, I stay behind the scenes"
-      ]
-    },
-    "thinking": "For home sellers, freelancers and small service businesses who are shy about appearing online, and for owners who already do it. A simple A or B question with no statistics claimed: showing the owner can make a small business feel personal and easier to trust, while others value privacy or want a brand that does not depend on one person's face, which may be easier to grow, hand over or sell. The captions present both sides fairly as arguments, not findings, and do not say one works better. It differs from earlier questions (website vs Facebook page, price posted vs PM). The photo is faceless mannequins in dresses in a shop: products shown with no face, the B side of the question. We want many A or B comments with the reason behind each choice.",
-    "sources": [],
-    "image": {
-      "ref": "wc:3214087",
-      "why": "Faceless mannequins showing dresses in a shop: products on display with no face, one side of the question.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "3214087",
-      "title": "Holt Renfrew Mannequins",
-      "creator": "Colin Rose",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Holt_Renfrew_Mannequins.jpg/1920px-Holt_Renfrew_Mannequins.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Holt_Renfrew_Mannequins.jpg",
-      "width": 1920,
-      "height": 1888,
-      "credit": "Photo: Colin Rose / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Holt Renfrew Mannequins\" by Colin Rose, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Holt_Renfrew_Mannequins.jpg"
-    },
-    "alt": "White faceless mannequins wearing dresses in an elegant shop lit by crystal chandeliers.",
-    "captions": {
-      "facebook": "Tanong para sa mga may online business:\n\nOn your business page, ipinapakita mo ba ang sarili mo?\n\nA: Oo. My face, my story, pati behind the scenes.\nB: Products lang. Ako, nasa likod ng camera.\n\nSome say people trust you more when they know who they're talking to.\n\nOthers value their privacy more. Or they want the brand to run kahit hindi sila ang nasa harap.\n\nWalang maling sagot dito.\n\nIkaw, A o B? At bakit?",
-      "instagram": "Your business page: do you show your face?\n\nA: Yes, my face and my story\nB: Products only, I stay behind the scenes\n\nComment A or B and tell us why.\n\n#tanonglang #smallbusinessph #onlinebusinessph #personalbranding #negosyo #entrepreneurph #socialmediatips",
-      "linkedin": "A question many small-business owners wrestle with, especially when starting out.\n\nOn your business page, do you show yourself?\n\nA: Yes, my face and my story are part of the brand\nB: Products only, I prefer to stay behind the scenes\n\nThe case for A: people may find it easier to trust a business when they can see who is behind it, and a founder's story is hard to copy.\n\nThe case for B: privacy matters, and a brand that does not depend on one person's face may be easier to grow, hand over or sell.\n\nNeither is wrong. The right answer depends on your business, your customers and how comfortable you are on camera.\n\nWhich do you choose, and why?\n\n#personalbranding #smallbusiness #entrepreneurship",
-      "x": "Your business page: A) show your face and your story, or B) products only, you stay behind the scenes? Which, and why?"
-    }
-  },
-  {
-    "key": "johntugare-myt-024",
-    "pillar": "myth_fact",
-    "title": "QWERTY was not designed to slow typists down",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Was QWERTY made to *slow typists down*?",
-      "points": [
-        "QWERTY was designed to slow typists down so the keys wouldn't jam.",
-        "Not designed to slow typists. Its origin is debated: fewer jams, or telegraph operators' input."
-      ]
-    },
-    "thinking": "For anyone who repeats tech fun facts in talks, classes or posts, and for owners who build content on catchy stories. The facts, from Wikipedia's QWERTY article: Christopher Latham Sholes devised the layout in the early 1870s; the manufacturing rights were sold to E. Remington and Sons in 1873 and the typewriter was sold from 1874; the article states that the layout was not designed to slow the typist down but rather to speed up typing; it calls the typebar-jamming explanation popular but possibly invented, and notes another view that the letter groupings evolved from American Morse telegraph operators' feedback. The post says the origin is debated and does not pick a side. The lesson: check where a catchy story comes from before you repeat it. The photo is an 1870s Remington No. 1 (Sholes and Glidden) typewriter, whose keyboard grew into QWERTY. We want readers to share the fun fact they believed longest.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/QWERTY"
-    ],
-    "image": {
-      "ref": "wc:30867244",
-      "why": "An 1870s Remington No. 1 typewriter, the Sholes and Glidden machine whose keyboard grew into today's QWERTY.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "30867244",
-      "title": "Remington No. 1 typewriter, made by Remington & Songs, Ilion, NY, 1873-1878, the first Sholes & Glidden model typewriter made by Remington - Wisconsin Historical Museum - DSC02806",
-      "creator": "Daderot",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Remington_No._1_typewriter%2C_made_by_Remington_%26_Songs%2C_Ilion%2C_NY%2C_1873-1878%2C_the_first_Sholes_%26_Glidden_model_typewriter_made_by_Remington_-_Wisconsin_Historical_Museum_-_DSC02806.JPG/1920px-thumbnail.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Remington_No._1_typewriter,_made_by_Remington_%26_Songs,_Ilion,_NY,_1873-1878,_the_first_Sholes_%26_Glidden_model_typewriter_made_by_Remington_-_Wisconsin_Historical_Museum_-_DSC02806.JPG",
-      "width": 1920,
-      "height": 2262,
-      "credit": "Photo: Daderot / Wikimedia Commons (CC0)",
-      "attribution": "\"Remington No. 1 typewriter, made by Remington & Songs, Ilion, NY, 1873-1878, the first Sholes & Glidden model typewriter made by Remington - Wisconsin Historical Museum - DSC02806\" by Daderot, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Remington_No._1_typewriter,_made_by_Remington_%26_Songs,_Ilion,_NY,_1873-1878,_the_first_Sholes_%26_Glidden_model_typewriter_made_by_Remington_-_Wisconsin_Historical_Museum_-_DSC02806.JPG"
-    },
-    "alt": "An ornate black 1870s Remington No. 1 typewriter painted with flowers, its rows of round white keys at the front, in a museum display.",
-    "captions": {
-      "facebook": "Narinig mo na siguro ito:\n\n\"Ang QWERTY keyboard, sinadyang gawing mabagal para hindi magka-jam ang typewriter.\"\n\nAng dami nang nag-share nito. Pero it's not that simple.\n\nQWERTY was developed by Christopher Latham Sholes in the early 1870s. The rights to make it were sold to E. Remington and Sons in 1873, and the typewriter went on sale starting 1874.\n\nAccording to people who studied its history, it wasn't designed to slow typists down. The goal was to make typing faster.\n\nAnd the jam story? Sikat ito, pero possibly made up. There's another explanation: that the letter layout came from feedback from telegraph operators who used Morse code.\n\nUntil today, pinagtatalunan pa rin kung alin ang totoo.\n\nThe lesson for your content:\nBefore sharing a \"fun fact,\" alamin muna kung saan ito galing. A story that sounds neat spreads faster than a messy truth.\n\nAnong \"fun fact\" ang matagal mong pinaniwalaan bago mo nalamang mali pala?",
-      "instagram": "Myth: QWERTY was designed to slow typists down.\n\nFact: it wasn't. The layout dates to Christopher Latham Sholes in the early 1870s, and its exact origin is still debated: avoiding jams, or feedback from telegraph operators.\n\nCheck a fun fact before you share it.\n\n#mythvsfact #techhistory #funfacts #typewriter #keyboard #contentcreation #factcheck",
-      "linkedin": "\"QWERTY was designed to slow typists down so the machines wouldn't jam.\"\n\nIt is one of the most repeated stories in tech history, and it does not hold up well.\n\nThe layout was devised by Christopher Latham Sholes in the early 1870s. The manufacturing rights were sold to E. Remington and Sons in 1873, and the typewriter was sold from 1874. Typewriter historians point out that the layout was not designed to slow the typist down, but rather to speed up typing.\n\nThe jamming explanation itself is popular but possibly invented. Another view holds that the letter groupings evolved from the feedback of American Morse telegraph operators. The honest summary: the exact origin is debated.\n\nThere is a lesson here for anyone who creates content. A tidy story spreads faster than a messy truth, and once it is repeated enough, it starts to sound like fact. Checking the origin of a claim before sharing it is a small habit that protects your credibility.\n\nWhat business or tech \"fact\" did you believe for years before learning it was wrong?\n\n#techhistory #criticalthinking #contentmarketing",
-      "x": "QWERTY wasn't designed to slow typists down. Its exact origin is still debated. Check a fun fact before you share it."
-    }
-  }
 ]

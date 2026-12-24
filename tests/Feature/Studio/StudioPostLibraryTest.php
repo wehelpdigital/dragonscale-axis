@@ -208,6 +208,69 @@ class StudioPostLibraryTest extends StudioTestCase
         $this->assertSame(0, StudioPostLibrary::refreshStarter($this->admin('other@example.test')->id, $brand));
     }
 
+    public function test_a_library_written_again_under_new_keys_takes_away_only_untouched_copies(): void
+    {
+        $brand = $this->brand();
+        $admin = $this->admin();
+        $url = route('studio-posts.data', ['brandId' => $brand->id]);
+        $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('data.total', 4);
+
+        // the version admins have is remembered, then the files are written again under new keys
+        $this->assertSame(['aneeio' => 4], StudioPostLibrary::remember());
+        File::delete($this->dir . '/aneeio/batch-02.json');
+        File::put($this->dir . '/aneeio/batch-01.json', json_encode([
+            ['key' => 'aneeio-v2-edu-001', 'pillar' => 'educational', 'title' => 'New one', 'words' => ['label' => 'NEW', 'headline' => 'A *new* lesson'], 'captions' => ['facebook' => 'New FB']],
+            ['key' => 'aneeio-v2-tip-001', 'pillar' => 'tips', 'title' => 'New tips', 'words' => ['headline' => 'New *tips*', 'points' => ['A', 'B', 'C']], 'captions' => ['facebook' => 'New FB tips']],
+        ]));
+
+        // what the admin changed or used stays: a caption edited, a file scheduled, a post tagged Custom
+        $edu = StudioLibraryPost::where('seedKey', 'aneeio-edu-001')->first();
+        $edu->files->firstWhere('platform', 'linkedin')->update(['caption' => 'My own words']);
+        $quo = StudioLibraryPost::where('seedKey', 'aneeio-quo-001')->first();
+        $quo->files->firstWhere('platform', 'facebook')->update(['lastScheduledAt' => now('Asia/Manila')]);
+        $edu2 = StudioLibraryPost::where('seedKey', 'aneeio-edu-002')->first();
+        $edu2->update(['custom' => true]);
+
+        $data = $this->actingAs($admin)->getJson($url)->assertOk()->json('data');
+        $status = fn (string $key) => StudioLibraryPost::where('seedKey', $key)->value('delete_status');
+        $this->assertSame(['deleted', 'active', 'active', 'active'], [$status('aneeio-tip-001'), $status('aneeio-edu-001'), $status('aneeio-quo-001'), $status('aneeio-edu-002')]);
+        $this->assertSame(['active', 'active'], [$status('aneeio-v2-edu-001'), $status('aneeio-v2-tip-001')]);
+        $this->assertSame(5, $data['total']);
+        // no photo in the new files: none is waited for
+        $this->assertNull(StudioLibraryPost::where('seedKey', 'aneeio-v2-edu-001')->value('photo'));
+
+        // once per change of the files, and another admin's copies are their own
+        $this->assertSame(0, StudioPostLibrary::retireStarter($this->admin('other@example.test')->id, $brand));
+        $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('data.total', 5);
+    }
+
+    public function test_a_company_can_have_its_own_templates_per_pillar(): void
+    {
+        // 2026-12-24: John Tugare's posts are words on his facets look (studio-design-library.js libw*)
+        $this->assertSame('libwhead', StudioPostLibrary::templateFor('educational', 1, 'johntugare'));
+        $this->assertSame('libwpanel', StudioPostLibrary::templateFor('educational', 2, 'johntugare'));
+        $this->assertSame('libwquote', StudioPostLibrary::templateFor('quotes', 3, 'johntugare'));
+        $this->assertSame('libwmyth', StudioPostLibrary::templateFor('myth_fact', 1, 'johntugare'));
+        $this->assertSame('libwhead', StudioPostLibrary::templateFor('a_new_pillar', 1, 'johntugare'));
+        // other companies keep the shared list
+        $this->assertSame('libtop', StudioPostLibrary::templateFor('educational', 1, 'aneeio'));
+        $this->assertSame('libquote2', StudioPostLibrary::templateFor('quotes', 2));
+
+        File::ensureDirectoryExists($this->dir . '/johntugare');
+        File::put($this->dir . '/johntugare/batch-01.json', json_encode([
+            ['key' => 'johntugare-v2-edu-001', 'pillar' => 'educational', 'title' => 'GEO', 'words' => ['label' => 'GEO', 'headline' => 'Get *cited* by AI answers', 'sub' => 'Answer one question per page.'], 'captions' => ['facebook' => 'FB']],
+            ['key' => 'johntugare-v2-tip-001', 'pillar' => 'tips', 'title' => 'Tips', 'words' => ['headline' => 'Three *SEO* fixes', 'points' => ['One', 'Two', 'Three']], 'captions' => ['facebook' => 'FB']],
+        ]));
+        $jt = $this->brand('johntugare');
+        $this->actingAs($this->admin())->getJson(route('studio-posts.data', ['brandId' => $jt->id]))->assertOk()->assertJsonPath('data.total', 2);
+        $this->assertSame(['libwhead', 'libwtips'], StudioLibraryPost::where('brandId', $jt->id)->orderBy('id')->pluck('template')->all());
+        $this->assertSame(0, StudioLibraryPost::where('brandId', $jt->id)->whereNotNull('photo')->count());
+        // a post made by hand for him takes his templates too
+        $pillar = StudioPostPillar::where('pillarKey', 'quotes')->first();
+        $id = $this->actingAs($this->admin())->postJson(route('studio-posts.create'), ['brandId' => $jt->id, 'pillarId' => $pillar->id, 'headline' => 'No AI for AI\'s sake.'])->assertOk()->json('data.id');
+        $this->assertSame('libwquote', StudioLibraryPost::find($id)->template);
+    }
+
     public function test_a_caption_names_the_companys_current_website(): void
     {
         $caps = ['linkedin' => "Fix the first screen.\n\nMore on my site: {website}\n\nDoes yours pass?", 'x' => 'No link here.'];

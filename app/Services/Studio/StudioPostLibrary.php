@@ -158,11 +158,12 @@ class StudioPostLibrary
         ];
     }
 
-    /** The design template of the Nth post (1-based) of a pillar. */
-    public static function templateFor(string $pillarKey, int $n): string
+    /** The design template of the Nth post (1-based) of a pillar (a company's own templates first, see library.brand_templates). */
+    public static function templateFor(string $pillarKey, int $n, ?string $brandKey = null): string
     {
         $all = (array) config('studio.library.templates', []);
-        $list = array_values((array) ($all[$pillarKey] ?? $all['*'] ?? ['libtop']));
+        $own = $brandKey !== null ? (array) config('studio.library.brand_templates.' . $brandKey, []) : [];
+        $list = array_values((array) ($own[$pillarKey] ?? $own['*'] ?? $all[$pillarKey] ?? $all['*'] ?? ['libtop']));
 
         return (string) ($list[max(0, $n - 1) % max(1, count($list))] ?? 'libtop');
     }
@@ -431,7 +432,7 @@ class StudioPostLibrary
                     }
                     $n = preg_match('/-(\d+)$/', $key, $m) ? (int) $m[1] : 1;
                     $words = self::cleanWords($row['words']);
-                    $template = self::templateFor($pillar->pillarKey, $n);
+                    $template = self::templateFor($pillar->pillarKey, $n, (string) $brand->brandKey);
                     $image = is_array($row['image'] ?? null) ? $row['image'] : null;
                     $photo = $image && ! empty($image['url']) ? self::photoFromImage($image) : null;
                     $post = StudioLibraryPost::create([
@@ -674,6 +675,87 @@ class StudioPostLibrary
             });
 
         return $updated;
+    }
+
+    /**
+     * Takes away (soft delete) an admin's ready-made posts of a company that the
+     * files no longer have (2026-12-24: John Tugare's library was written again
+     * under new keys), but only untouched ones: the words and every caption still
+     * exactly a ready-made version's, no file made into a design, given a photo of
+     * its own or ever scheduled, no reel, not tagged Custom. Posts the admin
+     * changed or used stay. Needs the old files remembered first (remember()).
+     *
+     * @return int posts taken away
+     */
+    public static function retireStarter(int $userId, StudioBrand $brand): int
+    {
+        $history = self::history((string) $brand->brandKey);
+        if (! $history) {
+            return 0;
+        }
+        $current = [];
+        foreach (self::starterPosts((string) $brand->brandKey) as $row) {
+            $current[mb_substr((string) $row['key'], 0, 60)] = true;
+        }
+        $gone = array_keys(array_diff_key($history, $current));
+        if (! $gone) {
+            return 0;
+        }
+        $site = rtrim(trim((string) $brand->website), '/');
+        $retired = 0;
+        StudioLibraryPost::active()->forUser($userId)->where('brandId', $brand->id)->where('source', 'starter')
+            ->whereIn('seedKey', $gone)
+            ->chunkById(100, function ($posts) use ($history, $site, &$retired) {
+                foreach ($posts as $post) {
+                    if (self::touchedStarter($post, (array) ($history[$post->seedKey] ?? []), $site)) {
+                        continue;
+                    }
+                    $post->update(['delete_status' => 'deleted']);
+                    $retired++;
+                }
+            });
+
+        return $retired;
+    }
+
+    /** Has the admin changed or used a ready-made post ($was: its history entry)? */
+    private static function touchedStarter(StudioLibraryPost $post, array $was, string $site): bool
+    {
+        if (! in_array(self::wordsHash($post->words), (array) ($was['words'] ?? []), true)) {
+            return true;
+        }
+        if ((int) ($post->timesScheduled ?? 0) > 0 || $post->lastScheduledAt || ! empty($post->custom)) {
+            return true;
+        }
+        $files = StudioLibraryFile::query()->where('postId', $post->id)->where('delete_status', 'active')->get();
+        if ($files->contains(fn (StudioLibraryFile $f) => $f->kind !== 'photo' || $f->projectId || $f->mediaId || ! empty($f->mediaIds) || $f->lastScheduledAt || $f->lastPostId)) {
+            return true;
+        }
+        $captions = $files->mapWithKeys(fn (StudioLibraryFile $f) => [$f->platform => trim((string) $f->caption)])->all();
+        foreach ($files as $file) {
+            $now = trim((string) $file->caption);
+            if ($now === '') {
+                continue;
+            }
+            $known = (array) ($was['captions'][$file->platform] ?? []);
+            if ($known) {
+                $seen = [md5($now)];
+                if ($site !== '' && str_contains($now, $site)) {
+                    $seen[] = md5(trim(str_replace($site, '{website}', $now)));
+                }
+                if (! array_intersect($seen, $known)) {
+                    return true;
+                }
+                continue;
+            }
+            // a caption made from the others (Pinterest, Reddit) is untouched while it still is that
+            $made = self::derivedCaptions(array_diff_key($captions, [$file->platform => true]), [$file->platform], (string) $post->title)[$file->platform] ?? null;
+            if ($made === null || trim((string) $made) !== $now) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** True when a photo licence asks for a credit (CC BY). */

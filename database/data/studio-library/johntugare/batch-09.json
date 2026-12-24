@@ -1,322 +1,190 @@
 [
-  {
-    "key": "johntugare-edu-009",
-    "pillar": "educational",
-    "title": "RAG explained: AI that looks up your documents first",
-    "words": {
-      "label": "AI, EXPLAINED",
-      "headline": "RAG: the AI *looks up your documents* before it answers",
-      "sub": "It finds the right pages first (your FAQ, price list, policies), then writes the answer from them."
+    {
+        "key": "johntugare-v2-edu-009",
+        "pillar": "educational",
+        "title": "Every search has a job: build the page that does it",
+        "words": {
+            "label": "SEO BASICS",
+            "headline": "Every search has a job. Your page has to *do that job*",
+            "sub": "Google's rater guidelines name four: Know, Do, Website and Visit-in-person. Build the page the job needs."
+        },
+        "thinking": "For owners and marketers whose well-written pages still don't rank because they are the wrong kind of page for the search (a long article for a booking search, a sales page for a how-to search). Why it is true: Google's Search Quality Rater Guidelines (the December 10, 2026 edition) sort user intent into Know (with Know Simple), Do, Website and Visit-in-person queries; Google's helpful content page says rater data is not used directly in ranking, so the post says that plainly and presents the guidelines as a picture of what Google aims for. The design is words only on the dark facets page: the headline is a plain rule and the highlight lands on 'do that job'. We want people to Google their own main keyword, check the top results and comment with what kind of page they found.",
+        "sources": [
+            "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf",
+            "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: SEO BASICS. Every search has a job. Your page has to do that job. Google's rater guidelines name four: Know, Do, Website and Visit-in-person. Build the page the job needs.",
+        "captions": {
+            "facebook": "Bakit hindi nagra-rank 'yung blog post mo kahit maganda ang pagkakasulat? 🤔\n\nMinsan hindi quality ang problema. Mali lang 'yung klase ng page para sa search.\n\nSa Search Quality Rater Guidelines ng Google (December 2026 edition), may apat na \"job\" ang isang search:\n\n1. Know: gusto lang matuto. Halimbawa: \"paano magtanim ng kamatis sa paso\"\n2. Do: may gustong gawin o bilhin. \"book resort sa La Union\"\n3. Website: may hinahanap na specific na site. \"GCash login\"\n4. Visit-in-person: gustong pumunta sa lugar. \"vulcanizing shop malapit sa akin\"\n\nKung Do ang search, page na may presyo, availability at paraan para mag-book ang kailangan. Hindi 'yung mahabang kuwento.\n\nKung Know naman, malinaw na guide ang hanap ng tao. Hindi agad \"Buy now\".\n\nIsang paalala lang: hindi ang raters ang nagra-rank ng pages. Pero pinapakita ng guidelines kung ano ang gustong ibigay ng Google sa naghahanap.\n\nTry mo ngayon: i-Google mo ang main keyword mo at tingnan ang top 5. Guides ba sila, product pages, o listings sa Maps? 'Yan ang job. Ganoon din dapat ang page mo.\n\nAnong klase ng page ang lumabas sa keyword mo?",
+            "instagram": "Every search has a job. Your page has to do that job.\n\nGoogle's Search Quality Rater Guidelines (Dec 2026) name four:\nKnow: learn something\nDo: buy, book or download\nWebsite: reach one specific site\nVisit-in-person: go somewhere nearby\n\nA booking search needs a booking page, not an essay.\nA \"how to\" search needs a guide, not a Buy now button.\n\nQuick check: Google your main keyword and look at the top 5. Ganoong klase ng page ang kailangan mo.\n\nSave this for your next page brief.\n\n#SEOPhilippines #SearchIntent #DigitalMarketingPH #SEOTips #SmallBusinessPH #ContentMarketing",
+            "linkedin": "A page can be well written and still be the wrong page for the search.\n\nGoogle's Search Quality Rater Guidelines (the December 2026 edition) sort user intent into four types:\n\n1. Know: the person wants to learn about a topic, with \"Know Simple\" for quick facts.\n2. Do: they want to complete an action, make a purchase or find entertainment.\n3. Website: they want a specific site or page.\n4. Visit-in-person: they want a local business or place to go to.\n\nTo be clear, raters don't rank pages. Google says rater data is not used directly in its ranking algorithms. But the guidelines show what Google's systems are trying to satisfy, and intent sits near the top of that list.\n\nIn practice, intent decides the page type:\n- A Do search like \"book resort La Union\" needs prices, availability and a clear way to book.\n- A Know search like \"how to compute 13th month pay\" needs a clear explanation first.\n- A Visit-in-person search is often won on Google Maps, not on a blog.\n\nThe fastest intent check I know is free: search your target keyword and study the first results. If they are all product pages, an article will struggle. If they are all guides, a sales page will struggle too.\n\nBefore you brief a writer or an AI tool, write the job of the search at the top of the brief. It changes everything that follows.\n\n#SEO #ContentStrategy #DigitalMarketing",
+            "x": "Every search has a job: Know, Do, Website or Visit-in-person (Google's rater guidelines). A booking search wants a booking page, not an essay. Google your keyword, look at the top 5, and build that kind of page."
+        }
     },
-    "thinking": "For business owners who hear 'train an AI on our data' and imagine something expensive and mysterious, or who tried a general chatbot that answered their customers with made-up details. The insight: most business AI assistants do not need retraining; retrieval-augmented generation (RAG) has the model search a chosen set of documents first and answer from what it finds. The 2020 paper by Lewis et al. introduced the term and reported more specific and factual output than a model answering from memory alone; AWS's explainer describes RAG as consulting an authoritative knowledge base before responding, cheaper than retraining, and able to cite sources. RAG is on the site's list of what John builds. The post avoids saying RAG removes all errors. The photo is a long aisle of library stacks: the AI walks to the right shelf before answering. We want owners to understand the idea and check whether their own documents are ready.",
-    "sources": [
-      "https://arxiv.org/abs/2005.11401",
-      "https://aws.amazon.com/what-is/retrieval-augmented-generation/"
-    ],
-    "image": {
-      "ref": "wc:103327462",
-      "why": "A long aisle of library stacks: like RAG, the answer starts by going to the right shelf.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "103327462",
-      "title": "UIUC Library Main Stacks",
-      "creator": "Chevsapher",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/UIUC_Library_Main_Stacks.jpg/1920px-UIUC_Library_Main_Stacks.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:UIUC_Library_Main_Stacks.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Chevsapher / Wikimedia Commons (CC0)",
-      "attribution": "\"UIUC Library Main Stacks\" by Chevsapher, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:UIUC_Library_Main_Stacks.jpg"
+    {
+        "key": "johntugare-v2-opi-009",
+        "pillar": "critical_opinion",
+        "title": "Stop stuffing 'near me' into your pages and fix your Business Profile",
+        "words": {
+            "label": "MY TAKE",
+            "headline": "Stop stuffing 'near me' into your pages. *Fix your Business Profile*",
+            "sub": "Google ranks local results on relevance, distance and prominence. A keyword won't move your shop closer."
+        },
+        "thinking": "For local business owners (clinics, shops, service businesses) who repeat 'near me' in titles, headings and footers hoping to rank. The tension: people do type 'near me', but the phrase on a page doesn't change where the searcher or the business is. Why it holds: Google Business Profile Help says local results are mainly based on relevance, distance and prominence, and that there is no way to request or pay for a better local ranking; Google's spam policies give 'multiple domain names or pages targeted at specific regions or cities that funnel users to one page' as an example of doorway abuse. The post is an opinion with those facts as reasons. The design is words only on the dark facets page: the highlight 'Fix your Business Profile' is the action. We want local owners to agree or argue in the comments.",
+        "sources": [
+            "https://support.google.com/business/answer/7091?hl=en",
+            "https://developers.google.com/search/docs/essentials/spam-policies"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MY TAKE. Stop stuffing 'near me' into your pages. Fix your Business Profile. Google ranks local results on relevance, distance and prominence. A keyword won't move your shop closer.",
+        "captions": {
+            "facebook": "Unpopular opinion: hindi mo kailangang isulat ang \"near me\" sa bawat page ng website mo.\n\nMadalas ko 'tong makita: \"Best dentist near me Dagupan\", \"Cheap aircon cleaning near me\"... paulit-ulit sa page, baka sakaling ma-rank.\n\nSa tingin ko, sayang ang effort. Ito kung bakit.\n\nAyon sa Google Business Profile Help, ang local results ay mainly based sa tatlo: relevance, distance at prominence. Alam na ng Google kung nasaan ang naghahanap. Hindi lalapit ang shop mo dahil lang may \"near me\" sa text.\n\nMas delikado pa: kung gagawa ka ng 50 pages para sa 50 bayan na halos pare-pareho at iisa lang ang pinupuntahan, puwedeng \"doorway abuse\" 'yan sa spam policies ng Google.\n\nMas sulit gawin ito:\n- Kumpletuhin ang Google Business Profile mo\n- Isulat nang malinaw sa website kung saang lugar ka talaga nagse-serve\n- Mag-ipon ng totoong reviews at sagutin sila\n\nSabi pa mismo ng Google: walang paraan para mag-request o magbayad para tumaas ang local ranking mo.\n\nAgree ka ba? O may \"near me\" pa rin sa homepage mo? 😄",
+            "instagram": "Hot take: you don't need \"near me\" on every page.\n\nGoogle says local results are mainly based on relevance, distance and prominence. Google already knows where the searcher is. A keyword won't move your shop closer.\n\nAnd 50 copy-paste town pages that all lead to one page? Google's spam policies list that as doorway abuse.\n\nDo this instead:\n- Complete your Google Business Profile\n- Say clearly which areas you really serve\n- Earn real reviews, then reply\n\nAgree or disagree? Sabihin mo sa comments 👇\n\n#LocalSEO #GoogleBusinessProfile #SEOPhilippines #SmallBusinessPH #DigitalMarketingPH #MarketingTips",
+            "linkedin": "I think \"near me\" is one of the most misunderstood phrases in local SEO.\n\nPeople type it. That part is true. But many business websites respond by repeating \"near me\" in titles, headings and footers, as if the phrase itself were a ranking signal.\n\nHere is why I think that effort is better spent elsewhere.\n\nGoogle's Business Profile documentation says local results are mainly based on relevance, distance and prominence. Distance is about where the searcher is and where your business is. A phrase on your page changes neither.\n\nThere is also a real risk at scale. Google's spam policies give this as an example of doorway abuse: \"having multiple domain names or pages targeted at specific regions or cities that funnel users to one page.\" Fifty near-identical town pages can fall into that.\n\nWhat I would do instead:\n1. Make the Business Profile complete and accurate.\n2. Write service pages that say plainly what you do and which areas you actually serve.\n3. Earn prominence the slow way: real reviews, real replies, being known in your area.\n\nGoogle also states there is no way to request or pay for a better local ranking. I find that reassuring. The work is the work.\n\n#LocalSEO #SEO #SmallBusiness",
+            "x": "Opinion: typing \"near me\" all over your pages won't move your shop closer. Google ranks local results on relevance, distance and prominence. Fix your Business Profile, earn real reviews, reply to them."
+        }
     },
-    "alt": "A long, narrow aisle between tall library shelves full of books, lit by ceiling lights, with a small desk on the left.",
-    "captions": {
-      "facebook": "Narinig mo na ba ang \"RAG\" sa AI talk? Hindi 'yan basahan. (Sorry, kailangan kong sabihin.)\n\nRAG means retrieval-augmented generation. Simple lang ang idea:\n\nBefore the AI answers, it first looks up the right page in the documents you gave it. Then doon nito ibabase ang sagot.\n\nPicture two staff members:\n- Si A, sumasagot sa customer based only on what she remembers. Minsan tama, minsan hula.\n- Si B, opens the price list and FAQ first before answering.\n\nSi B ang RAG.\n\nKaya you don't need to \"train\" the AI from scratch para malaman nito ang price, schedule o policy mo. It just needs to read the right document at the right time. And it can even point to which page the answer came from.\n\nPero tandaan: if your documents are old or messy, old or messy din ang sagot. RAG isn't perfect either, so you still need a person checking.\n\nFirst step before any AI project: ayusin ang FAQ, price list at policies mo.\n\nUpdated ba ang documents ng negosyo mo ngayon?",
-      "instagram": "RAG, explained in one line: the AI looks up your documents before it answers.\n\nStaff A answers from memory. Sometimes right, sometimes a guess.\nStaff B opens the price list and FAQ first.\nRAG works like Staff B.\n\nBut if your documents are outdated or messy, so are the answers. Fix those first.\n\nSave this for the next time someone says \"train an AI on our data.\"\n\n#ai #rag #artificialintelligence #smallbusinessph #aitools #entrepreneurph #techexplained",
-      "linkedin": "When business owners hear \"we'll train an AI on your data,\" many imagine an expensive, months-long project. For most customer-facing assistants, that is not what is needed.\n\nThe common approach is retrieval-augmented generation, or RAG. The term comes from a 2020 research paper by Patrick Lewis and colleagues, which combined a language model with a searchable document index and found the outputs were more specific and factual than the model answering from memory alone.\n\nIn plain terms: before the AI answers, it searches a chosen set of documents (your FAQ, price list, service descriptions, policies), pulls the relevant passages, and writes its answer from them. Because new information is added by updating documents rather than retraining the model, it is cheaper to maintain, and the answer can point to the source it used.\n\nTwo caveats matter:\n1. The quality of the answers depends on the quality of the documents. Outdated or contradictory files produce outdated or contradictory answers.\n2. RAG reduces guessing; it does not eliminate errors. Keep a person reviewing, especially at the start.\n\nThe most useful preparation for an AI assistant is often unglamorous: cleaning up the documents it will read.\n\nWhich of your business documents would an AI need to read first?\n\nMore on how I build AI on a business's own documents on my site: {website}\n\n#ai #rag #smallbusiness",
-      "x": "RAG in one line: the AI looks up your documents before it answers.\n\nWhich means your documents had better be up to date."
+    {
+        "key": "johntugare-v2-wow-009",
+        "pillar": "amazing_share",
+        "title": "15% of Google searches every day are brand new",
+        "words": {
+            "label": "DID YOU KNOW",
+            "headline": "Every day, *15% of Google searches* are brand new",
+            "sub": "Google says they've never been asked before. That's why answering real questions beats chasing one keyword."
+        },
+        "thinking": "For owners and marketers who build content only from keyword tool lists. The surprise: Google's How Search Works page says 15% of the searches it sees every day are new, and Google's Debbie Weinstein repeated it on May 6, 2025 ('every day, 15% of those searches are brand new; they've literally never been asked before'); Search Engine Land notes Google first gave the figure in 2013. The lesson is honest and practical: tools run on past data, so pages that fully answer real customer questions are better placed for searches nobody has typed yet; Google's rater guidelines overview says its systems aim to match the words and concepts in queries, including natural-language ones. The design is words only on the dark facets page, with the highlight on '15% of Google searches'. We want comments with the strangest real question a customer has asked.",
+        "sources": [
+            "https://www.google.com/search/howsearchworks/how-search-works/",
+            "https://blog.google/company-news/inside-google/around-the-globe/google-europe/debbie-weinsteins-remarks-at-omr-germany/",
+            "https://searchengineland.com/google-reaffirms-15-searches-new-never-searched-273786",
+            "https://services.google.com/fh/files/misc/hsw-sqrg.pdf"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: DID YOU KNOW. Every day, 15% of Google searches are brand new. Google says they've never been asked before. That's why answering real questions beats chasing one keyword.",
+        "captions": {
+            "facebook": "Alam mo ba? Sabi ng Google, 15% ng searches na nakikita nila araw-araw ay bago. Never pa na-search kahit kailan. 🤯\n\nNakasulat 'yan sa \"How Search Works\" page ng Google. Inulit din ito ni Debbie Weinstein ng Google noong May 2025: \"every day, 15% of those searches are brand new.\"\n\nBakit mahalaga 'to sa business mo?\n\nKasi hindi lahat ng tanong ng customer mo ay nasa keyword tool. Ang keyword tools ay base sa data ng nakaraan. 'Yung bagong tanong, wala pang data.\n\nHalimbawa: \"pwede bang mag-check in ng 10pm sa resort na may videoke at pet-friendly\". Mahaba, specific, pero totoong tanong.\n\nAng mas may laban dito: mga page na malinaw at kumpleto ang sagot sa totoong tanong ng customer. Hindi 'yung page na inulit-ulit lang ang isang keyword.\n\nSaan mo makukuha ang mga tanong na 'yan? Nasa Messenger inbox mo na. Sa comments. Sa mga tawag. Isulat mo, tapos sagutin mo nang maayos sa website mo.\n\nAno ang pinaka-kakaibang tanong na natanggap mo mula sa customer?",
+            "instagram": "Google says 15% of the searches it sees every day are new. Never searched before. 🤯\n\nThat's from Google's How Search Works page, and Google repeated it in May 2025.\n\nWhat it means for you:\nKeyword tools run on past data.\nNew questions have no data yet.\nSo the pages with a better chance are the ones that answer real customer questions clearly.\n\nYour best keyword list might already be in your Messenger inbox. 📩\n\nSave this, then go read your last 20 inquiries.\n\n#SEOPhilippines #GoogleSearch #DigitalMarketingPH #ContentMarketing #SEOTips #SmallBusinessPH",
+            "linkedin": "One of my favourite facts about search: Google says 15% of the searches it sees every day are new.\n\nThe line is on Google's How Search Works page, and Google's Debbie Weinstein repeated it in May 2025: \"every day, 15% of those searches are brand new; they've literally never been asked before.\" Search Engine Land notes Google first shared the figure in 2013 and has stood by it since.\n\nThis changes how I think about keyword research.\n\nKeyword tools are built on historical data. They are useful for the big, repeated searches. But a real slice of demand is long, specific and new, so it appears in no tool until after people have searched it.\n\nThe practical response is not to chase every phrase. It is to build pages that answer the real questions customers ask, fully and in plain language:\n1. Collect questions from your inbox, chat, calls and sales team.\n2. Group them by the problem behind them.\n3. Answer each group on one strong page, with the details people actually need.\n\nGoogle describes its systems as matching the words and concepts in a query, including natural-language questions. A page that solves the problem well has a fair chance of meeting questions nobody has typed yet.\n\n#SEO #ContentStrategy #DigitalMarketing",
+            "x": "Google says 15% of the searches it sees every day are brand new. No keyword tool has data on those yet. Pages that answer real customer questions clearly have the better chance. Start with your inbox."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-009",
+        "pillar": "quotes",
+        "title": "No one can guarantee you the top spot on Google",
+        "words": {
+            "quote": "No one can guarantee you the top spot on Google. Not your SEO, not an AI tool, not even Google. Hire the person honest enough to tell you that.",
+            "name": "John Tugare",
+            "quoteType": "original"
+        },
+        "thinking": "An original John Tugare line for owners who get 'guaranteed page one' offers in their inbox. It rests on his own principle that no one can guarantee what a search engine or an AI model shows, and on Google's 'Do you need an SEO?' page (updated June 2026), which says no one can guarantee a number one ranking on Google and warns about SEOs who claim a special relationship with Google or a 'priority submit'. The design is the quote alone on the dark facets page, so the turn in the last sentence carries it. We want shares to friends who are about to pay for a guarantee, and comments with the offers people have received.",
+        "sources": [
+            "https://developers.google.com/search/docs/fundamentals/do-i-need-seo"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “No one can guarantee you the top spot on Google. Not your SEO, not an AI tool, not even Google. Hire the person honest enough to tell you that.” (John Tugare)",
+        "captions": {
+            "facebook": "\"Guaranteed number one sa Google in 30 days!\"\n\nKapag may nag-message sa'yo nito, ingat ka.\n\nHindi lang ako ang nagsasabi nito. Nakasulat mismo sa \"Do you need an SEO?\" page ng Google: walang makakapag-guarantee ng number one ranking sa Google. Pinag-iingat din nila tayo sa mga nagke-claim ng \"special relationship\" sa Google o ng \"priority submit\".\n\nGanoon din sa AI. Walang makakapag-guarantee kung ano ang sasabihin ng isang AI tool tungkol sa business mo.\n\nAng kayang i-promise ng isang maayos na SEO:\n- malinaw na plano at trabaho na kaya mong i-check\n- regular na report, kahit hindi maganda ang balita\n- tapat na sagot kapag hindi pa sigurado\n\nAng hindi kayang i-promise: ang mismong ranking.\n\nKaya kung pipili ka ng SEO partner, piliin mo 'yung tapat sa'yo tungkol dito. 🙂\n\nNakatanggap ka na ba ng \"guaranteed ranking\" offer?",
+            "instagram": "\"No one can guarantee you the top spot on Google. Not your SEO, not an AI tool, not even Google.\"\n\nGoogle's own \"Do you need an SEO?\" page says it plainly: no one can guarantee a number one ranking.\n\nWhat a good SEO can promise:\n- a clear plan\n- work you can check\n- honest reports\n\nWhat no one can promise: the ranking itself.\n\nShare this with a friend who just got a \"guaranteed page one\" offer.\n\n#SEOPhilippines #SEOTips #DigitalMarketingPH #SmallBusinessPH #MarketingTips",
+            "linkedin": "\"No one can guarantee you the top spot on Google. Not your SEO, not an AI tool, not even Google. Hire the person honest enough to tell you that.\"\n\nI keep coming back to this because the offers keep coming: guaranteed first page, guaranteed results in 30 days, a \"special relationship\" with Google.\n\nGoogle's own guidance on hiring an SEO is direct: no one can guarantee a number one ranking on Google. It also warns about anyone who claims special access or advertises a \"priority submit\".\n\nThe same is true of AI answers. No one can guarantee what an AI model will say about your business.\n\nWhat a good partner can promise is different, and more useful:\n1. A clear diagnosis of what is holding the site back.\n2. A plan with work you can see and check.\n3. Honest reporting, including when the numbers move the wrong way.\n\nWhen I scope SEO work, the promise is about the work and the measurement. The ranking is the result we work toward, never the thing we sell.\n\n#SEO #DigitalMarketing #SmallBusiness",
+            "x": "\"No one can guarantee you the top spot on Google. Not your SEO, not an AI tool, not even Google.\" Google's own page on hiring an SEO says the same. Hire the person honest enough to tell you that."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-009",
+        "pillar": "tips",
+        "title": "Three ways to make your photos readable to Google",
+        "words": {
+            "label": "IMAGE SEO",
+            "headline": "Make your photos *readable to Google*",
+            "points": [
+                "Describe each photo in plain words in its alt text",
+                "Name files clearly: tablea-batangas.jpg, not IMG_2045",
+                "Use real img tags for key photos, not CSS backgrounds"
+            ]
+        },
+        "thinking": "For online sellers, resorts, restaurants and anyone whose website is mostly photos with file names like IMG_2045. Why it is true: Google's image SEO best practices (updated March 2026) say Google uses alt text along with computer vision and the page's content to understand an image, that alt text also helps people using screen readers or on low-bandwidth connections, that the filename gives very light clues, that keyword stuffing in alt attributes may cause a site to be seen as spam, and that Google doesn't index CSS images. The design is words only on the dark facets page: three short steps under the headline, with the highlight on 'readable to Google'. We want saves and a quick fix of one product page today.",
+        "sources": [
+            "https://developers.google.com/search/docs/appearance/google-images"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: IMAGE SEO. Make your photos readable to Google. 1. Describe each photo in plain words in its alt text. 2. Name files clearly: tablea-batangas.jpg, not IMG_2045. 3. Use real img tags for key photos, not CSS backgrounds.",
+        "captions": {
+            "facebook": "Ang ganda ng product photos mo. Pero para sa Google, baka \"IMG_2045.jpg\" lang sila. 📸\n\nIto ang tatlong simpleng ayos, galing sa image SEO guidelines mismo ng Google:\n\n1. Lagyan ng alt text ang bawat photo\nIlarawan sa simpleng salita kung ano ang nasa larawan. Halimbawa: \"tablea mula Batangas sa bilao, may kasamang tsokolate sa tasa\".\nSabi ng Google, ginagamit nila ang alt text kasama ng computer vision at ng laman ng page para maintindihan ang image. Nakakatulong din ito sa mga gumagamit ng screen reader at sa mga mahina ang connection.\n\n2. Ayusin ang file name\n\"tablea-batangas.jpg\" sa halip na \"IMG_2045.jpg\". Ayon sa Google, \"very light clues\" lang ang file name, pero libre naman at ilang segundo lang.\n\n3. Gamitin ang tamang image tag\nKung background image lang sa CSS ang main product photo mo, hindi ito ini-index ng Google. Dapat nasa img tag.\n\nIsang babala: huwag mag-keyword stuffing sa alt text. \"tablea tablea batangas murang tablea best tablea\" ay puwedeng tingnan bilang spam.\n\nTry mo ngayon sa isang product page lang. Ilang photo mo ang may alt text na?",
+            "instagram": "Your photos might look great. To Google, they might just be IMG_2045.jpg.\n\n3 fixes from Google's own image SEO guidelines:\n\n1. Write alt text in plain words. Describe what's actually in the photo.\n2. Name the file clearly: tablea-batangas.jpg, not IMG_2045.jpg.\n3. Use a real img tag for key photos. Google doesn't index CSS background images.\n\nBonus: no keyword stuffing in alt text. Google may see it as spam.\n\nAlt text also helps people using screen readers. Win-win 🙌\n\nSave this and fix one product page today.\n\n#ImageSEO #SEOPhilippines #EcommercePH #SEOTips #SmallBusinessPH #DigitalMarketingPH",
+            "linkedin": "Many small business websites are mostly photos: rooms, dishes, products, projects. To Google, many of those photos say very little.\n\nGoogle's image SEO best practices give three easy fixes:\n\n1. Alt text that describes the image. Google says it uses alt text along with computer vision algorithms and the contents of the page to understand the subject of an image. Alt text also improves accessibility for people using screen readers or on low-bandwidth connections. Write what is actually there, in plain words.\n\n2. Descriptive file names. Google calls the filename \"very light clues\", so it is minor, but it costs seconds. \"tablea-batangas.jpg\" tells more than \"IMG_2045.jpg\".\n\n3. Real image elements. Google finds images in the src attribute of an img element and does not index CSS background images. If your main product photo is a CSS background, it is invisible to Google Images.\n\nOne warning from the same page: stuffing alt attributes with keywords creates a poor experience and may cause a site to be seen as spam. Describe, don't repeat.\n\nIf you run an online store, start with your ten best-selling products. It is a small job with a clear before and after.\n\n#SEO #Ecommerce #Accessibility",
+            "x": "3 image SEO fixes from Google's own guide: write plain alt text that describes the photo, name files clearly (tablea-batangas.jpg, not IMG_2045), and use real img tags because Google doesn't index CSS background images."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-009",
+        "pillar": "stories",
+        "title": "Before Google, there was BackRub",
+        "words": {
+            "label": "TRUE STORY",
+            "headline": "Google started as a Stanford project called *BackRub*",
+            "sub": "Page and Brin ranked web pages by the links pointing to them. Decades later, that idea is still in Google's core."
+        },
+        "thinking": "For marketers who hear 'links matter' but never heard why. The story, from Google's own 'Our story' page: Larry Page and Sergey Brin met at Stanford in 1995, built a search engine called Backrub that used links to determine the importance of pages, renamed it Google (a play on 1 followed by 100 zeros), and Google Inc. was born in 1998 after a $100,000 check from Andy Bechtolsheim. Their 1998 paper 'The Anatomy of a Large-Scale Hypertextual Web Search Engine' describes a prototype of at least 24 million pages and PageRank as 'an objective measure of its citation importance'; Google's ranking systems guide (updated December 2026) says PageRank is still one of its core ranking systems, and the SEO Starter Guide says it is just one of many signals. The design is words only on the dark facets page, with the highlight on 'BackRub'. We want comments on who would 'link' to (recommend) their business.",
+        "sources": [
+            "https://about.google/company-info/our-story/",
+            "https://research.google.com/pubs/archive/334.pdf",
+            "https://developers.google.com/search/docs/appearance/ranking-systems-guide",
+            "https://developers.google.com/search/docs/fundamentals/seo-starter-guide"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TRUE STORY. Google started as a Stanford project called BackRub. Page and Brin ranked web pages by the links pointing to them. Decades later, that idea is still in Google's core.",
+        "captions": {
+            "facebook": "Bago naging Google, ang pangalan nito ay... BackRub. 😅\n\nTotoo 'to, at nasa \"Our story\" page mismo ng Google.\n\n1995, Stanford University. Nagkakilala sina Larry Page at Sergey Brin. Gumawa sila ng search engine na tinawag nilang Backrub. Ang kakaiba dito: tinitingnan nito ang links na papunta sa isang page para malaman kung gaano ito ka-importante.\n\nSimple ang idea: kung maraming page ang nagli-link sa'yo, parang may nagre-recommend sa'yo.\n\nPinalitan nila ang pangalan ng Google, galing sa number na 1 na may 100 zeros. Noong 1998, sinulat nila ang paper na \"The Anatomy of a Large-Scale Hypertextual Web Search Engine\". Ang prototype nila ay may at least 24 million pages. Noong August 1998 din, nakatanggap sila ng $100,000 na check mula kay Andy Bechtolsheim, at doon nagsimula ang Google Inc.\n\nAng lesson para sa atin?\n\nHanggang ngayon, sabi ng Google, PageRank ay isa pa rin sa core ranking systems nila. Pero sabi rin nila, isa lang ito sa maraming signals.\n\nKaya ang tanong: sino ang natural na magre-recommend sa business mo online? Supplier mo? Local na samahan? Isang blog na sumulat tungkol sa'yo?\n\nComment mo kung sino ang una mong lalapitan.",
+            "instagram": "Google's first name was BackRub. True story, from Google's own history page.\n\n1995: Larry Page and Sergey Brin meet at Stanford.\nTheir search engine, Backrub, judged pages by the links pointing to them.\n1998: their paper describes a prototype of at least 24 million pages, ranked with PageRank.\nSame year, Google Inc. is born.\n\nToday Google says PageRank is still one of its core ranking systems, and one of many signals.\n\nThe lesson: a link is a recommendation. Be worth recommending.\n\nWho would naturally recommend your business? 👇\n\n#SEOPhilippines #SEOHistory #GoogleSearch #DigitalMarketingPH #MarketingTips",
+            "linkedin": "Before it was Google, it was BackRub.\n\nGoogle's own history page tells it simply. Larry Page and Sergey Brin met at Stanford in 1995 and built a search engine called Backrub that \"used links to determine the importance of individual pages on the World Wide Web.\" It was later renamed Google, a play on the number 1 followed by 100 zeros. In August 1998, a $100,000 check from Andy Bechtolsheim led to Google Inc.\n\nTheir 1998 paper, \"The Anatomy of a Large-Scale Hypertextual Web Search Engine\", described a prototype with at least 24 million pages. It called the web's link graph \"an important resource that has largely gone unused\" and introduced PageRank as \"an objective measure of its citation importance.\"\n\nWhat strikes me is how durable the core idea has been. Google's ranking systems guide still lists PageRank among its core ranking systems, while noting it has evolved a lot. Google's SEO Starter Guide adds the balance: PageRank is one of many signals.\n\nThe lesson for businesses has not changed much since 1998. A link works like a citation or a recommendation. The ones worth having come from people who actually know your work: suppliers, partners, local associations, journalists, customers who write.\n\nSo the useful question is not \"how do I get links?\" It is \"who would recommend us, and have we given them a reason?\"\n\n#SEO #DigitalMarketing #TechHistory",
+            "x": "Google's first name was BackRub. Page and Brin built it at Stanford to judge pages by the links pointing to them. Google says PageRank is still one of its core systems, one of many signals. A link is a recommendation: be worth one."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-009",
+        "pillar": "questions",
+        "title": "When did you last open Google Search Console?",
+        "words": {
+            "label": "YOUR TAKE",
+            "headline": "Be honest: when did you last open *Google Search Console*?",
+            "points": [
+                "This month. It's part of my routine",
+                "Never set it up, or I lost the login"
+            ]
+        },
+        "thinking": "For owners and marketers who have a website but have never looked at the free data Google gives them about it. The question is light and a little confessional, which invites honest comments. The facts in the captions are from Google: Search Console Help calls it 'a free service offered by Google' and says you don't have to sign up to be in Google Search, and the Performance report shows queries, clicks, impressions, click-through rate and average position, with the past three months shown by default. The design is words only on the dark facets page with two answers in the A and B badges; the highlight lands on 'Google Search Console'. We want comments picking A or B, and the B group to set it up this week.",
+        "sources": [
+            "https://support.google.com/webmasters/answer/9128668?hl=en",
+            "https://support.google.com/webmasters/answer/7576553?hl=en"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: YOUR TAKE. Be honest: when did you last open Google Search Console? Choices: This month. It's part of my routine or Never set it up, or I lost the login.",
+        "captions": {
+            "facebook": "Tanong lang, walang judgment: kailan mo huling binuksan ang Google Search Console mo? 👀\n\nA: This month. Part na ng routine ko\nB: Never ko na-set up, o nawala ko na ang login\n\nKung B ka, okay lang. Marami tayo diyan.\n\nPero sayang kasi libre ito. Sabi mismo ng Google Search Console Help, \"a free service offered by Google\" ito para i-monitor at ayusin ang presence ng site mo sa Google Search.\n\nAno ang makikita mo sa Performance report:\n- anong searches ang nagpapakita ng site mo\n- ilang beses kang lumabas (impressions)\n- ilang beses kang na-click\n- average position mo\n\nHindi mo kailangan ng Search Console para lumabas sa Google. Pero kung wala ka nito, nanghuhula ka lang kung ano ang gumagana.\n\nAng simpleng routine ko na puwede mong gayahin: 10 minutes, isang beses kada buwan. Buksan ang Performance, tingnan ang top queries, at hanapin ang searches na maraming impressions pero kaunti ang clicks.\n\nA o B ka? Comment mo, tapos tulungan natin ang mga B. 😊",
+            "instagram": "Honest question: when did you last open Google Search Console?\n\nA: This month. It's part of my routine\nB: Never set it up, or I lost the login\n\nIt's free, and Google's Performance report shows:\n- the searches that show your site\n- impressions and clicks\n- click-through rate\n- average position\n\nYou don't need it to appear on Google. Without it, you're guessing.\n\nA or B? Comment below. Walang judgment 😄\n\n#GoogleSearchConsole #SEOPhilippines #SEOTips #DigitalMarketingPH #SmallBusinessPH",
+            "linkedin": "A quick poll for website owners and marketers: when did you last open Google Search Console?\n\nA: This month. It's part of my routine.\nB: Never set it up, or I lost the login.\n\nNo judgment either way. But I ask because the tool is free. Google describes Search Console as \"a free service offered by Google that helps you monitor, maintain, and troubleshoot your site's presence in Google Search results.\"\n\nThe Performance report alone answers questions most businesses guess at: which searches show your site, how often you appear, how often people click, your click-through rate and your average position. By default it shows the past three months.\n\nGoogle is also clear that you don't need to sign up for Search Console to be included in Search. So it is not a requirement. It is a window.\n\nIf you are in group B, a simple monthly routine is enough to start:\n1. Open the Performance report.\n2. Sort queries by impressions.\n3. Look for searches with many impressions and few clicks. Those pages often need a clearer title or a better answer.\n\nTen minutes a month beats a year of guessing. A or B?\n\n#SEO #GoogleSearchConsole #DigitalMarketing",
+            "x": "Be honest: when did you last open Google Search Console? A: this month, it's routine. B: never set it up or lost the login. It's free, and it shows the searches, clicks and positions you'd otherwise guess."
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-009",
+        "pillar": "myth_fact",
+        "title": "Google ignores the meta keywords tag",
+        "words": {
+            "label": "MYTH VS FACT",
+            "headline": "Still filling in *meta keywords*?",
+            "points": [
+                "Put your keywords in the meta keywords tag so Google will rank you.",
+                "Google said in 2009 it doesn't use that tag for ranking, and still says so today (Google, 2026)."
+            ]
+        },
+        "thinking": "For owners and new marketers who still see a 'meta keywords' box in their website builder or SEO plugin and spend time filling it in. Why it is true: on September 21, 2009, Google's Matt Cutts wrote on the Webmaster Central blog that 'Google doesn't use the keywords meta tag in our web search ranking', and Google's SEO Starter Guide (updated December 1, 2026) still lists it in its myths section: 'Google Search doesn't use the keywords meta tag.' The design is words only on the dark facets page: myth on top, fact below, with the highlight on 'meta keywords'. We want shares to whoever manages the website, and the time moved to titles and page content instead.",
+        "sources": [
+            "https://developers.google.com/search/blog/2009/09/google-does-not-use-keywords-meta-tag",
+            "https://developers.google.com/search/docs/fundamentals/seo-starter-guide"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH VS FACT. Still filling in meta keywords? Myth: Put your keywords in the meta keywords tag so Google will rank you. Fact: Google said in 2009 it doesn't use that tag for ranking, and still says so today (Google, 2026).",
+        "captions": {
+            "facebook": "May \"meta keywords\" box pa sa website builder mo? Puwede mo na 'yang laktawan. 😅\n\nMYTH: Ilagay lahat ng keywords mo sa meta keywords tag para mag-rank ka sa Google.\n\nFACT: Noong September 2009 pa, sinabi na ni Matt Cutts ng Google: \"Google doesn't use the keywords meta tag in our web search ranking.\"\n\nAt hanggang ngayon, nasa SEO Starter Guide pa rin ng Google (updated December 2026): \"Google Search doesn't use the keywords meta tag.\"\n\nKaya kung 30 minutes mo ginugugol diyan kada page, ilipat mo na ang oras sa mga bagay na nakikita talaga ng tao at ng Google:\n- malinaw na title na nagsasabi kung ano ang page\n- unang dalawang linya na sumasagot agad sa tanong\n- totoong photos na may maayos na alt text\n- malinaw na contact details at presyo kung meron\n\nHindi masama na may laman ang meta keywords. Wala lang itong epekto sa ranking mo sa Google.\n\nI-share mo sa nag-aasikaso ng website ninyo. Baka matipid niya ang oras niya.",
+            "instagram": "MYTH: Fill in the meta keywords tag so Google ranks you.\n\nFACT: Google said in 2009 that it doesn't use the keywords meta tag in web search ranking. Its SEO Starter Guide still says so in 2026.\n\nSpend that time on:\n- a clear page title\n- a first paragraph that answers the question\n- real photos with good alt text\n\nShare this with whoever updates your website.\n\n#SEOMyths #SEOPhilippines #SEOTips #DigitalMarketingPH #WebsiteTips",
+            "linkedin": "A small myth that still eats real hours: the meta keywords tag.\n\nMany website builders and older SEO plugins still show a \"keywords\" field, so people keep filling it in, page after page.\n\nGoogle settled this a long time ago. On September 21, 2009, Matt Cutts wrote on Google's Webmaster Central blog: \"Google doesn't use the keywords meta tag in our web search ranking.\" Google's SEO Starter Guide, updated in December 2026, still lists it plainly in its section on common myths: \"Google Search doesn't use the keywords meta tag.\"\n\nThe tag doesn't hurt you. It just does nothing for your Google rankings, which makes it a quiet waste of time.\n\nIf you manage a website or a content team, I would move those minutes to the things people and search engines actually read:\n1. A title element that describes the page clearly and concisely.\n2. An opening that answers the main question in the first lines.\n3. Headings, photos and alt text that match what the page is about.\n\nA good SEO habit is often about what you stop doing as much as what you start.\n\n#SEO #ContentMarketing #WebDevelopment",
+            "x": "Myth: fill in the meta keywords tag so Google ranks you. Fact: Google said in 2009 it doesn't use it for ranking, and its SEO Starter Guide still says so in 2026. Spend that time on titles and real answers."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-009",
-    "pillar": "critical_opinion",
-    "title": "Most status meetings should be a written update",
-    "words": {
-      "label": "UNPOPULAR OPINION",
-      "headline": "Most status meetings should be *a written update*",
-      "sub": "Meet to decide, solve a problem or connect. For updates, a short message respects everyone's time."
-    },
-    "thinking": "For owners and team leads of small businesses who hold regular meetings where people take turns reading updates, then wonder why there is no time left for real work. The opinion: meetings are worth it for decisions, problem-solving and relationships; routine status updates are better as a short written message (what I did, what's next, where I'm stuck), which people can read in a minute, and which leave a record. A view, not a statistic; it fits John's process-first approach. The photo is an empty, tidy meeting room: the room you might not need to book. We want people to try replacing one status meeting with a written update this week, and to say in the comments whether they agree.",
-    "sources": [],
-    "image": {
-      "ref": "wc:61732421",
-      "why": "A tidy, empty meeting room with chairs around a table: the meeting that could have been a message.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61732421",
-      "title": "Quiet meeting room (Unsplash)",
-      "creator": "Breather breather",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Quiet_meeting_room_%28Unsplash%29.jpg/1920px-Quiet_meeting_room_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Quiet_meeting_room_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Breather breather / Wikimedia Commons (CC0)",
-      "attribution": "\"Quiet meeting room (Unsplash)\" by Breather breather, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Quiet_meeting_room_(Unsplash).jpg"
-    },
-    "alt": "An empty modern meeting room with a long white table, grey chairs, a wall screen and a potted plant by the window.",
-    "captions": {
-      "facebook": "Unpopular opinion: most status meetings, pwede nang message na lang.\n\nAlam mo 'yung meeting na isa-isang nagbabasa ng update? \"Tapos ko na 'yung ganito. Gagawin ko 'yung ganyan.\"\n\nOne hour. Lima kayo. That's five hours of work gone, for information you could have read in two minutes.\n\nI'm not against meetings. You still need one when:\n- There's a decision to make.\n- May problem na kailangang pag-usapan nang sabay-sabay.\n- The team needs to connect as people.\n\nPero for updates? Try this format, sa group chat o email:\n1. What I finished.\n2. What's next.\n3. Where I'm stuck or need help.\n\nThree lines. Everyone can read it anytime. And may record pa.\n\nThe time you save, ilaan mo sa meeting na talagang kailangan.\n\nAgree o disagree? Sabihin mo sa comments.",
-      "instagram": "Unpopular opinion: most status meetings should be a written update.\n\nMeet when you need to decide, solve a problem together, or connect as a team.\n\nFor updates, send three lines:\n1. What I finished.\n2. What's next.\n3. Where I'm stuck.\n\nAgree or disagree? Tell us below.\n\n#productivity #teamwork #smallbusinessph #remotework #entrepreneurph #worksmarter #leadership",
-      "linkedin": "Most status meetings should be a written update.\n\nA common pattern in small teams: everyone joins a call and takes turns reporting what they did and what they will do next. Five people, one hour, five hours of combined work time spent sharing information that could have been read in two minutes.\n\nMeetings earn their place when people need to:\n- Make a decision together.\n- Work through a problem that benefits from real-time discussion.\n- Build trust and connection, especially in remote teams.\n\nStatus updates rarely need any of that. A short written format does the job better:\n1. What I completed.\n2. What I am working on next.\n3. Where I am blocked or need help.\n\nWritten updates can be read when convenient, they create a record, and they leave meeting time for the conversations that actually need it. They also tend to surface the third point, the blockers, more honestly than a quick round-robin does.\n\nWhich recurring meeting on your calendar could become a written update?\n\n#productivity #leadership #remotework",
-      "x": "Most status meetings should be a written update.\n\nDone. Next. Stuck. Three lines, read in a minute. Save meetings for decisions."
-    }
-  },
-  {
-    "key": "johntugare-wow-009",
-    "pillar": "amazing_share",
-    "title": "The Philippines went online in 1994 on one 64 kbps link",
-    "words": {
-      "label": "PH INTERNET HISTORY",
-      "headline": "The Philippines went online in 1994 on *one 64 kbps link*",
-      "sub": "March 29, 1994: the country's first internet connection, set up through PHNet to Sprint in the US."
-    },
-    "thinking": "For Filipino business owners and professionals who now run their sales, payments and marketing online, and may not realise how recent the Philippine internet is. The fact: on March 29, 1994, the Philippines first connected to the internet through the Philippine Network Foundation (PHNet), with engineer Benjie Tan setting up a 64 kbps link to Sprint in the United States (Wikipedia, Philstar 2014, Inquirer 2024). Sources differ on the hour, so the post gives only the date. The 64 kbps illustration (about 8 kilobytes per second, so a 2 MB photo needs roughly four minutes) is simple arithmetic. The lesson: everything online started small and slow; a small digital start is still a start. The photo is a bundle of yellow network cables: the physical side of the internet. We want people to share the story and reflect on how far things have come.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Internet_in_the_Philippines",
-      "https://www.philstar.com/business/technology/2014/04/14/1312233/ateneans-connect-world",
-      "https://newsinfo.inquirer.net/1923984/ph-celebrates-30-years-of-internet-use-says-dict"
-    ],
-    "image": {
-      "ref": "wc:154786658",
-      "why": "Bundles of yellow network cables plugged into a patch panel: the physical wires behind every connection.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "154786658",
-      "title": "Yellow Network Cables Patchpanel rear",
-      "creator": "Matthäus Wander",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Yellow_Network_Cables_Patchpanel_rear.jpg/1920px-Yellow_Network_Cables_Patchpanel_rear.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Yellow_Network_Cables_Patchpanel_rear.jpg",
-      "width": 1920,
-      "height": 2560,
-      "credit": "Photo: Matthäus Wander / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Yellow Network Cables Patchpanel rear\" by Matthäus Wander, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Yellow_Network_Cables_Patchpanel_rear.jpg"
-    },
-    "alt": "Dozens of yellow network cables looping down neatly from the back of a patch panel in a server rack.",
-    "captions": {
-      "facebook": "Alam mo ba kung kailan unang naka-connect sa internet ang Pilipinas?\n\nMarch 29, 1994.\n\nThrough PHNet (Philippine Network Foundation), engineer Benjie Tan set up the first link from Makati to Sprint in the United States.\n\nThe speed? 64 kbps. For the whole country at the start.\n\nPara may idea ka: 64 kbps is about 8 kilobytes per second. A 2 MB photo from your phone would take about four minutes to send. Isa lang 'yan.\n\nToday, we sell online, pay with our phones, do live selling, take online classes. Lahat 'yan, nagsimula sa isang mabagal na linya.\n\nThe lesson:\n\nEverything big online started small and slow. If you're waiting for the perfect setup before starting your business's online presence, tandaan mo ang 64 kbps.\n\nStart with what you have.\n\nAno ang naaalala mo sa first internet connection mo?",
-      "instagram": "The Philippines went online on March 29, 1994, through one 64 kbps link set up via PHNet to Sprint in the US.\n\n64 kbps is about 8 kilobytes per second. One 2 MB phone photo would take around four minutes to send.\n\nEverything we do online today started from that one slow line.\n\nShare this with someone who remembers dial-up.\n\n#philippines #internethistory #techhistory #didyouknow #pinoytech #digitalph #entrepreneurph",
-      "linkedin": "On March 29, 1994, the Philippines connected to the internet for the first time. The link was set up through the Philippine Network Foundation (PHNet), with engineer Benjie Tan establishing a 64 kbps connection to Sprint in the United States.\n\nTo put 64 kbps in perspective: it is roughly 8 kilobytes per second. A single 2 MB photo from a modern phone would take around four minutes to transfer at that speed.\n\nFrom that one link came everything Filipino businesses now rely on: online stores, digital payments, live selling, remote work, customer service in chat.\n\nI find it a useful reminder for anyone hesitating to start something digital because the setup is not perfect yet. Every large system online began small, slow and imperfect, and improved because people kept using and building on it.\n\nWhat is one digital step your business has been waiting to take until conditions are \"right\"?\n\n#philippines #digitaltransformation #techhistory",
-      "x": "The Philippines went online on March 29, 1994, through a single 64 kbps link.\n\nEverything big online started small and slow."
-    }
-  },
-  {
-    "key": "johntugare-quo-009",
-    "pillar": "quotes",
-    "title": "Paul Graham on doing things that don't scale",
-    "words": {
-      "quote": "One of the most common types of advice we give at Y Combinator is to do things that don't scale.",
-      "name": "Paul Graham, essay, 2013",
-      "quoteType": "verified"
-    },
-    "thinking": "For new business owners and side hustlers who think they need automation, ads and systems before they have their first steady customers. The verified line is the opening sentence of Paul Graham's July 2013 essay 'Do Things that Don't Scale' on his own site (paulgraham.com/ds.html). In the essay he describes Airbnb's founders going door to door in New York to recruit and help hosts, and Stripe's founders setting users up on the spot. The lesson for small businesses: personal, manual effort (calling customers, visiting, onboarding by hand) is how you learn what works before you automate it, which matches John's 'pilot first, then scale' view. The photo is a front door with a letter box and knocker: going door to door. We want people to pick one unscalable thing to do this week.",
-    "sources": [
-      "https://paulgraham.com/ds.html"
-    ],
-    "image": {
-      "ref": "wc:352277",
-      "why": "A front door with a letter box and knocker: going door to door, the kind of unscalable effort the essay describes.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "352277",
-      "title": "Door lock",
-      "creator": "Dave&Lynne Slater",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Door_lock.jpg/1920px-Door_lock.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Door_lock.jpg",
-      "width": 1920,
-      "height": 1479,
-      "credit": "Photo: Dave&Lynne Slater / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Door lock\" by Dave&Lynne Slater, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Door_lock.jpg"
-    },
-    "alt": "Close view of a painted wooden front door with a metal letter box, an ornate door knocker and a lock.",
-    "captions": {
-      "facebook": "\"One of the most common types of advice we give at Y Combinator is to do things that don't scale.\" - Paul Graham, 2013\n\nPaul Graham is a co-founder of Y Combinator, a well-known startup accelerator. In that essay, he shared how some of today's big companies got started.\n\nThe founders of Airbnb? Nag-door to door sa New York to recruit hosts and help them fix their listings.\n\nThe founders of Stripe? Instead of \"I'll just email you the link,\" they'd say: \"Akin na laptop mo,\" and they set it up themselves.\n\nNot efficient. Not automated. Pero doon nila natutunan kung ano ang kailangan ng tao.\n\nSame thing sa small business:\n- Call your first customers and ask kung kumusta.\n- Personally onboard each new client.\n- Deliver an order yourself once in a while para makita mo ang experience.\n\nSaka mo na i-automate once you know what really works.\n\nAno ang isang \"hindi scalable\" na bagay na gagawin mo this week?",
-      "instagram": "\"One of the most common types of advice we give at Y Combinator is to do things that don't scale.\" - Paul Graham, 2013\n\nAirbnb's founders went door to door to recruit hosts.\nStripe's founders set up users on the spot.\n\nCall your first customers. Onboard clients personally. Learn what works, then automate.\n\nSave this if you're just starting out.\n\n#startups #smallbusinessph #entrepreneurph #businesstips #customerexperience #negosyo #growth",
-      "linkedin": "\"One of the most common types of advice we give at Y Combinator is to do things that don't scale.\" - Paul Graham, Do Things that Don't Scale (2013)\n\nThe essay is worth reading in full. Graham describes Airbnb's founders going door to door in New York to recruit hosts and improve their listings, and Stripe's founders installing their product on users' laptops on the spot instead of sending a link later.\n\nThe point is not that manual work is good forever. It is that early, hands-on effort teaches you what customers actually need, which is exactly the knowledge you need before you automate anything.\n\nFor small businesses, unscalable work might look like:\n- Calling your first customers personally to ask how it went.\n- Onboarding every new client yourself for the first months.\n- Answering inquiries personally until you know which questions repeat.\n\nThat last one matters if you are considering AI or automation. In my view, the best automations are built on top of a process someone first ran by hand and understood well.\n\nWhat is one thing you do by hand today that taught you something automation would have missed?\n\n#startups #entrepreneurship #customerexperience",
-      "x": "\"Do things that don't scale.\" - Paul Graham, 2013\n\nCall your first customers. Onboard them yourself. Automate later, once you know what works."
-    }
-  },
-  {
-    "key": "johntugare-tip-009",
-    "pillar": "tips",
-    "title": "Three ways to reduce no-shows on bookings",
-    "words": {
-      "label": "BOOKING TIPS",
-      "headline": "Cut *no-shows* on your bookings",
-      "points": [
-        "Send a reminder the day before",
-        "Ask them to reply YES to confirm",
-        "Take a small deposit to hold the slot"
-      ]
-    },
-    "thinking": "For clinics, salons, tutors, photographers, resorts and other appointment-based businesses that lose income when customers book and do not show up. The insight: most no-shows are forgetfulness or low commitment, so a timely reminder, an easy one-word confirmation and a small deposit each address one cause. A practical habit, easily automated with simple tools (a natural fit for John's 'automate the boring parts' theme); no statistics claimed. The photo is a closed planner notebook on a wooden desk: where bookings live. We want owners to try at least the reminder-and-confirm step this week and save the post.",
-    "sources": [],
-    "image": {
-      "ref": "wc:62295599",
-      "why": "A closed planner notebook on a wooden desk: the booking calendar that no-shows leave full of holes.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "62295599",
-      "title": "Life Planner (Unsplash Y-8VPGLW86A)",
-      "creator": "Annie Spratt anniespratt",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Life_Planner_%28Unsplash_Y-8VPGLW86A%29.jpg/1920px-Life_Planner_%28Unsplash_Y-8VPGLW86A%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Life_Planner_(Unsplash_Y-8VPGLW86A).jpg",
-      "width": 1920,
-      "height": 1237,
-      "credit": "Photo: Annie Spratt anniespratt / Wikimedia Commons (CC0)",
-      "attribution": "\"Life Planner (Unsplash Y-8VPGLW86A)\" by Annie Spratt anniespratt, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Life_Planner_(Unsplash_Y-8VPGLW86A).jpg"
-    },
-    "alt": "A light blue spiral planner notebook lying on a weathered wooden desk, next to a white keyboard and green leaves.",
-    "captions": {
-      "facebook": "Naka-book siya. Hinintay mo. Hindi dumating. Walang text.\n\nIf you run a clinic, salon, tutorial, studio or resort, alam mo ang sakit nito. Sayang ang oras, at sayang ang slot na pwede sanang sa iba.\n\nUsually, the customer isn't being rude. Nakalimutan lang. Or they weren't really committed yet.\n\nThree simple fixes:\n\n1. Send a reminder one day before.\n\"Hi! Reminder lang po ng appointment niyo bukas, 2 PM.\"\n\n2. Ask them to reply YES to confirm.\nOne word lang. If there's no reply, call them or offer the slot to someone on the waitlist.\n\n3. Take a small deposit for the slot.\nKahit maliit, nagiging seryoso ang booking. Say clearly if it's deducted from the bill and what the cancellation policy is.\n\nBonus: you can automate the reminder and confirmation. One-time setup lang.\n\nAno ang pinakamalaking problema mo sa bookings?",
-      "instagram": "Cut no-shows on your bookings:\n\n1. Send a reminder the day before.\n2. Ask them to reply YES to confirm.\n3. Take a small deposit to hold the slot, with a clear cancellation policy.\n\nBonus: reminders and confirmations can be automated. Set it up once.\n\nSave this and share it with a friend who runs a clinic or salon.\n\n#appointments #smallbusinessph #customerservice #negosyotips #entrepreneurph #salonbusiness #automation",
-      "linkedin": "For appointment-based businesses, a no-show is lost revenue that cannot be recovered. The hour is gone, and so is the chance to give it to someone else.\n\nMost no-shows are not hostile. People forget, or the booking never felt like a real commitment. Three simple practices address both causes:\n\n1. Send a reminder the day before. A short, friendly message with the date and time.\n2. Ask for a one-word confirmation. \"Reply YES to confirm.\" If there is no reply by a set time, follow up or release the slot to a waitlist.\n3. Take a small deposit to hold the slot. State clearly whether it is deducted from the final bill and what happens on cancellation.\n\nNone of this needs expensive software. The first two steps can be automated with basic scheduling or messaging tools, which is exactly the kind of repetitive task worth taking off a person's plate.\n\nHow does your business handle no-shows today?\n\n#customerexperience #automation #smallbusiness",
-      "x": "Fewer no-shows:\n1. Reminder the day before\n2. Ask for a YES to confirm\n3. Small deposit to hold the slot"
-    }
-  },
-  {
-    "key": "johntugare-sto-009",
-    "pillar": "stories",
-    "title": "Mang Inasal went from one Iloilo store to 303 in seven years",
-    "words": {
-      "label": "PINOY BUSINESS STORY",
-      "headline": "Mang Inasal grew from one Iloilo branch to *303 stores in 7 years*",
-      "sub": "Founded in December 2003 by Edgar \"Injap\" Sia II. In 2010, Jollibee bought 70% of it for P3 billion."
-    },
-    "thinking": "For Filipino entrepreneurs dreaming of growing a food business or franchise. The true story: Edgar 'Injap' Sia II opened the first Mang Inasal in Iloilo City in December 2003; it became known for chicken inasal and unli-rice; by October 2010 it had 303 stores (24 company-owned, 279 franchised) when Jollibee Foods Corporation agreed to buy 70% for P3 billion (Philstar 2010, Wikipedia). The lesson: a simple, focused offer that can be repeated the same way in every store is what makes fast growth possible, and franchising at that scale depends on systems. The photo is a plate of Iloilo-style chicken inasal with rice. We want people to share it and think about what makes their own offer repeatable.",
-    "sources": [
-      "https://philstar.com/business/2010/10/19/621779/jollibee-acquires-mang-inasal-p3-billion",
-      "https://en.wikipedia.org/wiki/Mang_Inasal"
-    ],
-    "image": {
-      "ref": "wc:184238075",
-      "why": "A plate of Iloilo-style chicken inasal with rice and calamansi: the one dish the whole chain was built around.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "184238075",
-      "title": "Iloilo's Chicken Inasal",
-      "creator": "CharMel Creations",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Iloilo%27s_Chicken_Inasal.jpg/1920px-Iloilo%27s_Chicken_Inasal.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Iloilo%27s_Chicken_Inasal.jpg",
-      "width": 1920,
-      "height": 1371,
-      "credit": "Photo: CharMel Creations / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Iloilo's Chicken Inasal\" by CharMel Creations, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Iloilo%27s_Chicken_Inasal.jpg"
-    },
-    "alt": "A grilled chicken inasal leg on a bamboo skewer beside a mound of rice and a calamansi on a white plate.",
-    "captions": {
-      "facebook": "December 2003. Iloilo City.\n\nEdgar \"Injap\" Sia II opened the first Mang Inasal branch. The star: chicken inasal. At unli-rice.\n\nFast forward to October 2010, about seven years later: 303 stores na sila nationwide. 24 company-owned. 279 franchised.\n\nThat same year, Jollibee Foods Corporation bought 70% of Mang Inasal for P3 billion.\n\nAno ang mapupulot natin dito?\n\nThey didn't start with 50 dishes. Malinaw ang offer: grilled chicken, unli rice. Easy to remember. Easy to tell a friend.\n\nAnd because it's simple, kaya itong gawin nang pareho sa bawat branch. A franchise with 279 branches can't run on \"tantya-tantya lang.\" It needs a system: same taste, same process, same service.\n\nFor your business:\n- What's the ONE thing you're known for?\n- Kaya mo bang ituro ito sa iba kahit wala ka diyan?\n\nIf yes, may foundation ka nang lumaki.\n\nAno ang \"chicken inasal\" ng negosyo mo?",
-      "instagram": "December 2003: one Mang Inasal branch in Iloilo City.\nOctober 2010: 303 stores, 279 of them franchised.\nThat year, Jollibee bought 70% of the chain for P3 billion.\n\nThe offer was simple: chicken inasal and unli-rice. Simple enough to remember, recommend, and repeat the same way in every branch.\n\nWhat's the one thing your business is known for?\n\n#pinoybusiness #manginasal #franchise #negosyo #entrepreneurph #smallbusinessph #filipinoentrepreneur",
-      "linkedin": "In December 2003, Edgar \"Injap\" Sia II opened the first Mang Inasal in Iloilo City. By October 2010, the chain had 303 stores, 24 company-owned and 279 franchised, and Jollibee Foods Corporation agreed to acquire 70% of it for P3 billion.\n\nTwo things stand out to me.\n\nFirst, focus. The brand was built around one clear offer: chicken inasal, with unlimited rice. A customer can describe it in five words, which makes it easy to remember and easy to recommend.\n\nSecond, repeatability. Nearly 280 franchised stores cannot run on one founder's instincts. Growth at that speed requires the same recipe, the same process and the same service standard in every branch, written down and taught.\n\nFor smaller businesses the lesson scales down well. Before thinking about expansion, a second branch or even automation, it helps to answer two questions:\n1. What is the one thing customers know you for?\n2. Could someone else deliver it exactly the same way without you there?\n\nWhich of those two questions is harder for your business to answer?\n\n#entrepreneurship #franchising #philippines",
-      "x": "Mang Inasal: one Iloilo branch in December 2003, 303 stores by October 2010.\n\nOne clear offer, repeated the same way everywhere."
-    }
-  },
-  {
-    "key": "johntugare-ask-009",
-    "pillar": "questions",
-    "title": "First hour of the workday: messages or the big task",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "First hour of your workday: what do you *do first*?",
-      "points": [
-        "A: Reply to messages and emails",
-        "B: Work on my most important task"
-      ]
-    },
-    "thinking": "For business owners and freelancers who start the day in their inbox and never get to the work that grows the business. A simple this-or-that about daily habits that almost everyone has an opinion on, and both answers are defensible (customers expect fast replies; deep work needs fresh focus). It sets up later posts on focus and response time. No facts claimed. The photo is a bright desk with a laptop, coffee and flowers: the start of a workday. We want people to answer A or B and share their routine.",
-    "sources": [],
-    "image": {
-      "ref": "wc:51439338",
-      "why": "A bright, tidy desk with a closed-screen laptop, a coffee cup and fresh flowers: the start of a workday, before the inbox takes over.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "51439338",
-      "title": "Coffee-desk-laptop-notebook (24244320481)",
-      "creator": "www.Pixel.la Free Stock Photos",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Coffee-desk-laptop-notebook_%2824244320481%29.jpg/1920px-Coffee-desk-laptop-notebook_%2824244320481%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Coffee-desk-laptop-notebook_(24244320481).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: www.Pixel.la Free Stock Photos / Wikimedia Commons (CC0)",
-      "attribution": "\"Coffee-desk-laptop-notebook (24244320481)\" by www.Pixel.la Free Stock Photos, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Coffee-desk-laptop-notebook_(24244320481).jpg"
-    },
-    "alt": "A white laptop on a bright white desk beside a paper coffee cup, a small plant and yellow flowers in a glass jar.",
-    "captions": {
-      "facebook": "Tanong lang...\n\nWhen your workday starts, ano ang una mong ginagawa sa first hour?\n\nA: Answer messages and emails\nB: Work on my most important task\n\nWalang maling sagot. Some businesses really need fast replies. Some work needs a fresh brain.\n\nComment A or B, at ano ang routine mo.",
-      "instagram": "First hour of your workday: what do you do first?\n\nA: Reply to messages and emails\nB: Work on my most important task\n\nComment A or B and share your morning routine.\n\n#productivity #morningroutine #smallbusinessph #entrepreneurph #freelancerph #worklife #timemanagement",
-      "linkedin": "A simple question about how you start the day.\n\nIn the first hour of your workday, what do you usually do?\n\nA: Reply to messages and emails\nB: Work on your most important task\n\nThere is a case for both. Some businesses live on response time, and a customer left waiting until noon may buy elsewhere. Other work, like planning, writing or building, needs a fresh mind before the inbox takes over.\n\nReply with A or B, and tell me what kind of work you do.\n\n#productivity #timemanagement",
-      "x": "First hour of your workday:\n\nA: Reply to messages and emails\nB: Work on your most important task\n\nReply A or B."
-    }
-  },
-  {
-    "key": "johntugare-myt-009",
-    "pillar": "myth_fact",
-    "title": "Google ignores the keywords meta tag",
-    "words": {
-      "label": "SEO MYTH",
-      "headline": "Do meta keywords *help you rank* on Google?",
-      "points": [
-        "Fill your site's meta keywords tag and Google will rank you higher.",
-        "Google said in 2009 it doesn't use the keywords meta tag in web search ranking."
-      ]
-    },
-    "thinking": "For small business owners who were told by a web developer or a plugin to fill in 'meta keywords', or who pay for SEO packages that list it as a deliverable. The fact: in a September 2009 Google Webmaster Central post, Matt Cutts wrote that Google does not use the keywords meta tag in web search ranking; the same post says the description meta tag is sometimes used for result snippets but not for ranking (Google Search Central blog). The useful redirect: write clear titles, helpful page content that answers real questions, and descriptions that earn the click. The photo is a wall of old library card catalog drawers: an old way of indexing by keywords. We want owners to stop paying for meta keywords and focus on content.",
-    "sources": [
-      "https://developers.google.com/search/blog/2009/09/google-does-not-use-keywords-meta-tag"
-    ],
-    "image": {
-      "ref": "wc:22101052",
-      "why": "Rows of old library card catalog drawers: an old way of indexing by keywords that search has long moved past.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "22101052",
-      "title": "Card Catalog 2",
-      "creator": "mamsy (Flickr)",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Card_Catalog_2.jpg/1920px-Card_Catalog_2.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Card_Catalog_2.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: mamsy (Flickr) / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Card Catalog 2\" by mamsy (Flickr), CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Card_Catalog_2.jpg"
-    },
-    "alt": "Rows of wooden library card catalog drawers with brass handles and small handwritten label cards.",
-    "captions": {
-      "facebook": "\"Sir, nilagyan na po namin ng meta keywords ang website niyo para mag-rank sa Google.\"\n\nHmm. Sana hindi 'yan ang binayaran mo.\n\nBack in September 2009, Google already said on its own blog: they don't use the keywords meta tag in web search ranking. Walang epekto.\n\nBakit? Kasi noon, inaabuso ito. People stuffed in all kinds of keywords kahit walang kinalaman sa page.\n\nAng meta description naman? Google sometimes uses it as the text that shows up in search results. Pero according to the same post, it's not used for ranking either. Its job: makumbinsi ang tao na i-click ka.\n\nSo saan ka dapat mag-focus?\n1. A clear page title: what you offer and where.\n2. Content that answers your customers' real questions.\n3. A description na nakakaengganyong i-click.\n\nIf you're paying for an SEO package, check the list. Nandoon pa ba ang \"meta keywords\"?",
-      "instagram": "Myth: Fill your meta keywords tag and Google will rank you higher.\n\nFact: Google said back in 2009 that it doesn't use the keywords meta tag in web search ranking.\n\nFocus on what matters:\n1. Clear page titles.\n2. Content that answers real customer questions.\n3. Descriptions that make people want to click.\n\nSave this before you pay for your next SEO package.\n\n#seo #seotips #googlesearch #smallbusinessph #websitetips #digitalmarketingph #entrepreneurph",
-      "linkedin": "Some SEO packages still list \"meta keywords optimization\" as a deliverable. It is worth knowing that Google publicly stopped using them for ranking a long time ago.\n\nIn September 2009, Matt Cutts of Google's search quality team wrote on the official Webmaster Central blog that Google does not use the keywords meta tag in web search ranking. The same post noted that the description meta tag is sometimes shown as the snippet in search results, but is not used for ranking either.\n\nWhere that effort is better spent:\n1. Page titles that clearly state what you offer and, for local businesses, where.\n2. Content that answers the real questions customers ask before buying.\n3. Meta descriptions written for people, to earn the click from the results page.\n\nIf you are paying for SEO, a quick review of what is actually being delivered is a good habit.\n\nWhat is one SEO practice you were told about that turned out to be outdated?\n\n#seo #digitalmarketing #smallbusiness",
-      "x": "Still paying for \"meta keywords\"? Google said in 2009 it doesn't use them for ranking.\n\nClear titles and useful content matter far more."
-    }
-  }
 ]

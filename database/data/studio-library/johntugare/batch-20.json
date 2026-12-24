@@ -1,318 +1,183 @@
 [
-  {
-    "key": "johntugare-edu-020",
-    "pillar": "educational",
-    "title": "The Rule of 72: a quick way to see how fast money doubles",
-    "words": {
-      "label": "MONEY MATH",
-      "headline": "The *Rule of 72*: how fast money doubles",
-      "sub": "Divide 72 by the yearly rate. At 6% a year, money doubles in about 12 years. It works for rising costs too."
+    {
+        "key": "johntugare-v2-edu-020",
+        "pillar": "educational",
+        "title": "Mark the actions that matter as key events in GA4",
+        "words": {
+            "label": "GA4 BASICS",
+            "headline": "Mark what matters as *a key event* in GA4",
+            "sub": "Page views say people came. Key events say they did what you wanted: a lead, a call, an order."
+        },
+        "thinking": "For owners who open GA4, see users and page views, and still cannot say whether the website brings business. Google Analytics Help defines a key event as 'an event that measures an action that's particularly important to the success of your business', explains that GA4 now uses 'key events' while 'conversion' is kept for actions used to measure ad performance and bidding in Google Ads, and that a Google Ads conversion is created from a key event; the rename happened in 2024 (Google's Data API changelog moved to keyEvents in May 2024). The design is words only on the dark facets page, with the highlight on 'a key event'. We want saves and comments listing the two or three actions each business would mark first.",
+        "sources": [
+            "https://support.google.com/analytics/answer/13965727",
+            "https://support.google.com/analytics/answer/13128484",
+            "https://developers.google.com/analytics/devguides/reporting/data/v1/changelog"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: GA4 BASICS. Mark what matters as a key event in GA4. Page views say people came. Key events say they did what you wanted: a lead, a call, an order.",
+        "captions": {
+            "facebook": "Buksan mo ang GA4: may users, may page views, may engagement. Pero ang tanong ng may-ari: 'May nabenta ba dahil sa website?' Tahimik ang report. 😅\n\nKasi hindi pa naka-set ang key events.\n\nAng key event sa GA4 ay isang action na sobrang importante sa negosyo mo. Dati 'conversions' ang tawag dito sa GA4. Since 2024, 'key events' na. Ang 'conversion' naman ay ginagamit na sa Google Ads para sa bidding at ad performance.\n\nPaano magsimula:\n1. Pumili ng dalawa o tatlong action lang na may kinalaman sa pera: nag-submit ng inquiry form, nag-click ng Messenger o call button, nag-order.\n2. Siguraduhing may event para sa bawat isa, tapos i-mark ito bilang key event.\n3. Kung nag-a-ads ka sa Google, gumawa ng Google Ads conversion mula sa key event na 'yan.\n\nHindi mo kailangan ng sampung key events. Mas malinaw kung kaunti pero tama.\n\nAno ang dalawang action na ima-mark mo sa website mo?",
+            "instagram": "GA4 shows users and page views. But did the website bring business?\n\nThat's what key events are for. Google defines a key event as an action that's particularly important to the success of your business. GA4 called them 'conversions' until 2024; now 'conversion' is the Google Ads term for actions used in bidding.\n\nStart simple:\n1. Pick 2 or 3 money actions: an inquiry form, a Messenger or call click, an order.\n2. Make sure each has an event, then mark it as a key event.\n3. Running Google Ads? Create a conversion from that key event.\n\nWhich two would you mark first? Comment below.\n\n#GA4 #GoogleAnalytics #MarketingAnalytics #DigitalMarketingPH #SmallBusinessPH #MarketingTips",
+            "linkedin": "A lot of small business GA4 setups answer 'how many people came?' and leave the important question, 'did they do anything that matters?', unanswered.\n\nThe fix is key events. Google Analytics Help defines a key event as 'an event that measures an action that's particularly important to the success of your business.' GA4 used to call these conversions. Since the 2024 rename, 'conversion' means an action used to measure ad performance and optimise bidding in Google Ads, and you create it from a key event.\n\nHow I'd set it up for a typical Filipino SME site:\n\n1. Choose two or three actions tied to revenue: an inquiry form submitted, a click on the Messenger, WhatsApp or call button, an order completed.\n2. Make sure each action fires an event (many need a small setup in Google Tag Manager or your site platform), then mark it as a key event.\n3. If you run Google Ads, create conversions from those key events so bidding learns from real business outcomes, not page views.\n\nFewer is better. A property with thirty key events tells you about as much as one with none.\n\nWhich actions on your site deserve to be key events?\n\n#GA4 #MarketingAnalytics #DigitalMarketing",
+            "x": "GA4 tip: page views say people came. Key events say they did what you wanted.\n\nPick 2 or 3: inquiry form, Messenger or call click, order. Mark them as key events. Running Google Ads? Make conversions from them. #GA4"
+        }
     },
-    "thinking": "For small-business owners and workers who save, borrow or watch their costs rise, and who never learned a simple way to picture compounding. The rule, from Wikipedia's Rule of 72 article: divide 72 by the interest rate per period to estimate how many periods it takes to double; at 6% it is about 12 years, at 9% about 8 years (8.04 exact); it is a good approximation for annual compounding at typical rates of 6% to 10% and less accurate at high rates; the same idea gives halving time (the article's own example: a 3% yearly fee halves an account in about 24 years); Luca Pacioli wrote it down in 1494 without explaining it. The post uses only these examples, calls the result an estimate, and makes no promise of returns. The business angle: the rule also shows how fast costs or prices double, which helps with pricing decisions. The photo is an old red hen coin bank: savings, and a hen whose eggs become more hens. We want readers to save it and try the math on their own numbers.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Rule_of_72"
-    ],
-    "image": {
-      "ref": "ov:e85ed0a0-5571-446b-8c32-f2c7e9b25d8b",
-      "why": "An old hen-shaped coin bank: saving money, and a hen whose eggs grow into more hens, like compounding.",
-      "provider": "Rawpixel",
-      "sourceId": "e85ed0a0-5571-446b-8c32-f2c7e9b25d8b",
-      "title": "Hen nest piggy bank (1900)",
-      "creator": "Unknown",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "1.0",
-      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "url": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTEwL3BkbWlzYzYtbWlhODk5OTctaW1hZ2VfNS5qcGc.jpg",
-      "pageUrl": "https://www.rawpixel.com/image/8543953/photo-image-aesthetic-art-vintage",
-      "width": 1024,
-      "height": 1024,
-      "credit": "Photo: Unknown / Rawpixel (CC0)",
-      "attribution": "\"Hen nest piggy bank (1900)\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/8543953/photo-image-aesthetic-art-vintage"
+    {
+        "key": "johntugare-v2-opi-020",
+        "pillar": "critical_opinion",
+        "title": "Your Facebook page is rented; a list of people who said yes is yours",
+        "words": {
+            "label": "IN MY VIEW",
+            "headline": "Your Facebook page is rented. *Your list is yours*.",
+            "sub": "The feed decides who sees your post. A list of people who said yes lets you reach them when it matters."
+        },
+        "thinking": "For businesses that built everything on a Facebook page or a marketplace store and have no way to reach customers if reach drops, an account is restricted or rules change. John's opinion: keep using the platforms, but move your best customers into a list you control (email or SMS) with clear consent. He backs the 'rules change' point with a documented example: Meta's Messenger Platform changelog and FAQ say Recurring Notifications is now known as Marketing Messages, with new conditions for businesses. Consent and data handling point to the Data Privacy Act and the National Privacy Commission, without legal advice. The design is words only on the dark facets page, highlighting 'Your list is yours'. We want comments on how people collect customer contacts today, and saves.",
+        "sources": [
+            "https://developers.facebook.com/documentation/business-messaging/messenger-platform/changelog",
+            "https://developers.facebook.com/documentation/business-messaging/messenger-platform/marketing-messages-on-messenger/faq"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: IN MY VIEW. Your Facebook page is rented. Your list is yours. The feed decides who sees your post. A list of people who said yes lets you reach them when it matters.",
+        "captions": {
+            "facebook": "Ito ang paniniwala ko: ang Facebook page mo ay inuupahan lang. Ang listahan mo ang talagang sa'yo.\n\nHindi ibig sabihin na iwan mo ang Facebook. Nandoon ang customers natin, kaya nandoon tayo. Pero isipin mo:\n- Ang feed ang nagdedesisyon kung sino ang makakakita ng post mo, hindi ikaw.\n- Pwedeng ma-restrict ang account o magbago ang rules anumang oras. Halimbawa, ang Recurring Notifications sa Messenger ay 'Marketing Messages' na ngayon, may bagong kondisyon.\n\nAng listahan naman ng mga taong pumayag (email o SMS) ay maaabot mo kahit ano ang mangyari sa algorithm.\n\nPaano magsimula, simple lang:\n1. Sa bawat order, magtanong: 'Gusto mo bang makatanggap ng updates at promos?' Isulat kung sino ang nag-oo.\n2. Magbigay ng dahilan para sumali: early access sa bagong stock, o isang libreng guide.\n3. Huwag bumili ng listahan. Huwag i-add ang hindi pumayag.\n\nPara sa consent rules, may Data Privacy Act tayo. Sa National Privacy Commission ka magtanong ng detalye.\n\nMay listahan ka na ba ng customers na pwede mong i-message ngayon din?",
+            "instagram": "In my view: your Facebook page is rented. Your list is yours.\n\nStay on the platforms, that's where your customers are. But the feed decides who sees your posts, and rules change. Messenger's Recurring Notifications, for example, are now Meta's Marketing Messages, with new conditions.\n\nAn email or SMS list of people who said yes is something you can reach no matter what the algorithm does.\n\nStart small:\nAsk at every order if they want updates.\nGive a reason to join, like early access.\nNever buy a list.\n\nDo you have a list you could message today? Comment below.\n\n#EmailMarketing #OwnYourAudience #DigitalMarketingPH #SmallBusinessPH #CustomerRetention #MarketingTips",
+            "linkedin": "A position I hold firmly: a social media following is rented attention, and a permission-based list is an owned asset. Many small businesses have plenty of the first and very little of the second.\n\nPlatforms are where Filipino customers are, so leaving them makes no sense. But three things are outside your control there:\n\n1. Reach. The feed decides who sees each post.\n2. Access. Accounts and pages can be restricted, sometimes by mistake, and appeals take time.\n3. Rules. They change. Meta's own Messenger Platform changelog records that Recurring Notifications is now known as Marketing Messages, with new conditions for the businesses that used it.\n\nAn email or SMS list of people who agreed to hear from you depends on none of those. It's how you reach your best customers in a slow month, during a launch or while a page problem gets sorted out.\n\nBuilding one doesn't need a big system: ask for consent at checkout or after delivery, give people a real reason to join (early access, a useful guide, member pricing) and keep a record of who said yes. In the Philippines, consent and data handling fall under the Data Privacy Act of 2012; the National Privacy Commission is the right place to check what applies to you.\n\nIf your page disappeared tomorrow, how many customers could you still reach?\n\n#EmailMarketing #CustomerRetention #DigitalMarketing",
+            "x": "Your Facebook page is rented. Your list is yours.\n\nThe feed decides your reach, and rules change. A list of customers who said yes is reachable no matter what.\n\nAsk for consent at every order. #EmailMarketing"
+        }
     },
-    "alt": "A glossy red ceramic coin bank shaped like a hen sitting on its nest, photographed against a plain white background.",
-    "captions": {
-      "facebook": "Gaano katagal bago dumoble ang pera mo?\n\nYou don't need a calculator for an estimate.\n\nThis is the Rule of 72:\n\nDivide 72 by the yearly rate.\n\nExample:\n- At 6% a year, 72 ÷ 6 = 12. About 12 years bago dumoble.\n- At 9% a year, 72 ÷ 9 = 8. About 8 years.\n\nGanoon lang kasimple.\n\nPero ito ang madalas hindi napapansin...\n\nGumagana rin ito sa COSTS.\n\nIf your supplier's prices go up 6% a year, in about 12 years, doble na ang binabayaran mo.\n\nAnd if an account charges a 3% fee every year, in just about 24 years, kalahati na lang ang laman nito.\n\nPaalala lang: it's an estimate, not exact. It's most accurate for rates of 6% to 10%. And it's not a promise of returns. It just helps you see how fast a small percentage grows.\n\nFun fact: Luca Pacioli already wrote about it back in 1494.\n\nTry mo sa sarili mong numbers. Ano ang lumabas?",
-      "instagram": "The Rule of 72:\n\nDivide 72 by the yearly rate to estimate how many years it takes to double.\n\n6% a year = about 12 years\n9% a year = about 8 years\n\nIt works for rising costs too. Supplier prices up 6% a year? Doble na in about 12 years.\n\nAn estimate, not a promise. Pero ang laking tulong sa pag-intindi ng maliliit na porsyento.\n\nSave this and try it on your own numbers.\n\n#moneytips #financialliteracy #ruleof72 #smallbusinessph #negosyotips #ipon #personalfinanceph #entrepreneurph",
-      "linkedin": "A small piece of mental math that every business owner should know: the Rule of 72.\n\nDivide 72 by a yearly percentage rate, and you get a rough estimate of how many years it takes for something to double. At 6% a year, about 12 years. At 9%, about 8.\n\nIt is an approximation. It works best for rates between about 6% and 10%, and gets less accurate at higher rates. Luca Pacioli wrote it down in 1494, so it has been useful for a long time.\n\nWhere it helps in business:\n1. Costs. If a supplier's prices rise 6% a year, you will be paying about double in roughly 12 years. That is a good reason to review your own prices regularly instead of once every few years.\n2. Fees. The same idea gives halving time: a 3% yearly fee cuts a balance in half in about 24 years.\n3. Growth targets. It turns an abstract percentage into a time frame people can picture.\n\nSmall percentages feel harmless. The Rule of 72 shows what they do over time.\n\nWhere would this quick check change a decision in your business?\n\n#finance #smallbusiness #pricing",
-      "x": "Rule of 72: divide 72 by the yearly rate to see how many years it takes to double.\n\n6% a year = about 12 years.\n\nWorks for your rising costs too."
+    {
+        "key": "johntugare-v2-wow-020",
+        "pillar": "amazing_share",
+        "title": "Dollar Shave Club: a $4,500 launch video, 12,000 orders in a day, a reported $1 billion sale",
+        "words": {
+            "label": "LAUNCH HISTORY",
+            "headline": "A $4,500 video, then *12,000 orders* in one day",
+            "sub": "Dollar Shave Club's launch video, March 6, 2012. Unilever bought the company in 2016, reportedly for $1 billion."
+        },
+        "thinking": "For founders who think a launch needs a big production budget. The facts: Entrepreneur reports that Michael Dubin published Dollar Shave Club's launch video on March 6, 2012, that it cost $4,500 to make, that the company took 12,000 orders that day, and that the sale to Unilever closed on July 19, 2016; Fortune reported the price as $1 billion in cash, which Unilever did not disclose, and described the subscription model. The captions give John's reading of why it worked: a simple subscription offer, a clear founder's voice and a site ready to take orders. The design is words only on the dark facets page, with '12,000 orders' highlighted, the number that matters more than views. We want shares and comments about low-budget videos that actually sold.",
+        "sources": [
+            "https://www.entrepreneur.com/growing-a-business/how-dollar-shave-clubs-founder-built-a-1-billion-company/290539",
+            "https://fortune.com/2016/07/21/billion-dollar-shave/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: LAUNCH HISTORY. A $4,500 video, then 12,000 orders in one day. Dollar Shave Club's launch video, March 6, 2012. Unilever bought the company in 2016, reportedly for $1 billion.",
+        "captions": {
+            "facebook": "Isa sa paborito kong halimbawa kung bakit mas mahalaga ang malinaw na offer kaysa malaking budget. 🪒\n\nMarch 6, 2012. Nag-post si Michael Dubin ng launch video ng Dollar Shave Club. Ayon sa Entrepreneur, $4,500 lang ang gastos sa paggawa nito. Siya mismo ang nasa video: nakakatawa, diretsahan.\n\nAng resulta, ayon din sa Entrepreneur: 12,000 orders sa araw na 'yon.\n\nJuly 2016, binili ng Unilever ang Dollar Shave Club. Hindi sinabi ng Unilever ang presyo; ang report ng Fortune: $1 billion, cash.\n\nBakit gumana? Sa tingin ko, tatlong dahilan:\n1. Simple ang offer: razor blades, by subscription, diretso sa bahay mo.\n2. Malinaw ang personality. Hindi mukhang corporate ad.\n3. Handa ang website na tumanggap ng order. Ang views ay naging sales.\n\nHindi mo kailangan ng $4,500 para dito. Ang kailangan: isang offer na kayang ipaliwanag sa isang minuto, at isang paraan para makabili agad.\n\nAnong low-budget video ang naaalala mo na talagang nakabenta?",
+            "instagram": "$4,500. That's what Dollar Shave Club's launch video cost to make, according to Entrepreneur.\n\nIt went up on March 6, 2012. The company took 12,000 orders that day.\n\nIn July 2016, Unilever bought the company. Unilever didn't disclose the price; Fortune reported $1 billion in cash.\n\nWhy it worked: a simple offer (blades by subscription, to your door), a founder with a clear and funny voice, and a site ready to take orders.\n\nViews are nice. Orders are the point.\n\nShare this with someone planning a launch.\n\n#DollarShaveClub #VideoMarketing #MarketingHistory #StartupPH #DigitalMarketingPH #MarketingTips",
+            "linkedin": "On March 6, 2012, Michael Dubin published a launch video for Dollar Shave Club. According to Entrepreneur, it cost $4,500 to make, and the company took 12,000 orders that day. In July 2016 Unilever acquired the company; Unilever didn't disclose terms, and Fortune reported the price as $1 billion in cash.\n\nThe video is usually remembered for its humour. I think the humour is the least transferable part. Three things turned views into orders:\n\n1. A simple offer. Razor blades by subscription, delivered to the door. Anyone could repeat it after one viewing.\n2. A clear voice. The founder explained the product himself, plainly and with personality. It didn't look like a corporate ad, and it didn't need to.\n3. A ready path to buy. The site could take orders the moment attention arrived. Many launch videos earn views and leave them nowhere to go.\n\nFor a small business, the lesson isn't to copy the jokes. It's to make sure the offer fits in one sentence and the order button works before the video goes out.\n\nWhat's the simplest way you could explain your offer on camera?\n\n#VideoMarketing #ProductLaunch #DigitalMarketing",
+            "x": "Dollar Shave Club's launch video (March 6, 2012) cost $4,500 and brought 12,000 orders that day, per Entrepreneur.\n\nSimple offer, clear voice, a site ready to take orders.\n\nViews are nice. Orders are the point. #VideoMarketing"
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-020",
+        "pillar": "quotes",
+        "title": "John Tugare on benefits over features",
+        "words": {
+            "quote": "Your customer doesn't buy what your product has. They buy what their day looks like after.",
+            "name": "John Tugare",
+            "quoteType": "original"
+        },
+        "thinking": "For owners and copywriters whose posts list specs (30 litres, waterproof, one-year warranty) and stop there. This is an original John Tugare line on one of copywriting's oldest rules: lead with the benefit, the change in the buyer's day, then use the features as proof. The captions give a Filipino example (a waterproof backpack and a laptop that stays dry on a rainy commute) and a simple rewrite method: after each feature, add 'so that...' and finish the sentence from the customer's side. There are no facts to source. The design is the quote alone on the dark facets page, in the formal serif. We want comments where people rewrite one of their own product lines.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “Your customer doesn't buy what your product has. They buy what their day looks like after.” (John Tugare)",
+        "captions": {
+            "facebook": "Isang simpleng test sa copy mo: puro 'meron' ba, o may 'para saan'? ✍️\n\n'Waterproof, 30 liters, may laptop sleeve.' Features 'yan. Totoo, pero hindi pa 'yan ang binibili ng tao.\n\nAng binibili nila: 'Tuyo pa rin ang laptop mo kahit inabot ka ng ulan sa pila ng jeep.'\n\nAng trick na ginagamit ko: sa bawat feature, dugtungan mo ng 'para...'.\n- Waterproof, para hindi ka kabahan kapag biglang umulan.\n- 30 liters, para kasya ang gamit mo sa 3-day trip.\n- Laptop sleeve, para hindi magasgas ang laptop mo sa biyahe.\n\nUna ang benefit, tapos ang features bilang patunay.\n\nSubukan mo: isulat sa comments ang isang feature ng produkto mo, tapos dugtungan mo ng 'para...'.",
+            "instagram": "Features tell people what your product has. Benefits tell them what changes for them.\n\n'Waterproof, 30L, laptop sleeve' is a list.\n'Your laptop stays dry even when the rain catches you on the commute' is a reason to buy.\n\nTry this on your next caption: after every feature, add 'so that...' and finish the sentence.\n\nLead with the benefit. Use the features as proof.\n\nDrop one of your product's features below and let's turn it into a benefit together.\n\n#Copywriting #MarketingTips #DigitalMarketingPH #SmallBusinessPH #ContentMarketing #ProductMarketing",
+            "linkedin": "'Your customer doesn't buy what your product has. They buy what their day looks like after.'\n\nIt's the first rule I'd give anyone writing product copy, because most product descriptions stop at the spec sheet.\n\n'Waterproof. 30 litres. Padded laptop sleeve.' Every word is true, and none of it is the reason someone buys. The reason is closer to: 'Your laptop stays dry even when the rain catches you on the way home.'\n\nA simple method that works for teams:\n\n1. List the features as they are.\n2. After each one, add 'so that...' and finish the sentence from the customer's point of view.\n3. Lead with the strongest 'so that' and keep the features underneath as proof.\n\nFeatures still matter. They're what makes the benefit believable. They just shouldn't be the headline.\n\nTry it on one product this week. Which feature do your customers care about most?\n\n#Copywriting #ProductMarketing #DigitalMarketing",
+            "x": "Your customer doesn't buy what your product has. They buy what their day looks like after.\n\nAfter every feature, add 'so that...'. Lead with that."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-020",
+        "pillar": "tips",
+        "title": "Three rules for A/B tests that actually teach you something",
+        "words": {
+            "label": "TESTING TIPS",
+            "headline": "Run A/B tests that *actually teach you*",
+            "points": [
+                "Change one thing only: the hook, the photo or the offer",
+                "Pick the winning metric before the test starts",
+                "Give it enough days and budget before you decide"
+            ]
+        },
+        "thinking": "For marketers who 'test' by changing the photo, the caption and the audience at once, then cannot say what made the difference. Meta's Marketing API guide to split testing says to select only one variable per test, that tests run on mutually exclusive audiences with no overlap, that the winner is judged on the efficiency metric for the campaign's objective (for example the lowest cost per action), and that tests with larger reach, longer schedules or higher budgets tend to give more statistically significant results; Ads Manager's built-in A/B test applies the same idea. The design is words only on the dark facets page, with the highlight on 'actually teach you'. We want saves and comments naming the one variable people would test first.",
+        "sources": [
+            "https://developers.facebook.com/docs/marketing-api/guides/split-testing"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TESTING TIPS. Run A/B tests that actually teach you. 1. Change one thing only: the hook, the photo or the offer. 2. Pick the winning metric before the test starts. 3. Give it enough days and budget before you decide.",
+        "captions": {
+            "facebook": "'Nag-A/B test kami: iba ang photo, iba ang caption, iba ang audience. Panalo ang B!' Okay... pero alin sa tatlo ang nagpanalo? 🤷\n\nGanito ko ginagawa ang A/B test para may matutunan talaga:\n\n1. Isa lang ang babaguhin. Hook lang, o photo lang, o offer lang. Ayon mismo sa guide ng Meta sa split testing: select only one variable per test.\n\n2. Piliin ang panalong sukatan bago magsimula. Cost per lead? Cost per order? Hindi likes. Sabi ng Meta, ang winner ay base sa efficiency metric ng objective mo, tulad ng pinakamababang cost per result.\n\n3. Bigyan ng sapat na araw at budget. Sabi rin ng Meta, mas maaasahan ang results kapag mas malawak ang reach, mas mahaba ang schedule, o mas malaki ang budget. Huwag magdesisyon sa unang araw.\n\nMay built-in na A/B test sa Ads Manager, kaya hindi mo kailangang hatiin ang audience nang mano-mano.\n\nKung isa lang ang pwede mong i-test ngayong buwan, ano 'yon?",
+            "instagram": "Changed the photo, caption and audience, and B won. But which change made it win?\n\nThree rules for A/B tests that teach you something:\n1. Change one thing only: the hook, the photo or the offer. Meta's own guide says one variable per test.\n2. Pick the winning metric before you start, like cost per lead or per order.\n3. Give it enough days and budget. Meta notes that longer schedules and bigger budgets give more reliable results.\n\nAds Manager has a built-in A/B test tool.\n\nWhat would you test first? Comment below and save this.\n\n#ABTesting #MetaAds #FacebookAds #DigitalMarketingPH #PerformanceMarketing #MarketingTips",
+            "linkedin": "A common 'A/B test' in small business ad accounts changes three things at once: new creative, new copy, new audience. One version wins and nobody can say why, so nothing carries over to the next campaign.\n\nA useful test teaches you something you can reuse. Three rules, all consistent with Meta's own split testing guidance:\n\n1. One variable per test. Meta's Marketing API guide says it plainly: select only one variable per test. Test the hook, or the image, or the offer, or the audience. Not all of them.\n2. Decide the winning metric first. Meta judges the winner on the efficiency metric for the campaign's objective, such as the lowest cost per result. Choose cost per lead or cost per purchase before launch, so a version with more likes doesn't get crowned by mistake.\n3. Enough reach, time and budget. Meta notes that tests with larger reach, longer schedules or higher budgets tend to produce more statistically significant results. Calling a winner after one day is guessing with extra steps.\n\nAds Manager has a built-in A/B test that splits audiences so they don't overlap, which removes most of the manual work.\n\nWhat's the one variable you'd test first in your next campaign?\n\n#ABTesting #PerformanceMarketing #DigitalMarketing",
+            "x": "A/B test rule 1: change one thing only. Meta's own guide says one variable per test.\n\nRule 2: pick the winning metric first (cost per lead, not likes).\n\nRule 3: give it enough days and budget. #ABTesting"
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-020",
+        "pillar": "stories",
+        "title": "Oreo's 'You can still dunk in the dark' tweet worked because the approvers were in the room",
+        "words": {
+            "label": "REAL-TIME STORY",
+            "headline": "Oreo's blackout tweet worked because *the approvers were there*",
+            "sub": "Super Bowl 2013: the lights went out for nearly half an hour. Oreo posted 'You can still dunk in the dark.'"
+        },
+        "thinking": "For brands and agencies who want to join trending moments but need three days to approve one post. The story, from Digiday's same-night report and its later oral history: when the lights at the Superdome went out for nearly half an hour during the Super Bowl on February 3, 2013, Oreo's 'mission control' (the brand team with agencies 360i and MediaVest) tweeted an image with 'Power out? No problem.' and 'You can still dunk in the dark' at 8:48 p.m.; the people involved said about ten were in the room, including the Kraft executive who gave final approval, and that the post came together in minutes; Digiday counted more than 12,600 retweets that night. The lesson in the captions: the speed came from preparation and from having the decision-maker present, not luck. The design is words only on the dark facets page, with 'the approvers were there' highlighted. We want comments on how long approvals take in people's teams.",
+        "sources": [
+            "https://digiday.com/marketing/how-oreo-won-the-super-bowl-blackout/",
+            "https://digiday.com/marketing/oral-history-oreo-tweet/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: REAL-TIME STORY. Oreo's blackout tweet worked because the approvers were there. Super Bowl 2013: the lights went out for nearly half an hour. Oreo posted 'You can still dunk in the dark.'.",
+        "captions": {
+            "facebook": "February 3, 2013. Super Bowl. Biglang nawalan ng kuryente ang Superdome, halos kalahating oras. ⚡\n\nHabang naghihintay ang lahat, nag-tweet ang Oreo ng isang simpleng image: 'Power out? No problem. You can still dunk in the dark.'\n\nAyon sa Digiday, mahigit 12,600 retweets agad nang gabing 'yon. Hanggang ngayon, isa ito sa pinakatinatandaang real-time marketing moments.\n\nPero ito ang mas mahalagang detalye. Sa oral history ng Digiday, ikinuwento ng mga nandoon na may 'mission control' sila: ang brand team at ang mga agency (360i at MediaVest), mga sampung tao sa isang kwarto, kasama ang Kraft executive na nagbigay ng final approval. Ilang minuto lang nabuo ang post.\n\nHindi swerte ang bilis. Handa sila, at nandoon ang taong may say.\n\nPara sa maliit na negosyo, simple lang ang version nito:\n- Alamin kung sino ang pwedeng mag-approve agad ng post.\n- Magkaroon ng ilang ready na design template sa brand colors mo.\n- Sundin ang isang rule: kung hindi sigurado, huwag na lang.\n\nGaano katagal ma-approve ang isang post sa team mo?",
+            "instagram": "Super Bowl, February 3, 2013. The Superdome lost power for nearly half an hour.\n\nOreo tweeted: 'Power out? No problem. You can still dunk in the dark.' Digiday counted more than 12,600 retweets that night.\n\nThe part people forget: Oreo had a 'mission control' with the brand team and agencies 360i and MediaVest, about ten people in one room, including the Kraft executive who gave final approval. The post came together in minutes.\n\nSpeed came from being ready, not from luck.\n\nHow long does one post take to get approved on your team? Comment below.\n\n#RealTimeMarketing #Oreo #MarketingHistory #SocialMediaMarketing #DigitalMarketingPH #MarketingTips",
+            "linkedin": "During the Super Bowl on February 3, 2013, the lights at the Superdome went out for nearly half an hour. Oreo tweeted an image: 'Power out? No problem. You can still dunk in the dark.' Digiday reported more than 12,600 retweets that same night, and the post is still cited as the example of real-time marketing.\n\nThe useful part of the story is how it happened. In Digiday's oral history, the people involved describe a 'mission control' set up for the game: the brand team with agencies 360i and MediaVest, about ten people in the room, including the Kraft executive who gave final approval. They say the post came together in minutes.\n\nMost teams can't copy the moment. They can copy the conditions:\n\n1. Decide in advance who can approve a reactive post, and make sure that person is reachable when it matters.\n2. Prepare the raw materials: on-brand templates, tone rules and a list of topics the brand will never joke about.\n3. Keep a simple filter. If anyone in the room hesitates on taste or sensitivity, skip it. A missed moment costs nothing; a bad one costs a lot.\n\nHow many approval steps does a single social post go through in your organisation?\n\n#RealTimeMarketing #SocialMediaMarketing #DigitalMarketing",
+            "x": "Super Bowl 2013: the Superdome lost power, and Oreo tweeted 'You can still dunk in the dark.'\n\nThe real secret: the approver was already in the room. About ten people, ready, per Digiday.\n\nSpeed is preparation. #RealTimeMarketing"
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-020",
+        "pillar": "questions",
+        "title": "Your video's first 3 seconds: the problem or the product?",
+        "words": {
+            "label": "YOUR CALL",
+            "headline": "First 3 seconds of your video: *the problem* or the product?",
+            "points": [
+                "The problem my buyer feels",
+                "The product, right away"
+            ]
+        },
+        "thinking": "For owners and creators making Reels, TikToks and video ads who lose viewers before the point. The question splits a real debate: open with the pain the buyer recognises, or show the product and brand immediately. Meta's long-standing creative advice, from a 2016 Facebook IQ study by Kantar on video in mobile feed, was to 'capture attention quickly and feature your brand and key messaging up front', which the captions quote so people can weigh both answers; John's own blend is the problem with the product already in frame. The design is words only on the dark facets page, with the A and B badges drawn by the template. We want comments with A or B and examples of openings that worked.",
+        "sources": [
+            "https://iabeurope.eu/wp-content/uploads/facebookiq_video_one_sheeter_uk.pdf"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: YOUR CALL. First 3 seconds of your video: the problem or the product? Choices: The problem my buyer feels or The product, right away.",
+        "captions": {
+            "facebook": "Tanong para sa mga gumagawa ng Reels, TikTok o video ads: ano ang ipinapakita mo sa unang 3 seconds? 🎥\n\nA: Ang problema na nararamdaman ng buyer\nB: Ang produkto, agad-agad\n\nPareho silang may punto.\n\nAng A ay nakakapagpahinto ng scroll kasi nakikita ng tao ang sarili niya: 'Ay, ganyan din ako.' Halimbawa: basang sapatos sa ulan, bago ipakita ang waterproof spray.\n\nAng B naman ay sigurado na makikita ang brand kahit umalis agad ang viewer. Matagal na itong payo ng Meta: sa isang 2016 Facebook IQ study na ginawa ng Kantar, ang payo ay 'capture attention quickly and feature your brand and key messaging up front.'\n\nAng madalas kong gawin: ipakita ang problema, pero nasa frame na ang produkto o ang logo. Pero gusto kong marinig ang sa'yo.\n\nA o B? At bakit? Comment mo, lalo na kung may video ka na talagang nag-work.",
+            "instagram": "First 3 seconds of your video. What do you show?\n\nA: The problem my buyer feels\nB: The product, right away\n\nA stops the scroll because people see themselves in it.\nB makes sure the brand lands even if they swipe away. A 2016 Facebook IQ study by Kantar advised: capture attention quickly and feature your brand and key messaging up front.\n\nMy usual answer: show the problem, with the product already in frame.\n\nA or B? Tell me what worked for you.\n\n#VideoMarketing #Reels #ContentCreation #DigitalMarketingPH #SmallBusinessPH #MarketingTips",
+            "linkedin": "A question for anyone making short video for a brand: what belongs in the first three seconds?\n\nA: The problem the buyer feels.\nB: The product, immediately.\n\nThe case for A: a recognisable problem stops the scroll because the viewer sees themselves in it. Wet shoes in the rain before the waterproof spray. A messy inventory notebook before the app.\n\nThe case for B: many viewers leave within seconds, so the brand and the product should register before they do. That's long-standing Meta guidance; a 2016 Facebook IQ study conducted by Kantar on video in mobile feed advised marketers to 'capture attention quickly and feature your brand and key messaging up front.'\n\nMy working answer is a blend: open on the problem with the product or logo already in frame, then show the solution within the first few seconds. But the best answer for your audience comes from testing both, one variable at a time.\n\nWhich do you lead with, and what have your numbers told you?\n\n#VideoMarketing #ContentStrategy #DigitalMarketing",
+            "x": "First 3 seconds of your video:\n\nA: The problem your buyer feels\nB: The product, right away\n\nMeta's old advice (Facebook IQ, 2016): capture attention quickly, brand and key message up front.\n\nWhich do you lead with?"
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-020",
+        "pillar": "myth_fact",
+        "title": "Myth: your business needs to be on every social platform",
+        "words": {
+            "label": "MYTH VS FACT",
+            "headline": "Do you need to be *on every platform*?",
+            "points": [
+                "My business needs to be on every social media platform.",
+                "Go deep where buyers are. Facebook's PH ad reach is about 94.7 million (DataReportal, 2026)."
+            ]
+        },
+        "thinking": "For small teams who spread one person's time across Facebook, Instagram, TikTok, YouTube, LinkedIn, X and Threads and do all of them thinly. The fact: DataReportal's Digital 2027 Philippines report (published November 4, 2026) puts advertising reach at 94.7 million for Facebook, 86.4 million for TikTok (users aged 18 and above), 62.0 million for YouTube and 29.8 million for Instagram; these are ad audience estimates, not active users, and the captions say so. The point: pick the one or two platforms where your buyers and inquiries already are, show up consistently and reply fast there, and expand only with capacity. The design is words only on the dark facets page, myth then fact with its source. We want comments on which platform actually brings each business its inquiries.",
+        "sources": [
+            "https://datareportal.com/reports/digital-2027-philippines"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH VS FACT. Do you need to be on every platform? Myth: My business needs to be on every social media platform. Fact: Go deep where buyers are. Facebook's PH ad reach is about 94.7 million (DataReportal, 2026).",
+        "captions": {
+            "facebook": "'Kailangan nasa lahat tayo ng platforms: FB, IG, TikTok, YouTube, LinkedIn, X, Threads...' Tapos isang tao lang ang gagawa ng lahat. 😅\n\nSa tingin ko, mas mabuting magaling ka sa isa o dalawa kaysa pilit sa pito.\n\nSaan ka magsisimula? Kung saan nandoon ang buyers mo. Sa Pilipinas, ayon sa DataReportal (Digital 2027 Philippines, published November 2026):\n- Facebook ad reach: mga 94.7 million\n- TikTok: mga 86.4 million (18 pataas)\n- YouTube: mga 62.0 million\n- Instagram: mga 29.8 million\n\nPaalala: ad reach estimates ang mga ito, hindi bilang ng active users. Pero malinaw ang direksyon.\n\nSimpleng plano:\n1. Pumili ng isa o dalawang platform kung saan galing ang inquiries mo ngayon.\n2. Mag-post nang regular doon at sumagot agad sa messages.\n3. Saka ka na mag-repost sa iba kapag may oras at tao ka na.\n\nSaang platform talaga galing ang mga customer mo? Comment mo.",
+            "instagram": "Myth: you need to be on every platform.\n\nFact: you need to be good where your buyers are.\n\nDataReportal's Digital 2027 Philippines report (November 2026) puts ad reach at about 94.7 million for Facebook, 86.4 million for TikTok (18+), 62.0 million for YouTube and 29.8 million for Instagram. Those are ad audience estimates, not active users.\n\nPick one or two. Post consistently. Reply fast. Expand when you have the people for it.\n\nWhich platform actually brings you inquiries? Comment below.\n\n#SocialMediaStrategy #DigitalMarketingPH #SmallBusinessPH #MarketingTips #FacebookMarketing #TikTokPH",
+            "linkedin": "A belief that quietly burns out small marketing teams: 'we need to be on every platform.'\n\nOne person ends up producing for Facebook, Instagram, TikTok, YouTube, LinkedIn, X and Threads. Every channel gets a little, none gets enough, and the inbox, where sales actually happen, gets the least attention of all.\n\nWhere your buyers are matters more. DataReportal's Digital 2027 report for the Philippines, published in November 2026, puts advertising reach at about 94.7 million for Facebook, 86.4 million for TikTok (users aged 18 and above), 62.0 million for YouTube and 29.8 million for Instagram. These are ad audience estimates, not active users, but they show where attention concentrates.\n\nThe approach I'd take:\n\n1. Choose one or two platforms based on where your current inquiries and customers come from, not where trends say you should be.\n2. Be consistent there: a steady posting rhythm and fast replies.\n3. Add a third platform only when you have the capacity to reply there too.\n\nIn my view, depth on two platforms beats a thin presence on seven.\n\nWhich platform brings your business its best leads?\n\n#SocialMediaStrategy #DigitalMarketing #SmallBusiness",
+            "x": "Myth: you need to be on every platform.\n\nPH ad reach (DataReportal, Nov 2026): Facebook about 94.7M, TikTok 86.4M (18+), YouTube 62.0M, Instagram 29.8M.\n\nPick one or two where your buyers are. Do them well."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-020",
-    "pillar": "critical_opinion",
-    "title": "Being busy is not a business metric",
-    "words": {
-      "label": "HOT TAKE",
-      "headline": "Being busy is *not a business metric*",
-      "sub": "Hours worked don't pay the bills. Track what moved: sales, inquiries, finished work and cash collected."
-    },
-    "thinking": "For owners and freelancers who end every day exhausted and still unsure whether the business moved forward, and who wear long hours as proof of effort. This is an opinion with no statistic claimed: busyness measures input, not results; a full day of replying, fixing and attending can leave the important work untouched. The caption offers a simple replacement, a short end-of-week check of what actually moved (sales closed, new inquiries, work delivered, cash collected) and one question about what to stop doing. It does not shame hard work or rest; it asks people to measure differently. It is different from the earlier posts on multitasking, the first hour of the day and status meetings, because it is about what to measure. The photo is a squirrel running in a wheel: lots of motion, no distance. We want readers to comment on what they will measure instead of hours.",
-    "sources": [],
-    "image": {
-      "ref": "wc:73711479",
-      "why": "A squirrel running inside a wheel: plenty of motion, no distance covered, the picture of busy without progress.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "73711479",
-      "title": "A squirrel in a wheel",
-      "creator": "Myshun",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/A_squirrel_in_a_wheel.jpg/1920px-A_squirrel_in_a_wheel.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:A_squirrel_in_a_wheel.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Myshun / Wikimedia Commons (CC0)",
-      "attribution": "\"A squirrel in a wheel\" by Myshun, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:A_squirrel_in_a_wheel.jpg"
-    },
-    "alt": "A red squirrel running inside a green wire exercise wheel in an enclosure.",
-    "captions": {
-      "facebook": "\"Grabe, sobrang busy ko this week.\"\n\nNarinig mo na 'yan. Nasabi mo na rin siguro.\n\nPero tanong lang...\n\nAno ang umusad?\n\nHow many new inquiries?\nHow many sales closed?\nHow many jobs finished and delivered?\nMagkano ang na-collect?\n\nKasi puwedeng buong araw kang nagre-reply, nag-aayos, nagme-meeting...\n\nAnd at the end of the week, walang nagbago sa negosyo.\n\nMy opinion:\n\nBeing busy is not a business metric.\n\nBusy measures how tired you are. Not your results.\n\nI'm not saying don't work hard. I'm saying measure the right thing.\n\nTry this every Friday:\n1. Write down three things that really moved forward this week.\n2. Write down one thing that ate your time but gave nothing back.\n3. Decide what to stop, hand off, or change next week.\n\nAno ang susukatin mo simula ngayon, instead of hours?",
-      "instagram": "Being busy is not a business metric.\n\nBusy measures effort. Hindi resulta.\n\nInstead of \"ang busy ko,\" ask every Friday:\n- What moved forward this week?\n- What ate time and gave nothing back?\n- What will I stop, hand off or change?\n\nWhat will you measure instead of hours?\n\n#productivity #smallbusinessph #entrepreneurph #negosyotips #timemanagement #worksmart #freelancerph",
-      "linkedin": "An opinion I hold firmly: being busy is not a business metric.\n\nBusyness measures input. It tells you how full the day was, not whether anything important moved. It is entirely possible to spend a week replying, fixing, attending meetings and putting out small fires, and end it with the business in exactly the same place.\n\nThe problem is that busy feels like progress. It is visible, tiring and easy to report. Results are quieter.\n\nA simple replacement is a five-minute Friday check:\n1. What three things actually moved this week? Sales closed, new inquiries, work delivered, cash collected.\n2. What took time and gave nothing back?\n3. What will I stop, delegate or change next week?\n\nNone of this is an argument against hard work. It is an argument for measuring the right thing, so the hard work goes where it counts.\n\nWhat do you track to know whether a week was productive?\n\n#productivity #leadership #smallbusiness",
-      "x": "\"Ang busy ko this week.\"\n\nOkay. Pero ano ang umusad?\n\nBusy measures effort, not results. Track what moved."
-    }
-  },
-  {
-    "key": "johntugare-wow-020",
-    "pillar": "amazing_share",
-    "title": "The first spam email went out in 1978",
-    "words": {
-      "label": "INTERNET HISTORY",
-      "headline": "The first *spam email* went out in 1978",
-      "sub": "A computer company marketer sent one message to about 400 ARPANET users. The reaction was almost all negative."
-    },
-    "thinking": "For small businesses tempted to blast messages to lists of people who never asked for them, by email, SMS or chat. The fact, from Wikipedia's Gary Thuerk article: on May 3, 1978, Gary Thuerk, a marketer at Digital Equipment Corporation, sent the message (typed by engineer Carl Gartley through Thuerk's account) to around 400 users on the ARPANET; it promoted a presentation of the company's DECSYSTEM-20 products; the reaction was almost universally negative and an ARPANET representative got Thuerk to promise not to do it again; it reportedly generated $13 million in sales. The captions mention the sales figure as reported, then make the point that the backlash and the promise are why it is remembered as the first spam, so the lesson stays on permission and trust, not on blasting. Ties lightly to the earlier customer-list and data privacy posts without repeating them. The photo shows a DECSYSTEM-20 computer of the kind the message advertised, at a museum. We want readers to share it and check their own messaging habits.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Gary_Thuerk"
-    ],
-    "image": {
-      "ref": "wc:29457253",
-      "why": "A DECSYSTEM-20 mainframe in a museum: the very product line the first spam email advertised in 1978.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "29457253",
-      "title": "DECSYSTEM-20 KL-10 (1974)",
-      "creator": "Jason Scott",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/DECSYSTEM-20_KL-10_%281974%29.jpg/1920px-DECSYSTEM-20_KL-10_%281974%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:DECSYSTEM-20_KL-10_(1974).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Jason Scott / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"DECSYSTEM-20 KL-10 (1974)\" by Jason Scott, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:DECSYSTEM-20_KL-10_(1974).jpg"
-    },
-    "alt": "A row of tall cream and orange DECSYSTEM-20 computer cabinets standing against a white wall in a computer museum.",
-    "captions": {
-      "facebook": "Alam mo ba kung kailan na-send ang very first spam email?\n\n1978 pa.\n\nMay 3, 1978. Gary Thuerk, a marketer at computer company Digital Equipment Corporation, sent one message on ARPANET, the ancestor of the internet.\n\nTo about 400 users. Sabay-sabay.\n\nThe content? An invitation to a presentation of their new computers, the DECSYSTEM-20.\n\nThe reaction?\n\nHalos lahat, galit.\n\nAn ARPANET representative even talked to him, and he had to promise never to do it again.\n\nAccording to reports, it brought in $13 million in sales. Pero hindi 'yan ang dahilan kung bakit naaalala pa rin ito ngayon.\n\nIt's remembered because of the reaction: people na nainis na pinasok ang inbox nila nang walang paalam.\n\nThe lesson for business, decades later:\n\nA message nobody asked for, kahit maganda pa ang offer, feels like istorbo.\n\nBetter to send to people who said yes. Fewer, pero mas nakikinig.\n\nNakatanggap ka na ba ng message na agad mong binura dahil hindi mo naman hiningi?",
-      "instagram": "The first spam email was sent in 1978.\n\nA computer company marketer emailed about 400 ARPANET users at once, inviting them to a product presentation.\n\nThe reaction? Almost all negative. He had to promise not to do it again.\n\nDecades later, same lesson: messages people didn't ask for feel like istorbo. Send to people who said yes.\n\nShare this with someone who still blasts messages.\n\n#internethistory #emailmarketing #techhistory #marketingtips #smallbusinessph #didyouknow #permissionmarketing",
-      "linkedin": "On May 3, 1978, Gary Thuerk, a marketer at Digital Equipment Corporation, sent a single message to around 400 users of the ARPANET, the network that grew into the internet. It invited them to a presentation of the company's DECSYSTEM-20 computers.\n\nIt is widely remembered as the first spam email.\n\nThe reaction was almost universally negative, and an ARPANET representative got Thuerk to promise not to do it again. The message reportedly generated $13 million in sales, but that is not why people still talk about it. It is remembered for the reaction: a network full of people who felt their inboxes had been used without permission.\n\nThe lesson has not aged. Whether it is email, SMS or chat, an unrequested message starts the relationship with an imposition. A smaller list of people who asked to hear from you usually listens better than a large list who did not.\n\nHow does your business decide who receives its messages?\n\n#marketing #emailmarketing #internethistory",
-      "x": "The first spam email went out on May 3, 1978, to about 400 ARPANET users.\n\nThe reaction was almost all negative.\n\nSend to people who said yes."
-    }
-  },
-  {
-    "key": "johntugare-quo-020",
-    "pillar": "quotes",
-    "title": "Customers remember how you handled the problem",
-    "words": {
-      "quote": "Customers forget the problem. They remember how you handled it.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For small businesses that panic, hide or get defensive when something goes wrong: a late delivery, a wrong order, a website that goes down. An original line signed John Tugare, not attributed to anyone else. The insight: mistakes are normal in any business; what customers carry away is the response, how fast you owned it, how clearly you explained and how you made it right. The caption gives a simple response pattern (acknowledge quickly, say what happened in plain words, fix it, follow up) without promising that customers always forgive, and with no statistics. It differs from the earlier bad-review reply tip because it is about any problem, before it ever becomes a review. The photo shows fishermen mending a torn net on a harbour: something broke, and the work is fixing it well. We want readers to save it and think of how they handled their last problem.",
-    "sources": [],
-    "image": {
-      "ref": "wc:143503073",
-      "why": "Fishermen mending torn nets together: problems happen, and what matters is how well they are fixed.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "143503073",
-      "title": "Fishermen mending their nets, Essaouira, 2008",
-      "creator": "DimiTalen",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Fishermen_mending_their_nets%2C_Essaouira%2C_2008.jpg/1920px-Fishermen_mending_their_nets%2C_Essaouira%2C_2008.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Fishermen_mending_their_nets,_Essaouira,_2008.jpg",
-      "width": 1920,
-      "height": 1277,
-      "credit": "Photo: DimiTalen / Wikimedia Commons (CC0)",
-      "attribution": "\"Fishermen mending their nets, Essaouira, 2008\" by DimiTalen, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Fishermen_mending_their_nets,_Essaouira,_2008.jpg"
-    },
-    "alt": "A group of fishermen sitting on the ground at a harbour, mending a large red fishing net by hand, with crates stacked behind them.",
-    "captions": {
-      "facebook": "\"Customers forget the problem. They remember how you handled it.\"\n- John Tugare\n\nLahat ng negosyo, nagkakamali.\n\nLate delivery.\nWrong item sent.\nWebsite went down.\nForgotten order.\n\nYou can't avoid that 100%.\n\nPero ito ang kontrolado mo: kung paano ka sasagot.\n\nThe customer who gets ignored, magagalit.\nThe customer who gets blamed, hindi na babalik.\nPero the customer who's talked to properly and gets the problem fixed?\n\nUsually, mas tumitibay pa ang tiwala.\n\nA simple way:\n1. Reply right away. Kahit \"Salamat po, inaasikaso na namin.\"\n2. Say straight what happened. Walang palusot.\n3. Fix it, and say when.\n4. Follow up after.\n\nPaano mo hinarap ang huling problema sa negosyo mo?",
-      "instagram": "\"Customers forget the problem. They remember how you handled it.\"\n- John Tugare\n\nMistakes happen sa kahit anong negosyo.\n\nWhat they remember:\n- Did you reply fast?\n- Did you explain honestly?\n- Did you fix it and follow up?\n\nSave this for the next time something goes wrong.\n\n#customerservice #smallbusinessph #negosyotips #customerexperience #entrepreneurph #businesstips #onlineseller",
-      "linkedin": "\"Customers forget the problem. They remember how you handled it.\"\n\nEvery business makes mistakes. Deliveries run late, orders go out wrong, systems go down. No process removes that completely.\n\nWhat a business does control is the response. And the response is usually what the customer remembers and retells: whether someone replied quickly, whether the explanation was honest, whether the fix arrived when promised.\n\nA simple pattern that works for most small problems:\n1. Acknowledge quickly, even before you have the full answer.\n2. Explain what happened in plain words, without excuses.\n3. Fix it, and say when it will be fixed.\n4. Follow up afterwards to confirm it is resolved.\n\nA problem handled well can leave a customer trusting you more than before it happened.\n\nHow did your business handle its most recent mistake?\n\n#customerexperience #smallbusiness #leadership",
-      "x": "Customers forget the problem. They remember how you handled it.\n\n- John Tugare"
-    }
-  },
-  {
-    "key": "johntugare-tip-020",
-    "pillar": "tips",
-    "title": "Check three numbers in your business every week",
-    "words": {
-      "label": "MONEY TIPS",
-      "headline": "Check *three numbers* every week",
-      "points": [
-        "Sales: how much came in this week",
-        "Cash: how much is actually in the bank",
-        "Receivables: who still owes you, and how much"
-      ]
-    },
-    "thinking": "For small-business owners who only look at their numbers when tax time comes or when money suddenly runs short. Practical advice, no statistics: a short weekly check of three numbers (sales for the week, actual cash on hand or in the bank, and money still owed by customers) catches problems early, like good sales with no cash because collections are slow. It builds on earlier posts about profit vs cash flow, separate accounts and late payments but gives a weekly habit rather than a concept. Keeps it simple: a notebook or spreadsheet, the same day every week, and a note of what changed. No software is promoted. The photo is a car speedometer: a dashboard you glance at often, which is what these three numbers should be. We want readers to save it and pick their weekly review day.",
-    "sources": [],
-    "image": {
-      "ref": "wc:102252966",
-      "why": "A car speedometer: a dashboard you check often while moving, the role three weekly numbers should play in a business.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "102252966",
-      "title": "Speedometer of FD3S sprt R",
-      "creator": "名古屋太郎",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Speedometer_of_FD3S_sprt_R.jpg/1920px-Speedometer_of_FD3S_sprt_R.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Speedometer_of_FD3S_sprt_R.jpg",
-      "width": 1920,
-      "height": 1626,
-      "credit": "Photo: 名古屋太郎 / Wikimedia Commons (CC0)",
-      "attribution": "\"Speedometer of FD3S sprt R\" by 名古屋太郎, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Speedometer_of_FD3S_sprt_R.jpg"
-    },
-    "alt": "Close-up of a white car speedometer marked in kilometres per hour, with a red needle resting at zero and a small digital display below.",
-    "captions": {
-      "facebook": "Hindi ka magmamaneho nang hindi tumitingin sa dashboard.\n\nPero a lot of businesses run without checking any numbers until tax season. O hanggang biglang maubos ang pera.\n\nYou don't need an accountant for this. Three numbers lang, once a week:\n\n1. Sales. Magkano ang pumasok this week?\n\n2. Cash. Magkano ang TOTOONG nasa bank o nasa kaha?\n(Iba ito sa sales. You can have big sales but little cash, lalo na kung marami ang pautang.)\n\n3. Receivables. Sino pa ang may utang sa'yo, at magkano?\n\nWrite it in a notebook or spreadsheet. Same day every week. Add a short note on what changed.\n\nAfter a few weeks, makikita mo ang pattern. And you'll spot problems earlier.\n\nAnong araw ang pipiliin mo para sa weekly numbers mo?",
-      "instagram": "Three numbers to check every week:\n\n1. Sales: how much came in\n2. Cash: what's actually in the bank\n3. Receivables: who still owes you\n\nSame day every week. Notebook or spreadsheet lang, okay na.\n\nMalaki ang benta pero walang pera? These three will show you why.\n\nSave this and pick your day.\n\n#smallbusinessph #cashflow #negosyotips #bookkeeping #entrepreneurph #financialliteracy #moneytips #sarisaristore",
-      "linkedin": "Many small businesses only look closely at their numbers at tax time, or when cash suddenly runs short. By then, the problem has usually been building for weeks.\n\nA simple habit fixes most of this: a weekly review of three numbers.\n1. Sales: how much came in this week.\n2. Cash: how much is actually in the bank or the till. This is not the same as sales, especially when customers pay on credit.\n3. Receivables: who still owes you money, and how much.\n\nWrite them down on the same day each week, with a one-line note on what changed. A notebook or a basic spreadsheet is enough.\n\nAfter a month, patterns appear. You notice when sales are fine but cash is falling, which usually means collections are slipping. You notice which customers are always late. And you notice it while there is still time to act.\n\nWhich numbers do you check every week in your business?\n\n#smallbusiness #cashflow #finance",
-      "x": "Three numbers to check every week:\n\n1. Sales\n2. Cash actually in the bank\n3. Who still owes you\n\nBig sales with no cash? These will show you why."
-    }
-  },
-  {
-    "key": "johntugare-sto-020",
-    "pillar": "stories",
-    "title": "James Dyson built about 5,127 prototypes before his vacuum worked",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "Dyson built *5,127 prototypes* before it worked",
-      "sub": "A sawmill's dust cyclone gave him the idea. About five years later came the first product. UK makers still said no."
-    },
-    "thinking": "For founders, makers and freelancers who give up on an idea after the first few versions fail, or after the first few rejections. The true story, from Wikipedia's James Dyson article: in the late 1970s he was frustrated that his vacuum lost suction as the dust bag's pores clogged; a sawmill using cyclone technology gave him the idea; in his own words, \"I made about 5,127 prototypes of my vacuum before I got it right\"; after five years and about 5,127 prototypes, the G-Force cleaner launched in 1983 in Japan through catalogue sales; no manufacturer or distributor would handle it in the UK because it would disturb the market for replacement dust bags; after the major manufacturers rejected it, he set up his own company. The post uses only these facts and names no rival brands. The lessons: iteration is the work, and a rejection can mean the idea threatens someone's business model. The photo is a real cyclone separator on top of a sawmill, the kind of machine that inspired him. We want readers to comment on how many versions their own idea has been through.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/James_Dyson"
-    ],
-    "image": {
-      "ref": "wc:185208328",
-      "why": "A cyclone dust separator on a sawmill roof: the kind of machine that gave Dyson the idea for his vacuum.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "185208328",
-      "title": "Cyclonic Separator in UK Sawmill",
-      "creator": "Encik Tekateki",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Cyclonic_Separator_in_UK_Sawmill.jpg/1920px-Cyclonic_Separator_in_UK_Sawmill.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Cyclonic_Separator_in_UK_Sawmill.jpg",
-      "width": 1920,
-      "height": 1424,
-      "credit": "Photo: Encik Tekateki / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Cyclonic Separator in UK Sawmill\" by Encik Tekateki, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Cyclonic_Separator_in_UK_Sawmill.jpg"
-    },
-    "alt": "A tall metal cyclone dust separator on top of a sawmill building, seen against a blue sky with white clouds and power lines.",
-    "captions": {
-      "facebook": "Ilang beses ka nang sumubok bago ka sumuko?\n\nLate 1970s. Inis na inis si James Dyson sa vacuum niya. Over time, it lost suction, kasi nababarahan ang dust bag.\n\nOne day, he saw a sawmill using a cyclone to separate dust from the air.\n\nNaisip niya: why not a vacuum like this? Walang bag na mababarahan.\n\nSo he built a prototype.\n\nIt didn't work well. Gumawa ulit.\n\nUlit.\n\nAt ulit.\n\nIn his own words: \"I made about 5,127 prototypes of my vacuum before I got it right.\"\n\nThat took about five years.\n\nIn 1983, his first vacuum came out. In Japan, through a catalogue. Kasi sa UK, no manufacturer or distributor wanted to take it. Masisira raw ang sales nila ng replacement dust bags.\n\nSo he started his own company.\n\nTwo lessons:\n\nFirst, trying again and again isn't a sign of failure. 'Yun mismo ang trabaho.\n\nSecond, minsan ang \"no\" ng iba isn't because your idea is bad. It's because it threatens their business.\n\nPang-ilang version na ang idea mo ngayon?",
-      "instagram": "James Dyson: \"I made about 5,127 prototypes of my vacuum before I got it right.\"\n\nThe idea came from a sawmill's dust cyclone. About five years of versions later, his first vacuum launched in 1983, in Japan, because no UK maker or distributor would handle it.\n\nIteration is the work. And a \"no\" sometimes means your idea threatens their business.\n\nHow many versions is your idea on? Comment below.\n\n#entrepreneurship #innovation #startupstory #productdesign #neversurrender #entrepreneurph #negosyo #inventors",
-      "linkedin": "In the late 1970s, James Dyson was frustrated that his vacuum cleaner lost suction as its dust bag clogged. A sawmill that used cyclone technology to separate dust from air gave him an idea: a vacuum with no bag to clog.\n\nTurning that idea into a product took about five years. In his own words: \"I made about 5,127 prototypes of my vacuum before I got it right.\"\n\nWhen it was ready, the established industry did not want it. No manufacturer or distributor would handle it in the UK, because it would disturb the profitable market for replacement dust bags. His first vacuum launched in 1983 in Japan, through catalogue sales, and after the major manufacturers rejected the invention he set up his own company.\n\nTwo lessons for anyone building something:\n1. Iteration is not a sign the idea is failing. Most of the work is in the versions nobody sees.\n2. A rejection is not always a judgement on quality. Sometimes your idea threatens someone else's business model, and that is information too.\n\nHow many versions did your current product or service go through before it worked?\n\n#innovation #entrepreneurship #productdevelopment",
-      "x": "James Dyson made about 5,127 vacuum prototypes over five years before it worked. Then UK makers still said no.\n\nIteration is the work."
-    }
-  },
-  {
-    "key": "johntugare-ask-020",
-    "pillar": "questions",
-    "title": "Which makes you buy: a discount or a freebie?",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "Which makes you buy: *a discount or a freebie*?",
-      "points": [
-        "A: 10% off the price",
-        "B: A free add-on, same price"
-      ]
-    },
-    "thinking": "For small sellers deciding how to run a promo, and for their customers, who will happily say which they prefer. A simple A or B question from the buyer's side, with no statistics: a discount is easy to understand but lowers the price people remember, while a free add-on keeps the price and adds value, but only works if the freebie is something they want. The caption sets out both sides briefly and invites sellers to test both with their own customers instead of guessing. It connects to the earlier posts on frequent discounts and holding price without repeating their argument, and keeps the question open. The photo is a small white gift box tied with string on a table: the little something extra that a free add-on promises. We want lots of A or B comments with reasons.",
-    "sources": [],
-    "image": {
-      "ref": "wc:67348437",
-      "why": "A small white gift box tied with striped string on a table: the little something extra, the freebie side of the question.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "67348437",
-      "title": "Something inside the small gift box (9246967216)",
-      "creator": "City Foodsters",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Something_inside_the_small_gift_box_%289246967216%29.jpg/1920px-Something_inside_the_small_gift_box_%289246967216%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Something_inside_the_small_gift_box_(9246967216).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: City Foodsters / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Something inside the small gift box (9246967216)\" by City Foodsters, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Something_inside_the_small_gift_box_(9246967216).jpg"
-    },
-    "alt": "A small white gift box tied with blue and white string on a white tablecloth beside a large plate, with diners blurred in the background.",
-    "captions": {
-      "facebook": "Tanong para sa mga mamimili (at mga seller na nakikinig):\n\nSame price ang product. Which one makes you buy?\n\nA: 10% off the price\nB: No discount, pero may free add-on\n\nBoth have pull.\n\nA discount is clear right away. Kita mo ang tipid.\n\nA freebie feels like a \"bonus.\" And the price doesn't drop in your mind.\n\nPero depende rin sa freebie. If you don't need it, parang wala lang.\n\nSa mga seller: instead of guessing, you can test both and see which works better with your customers.\n\nIkaw, A o B? Bakit?",
-      "instagram": "Same product, same price. Which makes you buy?\n\nA: 10% off\nB: A free add-on\n\nComment A or B, and tell us why.\n\nSellers, basahin ang comments. Libreng market research 'yan.\n\n#tanonglang #onlineseller #smallbusinessph #marketingtips #promo #negosyotips #pricingstrategy #shopping",
-      "linkedin": "A simple question about promotions, and I would like answers from both buyers and sellers.\n\nIf a product's regular price stays the same, which offer is more likely to make you buy?\n\nA: 10% off the price\nB: No discount, but a free add-on\n\nEach has a case. A discount is instantly clear and easy to compare. A free add-on keeps the price people remember where it is and adds perceived value, but it only works if the add-on is something the customer actually wants.\n\nFor sellers, the honest answer is often \"test both.\" Your customers' preference matters more than any general rule.\n\nAs a buyer, which one moves you more, and why?\n\n#marketing #pricing #smallbusiness",
-      "x": "Same product, same price. Which makes you buy?\n\nA: 10% off\nB: A free add-on\n\nReply A or B."
-    }
-  },
-  {
-    "key": "johntugare-myt-020",
-    "pillar": "myth_fact",
-    "title": "The 10,000-hour rule is not a guarantee of mastery",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Does *10,000 hours* make anyone an expert?",
-      "points": [
-        "Practice any skill for 10,000 hours and you will master it.",
-        "A 2014 review of 88 studies: practice explained about 12% of skill differences, varying by field."
-      ]
-    },
-    "thinking": "For freelancers, students and owners who believe that simply putting in the hours guarantees mastery, and who feel like failures when hours do not turn into results. The facts: Wikipedia's Outliers article explains that Malcolm Gladwell popularised the 10,000-hour rule from a study by Anders Ericsson, and that the original study's authors disputed Gladwell's usage. The Association for Psychological Science release on Macnamara, Hambrick and Oswald (Psychological Science, 2014) says 88 studies met their criteria and practice accounted for about 12% of individual differences overall: about 26% for games, 21% for music, 18% for sports, 4% for education and less than 1% for professions; PubMed lists the paper. The captions keep the balance: practice clearly matters, it is just not the whole story, and they do not claim talent is everything. The useful turn: practise with feedback and pick what you practise. The photo shows two practice violins in a museum case. We want readers to rethink how they practise, not to stop.",
-    "sources": [
-      "https://www.psychologicalscience.org/news/releases/becoming-an-expert-takes-more-than-practice.html",
-      "https://pubmed.ncbi.nlm.nih.gov/24986855/",
-      "https://en.wikipedia.org/wiki/Outliers_(book)"
-    ],
-    "image": {
-      "ref": "wc:131170867",
-      "why": "Two old practice violins hanging on a wall: hours of practice, the subject of the 10,000-hour myth.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "131170867",
-      "title": "Practice violin (c.1886, Philadelphia, PA) by Charles F. Albert, accNo.2010.614, Violin (c.1840, Bristol, England) by Thomas Howell, accNo.2006.818 - Museum of Fine Arts, Boston (2015-10-04 11.48.13 b",
-      "creator": "David Hilowitz",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Practice_violin_%28c.1886%2C_Philadelphia%2C_PA%29_by_Charles_F._Albert%2C_accNo.2010.614%2C_Violin_%28c.1840%2C_Bristol%2C_England%29_by_Thomas_Howell%2C_accNo.2006.818_-_Museum_of_Fine_Arts%2C_Boston_%282015-10-04_11.48.13_by_David_Hilowitz%29.jpg/1920px-thumbnail.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Practice_violin_(c.1886,_Philadelphia,_PA)_by_Charles_F._Albert,_accNo.2010.614,_Violin_(c.1840,_Bristol,_England)_by_Thomas_Howell,_accNo.2006.818_-_Museum_of_Fine_Arts,_Boston_(2015-10-04_11.48.13_by_David_Hilowitz).jpg",
-      "width": 1920,
-      "height": 1920,
-      "credit": "Photo: David Hilowitz / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Practice violin (c.1886, Philadelphia, PA) by Charles F. Albert, accNo.2010.614, Violin (c.1840, Bristol, England) by Thomas Howell, accNo.2006.818 - Museum of Fine Arts, Boston (2015-10-04 11.48.13 b\" by David Hilowitz, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Practice_violin_(c.1886,_Philadelphia,_PA)_by_Charles_F._Albert,_accNo.2010.614,_Violin_(c.1840,_Bristol,_England)_by_Thomas_Howell,_accNo.2006.818_-_Museum_of_Fine_Arts,_Boston_(2015-10-04_11.48.13_by_David_Hilowitz).jpg"
-    },
-    "alt": "Two antique wooden practice violins, one with a narrow cut-away body, hanging side by side on a grey wall.",
-    "captions": {
-      "facebook": "\"10,000 hours lang, magiging expert ka na.\"\n\nNarinig mo na siguro 'yan. It got popular because of Malcolm Gladwell's book Outliers.\n\nPero alam mo ba na the researchers behind the original study disagree with how he used it?\n\nAnd in 2014, there was a big review of 88 studies (Macnamara, Hambrick and Oswald, in the journal Psychological Science).\n\nThe result:\n\nOverall, practice explained only about 12% of the difference in people's skill.\n\nIt varied by field:\n- Games: about 26%\n- Music: about 21%\n- Sports: about 18%\n- Education: about 4%\n- Professions: less than 1%\n\nIbig sabihin ba, huwag nang mag-practice?\n\nHindi. Practice still matters. Hindi lang ito ang buong kwento.\n\nSo instead of just counting hours:\n1. Choose carefully what you practice.\n2. Ask for feedback, kahit masakit.\n3. Fix the mistake before repeating.\n\nIlang oras mo na bang ginagawa ang isang bagay nang hindi gumagaling?",
-      "instagram": "Myth: 10,000 hours of practice will make you an expert at anything.\n\nFact: a 2014 review of 88 studies found practice explained about 12% of performance differences overall. Games 26%, music 21%, sports 18%, education 4%, professions under 1%.\n\nPractice matters. Pero hindi lang oras ang bilang. Practise the right thing, with feedback.\n\nSave this for your next \"bakit hindi pa ako gumagaling?\" day.\n\n#mythvsfact #10000hours #learning #selfimprovement #productivity #freelancerph #skills #growthmindset",
-      "linkedin": "The 10,000-hour rule, popularised by Malcolm Gladwell's Outliers, suggests that enough practice will make anyone world-class. Even the authors of the original research it drew on, led by Anders Ericsson, disputed how it was used.\n\nThe evidence is more modest. A 2014 meta-analysis by Macnamara, Hambrick and Oswald in Psychological Science pooled 88 studies. Overall, practice accounted for about 12% of individual differences in performance. It varied by field: about 26% for games, 21% for music, 18% for sports, 4% for education, and less than 1% for professions.\n\nThat does not mean practice is useless. It means hours alone are a poor predictor. For professionals and business owners, what you practise and how quickly you get feedback probably matter more than the total.\n\nSome practical shifts:\n1. Choose the skill that actually limits your results.\n2. Get feedback early, from customers, peers or the numbers.\n3. Change one thing before repeating.\n\nWhere have you put in hours that did not turn into improvement?\n\n#learning #productivity #careers",
-      "x": "10,000 hours is not a guarantee.\n\nA 2014 review of 88 studies: practice explained about 12% of performance differences overall.\n\nPractise smarter, with feedback."
-    }
-  }
 ]

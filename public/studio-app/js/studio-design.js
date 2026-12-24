@@ -18,7 +18,8 @@
  * The brand KIT follows the theme's trivia card look (style.card), which is
  * the look of the company's own website: glass (anee.io; Friday Tech
  * Tambayan in navy and orange), pop (dragonscalegames.digital), pro (John
- * Tugare), arcade (Salpakan Tactics!) or classic. It decides the page background (bg.kit), text and highlight
+ * Tugare's old look), facets (John Tugare since 2026-12-24: a navy page with
+ * bright faceted triangles), arcade (Salpakan Tactics!) or classic. It decides the page background (bg.kit), text and highlight
  * colours (hl "k.hl": a swoosh, a gradient or outlined gold), label, button
  * and badge chips (text kind), card panels (shape "panel"), decorations
  * (type "deco") and the logo lockup.
@@ -114,6 +115,20 @@
                 btn: gold, btnInk: navy, labelBg: pink, labelInk: c.labelText || '#ffffff', labelLine: navy,
                 ok: '#27c890', no: '#ff5d5d', deco: [gold, '#27c890', pink, '#ffffff'], navy, cream: mix(gold, '#ffffff', 0.86), rays: mix(blue, '#ffffff', 0.3),
                 series: [gold, pink, '#27c890', blue, navy], bar: mix(blue, '#ffffff', 0.2), track: mix(navy, '#ffffff', 0.88), blue,
+            };
+        }
+        if (look === 'facets') {
+            // 2026-12-24 (John Tugare): a deep navy page with bright faceted triangles in its corners
+            const sun = c.primary || '#ffd84d', pink = c.accent || '#ff7aa5', night = c.stroke || '#0e1023';
+            const page = mix(night, '#2a3068', 0.5), card = c.card || '#171a37';
+            const orange = mix(sun, '#e0601a', 0.55), violet = '#a597ff', green = '#a6d86e';
+            return {
+                look, dark: true, radius: 26, page, page2: night, angle: 135,
+                ink: '#ffffff', muted: mix('#ffffff', page, 0.28), onDark: '#ffffff', hl: sun, hlStyle: 'gradient', hlStops: [sun, orange, pink],
+                panel: card, panelInk: c.cardText || '#ffffff', panelMuted: mix(c.cardText || '#ffffff', card, 0.3), line: mix(card, '#ffffff', 0.14),
+                btn: sun, btnInk: c.labelText || '#141629', labelBg: mix(page, '#ffffff', 0.08), labelInk: c.label || sun, labelLine: mix(page, '#ffffff', 0.2),
+                ok: green, no: pink, deco: [sun, pink, violet, orange, green], sun, pink, orange, violet, green, night,
+                series: [sun, pink, violet, orange, green], bar: mix(page, '#ffffff', 0.3), track: mix(page, '#ffffff', 0.1),
             };
         }
         const prim = c.primary || '#556ee6';
@@ -309,6 +324,11 @@
         R.roundRect(ctx, x, y, w, h, r);
     }
 
+    /** A faceted triangle ([[x, y] x 3]) with its light-to-deep gradient (the facets look). */
+    function facet(ctx, pts, c1, c2, alpha) {
+        R.facet(ctx, [pts[0][0], pts[0][1], pts[1][0], pts[1][1], pts[2][0], pts[2][1]], c1, c2, alpha);
+    }
+
     function sparklePath(ctx, cx, cy, r) {
         ctx.beginPath();
         ctx.moveTo(cx, cy - r);
@@ -321,6 +341,11 @@
 
     /** A sparkle in the kit's way (the game's have a navy outline). */
     function sparkle(ctx, k, cx, cy, r, col, u) {
+        if (k.look === 'facets') {
+            // the facets look's sparkle is a small bright triangle
+            facet(ctx, [[cx - r * 0.9, cy + r * 0.75], [cx + r * 0.2, cy - r], [cx + r, cy + r * 0.55]], col, shade(col, 0.72), 1);
+            return;
+        }
         if (k.look === 'arcade') {
             ctx.fillStyle = k.navy;
             sparklePath(ctx, cx, cy, r + 4.5 * u);
@@ -355,6 +380,7 @@
             glass: { fam: t.bodyFont, weight: 700, ls: 0.08, h: 2.0, lead: 0.85 + 0.42 + 0.5, trail: 0.9 },
             pop: { fam: t.bodyFont, weight: 700, ls: 0.1, h: 2.05, lead: 0.7 + 0.84 + 0.45, trail: 0.85 },
             pro: { fam: t.bodyFont, weight: 800, ls: 0.16, h: 1.4, lead: 1.1 + 0.6, trail: 0 },
+            facets: { fam: t.bodyFont, weight: 700, ls: 0.2, h: 1.5, lead: 0.95 + 0.62, trail: 0 },
             arcade: { fam: t.headingFont, weight: 400, ls: 0.03, h: 2.2, lead: 0.8 + 0.85, trail: 0.85 + 0.8 },
             classic: { fam: t.headingFont, weight: 800, ls: 0.06, h: 1.9, lead: 0.8, trail: 0.8 },
         };
@@ -559,6 +585,17 @@
                 rr(ctx, x, y, h, h, h * 0.3);
                 ctx.fill();
                 text(x + h / 2, cy + s * 0.04, '#ffffff');
+            } else if (k.look === 'facets') {
+                // a square cut in two facets, light over deep
+                const c1 = col || k.sun, c2 = shade(c1, 0.78);
+                ctx.save();
+                rr(ctx, x, y, h, h, h * 0.24);
+                ctx.clip();
+                ctx.fillStyle = c2;
+                ctx.fillRect(x, y, h, h);
+                facet(ctx, [[x, y], [x + h, y], [x, y + h]], mix(c1, '#ffffff', 0.12), c1);
+                ctx.restore();
+                text(x + h / 2, cy + s * 0.04, k.btnInk);
             } else if (k.look === 'pro') {
                 const col2 = col || k.sun;
                 ctx.fillStyle = mix(col2, '#ffffff', 0.85);
@@ -624,6 +661,22 @@
                 rr(ctx, x + h * 0.3, y + h * 0.14, w - h * 0.6, h * 0.1, h * 0.05);
                 ctx.fill();
                 text(tx, ty, k.btnInk);
+            } else if (k.look === 'facets') {
+                ctx.save();
+                softShadow(ctx, u, 0.7);
+                const g = ctx.createLinearGradient(x, y, x + w, y + h);
+                g.addColorStop(0, k.sun);
+                g.addColorStop(1, k.orange);
+                ctx.fillStyle = g;
+                rr(ctx, x, y, w, h, h * 0.2);
+                ctx.fill();
+                ctx.restore();
+                ctx.save();
+                rr(ctx, x, y, w, h, h * 0.2);
+                ctx.clip();
+                facet(ctx, [[x, y], [x + Math.min(w * 0.4, h * 1.6), y], [x, y + h]], 'rgba(255,255,255,0.28)', 'rgba(255,255,255,0)');
+                ctx.restore();
+                text(tx, ty, k.btnInk);
             } else {
                 ctx.save();
                 if (k.look !== 'pro') softShadow(ctx, u, 0.6, k.look === 'glass' ? R.hexA(k.btn, 0.35) : null);
@@ -668,6 +721,12 @@
             ctx.fillStyle = ink;
             rr(ctx, x, cy - s * 0.07, s * 1.1, s * 0.14, s * 0.07);
             ctx.fill();
+            text(x + sp.lead, cy + s * 0.04, ink);
+        } else if (k.look === 'facets') {
+            // a small bright triangle, then the words in the highlight colour
+            const ink = L.ink ? color(doc, L.ink) : k.labelInk, m = s * 0.95;
+            facet(ctx, [[x, cy - m * 0.5], [x + m * 0.92, cy], [x, cy + m * 0.5]], k.sun, k.pink);
+            facet(ctx, [[x, cy - m * 0.5], [x + m * 0.92, cy], [x + m * 0.3, cy]], 'rgba(255,255,255,0.35)', 'rgba(255,255,255,0)');
             text(x + sp.lead, cy + s * 0.04, ink);
         } else if (k.look === 'arcade') {
             const tail = s * 0.8, bx = x + tail * 0.7, bw = w - tail * 1.4;
@@ -915,6 +974,36 @@
             ctx.lineWidth = 2.5 * u;
             ctx.strokeStyle = accentTone ? mix(k.sun, '#ffffff', 0.5) : k.line;
             rr(ctx, x + 1.25 * u, y + 1.25 * u, w - 2.5 * u, h - 2.5 * u, Math.max(0, r - 1.25 * u));
+            ctx.stroke();
+        } else if (k.look === 'facets') {
+            // a deep card with a thin light edge and a bright facet in its top corner
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,.45)';
+            ctx.shadowBlur = 48 * u;
+            ctx.shadowOffsetY = 20 * u;
+            const g = ctx.createLinearGradient(x, y, x + w, y + h);
+            g.addColorStop(0, R.hexA(mix(k.panel, accentTone ? k.sun : '#3a4290', accentTone ? 0.14 : 0.22), 0.96));
+            g.addColorStop(1, R.hexA(shade(k.panel, 0.82), 0.96));
+            ctx.fillStyle = g;
+            rr(ctx, x, y, w, h, r);
+            ctx.fill();
+            ctx.restore();
+            ctx.save();
+            rr(ctx, x, y, w, h, r);
+            ctx.clip();
+            // (a big card only: a row of a list stays plain)
+            const m = h >= 220 * u && w >= 300 * u ? Math.min(110 * u, w * 0.3, h * 0.6) : 0;
+            if (m) {
+                facet(ctx, [[x + w, y], [x + w - m, y], [x + w, y + m]], k.sun, k.orange, 0.95);
+                facet(ctx, [[x + w - m, y], [x + w - m * 0.35, y + m * 0.62], [x + w, y + m]], k.pink, shade(k.pink, 0.8), 0.9);
+            } else {
+                ctx.fillStyle = R.hexA(accentTone ? k.sun : k.pink, 0.9);
+                ctx.fillRect(x, y, 5 * u, h);
+            }
+            ctx.restore();
+            ctx.lineWidth = 2 * u;
+            ctx.strokeStyle = accentTone ? R.hexA(k.sun, 0.55) : 'rgba(255,255,255,.12)';
+            rr(ctx, x + u, y + u, w - 2 * u, h - 2 * u, Math.max(0, r - u));
             ctx.stroke();
         } else if (k.look === 'arcade') {
             const edge = 8 * u, drop = 10 * u;
@@ -1314,7 +1403,7 @@
     function drawDeco(ctx, doc, L, b, u) {
         const k = kitOf(doc);
         const { x, y, w, h } = b;
-        const kind = L.deco && L.deco !== 'auto' ? L.deco : ({ glass: 'glow', pop: 'sparkles', pro: 'trail', arcade: 'sparkles' })[k.look] || 'rings';
+        const kind = L.deco && L.deco !== 'auto' ? L.deco : ({ glass: 'glow', pop: 'sparkles', pro: 'trail', arcade: 'sparkles', facets: 'shards' })[k.look] || 'rings';
         const cx = x + w / 2, cy = y + h / 2, m = Math.min(w, h);
         ctx.save();
         if (D.motifs[kind]) {
@@ -1343,6 +1432,15 @@
             ctx.beginPath();
             ctx.arc(x + w * 0.62, y + h * 0.42, m * 0.42, 0, Math.PI * 2);
             ctx.stroke();
+        } else if (kind === 'shards') {
+            // the facets page already has its corner art: a few small bright triangles floating
+            const spots = [[0.8, 0.2, 0.11], [0.5, 0.06, 0.06], [0.92, 0.62, 0.07], [0.2, 0.48, 0.045]];
+            spots.forEach(([fx, fy, fr], i) => sparkle(ctx, k, x + w * fx, y + h * fy, m * fr, k.deco[i % k.deco.length], u));
+        } else if (kind === 'facets') {
+            // a cluster of the site's faceted triangles, with two small ones beside it
+            R.facetCluster(ctx, x + w * 0.18, y, w * 0.82, h * 0.82, { colors: themeOf(doc).colors, which: L.flip ? 'bl' : 'tr' });
+            sparkle(ctx, k, x + w * 0.1, y + h * 0.78, m * 0.07, k.orange || k.deco[0], u);
+            sparkle(ctx, k, x + w * 0.42, y + h * 0.95, m * 0.045, k.green || k.deco[1], u);
         } else if (kind === 'sparkles') {
             const spots = [[0.78, 0.22, 0.13], [0.46, 0.08, 0.07], [0.9, 0.62, 0.075], [0.22, 0.5, 0.05], [0.6, 0.78, 0.045]];
             spots.forEach(([fx, fy, fr], i) => sparkle(ctx, k, x + w * fx, y + h * fy, m * fr, k.deco[i % k.deco.length], u));
@@ -1388,7 +1486,7 @@
     }
 
     /** The page in the kit's way (bg.kit): gradient, glows, dots, the progress line, rays. */
-    function drawPage(ctx, doc, W, H, u) {
+    function drawPage(ctx, doc, W, H, u, boxes) {
         const k = kitOf(doc);
         const a = (k.angle * Math.PI) / 180;
         const dx = Math.cos(a) * W / 2, dy = Math.sin(a) * H / 2;
@@ -1444,7 +1542,36 @@
             ctx.restore();
             glow(0.5, 0.32, 0.5, '#ffffff', 0.28);
             glow(0.5, 1.05, 0.6, k.navy, 0.35);
+        } else if (k.look === 'facets') {
+            // the site's triangles in two corners; one under the words is drawn as a faint ghost
+            glow(0.5, 0.45, 0.55, k.violet, 0.06);
+            const bg = doc.bg || {};
+            R.facets(ctx, W, H, {
+                colors: themeOf(doc).colors,
+                scale: Number(bg.facetScale) || facetScale(W, H),
+                flip: Number(bg.flip) || 0,
+                avoid: boxes ? facetAvoid(doc, boxes, W, H) : [],
+            });
         }
+    }
+
+    /** How big the corner triangles are on a canvas (smaller on a wide one, bigger on a story). */
+    function facetScale(W, H) {
+        const ar = W / H;
+        return ar > 1.3 ? 0.7 : ar < 0.7 ? 0.88 : ar > 0.9 ? 0.76 : 0.8;
+    }
+
+    /** The boxes the facets art keeps clear: words, lists, charts, cards, panels and the logo (not photos or decorations). */
+    function facetAvoid(doc, boxes, W, H) {
+        const out = [];
+        for (const L of doc.layers) {
+            const b = boxes.get(L.id);
+            if (!b || L.hidden || b.w * b.h > W * H * 0.6) continue;
+            if (L.type === 'text' || L.type === 'logo' || L.type === 'card' || D.blocks[L.type] || (L.type === 'shape' && L.shape === 'panel')) {
+                out.push({ x: b.x, y: b.y, w: b.w, h: b.h });
+            }
+        }
+        return out;
     }
 
     /** The editor's theme cards (trivia, title, lower third, bubble, caption) at a top-left position. */
@@ -1596,7 +1723,9 @@
         ctx.globalAlpha = 1;
         ctx.filter = 'none';
         const bg = doc.bg || { fill: 'primary' };
-        if (opts.noBg) { /* the reel draws it on its own */ } else if (bg.kit) drawPage(ctx, doc, W, H, u);
+        // the boxes first (they only measure): the facets page keeps its triangles out from under the words
+        const boxes = resolve(ctx, doc, W, H, u);
+        if (opts.noBg) { /* the reel draws it on its own */ } else if (bg.kit) drawPage(ctx, doc, W, H, u, boxes);
         else {
             ctx.fillStyle = paint(ctx, doc, bg, 0, 0, W, H);
             ctx.fillRect(0, 0, W, H);
@@ -1612,7 +1741,6 @@
             ctx.fillStyle = color(doc, bg.tint + '@' + bg.tintAlpha);
             ctx.fillRect(0, 0, W, H);
         }
-        const boxes = resolve(ctx, doc, W, H, u);
         for (const L of doc.layers) {
             const b = boxes.get(L.id);
             if (opts.bounds && b) opts.bounds.set(L.id, { x: b.x, y: b.y, w: b.w, h: b.h, rot: L.rot || 0 });
@@ -1715,24 +1843,24 @@
             trivia: 'In Salpakan, the *Spy* beats every rank above Private.',
         },
         johntugare: {
-            label: 'QUICK INSIGHT', headline: 'Custom *AI* that answers your customers 24/7', sub: 'Built for your business and grounded in your own data.',
-            cta: "Let's talk →", newLabel: 'NEW SERVICE', announce: 'AI agents for *small business*', body: 'Answers, bookings and follow-ups that run on their own, day and night.',
-            photoLabel: 'CASE STUDY', photoHead: 'AI built in the *field*, not in a deck',
-            tipsLabel: 'AI TIPS', tipsHead: '3 ways AI saves your team *hours*', tips: ['Start with the task that eats the most time.', 'Ground the AI in your own data.', 'Measure hours saved, not demos.'],
-            statLabel: 'RESULTS', number: '$6M+', numberLabel: 'in client results from *AI and marketing*', source: '13+ years building for the web',
-            quote: 'John built an AI agent that answers our leads in seconds. Bookings doubled.', name: 'Maria Santos', role: 'Owner, Coastal Resorts PH',
-            mythLabel: 'MYTH VS FACT', mythHead: 'AI is only for *big* companies?', myth: 'AI only pays off for big companies.', fact: 'Custom AI pays off for *small teams* first.',
-            stepsLabel: 'HOW I WORK', stepsHead: 'From idea to *AI* in 3 steps', steps: [['Discover', 'Find where AI saves the most hours.'], ['Build', 'A working pilot in the first sprint.'], ['Scale', 'Train your team, track the results.']],
-            checkLabel: 'READY FOR AI?', checkHead: 'Is your business *ready* for AI?', checks: ['You answer the same questions daily', 'Leads wait hours for a reply', 'Data sits in spreadsheets', 'Your team does repeat data entry'],
-            pollLabel: 'QUICK POLL', question: 'What eats most of your *week*?', optA: 'Replying to leads', optB: 'Data entry', pollFoot: 'Answer in the comments 👇',
-            promoNumber: 'FREE', promoHead: 'Free *AI audit* call', promoSub: '30 minutes. Find your biggest time saver.',
-            month: 'DEC', day: '12', eventLabel: 'WORKSHOP', eventTitle: 'AI for *small business*', eventDetails: '2:00 PM · Online · Free',
-            cdLabel: 'COMING SOON', countdown: '5', cdUnit: 'DAYS TO GO', launchTitle: 'The *AI playbook* for PH businesses', launchDetails: 'Free download, Dec 12',
-            msLabel: 'THANK YOU', milestone: '13+', milestoneText: 'years building *for the web*', thanks: 'Thank you to every client and partner.',
-            carLabel: 'SAVE THIS POST', carousel: '5 tasks to hand to *AI* this month', swipe: 'Swipe →',
-            tipEmoji: '💡', tipLabel: 'TIP OF THE DAY', tip: 'Automate the reply, keep the *human* for the close.',
-            compareHead: 'The same inquiry, *handled two ways*', before: 'WITHOUT AI', after: 'WITH AI', splitHead: 'I help build *custom AI* for your business', splitSub: 'Faster, better and more profitable.',
-            trivia: 'Most customers expect a reply in *minutes*, not tomorrow.',
+            label: 'AI INSIGHT', headline: 'AI that *answers* your customers, day and night', sub: 'Built on your own business data, with a person checking what matters.',
+            cta: "Let's talk →", newLabel: 'AI SEARCH', announce: 'Buyers now *ask AI* before they search', body: 'SEO gets you ranked. GEO gets you quoted in AI answers. You need both.',
+            photoLabel: 'BUILD NOTES', photoHead: 'AI built in the *field*, not in a deck',
+            tipsLabel: 'AI TIPS', tipsHead: '3 ways AI saves your team *hours*', tips: ['Start with one narrow, high-volume task.', 'Ground the AI in your own data.', 'Keep a person in the loop.'],
+            statLabel: 'TRACK RECORD', number: '13+', numberLabel: 'years building *for the web*', source: 'Since 2013 · Pangasinan, Philippines',
+            quote: 'If it doesn\'t work in a rice field at noon, it doesn\'t *ship*.', name: 'John Tugare', role: 'AI solutions architect',
+            mythLabel: 'MYTH VS FACT', mythHead: 'Did AI *kill* SEO?', myth: 'AI answers made SEO useless.', fact: 'AI answers still lean on *well-built pages*.',
+            stepsLabel: 'HOW I WORK', stepsHead: 'Build, grow, *teach*', steps: [['Build', 'One narrow task, done well.'], ['Grow', 'Measure it, then widen it.'], ['Teach', 'Your team runs it without me.']],
+            checkLabel: 'READY FOR AI?', checkHead: 'Is your business *ready* for AI?', checks: ['You answer the same questions daily', 'Leads wait hours for a reply', 'Your data sits in spreadsheets', 'Your team re-types the same things'],
+            pollLabel: 'QUICK POLL', question: 'Where do your buyers *find* you?', optA: 'Google search', optB: 'AI answers', pollFoot: 'Answer in the comments 👇',
+            promoNumber: 'FREE', promoHead: 'The *Libre* plan on anee.io', promoSub: '60+ farm tools, free to start.',
+            month: 'DEC', day: '12', eventLabel: 'LIVE SESSION', eventTitle: 'SEO and *GEO* for small business', eventDetails: '8:00 PM · Online · Free',
+            cdLabel: 'COMING SOON', countdown: '5', cdUnit: 'DAYS TO GO', launchTitle: 'The *GEO checklist* for PH businesses', launchDetails: 'Free download, Dec 12',
+            msLabel: 'THANK YOU', milestone: '13+', milestoneText: 'years building *for the web*', thanks: 'Thank you to everyone who builds, learns and grows with me.',
+            carLabel: 'SAVE THIS POST', carousel: '5 ways to get *quoted* by AI answers', swipe: 'Swipe →',
+            tipEmoji: '💡', tipLabel: 'TIP OF THE DAY', tip: 'Automate the reply, keep the *person* for the close.',
+            compareHead: 'The same question, *answered two ways*', before: 'SEARCH RESULTS', after: 'AI ANSWER', splitHead: 'I build *custom AI* for your business', splitSub: 'One narrow task, your own data, a person in the loop.',
+            trivia: 'Google began showing AI Overviews in US search in *May 2024*.',
         },
         fridaytech: {
             label: 'TECH TRIVIA', headline: 'We talk *tech* every Friday', sub: 'Kape-break talk about AI, apps, gadgets and building things online.',
@@ -1779,6 +1907,8 @@
         label: 'DID YOU KNOW?', headline: 'Your *big* idea in one line', sub: 'One short line that tells people more.', announce: 'Introducing something *new*',
         body: 'Two short sentences about it. Keep it easy to read at a glance.', cta: 'Learn more →', quote: 'A short, honest line from a happy customer.', name: 'Happy customer', role: 'Customer since 2024',
         trivia: 'Your *fun fact* goes here.', photoHead: 'A headline on your *photo*', splitHead: 'A headline next to your *photo*', splitSub: 'One more line about it.',
+        statLabel: 'BY THE NUMBERS', number: '10+', numberLabel: 'years of *doing this well*', source: 'Where this number comes from',
+        promoHead: 'A *special* offer this month', promoSub: 'One short line about what they get.', eventTitle: 'Your *event* name', launchTitle: 'Something *new* is coming',
     });
     function samplesFor(themeKey) {
         return Object.assign({}, GENERIC, SAMPLES[themeKey] || {}, { themeKey: SAMPLES[themeKey] ? themeKey : '' });

@@ -145,7 +145,9 @@ class StudioPostsController extends StudioBaseController
      * empty library behind an "Add them" banner read as "the library is
      * empty"; deleted ones never come back), and once per change of the files
      * the untouched copies get the rewritten words and captions
-     * (StudioPostLibrary::refreshStarter).
+     * (StudioPostLibrary::refreshStarter), untouched copies of posts the files
+     * no longer have are taken away (retireStarter, 2026-12-24: John Tugare's
+     * library written again under new keys) and the new ones are added.
      */
     private function syncStarter(int $uid, int $brandId): void
     {
@@ -156,8 +158,9 @@ class StudioPostsController extends StudioBaseController
         }
         $have = StudioLibraryPost::forUser($uid)->where('brandId', $brandId)->whereNotNull('seedKey')->count();
         $synced = 'studio-library-synced-' . $uid . '-' . $brandId . '-' . StudioPostLibrary::stamp((string) $brand->brandKey);
-        $refresh = $have > 0 && ! cache()->has($synced);
-        if ($have >= $count && ! $refresh) {
+        $changed = ! cache()->has($synced);
+        $refresh = $have > 0 && $changed;
+        if ($have >= $count && ! $changed) {
             return;
         }
         $lock = cache()->lock('studio-library-sync-' . $uid . '-' . $brandId, 180);
@@ -167,11 +170,11 @@ class StudioPostsController extends StudioBaseController
         try {
             @set_time_limit(180);
             if ($refresh) {
+                StudioPostLibrary::retireStarter($uid, $brand);
                 StudioPostLibrary::refreshStarter($uid, $brand);
             }
-            if ($have < $count) {
-                StudioPostLibrary::loadStarter($uid, $brand);
-            }
+            // adds only what is not there yet (a post the admin deleted never comes back)
+            StudioPostLibrary::loadStarter($uid, $brand);
             cache()->forever($synced, true);
         } finally {
             $lock->release();
@@ -350,7 +353,7 @@ class StudioPostsController extends StudioBaseController
                 'brandId' => $brand->id,
                 'pillarId' => $pillar->id,
                 'title' => mb_substr(trim((string) $request->input('title')) ?: ($headline !== '' ? str_replace('*', '', $headline) : $pillar->name . ' post'), 0, 150),
-                'template' => StudioPostLibrary::templateFor($pillar->pillarKey, $n),
+                'template' => StudioPostLibrary::templateFor($pillar->pillarKey, $n, (string) $brand->brandKey),
                 'words' => $isQuote ? ['quote' => $headline ?: 'A line worth saving.', 'name' => $brand->name] : ['headline' => $headline ?: 'Your *headline* here'],
                 'source' => 'manual',
                 'delete_status' => 'active',

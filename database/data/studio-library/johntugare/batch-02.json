@@ -1,326 +1,186 @@
 [
-  {
-    "key": "johntugare-edu-002",
-    "pillar": "educational",
-    "title": "Profitable on paper, no cash in the drawer",
-    "words": {
-      "label": "MONEY BASICS",
-      "headline": "Kumikita ka, pero *bakit walang pera?*",
-      "sub": "Profit is what's left on paper. Cash flow is the money actually moving in and out. You can have one without the other."
+    {
+        "key": "johntugare-v2-edu-002",
+        "pillar": "educational",
+        "title": "Write a one-page brand voice guide your AI can follow",
+        "words": {
+            "label": "BRAND VOICE",
+            "headline": "Give your AI *a one-page voice guide*",
+            "sub": "Who you talk to, how you sound, the words you never use, and 3 to 5 real posts as examples."
+        },
+        "thinking": "For owners and marketing teams whose AI captions sound like everyone else's, or like a foreign brand instead of a Filipino one. The tension: the AI has never heard the business speak, so it falls back to a generic voice. Why the guide works: Anthropic's current prompting best practices (platform.claude.com, 2026) call examples one of the most reliable ways to steer a model's output format, tone and structure, recommend 3 to 5 relevant and varied examples, and say that explaining the reason behind an instruction helps the model apply it. The guide's language section (Taglish level, po and opo) is how a local voice survives AI drafting. The design is words only on the dark facets page, with the highlight on 'a one-page voice guide'. We want saves and comments with each brand's three voice words.",
+        "sources": [
+            "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: BRAND VOICE. Give your AI a one-page voice guide. Who you talk to, how you sound, the words you never use, and 3 to 5 real posts as examples.",
+        "captions": {
+            "facebook": "Bakit parang galing sa ibang bansa ang tunog ng AI captions ng page mo?\n\nKasi hindi pa niya alam kung paano kayo magsalita. Kailangan niya ng voice guide. Isang page lang.\n\nIto ang laman ng ginagawa ko:\n\n1. KANINO TAYO NAGSASALITA. Halimbawa: mga magulang sa Pangasinan na may anak sa high school.\n2. PAANO TAYO TUMUNOG. Tatlong salita lang. Halimbawa: magiliw, diretso, hindi OA.\n3. TAGLISH O ENGLISH? Gaano karaming Filipino? Gumagamit ba tayo ng \"po\"?\n4. MGA SALITANG GINAGAMIT NATIN, at mga salitang hinding-hindi.\n5. TATLO HANGGANG LIMANG TOTOONG POSTS ninyo na nag-work.\n\nAng number 5 ang pinaka-importante. Sabi ng Anthropic sa prompting guide nila, ang examples ay isa sa pinaka-maaasahang paraan para makuha ng AI ang tamang tono at format, at 3 to 5 examples ang recommended nila.\n\nI-paste mo ang guide sa simula ng bawat chat, o i-save sa custom instructions o project ng AI tool mo. 📝\n\nAnong tatlong salita ang naglalarawan sa boses ng brand mo?",
+            "instagram": "Why does AI make your page sound like everyone else?\n\nBecause it hasn't heard you yet.\n\nWrite a one-page voice guide:\n1. Who we talk to\n2. How we sound, in 3 words\n3. Taglish or English, and do we use \"po\"?\n4. Words we use, words we never use\n5. 3 to 5 real posts that worked\n\nPaste it at the start of every chat.\n\nWhat are your brand's 3 voice words? Comment below.\n\n#BrandVoice #AIforBusiness #ContentCreationPH #SmallBusinessPH #DigitalMarketingPH #MarketingTips",
+            "linkedin": "When a team tells me their AI-written content sounds generic, the first thing I ask for is their voice guide. Usually there isn't one.\n\nA voice guide for AI does not need to be a brand book. One page works, and it should answer five things:\n\n1. Who we are talking to. One specific audience, described the way a good salesperson would describe them.\n2. How we sound. Three words, with one line explaining each.\n3. Language. English, Filipino or Taglish, roughly how much of each, and whether we use po and opo.\n4. Vocabulary. Words and phrases we use, and words we never use.\n5. Examples. Three to five real posts or emails that performed and sound like us.\n\nThe examples matter most. Anthropic's prompting guide calls examples one of the most reliable ways to steer a model's output format, tone and structure, and recommends three to five relevant, varied examples. The same guide notes that explaining why an instruction exists helps the model apply it well.\n\nPaste the guide at the start of each session, or store it in your AI tool's custom instructions or project settings, and update it whenever you find a new post that sounds exactly right.\n\nDoes your team have a written voice guide, or does the voice live in one person's head?\n\n#BrandVoice #AIforMarketing #ContentStrategy",
+            "x": "AI sounds generic until it hears you. Write a one-page voice guide: who you talk to, 3 voice words, Taglish level, banned words, and 3 to 5 real posts that worked. Paste it every time."
+        }
     },
-    "thinking": "For small business owners who see good sales and a 'profit' but still struggle to pay suppliers, rent or salaries on time, usually because customers buy on credit (pautang) or money is tied up in stock. The tension: 'kumikita naman ako, bakit walang pera?' is a question almost every owner has asked. Why it is true: Harvard Business School Online defines profit as revenue minus operating expenses and cash flow as the net balance of cash moving in and out at a point in time, and states plainly that a company can be profitable and still have negative cash flow; buying inventory sends cash out before it comes back. The peso example in the captions is labelled as an example. This is general education, not financial advice. The photo is an open, empty wallet: what profitable-but-cashless feels like, with no text or logos on it. We want owners to save it, check receivables and stock this month, and comment which number they watch.",
-    "sources": [
-      "https://online.hbs.edu/blog/post/cash-flow-vs-profit"
-    ],
-    "image": {
-      "ref": "ov:5798eb79-75d5-4ae5-89dc-296c77a679df",
-      "why": "An open, empty leather wallet: exactly how a business that is profitable on paper but short of cash feels.",
-      "provider": "Rawpixel",
-      "sourceId": "5798eb79-75d5-4ae5-89dc-296c77a679df",
-      "title": "Empty wallet",
-      "creator": "Unknown",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "1.0",
-      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHg5MjczMjYtaW1hZ2Uta3d2eGRidXMuanBn.jpg",
-      "pageUrl": "https://www.rawpixel.com/image/5920849/empty-wallet-free-public-domain-cc0-image",
-      "width": 1024,
-      "height": 683,
-      "credit": "Photo: Unknown / Rawpixel (CC0)",
-      "attribution": "\"Empty wallet\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/5920849/empty-wallet-free-public-domain-cc0-image"
+    {
+        "key": "johntugare-v2-opi-002",
+        "pillar": "critical_opinion",
+        "title": "Never let AI write reviews or testimonials for your own business",
+        "words": {
+            "label": "STRONG OPINION",
+            "headline": "Never let AI write *your customer reviews*",
+            "sub": "Fake reviews break platform rules and customer trust. Use AI to ask for real reviews and to answer them."
+        },
+        "thinking": "For owners tempted to fill a new Google Business Profile, online shop or Facebook page with AI-written reviews and testimonials. This is John's firm opinion, with facts in support: Google Maps' user contributed content policy says contributions should reflect a genuine experience and prohibits content not based on a real experience, paid or incentivised reviews, and content based on a conflict of interest such as employment; in the US, the Federal Trade Commission announced on 14 August 2024 a final rule banning fake reviews and testimonials, which it said would help deter AI-generated fakes (the captions say this is US law). The post also gives the honest uses of AI around reviews. The design is words only on the dark facets page, with the highlight on 'your customer reviews'. We want agreement, debate about gray areas, and shares.",
+        "sources": [
+            "https://support.google.com/contributionpolicy/answer/7400114?hl=en",
+            "https://www.ftc.gov/news-events/news/press-releases/2024/08/federal-trade-commission-announces-final-rule-banning-fake-reviews-testimonials"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: STRONG OPINION. Never let AI write your customer reviews. Fake reviews break platform rules and customer trust. Use AI to ask for real reviews and to answer them.",
+        "captions": {
+            "facebook": "Ito siguro ang pinaka-diretsong opinion ko tungkol sa AI sa marketing:\n\nHuwag na huwag mong ipagawa sa AI ang reviews ng sarili mong negosyo.\n\nKahit \"pang-start lang.\" Kahit \"para hindi zero ang reviews.\" Kahit \"totoo naman na maganda ang service namin.\"\n\nBakit?\n\n1. Bawal sa platforms. Sa content policy ng Google Maps, dapat galing sa totoong experience ang review. Bawal ang hindi galing sa totoong karanasan, ang may bayad o kapalit, at ang galing sa may conflict of interest, tulad ng staff mo.\n\n2. Sa US, ipinagbawal na ng FTC noong 2024 ang fake reviews at testimonials, at sinabi nilang kasama dito ang AI-generated. Hindi tayo US, pero kita mo kung saan papunta.\n\n3. Isang screenshot lang na nahuli kang nag-fake, wala na ang tiwala na ilang taon mong pinaghirapan.\n\nSaan puwede ang AI? Sa paggawa ng magalang na message para humingi ng review sa totoong customers. Sa pagsagot sa reviews, lalo na sa negative. Sa pagbasa ng lahat ng reviews para makita ang paulit-ulit na reklamo.\n\nSang-ayon ka ba, o may nakikita kang gray area?",
+            "instagram": "Strong opinion: never let AI write reviews for your own business.\n\nGoogle Maps policy says reviews must reflect a genuine experience. No paid, incentivised or conflict-of-interest reviews.\nIn the US, the FTC banned fake reviews in 2024, and said that covers AI-generated ones.\n\nUse AI for the honest jobs instead:\nDraft a polite review request for real customers.\nReply to every review, especially the bad ones.\nFind patterns across all your reviews.\n\nAgree? Tell me in the comments.\n\n#OnlineReviews #AIforBusiness #SmallBusinessPH #LocalSEO #DigitalMarketingPH #TrustMatters",
+            "linkedin": "An opinion with no hedging: no business should use AI to write its own customer reviews or testimonials.\n\nI understand the temptation. A new Google Business Profile with zero reviews looks empty, and an AI tool can write twenty convincing ones in a minute. That is exactly the problem.\n\nThree reasons I hold this line:\n\n1. Platform rules. Google Maps' content policy says contributions should reflect a genuine experience, and it prohibits content not based on a real experience, paid or incentivised reviews, and content from people with a conflict of interest, such as employees.\n\n2. Regulation is moving. In August 2024 the US Federal Trade Commission announced a final rule banning fake reviews and testimonials, which it said would help deter AI-generated fakes. That is US law, but it shows the direction.\n\n3. Trust is lopsided. Years of good service can be undone by one screenshot showing the reviews were made up.\n\nAI has honest work to do around reviews: drafting a short, polite review request for real customers, helping staff reply to every review (especially negative ones), and reading hundreds of reviews to surface recurring complaints and praise.\n\nFewer real reviews beat many fake ones. Where do you see businesses crossing this line?\n\n#OnlineReviews #ResponsibleAI #LocalSEO",
+            "x": "Never let AI write reviews for your own business. Google Maps requires a genuine experience, and the US FTC banned fake reviews (AI ones included) in 2024. Use AI to ask for real reviews and reply to them."
+        }
     },
-    "alt": "An open, empty dark leather wallet with card slots and a coin pocket, standing on a plain white background.",
-    "captions": {
-      "facebook": "\"Kumikita naman ako. Pero bakit laging kulang ang pera?\"\n\nKung naitanong mo na 'yan, you're not alone.\n\nUsually, ito ang sagot...\n\nProfit and cash flow are two different things.\n\nProfit is what's left after you subtract your expenses from your sales. On paper.\n\nCash flow is the actual money that comes in and goes out. In real life. Sa wallet mo, sa drawer, sa GCash, sa bank account.\n\nAnd they don't always move together.\n\nExample lang:\nYou sold ₱50,000 this month. Ang ganda, diba?\nPero ₱30,000 doon, pautang. Babayaran daw next month.\nThen you restocked ₱25,000 worth of inventory.\n\nOn paper, may profit ka.\nSa drawer, kulang pa pambayad sa kuryente.\n\nHarvard Business School Online puts it simply: a company can be profitable and still have negative cash flow.\n\nSo bukod sa \"Magkano ang kinita ko?\", ask this too:\n\"Magkano ang pumasok na talaga?\"\n\"Magkano ang naka-tie up pa sa pautang at stock?\"\n\nProfit on paper, cash in hand. Bantayan mo pareho.\n\nAlin ang mas binabantayan mo ngayon, profit o cash?",
-      "instagram": "Kumikita ka, pero bakit walang pera? 🤔\n\nProfit = sales minus expenses. On paper.\nCash flow = money actually coming in and going out.\n\nYou can be profitable and still run short of cash. Pautang na hindi pa bayad. Stock na hindi pa nabebenta.\n\nEvery month, check both:\nMagkano ang kinita?\nMagkano ang pumasok na talaga?\n\nSave this, and share it with a negosyante friend who needs it.\n\n#cashflow #negosyo #smallbusinessph #businesstips #entrepreneurph #financialliteracy #moneytips",
-      "linkedin": "One of the most common money problems in small businesses has nothing to do with sales. It is confusing profit with cash.\n\nHarvard Business School Online draws the line clearly. Profit is what remains when operating expenses are subtracted from revenue. Cash flow is the net balance of cash moving into and out of the business at a given time. And it is entirely possible to be profitable while cash flow is negative.\n\nHere is how that happens in a typical Filipino small business (illustrative numbers):\n- Sales this month: ₱50,000.\n- ₱30,000 of that is on credit, to be paid next month.\n- The owner restocks ₱25,000 of inventory.\n\nThe income statement can show a profit. The cash drawer cannot cover the electric bill.\n\nReceivables, inventory and loan payments are where cash usually hides. None of this is exotic accounting; it is timing.\n\nTwo questions worth asking every month:\n1. How much did we earn?\n2. How much cash actually came in, and how much is still tied up in receivables and stock?\n\nThis is general education, not financial advice. But the habit of asking both questions can save you from a nasty surprise.\n\nWhich one does your business track more closely today?\n\n#cashflow #smallbusiness #entrepreneurship",
-      "x": "Kumikita ka, pero walang pera?\n\nProfit is on paper. Cash flow is what's actually in your drawer. You can have one without the other.\n\nBantayan mo pareho. #cashflow"
+    {
+        "key": "johntugare-v2-wow-002",
+        "pillar": "amazing_share",
+        "title": "Nearly 10 million advertisers used Meta's generative AI ad tools in Q3 2026",
+        "words": {
+            "label": "BY THE NUMBERS",
+            "headline": "Nearly *10 million advertisers* used Meta's AI ad tools",
+            "sub": "That was Q3 2026, Meta said. In late 2024 it reported more than 1 million in a month. AI ad creative is normal now."
+        },
+        "thinking": "For owners and marketers running Facebook and Instagram ads who wonder whether AI ad creative is still a novelty. The verified numbers: Meta's Q3 2026 earnings prepared remarks (21 October 2026) say \"In Q3, nearly 10 million advertisers used at least one of these tools\" (its generative AI ad creative tools) and that advertiser adoption of its video generation features grew 25% quarter over quarter, helped by ready-made videos from a single image upload; on the Q3 2024 call (30 October 2024, reported by Marketing Dive), Mark Zuckerberg said more than 1 million advertisers used Meta's generative AI tools to create more than 15 million ads in the previous month. The captions say the time windows differ (a month against a quarter). The design is words only on the dark facets page, with the highlight on '10 million advertisers'. We want comments on which AI ad features people use or switch off.",
+        "sources": [
+            "https://s21.q4cdn.com/399680738/files/content_files/META-Q3-2026-Prepared-Remarks.pdf",
+            "https://www.marketingdive.com/news/meta-platforms-q3-2024-earnings-generative-ai-in-marketing/731585/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: BY THE NUMBERS. Nearly 10 million advertisers used Meta's AI ad tools. That was Q3 2026, Meta said. In late 2024 it reported more than 1 million in a month. AI ad creative is normal now.",
+        "captions": {
+            "facebook": "Isang number na nagulat ako:\n\nHalos 10 million advertisers ang gumamit ng kahit isang generative AI ad creative tool ng Meta sa Q3 2026. Galing 'yan mismo sa earnings remarks ng Meta noong October 2026.\n\nNoong October 2024, ang sabi ni Mark Zuckerberg: mahigit 1 million advertisers ang gumamit ng gen AI tools nila sa loob ng isang buwan. Magkaiba ang sukat (isang buwan laban sa isang quarter), pero kita mo ang laki ng tinalon.\n\nDagdag pa ng Meta: lumaki nang 25% quarter-over-quarter ang mga advertiser na gumagamit ng video generation features nila, kasama ang ready-made videos mula sa isang image lang.\n\nAno ang ibig sabihin nito para sa maliit na negosyo?\n\nKung halos lahat ay may AI na sa ads, hindi na AI ang magpapa-iba sa'yo. Ang magpapa-iba: malinaw na offer, totoong photos ng produkto mo, at tamang presyo na naka-display. 📊\n\nGumagamit ka na ba ng AI tools sa Meta ads mo? Alin dito?",
+            "instagram": "Nearly 10 million advertisers used at least one of Meta's generative AI ad creative tools in Q3 2026. That's from Meta's own October 2026 earnings remarks.\n\nIn October 2024, Meta said it was more than 1 million advertisers in a month. Different time windows, same direction.\n\nWhen everyone has AI creative, your offer, your proof and your real product photos are what stand out.\n\nAre you using Meta's AI ad tools yet? Comment below.\n\n#MetaAds #AIforBusiness #FacebookAdsPH #DigitalMarketingPH #AdvertisingPH #PaidSocial",
+            "linkedin": "A figure from Meta's Q3 2026 earnings remarks (21 October 2026) that every marketer should know:\n\n\"In Q3, nearly 10 million advertisers used at least one of these tools,\" referring to Meta's generative AI ad creative tools. Meta added that advertiser adoption of its video generation features grew 25% quarter over quarter, helped by ready-made videos generated from a single image.\n\nFor comparison, on Meta's Q3 2024 call, Mark Zuckerberg said more than 1 million advertisers had used its generative AI tools to create more than 15 million ads in the previous month. The time windows differ, a month against a quarter, so it is not a clean like-for-like comparison. The direction is still clear.\n\nWhat this means in practice:\n\n1. AI-generated variations are now a baseline, not an advantage.\n2. The differences move back to fundamentals: a clear offer, real proof, accurate prices and genuine product images.\n3. Review matters more, not less. Every generated headline, background or video is still your brand speaking.\n\nWhich of Meta's AI creative features has your team kept on, and which did you switch off?\n\n#MetaAds #AIforMarketing #PaidSocial",
+            "x": "Meta says nearly 10 million advertisers used its generative AI ad creative tools in Q3 2026. When everyone has AI creative, your offer, proof and real product photos are what stand out."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-002",
+        "pillar": "quotes",
+        "title": "David Ogilvy on why you never stop testing",
+        "words": {
+            "quote": "Never stop testing, and your advertising will never stop improving.",
+            "name": "David Ogilvy",
+            "quoteType": "verified"
+        },
+        "thinking": "A verified quote for marketers and owners who now get ten AI headlines in a minute and pick one by feel. Where it is from: David Ogilvy's book Confessions of an Advertising Man (1963), the end of the passage that begins \"The most important word in the vocabulary of advertising is TEST\"; the Ogilvy agency's own collection, Quotations of David Ogilvy, reproduces it with that book as its source. The link to AI: generating variations is cheap now, but only a real test (one change at a time, a control, a set length) says which works. The design is the quote alone on the dark facets page. We want saves and comments about what people are testing this month.",
+        "sources": [
+            "https://www.ogilvy.com/sites/g/files/dhpsjz106/files/pdfdocuments/Quotations_of_David_Ogilvy_v2.pdf"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “Never stop testing, and your advertising will never stop improving.” (David Ogilvy)",
+        "captions": {
+            "facebook": "Isa sa mga paborito kong linya ni David Ogilvy, mula sa libro niyang \"Confessions of an Advertising Man\" (1963):\n\n\"Never stop testing, and your advertising will never stop improving.\"\n\nIsinulat niya 'yan bago pa nagkaroon ng internet. Ngayon, mas madali na itong gawin kaysa dati.\n\nSa AI, puwede kang gumawa ng 10 headlines sa isang minuto. Pero ang tanong: tine-test mo ba talaga, o pinipili mo lang 'yung gusto mo?\n\nSimpleng paraan:\n• Isang bagay lang ang babaguhin bawat test: headline, photo, o offer\n• May \"control\" ka: 'yung dating ad na alam mong okay\n• Bigyan ng sapat na araw at budget bago mag-decide\n\nAng AI ang gumagawa ng options. Ang test ang nagsasabi kung alin ang totoo.\n\nAno ang huling bagay na ni-test mo sa ads o posts mo?",
+            "instagram": "\"Never stop testing, and your advertising will never stop improving.\"\nDavid Ogilvy, Confessions of an Advertising Man (1963)\n\nAI can write ten headlines in a minute. Only a test tells you which one works.\n\nChange one thing at a time. Keep a control. Give it enough days before you decide.\n\nWhat are you testing this month? Comment below.\n\n#DavidOgilvy #AdvertisingTips #ABTesting #AIforBusiness #DigitalMarketingPH #MarketingQuotes",
+            "linkedin": "David Ogilvy wrote this in \"Confessions of an Advertising Man\" in 1963: \"Never stop testing, and your advertising will never stop improving.\"\n\nThe passage it closes begins with \"The most important word in the vocabulary of advertising is TEST,\" and lists what to test: the premise, the media, the headlines and illustrations, the size of the ads, the frequency, the level of spend.\n\nSixty years later, AI has changed the cost of the first half of that work. Generating ten headlines, five images or three video cuts now takes minutes. It has not changed the second half: finding out which one actually works.\n\nHow I keep AI-generated variations honest:\n1. Change one variable per test, so the result means something.\n2. Keep a control, the current ad you know performs.\n3. Decide in advance how long the test runs and which metric decides it.\n4. Write down what won and why, so the next brief starts from evidence.\n\nAI gives you more options than ever. Ogilvy's discipline is what turns options into improvement.\n\nWhat is your team testing this month?\n\n#Advertising #AIforMarketing #Testing",
+            "x": "\"Never stop testing, and your advertising will never stop improving.\" David Ogilvy, 1963. AI makes ten headlines in a minute. Only a test tells you which one works."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-002",
+        "pillar": "tips",
+        "title": "Three ways to use AI on email without losing your list's trust",
+        "words": {
+            "label": "EMAIL TIPS",
+            "headline": "Use AI on emails *without losing trust*",
+            "points": [
+                "Ask for 10 subject lines, test 2 on a small slice",
+                "Segment by what people did: bought, asked, clicked",
+                "Keep every subject honest to what the email says"
+            ]
+        },
+        "thinking": "For owners and marketers who send newsletters or promos and now ask AI for subject lines. The tension: AI makes it easy to chase opens with clever or misleading subjects, which costs trust and deliverability. Why the tips hold: generating variations is what AI does well, and an A/B test on a slice decides between them; segments built on behaviour are more useful than guesses (with names and contacts removed before pasting into a general AI tool); Google's email sender guidelines ask senders to keep spam rates reported in Postmaster Tools below 0.30% (ideally below 0.10%) and require senders of more than 5,000 messages a day to support one-click unsubscribe. The design is a words-only tips list on the dark facets page, with the highlight on 'without losing trust'. We want saves before the next send.",
+        "sources": [
+            "https://support.google.com/a/answer/81126",
+            "https://support.google.com/a/answer/14229414"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: EMAIL TIPS. Use AI on emails without losing trust. 1. Ask for 10 subject lines, test 2 on a small slice. 2. Segment by what people did: bought, asked, clicked. 3. Keep every subject honest to what the email says.",
+        "captions": {
+            "facebook": "Nagse-send ka ba ng email promos o newsletter sa customers mo? Tatlong paraan para gamitin ang AI nang hindi nasisira ang tiwala ng list mo:\n\n1. Humingi ng 10 subject lines, pero dalawa lang ang i-test. Ipadala muna sa maliit na bahagi ng list, tingnan kung alin ang mas binuksan, saka ipadala ang panalo sa iba. Karamihan ng email tools ay may A/B test para dito.\n\n2. I-segment ayon sa ginawa nila, hindi sa hula mo. Bumili na ba? Nagtanong pero hindi bumili? Nag-click sa promo last month? Puwedeng tumulong ang AI sa pag-group, pero tanggalin muna ang pangalan at contact details bago mo i-paste.\n\n3. Dapat totoo ang subject line sa laman ng email. Kapag nadaya ang tao, spam ang pipindutin nila. Sa sender guidelines ng Google, dapat mas mababa sa 0.3% ang spam reports (mas maganda kung below 0.1%), at kailangan ng one-click unsubscribe ang nagpapadala ng mahigit 5,000 emails a day.\n\nAng AI ang nagbibigay ng options. Ang list mo ang asset, kaya ingatan mo. ✉️\n\nAno ang pinaka-epektibong subject line na naipadala mo?",
+            "instagram": "3 ways to use AI on email without burning your list:\n\n1. Ask for 10 subject lines, then A/B test 2 on a small slice first.\n2. Segment by what people did: bought, asked, clicked. Strip names before pasting into AI.\n3. Keep the subject honest. Google asks senders to keep spam reports under 0.3%, and bulk senders need one-click unsubscribe.\n\nSave this before your next send. ✉️\n\n#EmailMarketing #AIforBusiness #DigitalMarketingPH #EmailTips #SmallBusinessPH #MarketingTips",
+            "linkedin": "Email is still one of the few channels a business owns outright. AI can help with it, as long as it does not trade the list's trust for one higher open rate.\n\nThree practices I recommend:\n\n1. Generate many subject lines, test two. AI is good at producing variations. Pick the two strongest, send them to a small slice of the list, then send the winner to the rest. Most email platforms have this A/B feature built in.\n\n2. Segment by behaviour, not assumptions. Customers who bought, people who asked but did not buy, readers who clicked a past promotion: these groups need different emails. AI can help cluster and draft for each group, but remove names and contact details before pasting data into a general-purpose tool.\n\n3. Keep every subject line honest to the email. Misleading subjects lead to spam reports. Google's email sender guidelines ask senders to keep spam rates reported in Postmaster Tools below 0.30% (ideally below 0.10%), and require one-click unsubscribe from senders of more than 5,000 messages a day.\n\nAI makes the drafting cheaper. The list is still the asset.\n\nWhat is the best subject line your team has ever sent?\n\n#EmailMarketing #AIforMarketing #Deliverability",
+            "x": "AI for email, the right way: ask for 10 subject lines and test 2 on a small slice, segment by what people did, and keep subjects honest. Google wants spam reports under 0.3%."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-002",
+        "pillar": "stories",
+        "title": "Cadbury used AI so Shah Rukh Khan could promote thousands of small shops",
+        "words": {
+            "label": "CASE STUDY",
+            "headline": "Cadbury made a superstar *promote local shops*",
+            "sub": "For Diwali 2021, AI recreated Shah Rukh Khan's face and voice so small stores in India got their own ad."
+        },
+        "thinking": "For Filipino owners of small shops and for marketers thinking about AI personalisation. The story from the sources: the pandemic hit small businesses in India hard; for Diwali 2021, Cadbury Celebrations with Ogilvy India and Wavemaker extended its \"Not Just a Cadbury Ad\" idea, using machine learning to recreate the face and voice of its brand ambassador Shah Rukh Khan (Business Insider India), with the synthetic video built by Rephrase.ai (IndiaAI, 29 October 2021); store owners could generate their own version in which he named their store, and the ads were geotargeted near the stores. WPP's case study reports 130,000 ads featuring 2,000 stores and 94 million views on YouTube and Facebook; Ogilvy lists a Cannes Lions Titanium. Sales figures differ between award entries, so none are used. The design is words only on the dark facets page, with the highlight on 'promote local shops'. We want comments naming a PH brand that could do this for sari-sari stores.",
+        "sources": [
+            "https://www.wpp.com/en/case-studies/ogilvy-and-wavemaker-notjustacadburyad",
+            "https://www.ogilvy.com/work/shah-rukh-khan-my-ad",
+            "https://indiaai.gov.in/article/cadbury-s-diwali-ad-marks-the-beginning-of-a-new-era-in-advertising-here-is-how-it-happened",
+            "https://www.businessinsider.in/advertising/brands/news/ever-thought-shahrukh-khan-could-endorse-your-neighbourhood-store-heres-how-cadbury-india-is-making-it-possible/articleshow/87250510.cms"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: CASE STUDY. Cadbury made a superstar promote local shops. For Diwali 2021, AI recreated Shah Rukh Khan's face and voice so small stores in India got their own ad.",
+        "captions": {
+            "facebook": "Isa sa pinaka-paborito kong AI campaign.\n\nNoong pandemic, matinding tinamaan ang maliliit na tindahan sa India. Kaya para sa Diwali 2021, may ginawa ang Cadbury Celebrations kasama ang Ogilvy India at Wavemaker.\n\nGinamit nila ang machine learning para i-recreate ang mukha at boses ni Shah Rukh Khan, ang brand ambassador nila. Tapos binigyan nila ng pagkakataon ang local store owners na gumawa ng sariling version ng ad, kung saan si SRK mismo ang nagbabanggit ng pangalan ng tindahan nila. Ipinapakita pa ang ads sa mga taong malapit sa tindahan.\n\nAng resulta, ayon sa WPP case study: 130,000 ads para sa 2,000 stores, at 94 million views sa YouTube at Facebook. Nanalo pa ito ng Titanium sa Cannes Lions. 🏆\n\nAng lesson para sa atin:\n• Ginamit ang AI para tumulong sa maliliit, hindi para palitan sila\n• Sariling brand ambassador nila ang mukha ng campaign\n• Personal ang dating ng bawat ad, pero isang system lang ang gumawa\n\nImagine kung ganito ang gawin ng isang brand para sa mga sari-sari store dito sa atin.\n\nAnong brand sa Pilipinas ang gusto mong gumawa nito?",
+            "instagram": "Diwali 2021: Cadbury used machine learning to recreate Shah Rukh Khan's face and voice, so small shops in India could get their own ad with the superstar naming their store.\n\nWPP's case study: 130,000 ads for 2,000 stores, and 94 million views. It also won a Titanium Lion at Cannes.\n\nAI used to lift small businesses, with the brand's own ambassador. That's personalisation done right.\n\nWhich PH brand should try this for sari-sari stores? 👇\n\n#AIinMarketing #CaseStudy #SmallBusinessPH #Personalization #DigitalMarketingPH #BrandStory",
+            "linkedin": "One of the clearest examples of AI personalisation used for good came from Cadbury in India.\n\nThe pandemic hit small, local businesses in India hard. For Diwali 2021, Cadbury Celebrations, with Ogilvy India and Wavemaker, extended its \"Not Just a Cadbury Ad\" idea. Using machine learning, the campaign recreated the face and voice of its brand ambassador, Shah Rukh Khan, so local store owners could generate their own version of the ad, with the star appearing to name their store. The synthetic video work was done with the Indian startup Rephrase.ai.\n\nAccording to WPP's case study, the campaign produced 130,000 ads featuring 2,000 stores, geotargeted to people near those stores, and gathered 94 million views across YouTube and Facebook. Ogilvy lists a Cannes Lions Titanium among its awards.\n\nWhat I take from it as someone who builds AI systems:\n1. The AI served a clear human goal: helping small shops through a hard season.\n2. It used the brand's own ambassador, inside a campaign built around him.\n3. Personal at the front, one system at the back: thousands of ads, one pipeline.\n\nThat pattern works far beyond celebrity ads. Which partner or reseller network in your business could use personalised content like this?\n\n#AIforMarketing #Personalization #CaseStudy",
+            "x": "Diwali 2021: Cadbury used machine learning to recreate Shah Rukh Khan's face and voice so 2,000 small shops in India got their own ad (WPP). AI personalisation that lifted small businesses."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-002",
+        "pillar": "questions",
+        "title": "One approved AI tool for the whole team, or let everyone pick?",
+        "words": {
+            "label": "QUICK POLL",
+            "headline": "For your marketing team: *one approved AI tool* or free choice?",
+            "points": [
+                "One approved tool for everyone",
+                "Each person uses what works for them"
+            ]
+        },
+        "thinking": "For owners and managers of small marketing teams adopting AI. The tension: control (one place for customer data with the right privacy settings, a shared voice guide and prompts, one bill) against flexibility (people are fastest in the tool they know and find new features sooner). No statistic is claimed; John gives his own split as an opinion: one approved workspace for anything with customer data, freedom for low-risk brainstorming, written down in a one-page AI policy. The design shows the two answers with A and B badges on the dark facets page, with the highlight on 'one approved AI tool'. We want comments A or B with what happened when they tried it.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: QUICK POLL. For your marketing team: one approved AI tool or free choice? Choices: One approved tool for everyone or Each person uses what works for them.",
+        "captions": {
+            "facebook": "Para sa mga may maliit na marketing team (kahit dalawa o tatlo lang kayo):\n\nA: Isang approved AI tool lang para sa lahat\nB: Bahala ang bawat isa kung anong tool ang gamit\n\nSa A: mas madaling bantayan kung saan napupunta ang customer data, pare-pareho ang voice guide at prompts, at isang bill lang.\n\nSa B: mas mabilis ang bawat isa sa tool na kabisado nila, at mas mabilis ninyong makikita ang bagong features.\n\nAng setup na gusto ko: isang approved workspace para sa kahit anong may customer data, at kalayaan para sa low-risk na tasks tulad ng brainstorming ng headlines. Nakasulat dapat, kahit isang page lang.\n\nKayo, A o B? Ano ang nangyari nang subukan ninyo?",
+            "instagram": "For your marketing team:\n\nA: One approved AI tool for everyone\nB: Each person uses what works for them\n\nA keeps customer data, prompts and voice in one place.\nB keeps people fast and curious.\n\nMy setup: one approved workspace for anything with customer data, freedom for low-risk brainstorming.\n\nWhich one is your team? Comment A or B.\n\n#AIforBusiness #MarketingTeam #AIpolicy #DigitalMarketingPH #WorkplacePH #AItools",
+            "linkedin": "A question I hear from owners and marketing managers adopting AI:\n\nShould the team use one approved AI tool, or should each person use whatever works for them?\n\nA: One approved tool for everyone\nB: Each person picks their own\n\nThe case for A: one place where customer data is allowed, with the right privacy settings; a shared voice guide and prompt library; one bill; one set of training.\n\nThe case for B: people work fastest in the tool they know; the team discovers new features sooner; nobody waits for approval to try something useful.\n\nMy own answer is a split. One approved workspace for anything that touches customer data, brand assets or confidential numbers, with its training settings checked. Freedom for low-risk work such as brainstorming headlines or rewriting a public paragraph.\n\nThe split only works if it is written down. A one-page AI policy that says which tool is approved for what, and what must never be pasted anywhere, prevents most problems before they start.\n\nWhich does your team do today: A, B, or a split like mine?\n\n#AIpolicy #AIforMarketing #Leadership",
+            "x": "For your marketing team:\n\nA: One approved AI tool for everyone\nB: Each person uses what works for them\n\nI split it: one approved workspace for customer data, freedom for brainstorming. You?"
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-002",
+        "pillar": "myth_fact",
+        "title": "Labelling realistic AI content won't bury your post; hiding it can",
+        "words": {
+            "label": "MYTH BUSTER",
+            "headline": "Will an AI label *kill your reach*?",
+            "points": [
+                "If I label my post as AI-made, Meta will bury it.",
+                "Hiding it is riskier: unlabelled realistic AI can lose recommendations on Meta (Meta, Dec 2026)."
+            ]
+        },
+        "thinking": "For owners and social media managers who post AI images, videos or voices and skip the label for fear of losing reach. Why the fact is true: Meta's newsroom post on labelling AI content, in its update of 2 December 2026, says it will make unlabeled realistic AI content (photorealistic images and videos, realistic-sounding audio), and in some instances the profiles posting it, ineligible to appear in recommendations, notify creators that reach is limited, and let them self-disclose or request a review; TechCrunch's report the same day adds that Instagram will notify creators before publishing if files carry industry-standard AI signals, that clearly stylized content such as cartoons does not need a disclosure, and that labels are informational and do not affect distribution; YouTube's help center says disclosing AI content alone won't limit a video's audience. The design is myth versus fact on the dark facets page, with the highlight on 'kill your reach'. We want saves and shares to social media managers.",
+        "sources": [
+            "https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/",
+            "https://techcrunch.com/2026/12/02/instagram-cracks-down-on-undisclosed-realistic-ai-generated-content/",
+            "https://support.google.com/youtube/answer/14328491?hl=en"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH BUSTER. Will an AI label kill your reach? Myth: If I label my post as AI-made, Meta will bury it. Fact: Hiding it is riskier: unlabelled realistic AI can lose recommendations on Meta (Meta, Dec 2026).",
+        "captions": {
+            "facebook": "Myth: \"Huwag mong lagyan ng AI label, babagsak ang reach mo.\"\n\nBaliktad na ngayon.\n\nNoong December 2, 2026, nag-update ang Meta: ang realistic AI content na walang label (photorealistic images at videos, at realistic-sounding audio) ay puwedeng hindi na i-recommend sa mga hindi pa naka-follow sa'yo. Minsan, pati ang profile na nagpo-post nito.\n\nAyon sa report ng TechCrunch sa update na ito:\n• Sasabihan ka na ng Instagram bago mag-post kung may AI signals ang file mo\n• Hindi kailangan ng label ang halatang stylized, tulad ng cartoons at digital art\n• Informational lang ang labels at hindi nito binabawasan ang distribution\n\nSa YouTube din, sabi ng help center nila: ang pag-disclose ng AI content, by itself, hindi naglilimita ng audience ng video.\n\nKaya kung realistic ang AI image mo, lalo na kung may tao o produkto na mukhang totoo, lagyan mo ng label. Mas delikado na ngayon ang itago. 🏷️\n\nNaglalagay ka ba ng AI label sa posts mo?",
+            "instagram": "Myth: an AI label kills your reach.\n\nFact: hiding it is now the bigger risk.\n\nSince 2 December 2026, Meta can stop recommending realistic AI content that isn't labelled: photorealistic images, videos and realistic audio.\n\nClearly stylised work like cartoons doesn't need a label (TechCrunch).\nYouTube says disclosing AI alone won't limit a video's audience.\n\nRealistic AI? Label it.\n\nShare this with your social media manager.\n\n#AIlabels #MetaUpdate #SocialMediaPH #AIforBusiness #DigitalMarketingPH #ContentCreatorPH",
+            "linkedin": "A belief I still hear from social media managers: labelling a post as AI-made will hurt its reach, so leave the label off.\n\nThe platforms are now pushing the other way.\n\nOn 2 December 2026, Meta updated its approach to AI labelling. Realistic AI content that is not labelled, meaning photorealistic images and videos and realistic-sounding audio, along with some profiles that post it, can become ineligible for recommendations. Creators are told when their reach is limited and can restore eligibility by adding the disclosure or requesting a review.\n\nTechCrunch's report on the Instagram side adds three details: Instagram will notify creators before publishing if a file carries industry-standard AI signals; clearly stylised content such as cartoons and digital artwork does not need a disclosure; and AI labels are informational and do not affect distribution.\n\nYouTube's help center says something similar for video: disclosing AI content alone will not limit a video's audience or its eligibility to earn money.\n\nThe practical rule for brands: if an AI image, video or voice could be mistaken for real, label it. A product photo that looks real but is not, or a realistic person who does not exist, is exactly what these rules are about.\n\nHas your team agreed on when to use the AI label?\n\n#AIdisclosure #SocialMediaMarketing #ResponsibleAI",
+            "x": "Myth: an AI label kills your reach. Fact: since Dec 2026, Meta can stop recommending realistic AI content that ISN'T labelled. Realistic AI image, video or voice? Label it."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-002",
-    "pillar": "critical_opinion",
-    "title": "Automating a messy process makes a faster mess",
-    "words": {
-      "label": "HOT TAKE",
-      "headline": "Don't automate a messy process. You'll just get a *faster mess.*",
-      "sub": "Fix the steps first, then add the tools. AI and automation multiply whatever process you already have."
-    },
-    "thinking": "For SME owners and managers excited by AI tools, chatbots and automation who want to 'automate everything' to fix forgotten follow-ups and mixed-up orders. The tension: the hype says buy the tool; the uncomfortable truth is that a tool runs the steps you give it, so an unclear or wrong process gets repeated faster and at higher volume. This matches John Tugare's own published approach: his site says every engagement starts from the workflow and business case, not the model, and that agents start on a narrow, high-volume task, are proven, then expanded; his agriculture insight says AI is the next layer, not the first. The photo is a tangle of overhead wires on a Shanghai street: what tools piled on an unclear process look like. We want people to comment which process they would clean up first.",
-    "sources": [
-      "https://johntugare-production-jbfjtd.laravel.cloud/services/ai-agents-automation",
-      "https://johntugare-production-jbfjtd.laravel.cloud/insights/ai-and-technology-in-philippine-agriculture"
-    ],
-    "image": {
-      "ref": "wc:16561972",
-      "why": "A dense tangle of overhead wires above a street: a vivid picture of tools piled on top of a messy setup.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "16561972",
-      "title": "20090510 Shanghai Jiangxi road wires",
-      "creator": "Jakub Hałun",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/20090510_Shanghai_Jiangxi_road_wires.jpg/1920px-20090510_Shanghai_Jiangxi_road_wires.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:20090510_Shanghai_Jiangxi_road_wires.jpg",
-      "width": 1920,
-      "height": 1178,
-      "credit": "Photo: Jakub Hałun / Wikimedia Commons (CC0)",
-      "attribution": "\"20090510 Shanghai Jiangxi road wires\" by Jakub Hałun, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:20090510_Shanghai_Jiangxi_road_wires.jpg"
-    },
-    "alt": "A thick tangle of black electrical and telecom wires strung across the front of an old building on a street in Shanghai.",
-    "captions": {
-      "facebook": "Hot take...\n\nHuwag mo munang i-automate ang magulong process.\n\nKasi ang lalabas, mas mabilis na gulo.\n\nGanito madalas ang kwento:\n\nAng daming inquiries. Nakakalimutan ang follow-up. Mali-mali ang orders.\n\n\"Kailangan na natin ng automation! Kailangan natin ng AI!\"\n\nSo bibili ng tool. I-se-set up.\n\nPero ang automation, sinusunod lang ang process na meron ka. If your steps are messy, uulitin niya 'yung gulo. Faster. More of it. 24/7 pa.\n\nTools multiply whatever is already there.\nGood process plus automation = more time for you.\nMessy process plus automation = more problems, faster.\n\nSo here's what I'd do first:\n\nWrite down the steps. Lahat, kahit 'yung obvious.\nRemove the steps that don't need to exist.\nMake it work by hand, consistently, for a few weeks.\n\nTHEN automate.\n\nAnong process sa negosyo mo ang pinaka-magulo ngayon?",
-      "instagram": "Hot take: don't automate a messy process.\n\nYou'll just get a faster mess. 24/7 pa.\n\nAutomation and AI repeat whatever steps you give them. Kung magulo ang steps, magulo rin ang resulta, mas marami lang.\n\nFix it first:\nWrite the steps down.\nCut the ones that don't need to exist.\nMake it work by hand.\nThen automate.\n\nComment the process you'd clean up first.\n\n#automation #aiforbusiness #businesssystems #smallbusinessph #negosyo #productivity #entrepreneurph",
-      "linkedin": "A lot of businesses want to automate before they have a process worth automating.\n\nThe pattern is familiar. Leads are slipping, follow-ups are forgotten, orders get mixed up, so the answer must be a tool: a CRM, a chatbot, an AI agent.\n\nBut automation does not fix a process. It executes one. If the steps are unclear, duplicated or wrong, the automation repeats those errors faster, at higher volume, around the clock.\n\nThis is why my own approach to AI work starts with the workflow, not the model. Before building anything:\n1. Write the current process down, every step, including the ones everyone \"just knows.\"\n2. Remove the steps that exist only out of habit.\n3. Run the cleaned-up version by hand until it is consistent.\n4. Then automate one narrow, high-volume part, measure it, and expand from there.\n\nTools multiply whatever is already there. A clear process multiplied is leverage. A messy one multiplied is just a bigger mess.\n\nWhich process in your business would you clean up before automating?\n\n#automation #ai #operations",
-      "x": "Don't automate a messy process. You'll just get a faster mess, 24/7.\n\nFix the steps first. Then add the tools. #automation"
-    }
-  },
-  {
-    "key": "johntugare-wow-002",
-    "pillar": "amazing_share",
-    "title": "The QR code was built to track car parts",
-    "words": {
-      "label": "DID YOU KNOW?",
-      "headline": "The QR code you scan to pay was made to *track car parts*",
-      "sub": "Denso Wave's Masahiro Hara built it in 1994. The board game Go helped inspire its design."
-    },
-    "thinking": "For Filipino business owners and shoppers who scan or display a QR code every day to pay. The tension: something this ordinary has a surprising factory origin and a board-game twist. Why it is true: Denso Wave's own history says the QR Code came out in 1994 from a team led by Masahiro Hara, in answer to requests from manufacturing sites; IEEE Spectrum reports Denso made it to speed up tracking of car parts, that it reads about five times faster than a typical barcode, and that Hara was also inspired by the board game Go; Denso's QR Code FAQ says no licence is needed to use codes that follow the JIS or ISO standards. The photo shows hands playing Go: black and white stones on a grid, the visual idea behind the code. We want people to share it, and owners to see that solving one narrow problem well and making it easy to adopt can spread an idea everywhere.",
-    "sources": [
-      "https://www.denso-wave.com/en/technology/vol1.html",
-      "https://spectrum.ieee.org/how-a-board-game-and-skyscrapers-inspired-the-development-of-the-qr-code",
-      "https://www.qrcode.com/en/faq.html"
-    ],
-    "image": {
-      "ref": "wc:3626565",
-      "why": "Hands placing black and white stones on a Go board: the board game that helped inspire the look of the QR code.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "3626565",
-      "title": "Playing weiqi in Shanghai",
-      "creator": "Brian Jeffery Beggerly",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Playing_weiqi_in_Shanghai.jpg/1920px-Playing_weiqi_in_Shanghai.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Playing_weiqi_in_Shanghai.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Brian Jeffery Beggerly / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Playing weiqi in Shanghai\" by Brian Jeffery Beggerly, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Playing_weiqi_in_Shanghai.jpg"
-    },
-    "alt": "Two players' hands over a wooden Go board covered with black and white stones, with a bowl of white stones in front.",
-    "captions": {
-      "facebook": "Grabe, alam mo ba 'to?\n\n'Yung QR code na sina-scan mo para magbayad sa tindahan... ginawa pala 'yan para sa car parts.\n\n1994, sa Japan. A team at Denso Wave, led by engineer Masahiro Hara, needed a better way to track parts in car manufacturing. They wanted a code that held more information and read faster than a barcode.\n\nThe result reads about five times faster than a typical barcode, ayon sa IEEE Spectrum.\n\nAng twist?\n\nHara was also inspired by the board game Go. 'Yung black and white stones sa grid. Tingnan mo 'yung photo... kamukha nga, diba?\n\nAnd here's the part na pinaka-gusto ko:\n\nDenso lets anyone use the QR code without a license, as long as you follow the standard.\n\nFree and open. Kaya kahit sino, pwedeng gumamit. Now it's on the counter of palengke stalls and sari-sari stores as a way to pay.\n\nA tool built for one factory problem ended up in everyone's pocket.\n\nSometimes the best idea for your business is hiding in a problem you've been solving for yourself.\n\nIkaw, ilang beses ka nag-scan ng QR this week?",
-      "instagram": "The QR code you scan to pay was made to track car parts. 🚗\n\n1994, Japan: Masahiro Hara's team at Denso Wave needed a code that held more info and read faster than a barcode.\n\nThe board game Go helped inspire the design. Black and white stones on a grid. Kamukha nga!\n\nDenso lets anyone use it without a license, as long as they follow the standard.\n\nNow it's on palengke stalls and sari-sari store counters.\n\nShare this with someone who scans QR every day.\n\n#qrcode #techhistory #didyouknow #innovation #negosyo #smallbusinessph #technology",
-      "linkedin": "The QR code most of us scan every day was designed for a factory problem.\n\nIn 1994, a small team at Denso Wave in Japan, led by engineer Masahiro Hara, developed it to speed up the tracking of parts in automotive manufacturing. IEEE Spectrum reports that Hara considers speed its most important feature: it can be read about five times faster than a typical barcode. He was also inspired by the board game Go, with its black and white stones on a grid.\n\nThe decision that interests me most came later. Denso's QR Code site states that no license is needed to use the code, as long as it follows the JIS or ISO standards, and that the specification is open to any person or organization.\n\nThat openness helped the code travel far beyond car parts. Today, in the Philippines, it sits on the counters of market stalls and sari-sari stores as a way to pay.\n\nTwo lessons for builders:\n1. Solving a narrow, real problem well is often how broad products begin.\n2. Sometimes the biggest growth decision is making something easy for others to adopt.\n\nWhat everyday tool in your business has a surprising origin story?\n\n#innovation #technology #business",
-      "x": "The QR code you scan to pay was invented in 1994 to track car parts.\n\nDenso Wave's Masahiro Hara was partly inspired by the board game Go. Kamukha nga. #qrcode"
-    }
-  },
-  {
-    "key": "johntugare-quo-002",
-    "pillar": "quotes",
-    "title": "Drucker on the purpose of a business",
-    "words": {
-      "quote": "There is only one valid definition of business purpose: to create a customer.",
-      "name": "Peter Drucker, The Practice of Management (1954)",
-      "quoteType": "verified"
-    },
-    "thinking": "For owners and teams who lose whole weeks to work that never touches a customer: logo revisions, new apps, internal reports. The tension: a line from 1954 that still cuts through busywork. Why it is true: Wikiquote lists it in its sourced section for Peter Drucker, The Practice of Management (Harper, 1954), p. 37; the wording follows the book passage as quoted in full in a University College Cork paper ('of business purpose', without the 'a' in Wikiquote's copy). The captions use it as a weekly filter, not a slogan. The photo shows a busy fruit stand in Lucky Chinatown, Manila, with the vendor among her produce: a Philippine business doing exactly what Drucker describes, serving the people in front of it. We want people to save it as a reminder and comment how much of their week went to work that creates or keeps customers.",
-    "sources": [
-      "https://en.wikiquote.org/wiki/Peter_Drucker",
-      "https://www.ucc.ie/en/media/research/keynes/pdfdocuments/WasPeterDruckerwrong.pdf"
-    ],
-    "image": {
-      "ref": "wc:81926145",
-      "why": "A colourful fruit stand in Manila with the vendor among her produce: a business built around serving customers.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "81926145",
-      "title": "Lucky Chinatown, Manila",
-      "creator": "photobom",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Lucky_Chinatown%2C_Manila.jpg/1920px-Lucky_Chinatown%2C_Manila.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Lucky_Chinatown,_Manila.jpg",
-      "width": 1920,
-      "height": 1442,
-      "credit": "Photo: photobom / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Lucky Chinatown, Manila\" by photobom, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Lucky_Chinatown,_Manila.jpg"
-    },
-    "alt": "A fruit stand in Lucky Chinatown, Manila, with crates of oranges, apples, grapes and other fruit and a vendor behind them.",
-    "captions": {
-      "facebook": "Peter Drucker wrote this in 1954:\n\n\"There is only one valid definition of business purpose: to create a customer.\"\n\nOver 70 years na, pero tumatama pa rin.\n\nKasi aminin natin...\n\nIt's so easy to get busy with things that don't bring in a single customer.\n\nRedesigning the logo, again.\nFixing the filing system.\nLearning a new app.\nRedoing the menu for the 5th time.\n\nHindi masama 'yan. Pero kung buong linggo mo ganyan, may problema.\n\nTingnan mo ang tindera sa prutasan. Buong araw: nag-aalok, nag-aabot, nakikipagkwentuhan, inaalala ang suki.\n\nSimple. Pero 'yan ang negosyo.\n\nThis week, ilang oras ang napunta sa work na talagang nagdadala ng customer o nagpapabalik sa kanila?",
-      "instagram": "\"There is only one valid definition of business purpose: to create a customer.\"\nPeter Drucker, The Practice of Management (1954)\n\nHigit 70 years na, tumatama pa rin.\n\nBefore you redesign the logo for the 5th time, ask:\nWill this bring in or keep a customer?\n\nSave this as your weekly reminder.\n\n#peterdrucker #businessquotes #negosyo #entrepreneurph #smallbusinessph #marketing #customerfirst",
-      "linkedin": "\"There is only one valid definition of business purpose: to create a customer.\"\nPeter Drucker, The Practice of Management (1954)\n\nMore than seventy years later, this is still one of the best filters I know for a busy week.\n\nIt is easy for owners and teams to fill their days with work that feels productive but never touches a customer: another logo revision, a new tool to learn, an internal report nobody reads, a fifth version of the menu.\n\nNone of that is wrong in itself. The question Drucker forces is whether the work connects, directly or indirectly, to creating or keeping a customer. Product, marketing, service, follow-up and operations all can. Busywork usually cannot.\n\nA simple exercise for Friday afternoon: list what you worked on this week and mark each item \"creates or keeps customers\" or \"does not.\" The ratio tends to be revealing.\n\nWhat share of your week went to work that creates customers?\n\n#leadership #management #entrepreneurship",
-      "x": "\"There is only one valid definition of business purpose: to create a customer.\" Peter Drucker, 1954\n\nIlang oras mo this week ang napunta diyan?"
-    }
-  },
-  {
-    "key": "johntugare-tip-002",
-    "pillar": "tips",
-    "title": "Follow up without being makulit",
-    "words": {
-      "label": "SALES TIPS",
-      "headline": "How to follow up *without being makulit*",
-      "points": [
-        "Bring something new each time: a tip, a photo, an answer",
-        "Ask one easy question they can answer in a word",
-        "Agree on the next date before the chat ends"
-      ]
-    },
-    "thinking": "For freelancers, agents and small business owners who send one follow-up, hear nothing and stop because they are afraid of seeming makulit. The tension: many sales are lost to silence, and often the silence is ours. Why it works: practical sales craft (an opinion, no statistic claimed): a follow-up that adds value gives the buyer a reason to reply, a single easy question lowers the effort to answer, and an agreed next date turns chasing into keeping a promise. The photo is an open ring-bound planner: where the next follow-up date gets written down. We want people to save it, send one helpful follow-up today, and share their best follow-up line in the comments.",
-    "sources": [],
-    "image": {
-      "ref": "wc:114027086",
-      "why": "An open ring-bound planner with blank lined pages: where you write the date of your next follow-up.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "114027086",
-      "title": "Personal organizer with metallic ring binder",
-      "creator": "Old Photo Profile",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Personal_organizer_with_metallic_ring_binder.jpg/1920px-Personal_organizer_with_metallic_ring_binder.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Personal_organizer_with_metallic_ring_binder.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Old Photo Profile / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Personal organizer with metallic ring binder\" by Old Photo Profile, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Personal_organizer_with_metallic_ring_binder.jpg"
-    },
-    "alt": "Close-up of an open personal organizer with metal rings and white lined pages lying on a dark surface.",
-    "captions": {
-      "facebook": "\"Ayoko mag-follow up, baka isipin makulit ako.\"\n\nGets ko. Pero eto ang madalas na totoo...\n\nMany people who didn't reply aren't saying no. Busy lang. Nakalimutan. Natabunan ng ibang messages.\n\nYour silence doesn't help them decide. It just helps them forget.\n\nThe difference between \"makulit\" and \"helpful\" is what you bring.\n\nHere's how to follow up nang hindi nakakairita:\n\n1. Bring something new each time.\nHindi \"Hi, follow up lang po.\" Instead: a quick tip, a photo of a similar project, or an answer to a question they asked.\n\n2. Ask one easy question.\n\"Next week or the week after, alin ang mas okay sa'yo?\" Mas madaling sagutin kaysa \"So ano na po?\"\n\n3. Set the next date before the chat ends.\n\"Sige, I'll message you on Thursday ha?\" Then actually message on Thursday. Isulat mo.\n\nPersistent and polite can live together.\n\nAno ang go-to follow-up line mo?",
-      "instagram": "Follow up without being makulit:\n\n1. Bring something new each time: a tip, a photo, an answer.\n2. Ask one easy question they can answer in a word.\n3. Agree on the next date before the chat ends. Then show up on that date.\n\nSilence doesn't help them decide. It helps them forget.\n\nSave this for your next follow-up.\n\n#salestips #followup #freelancerph #smallbusinessph #negosyo #clientgetting #entrepreneurph",
-      "linkedin": "Many deals do not die from a \"no.\" They die from silence, and often the silence is on our side.\n\nWe send a proposal, hear nothing, follow up once, and stop because we do not want to come across as pushy. Meanwhile the buyer was simply busy, and our offer sank under a pile of other messages.\n\nFollowing up is not the problem. Empty follow-ups are. \"Just checking in\" gives the other person nothing to respond to.\n\nThree habits that make follow-ups feel helpful instead of pushy:\n1. Add something new every time: a relevant tip, an example of similar work, or an answer to a question they raised.\n2. Ask one easy question. \"Would next week or the week after work better?\" is far easier to answer than \"Any update?\"\n3. Agree on the next step before the conversation ends, then show up exactly when you said you would. Reliability is itself a sales argument.\n\nPersistence and politeness are not opposites.\n\nWhat is your best follow-up line?\n\n#sales #followup #freelancing",
-      "x": "Follow-ups aren't makulit when they bring something new.\n\nA tip. A photo. An answer. Then one easy question.\n\nSilence doesn't help them decide. It helps them forget."
-    }
-  },
-  {
-    "key": "johntugare-sto-002",
-    "pillar": "stories",
-    "title": "Post-it Notes almost never made it",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "Post-it Notes almost *didn't make it*",
-      "sub": "Mixed test results nearly ended it. Then 3M let people in Boise try it, and about 90% said they'd buy."
-    },
-    "thinking": "For founders and owners whose product or service people 'don't get' from a description, and for anyone sitting on an idea that looks like a failure. The tension: one of the most familiar office products was nearly cancelled. Why it is true: the Minnesota Historical Society's MNopedia says 3M scientist Spencer Silver developed an easy-to-peel adhesive in 1968 and spent five years meeting colleagues to find a use; Art Fry was frustrated that his scrap-paper bookmarks fell out of his choir hymnal; after mixed success in market tests 3M almost stopped production; marketers then gave it directly to consumers in Boise, Idaho, where about 90% of people who tried it said they would buy it; it reached US stores in 1980. The National Inventors Hall of Fame confirms the 1977 four-city 'Press 'n Peel' release and the 1980 national launch. The photo is a spread of colourful sticky notes. We want people to share it and think about how customers can try what they sell.",
-    "sources": [
-      "https://www.mnhs.org/mnopedia/search/index/thing/post-it-notes",
-      "https://www.invent.org/blog/inventors/art-fry-post-it-notes"
-    ],
-    "image": {
-      "ref": "wc:97367762",
-      "why": "Colourful sticky notes fanned out on a white surface: the product at the centre of the story, shown clean and simple.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "97367762",
-      "title": "Post-it notes (47210747322)",
-      "creator": "Dean Hochman",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Post-it_notes_%2847210747322%29.jpg/1920px-Post-it_notes_%2847210747322%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Post-it_notes_(47210747322).jpg",
-      "width": 1920,
-      "height": 1268,
-      "credit": "Photo: Dean Hochman / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Post-it notes (47210747322)\" by Dean Hochman, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Post-it_notes_(47210747322).jpg"
-    },
-    "alt": "Pink, green, blue, yellow and orange sticky notes fanned out in staggered rows on a white surface.",
-    "captions": {
-      "facebook": "Alam mo bang muntik nang hindi lumabas ang Post-it Notes?\n\n1968. Spencer Silver, a scientist at 3M, made an unusual adhesive. Dumidikit, pero madaling tanggalin.\n\nThat's not what people usually want from glue. Pero naniwala siya na may silbi 'to.\n\nFor five years, he kept pitching it to his co-workers at 3M, looking for someone who could see the potential.\n\nThen came Art Fry, a colleague who sang in his church choir. Laging nahuhulog ang mga papel na bookmark niya sa hymnal.\n\nNaisip niya: what if you put a weak adhesive on the paper?\n\nAyun. Sticky note.\n\nPero eto ang twist...\n\nWhen 3M tested it in several cities, mixed ang results. Muntik na nilang itigil.\n\nSo in a final push, the marketers put it directly into people's hands in Boise, Idaho.\n\nAbout 90% of the people who tried it said they would buy it.\n\nBy 1980, Post-it Notes were in stores across the US.\n\nThe lesson?\n\nKung hindi ma-gets ng tao ang product mo sa description... baka kailangan lang nila itong i-try.\n\nPaano mo pinapa-try ang product o service mo sa bagong customers?",
-      "instagram": "Post-it Notes almost didn't make it. 📝\n\nAn easy-peel adhesive from 1968.\nFive years of looking for a use.\nA choir member's bookmark that kept falling out.\nMixed test markets. 3M nearly stopped.\n\nThen they put it in people's hands in one city. About 90% said they'd buy.\n\nIf people don't get your product from a description, let them try it.\n\nShare this with a founder who needs it.\n\n#postit #innovation #businessstory #startupph #marketing #entrepreneurph #negosyo",
-      "linkedin": "Post-it Notes nearly did not make it to market.\n\nAccording to the Minnesota Historical Society, 3M scientist Spencer Silver developed an unusual adhesive in 1968: light enough to stick and peel off easily. He believed it was useful and spent five years meeting with colleagues at 3M, looking for someone who could see the potential.\n\nThat person was Art Fry, who was frustrated that his scrap-paper bookmarks kept falling out of his church choir hymnal. Paper with a gentle adhesive solved it.\n\nEven then, early market tests in several cities had mixed results, and 3M almost stopped production. In a final effort, marketers put the product directly into consumers' hands in Boise, Idaho. About 90 percent of the people who tried it said they would buy it. By 1980, Post-it Notes were in US stores.\n\nTwo lessons I take from this:\n1. A result that looks like a failure can be a solution waiting for the right problem.\n2. Some products cannot be understood from a description. They have to be experienced. Samples, demos, trials and pilots exist for exactly this reason.\n\nHow do new customers get to experience your product before they commit?\n\n#innovation #marketing #productdevelopment",
-      "x": "Post-it Notes nearly died after mixed test markets.\n\nThen 3M put them in people's hands in Boise, and about 90% said they'd buy.\n\nIf they don't get it from a description, let them try it."
-    }
-  },
-  {
-    "key": "johntugare-ask-002",
-    "pillar": "questions",
-    "title": "100 one-time buyers or 20 monthly regulars",
-    "words": {
-      "label": "THIS OR THAT",
-      "headline": "Which would you *rather have* for your business?",
-      "points": [
-        "A: 100 customers who buy once",
-        "B: 20 customers who buy every month"
-      ]
-    },
-    "thinking": "For owners and freelancers deciding where to put their effort: chasing new buyers or building regulars, subscriptions and retainers. The tension: 100 feels bigger than 20, but over a year 20 monthly buyers make 240 purchases and a predictable cash flow; on the other hand a high-ticket one-time sale can beat a cheap repeat one, so there is no automatic answer, which is what makes people want to argue in the comments. The arithmetic is simple and shown as such; no outside statistics are claimed. The photo shows a freshly made latte being handed over in a café: the coffee shop regular is the most familiar repeat customer there is. We want people to comment A or B and why.",
-    "sources": [],
-    "image": {
-      "ref": "wc:70214600",
-      "why": "A freshly made latte held out in a café, more cups waiting behind it: the coffee shop is where everyone knows what a regular customer is.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "70214600",
-      "title": "Latte art 4",
-      "creator": "Kim Sanso",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Latte_art_4.jpg/1920px-Latte_art_4.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Latte_art_4.jpg",
-      "width": 1920,
-      "height": 1278,
-      "credit": "Photo: Kim Sanso / Wikimedia Commons (CC0)",
-      "attribution": "\"Latte art 4\" by Kim Sanso, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Latte_art_4.jpg"
-    },
-    "alt": "A hand holds out a white cup of latte with a leaf pattern in the foam, with more lattes on a tray blurred behind it in a café.",
-    "captions": {
-      "facebook": "This or that, para sa mga negosyante:\n\nA: 100 customers who buy once\nB: 20 customers who buy every month\n\nMukhang obvious, diba? 100 is bigger than 20.\n\nPero bilangin natin...\n\nAfter one year, B gives you 240 purchases. A gives you 100.\n\nAnd B is predictable. You almost know how much is coming in next month. Hindi ka nagsisimula sa zero every first week of the month.\n\nPero hindi rin ganun kasimple...\n\nKung ₱50,000 ang isang sale kay A at ₱500 lang kay B, iba na ang usapan. And getting 20 people to come back every month takes real work: consistency, good service, at pag-alala sa kanila.\n\nSo walang perfect na sagot. Depende sa negosyo mo.\n\nIkaw, A or B? At bakit?",
-      "instagram": "This or that? 🤔\n\nA: 100 customers who buy once\nB: 20 customers who buy every month\n\nAfter a year, B = 240 purchases. A = 100.\nPero depende rin sa presyo at sa klase ng negosyo mo.\n\nComment A or B, and why. Curious ako sa sagot mo.\n\n#negosyo #smallbusinessph #recurringrevenue #entrepreneurph #businessowner #customerloyalty #thisorthat",
-      "linkedin": "A question worth asking any business owner:\n\nWould you rather have\nA: 100 customers who buy once, or\nB: 20 customers who buy every month?\n\nOn instinct, many pick A. One hundred feels bigger than twenty.\n\nRun the numbers over a year and B produces 240 purchases against A's 100. More importantly, B is predictable. Recurring customers make cash flow easier to plan, give you steady feedback, and mean each month does not start from zero.\n\nBut the answer is not automatic. If A's customers spend much more per purchase, A can win. And earning twenty monthly regulars takes consistent quality, service and follow-up, which is harder than it sounds.\n\nSo the real question behind the question is: what kind of business are you building, and is your marketing built for it?\n\nWhich would you choose, A or B, and why?\n\n#business #recurringrevenue #entrepreneurship",
-      "x": "Which would you rather have?\n\nA: 100 customers who buy once\nB: 20 customers who buy every month\n\n(After a year, B = 240 purchases.) A or B?"
-    }
-  },
-  {
-    "key": "johntugare-myt-002",
-    "pillar": "myth_fact",
-    "title": "Your chatbot's answers are your answers",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Who answers for your *AI chatbot?*",
-      "points": [
-        "If the chatbot gets it wrong, that's the AI's fault, not the business's.",
-        "In 2024 a Canadian tribunal made Air Canada pay for its chatbot's wrong fare advice."
-      ]
-    },
-    "thinking": "For small businesses adding AI chatbots to their Facebook page or website to answer customers. The tension: many owners quietly treat the bot as separate from themselves; a real ruling says customers and tribunals do not. Why it is true: CBC News (15 Feb 2024) reports that the British Columbia Civil Resolution Tribunal ordered Air Canada to pay a passenger about $812 after its website chatbot wrongly said a bereavement fare could be claimed after travel; the airline had argued the chatbot was 'a separate legal entity', which the tribunal member called 'a remarkable submission', writing that the airline is responsible for all the information on its website. This is a news fact used to make an accountability point, not legal advice; the practical steps (feed it real policies, hand off to a human, test it) match the guardrails John Tugare's site describes. The photo is a worried-looking tin toy robot. The LinkedIn caption carries the soft link to his site.",
-    "sources": [
-      "https://www.cbc.ca/news/canada/british-columbia/air-canada-chatbot-lawsuit-1.7116416",
-      "https://www.cbc.ca/lite/story/1.7116416"
-    ],
-    "image": {
-      "ref": "wc:51708409",
-      "why": "A tin toy robot with a worried face: a light, clear stand-in for a chatbot that gave the wrong answer.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "51708409",
-      "title": "Stressed toy robot (25338629731)",
-      "creator": "Thomas Quine",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Stressed_toy_robot_%2825338629731%29.jpg/1920px-Stressed_toy_robot_%2825338629731%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Stressed_toy_robot_(25338629731).jpg",
-      "width": 1920,
-      "height": 2880,
-      "credit": "Photo: Thomas Quine / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Stressed toy robot (25338629731)\" by Thomas Quine, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Stressed_toy_robot_(25338629731).jpg"
-    },
-    "alt": "Close-up of a blue vintage tin toy robot with round gauge eyes and a dial on its chest, against a blurred colourful background.",
-    "captions": {
-      "facebook": "Myth: \"Kung nagkamali ang chatbot, kasalanan ng AI 'yon, hindi namin.\"\n\nFact: Hindi ganun ang tingin ng customers. At sa isang kaso sa Canada, hindi rin ganun ang tingin ng tribunal.\n\nGanito ang nangyari...\n\nA passenger asked Air Canada's website chatbot about bereavement fares. The chatbot said they could book now and claim the reduced fare within 90 days.\n\nMali pala. The airline's actual policy said bereavement rates don't apply to completed travel, so the refund was refused.\n\nAng depensa ng airline? Parang separate daw ang chatbot, responsible sa sarili niyang sagot.\n\nThe British Columbia Civil Resolution Tribunal didn't accept that. The tribunal member wrote that the airline is responsible for all the information on its website, whether it comes from a static page or a chatbot, and ordered it to pay.\n\nHere's the takeaway for every negosyo na naglalagay ng AI sa page o website...\n\nYour chatbot's answers are your answers.\n\nSo bago mo i-on:\nFeed it your real prices, policies and FAQs.\nTell it to hand off to a human when it isn't sure.\nTest it with the tricky questions customers actually ask.\n\nAI can save you hours. Pero ikaw pa rin ang may pangalan sa harap ng tindahan.\n\nMay chatbot ka na ba sa page mo? Na-test mo na ba?",
-      "instagram": "Myth: If the chatbot gets it wrong, it's the AI's fault.\nFact: Your customers will hold YOU responsible.\n\nIn 2024, a Canadian tribunal ordered Air Canada to pay a passenger after its chatbot gave wrong advice on bereavement fares.\n\nBefore you switch yours on:\nFeed it your real prices and policies.\nMake it hand off to a human when unsure.\nTest it with tricky questions.\n\nSave this if you're planning to add AI to your page.\n\n#aichatbot #ai #aiforbusiness #customerservice #smallbusinessph #negosyo #automation",
-      "linkedin": "If your AI chatbot tells a customer something wrong, whose mistake is it?\n\nIn February 2024, British Columbia's Civil Resolution Tribunal answered that for Air Canada. As CBC News reported, a passenger asked the airline's website chatbot about bereavement fares and was told they could claim the reduced rate within 90 days of buying a ticket. The airline's actual policy did not allow claims after travel, and the refund was refused.\n\nAir Canada argued, in effect, that the chatbot was a separate legal entity responsible for its own actions. The tribunal member called that \"a remarkable submission,\" wrote that the airline is responsible for all the information on its website, whether it comes from a static page or a chatbot, and ordered it to pay the difference.\n\nI am not a lawyer, and this is not legal advice. But the business lesson is clear: your chatbot speaks for you.\n\nThat is why every assistant I would put in front of customers needs three things:\n1. Answers grounded in your real prices, policies and FAQs, not the model's guesses.\n2. A clear hand-off to a human when the question is sensitive or the bot is unsure.\n3. Testing with the awkward questions real customers ask, before launch and after every change.\n\nIf you already use a chatbot, when did you last test it with a hard question?\n\nMore on how I approach this on my site: {website}\n\n#ai #customerexperience #smallbusiness",
-      "x": "Myth: chatbot mistakes are the AI's fault.\n\nFact: In 2024 a Canadian tribunal made Air Canada pay for its chatbot's wrong advice.\n\nYour chatbot's answers are your answers. #AI"
-    }
-  }
 ]

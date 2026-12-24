@@ -1,319 +1,196 @@
 [
-  {
-    "key": "johntugare-edu-010",
-    "pillar": "educational",
-    "title": "Your customer list is personal data under PH law",
-    "words": {
-      "label": "DATA PRIVACY",
-      "headline": "Your customer list is *personal data* under PH law",
-      "sub": "The Data Privacy Act (RA 10173): collect only what you need, for a stated purpose, and keep it secure."
+    {
+        "key": "johntugare-v2-edu-010",
+        "pillar": "educational",
+        "title": "Google may rewrite your page title: write one it keeps",
+        "words": {
+            "label": "ON-PAGE SEO",
+            "headline": "Google may rewrite your title. *Write one it keeps*",
+            "sub": "Title links are made automatically. Avoid what triggers rewrites: empty, outdated, inaccurate or copy-paste titles."
+        },
+        "thinking": "For owners and marketers surprised to see a different title for their page in Google than the one they wrote. Why it is true: Google's title link documentation says title links are generated automatically from sources such as the title element, the main visual title, headings, og:title and anchor text, and lists common reasons for rewrites (half-empty, obsolete, inaccurate titles and micro-boilerplate); Danny Sullivan wrote on September 17, 2021 that Google used the title element around 87% of the time after its update; Google's snippet documentation says snippets come primarily from page content and the meta description is used when it may describe the page more accurately. The design is words only on the dark facets page, with the highlight on the action 'Write one it keeps'. We want saves and people checking their own homepage title in Google today.",
+        "sources": [
+            "https://developers.google.com/search/docs/appearance/title-link",
+            "https://developers.google.com/search/blog/2021/09/more-info-about-titles",
+            "https://developers.google.com/search/docs/appearance/snippet"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: ON-PAGE SEO. Google may rewrite your title. Write one it keeps. Title links are made automatically. Avoid what triggers rewrites: empty, outdated, inaccurate or copy-paste titles.",
+        "captions": {
+            "facebook": "Napansin mo na ba na iba ang title ng page mo sa Google kaysa sa sinulat mo? 🤔\n\nHindi ka nag-iisa. Sabi ng Google, automatic nilang ginagawa ang \"title link\". Kinukuha nila ito sa title ng page, sa main heading, sa ibang bahagi ng page, at minsan sa text ng links papunta sa'yo.\n\nNoong 2021, sinabi ni Danny Sullivan ng Google na ginagamit nila ang mismong title mo mga 87% of the time. Ibig sabihin, may mga pagkakataong pinapalitan talaga.\n\nKailan madalas palitan? Ayon sa Google:\n- kulang o halos walang laman ang title\n- luma na, halimbawa \"Best Deals 2023\" pa rin\n- hindi tugma sa laman ng page\n- pare-pareho ang title ng maraming page\n\nAno ang gagawin mo:\n1. Isang malinaw na title kada page: ano ito at para kanino. Halimbawa: \"Aircon Cleaning sa Dagupan | (Pangalan ng Business mo)\"\n2. Huwag ulit-ulitin ang keyword\n3. Tugma dapat sa main heading ng page\n\nBonus: ang meta description, ginagamit ng Google kung mas maayos nitong ilalarawan ang page. Gawing unique sa bawat page.\n\nTry mo ngayon: i-search ang business mo. Ang title na lumabas, 'yun ba ang sinulat mo?",
+            "instagram": "Google may rewrite your page title. Write one it keeps.\n\nGoogle builds title links automatically from your title, headings and more. In 2021 Google said it used the title element about 87% of the time.\n\nCommon reasons Google rewrites:\n- empty or half-empty titles\n- outdated years\n- titles that don't match the page\n- the same title on many pages\n\nFix: one clear, accurate title per page. Service + place + brand works well.\n\nSave this and check your homepage in Google today.\n\n#SEOPhilippines #OnPageSEO #SEOTips #DigitalMarketingPH #SmallBusinessPH #WebsiteTips",
+            "linkedin": "If the title Google shows for your page is not the one you wrote, nothing is broken. Google calls these \"title links\", and it generates them automatically.\n\nAccording to Google's documentation, title links can come from the title element, the main visual title on the page, heading elements, og:title, anchor text and other sources. In September 2021, Danny Sullivan wrote that after an update, Google was using the title element \"around 87% of the time\".\n\nThe useful part is Google's list of common reasons for a rewrite:\n1. Half-empty titles, missing part of the text.\n2. Obsolete titles, such as last year's date on a recurring page.\n3. Inaccurate titles that don't reflect the page.\n4. Micro-boilerplate: many pages sharing nearly the same title.\n\nSo the best defence is simple. Write one descriptive, concise title per page, avoid keyword stuffing and repeated boilerplate, brand it briefly, and keep it consistent with the main heading.\n\nMeta descriptions follow a similar logic. Google says snippets come primarily from the page content, and the meta description is used when it may describe the page more accurately. Make each one a short, unique summary of that page.\n\nA practical check for this week: search for your five most important pages and compare what Google shows with what you wrote.\n\n#SEO #ContentMarketing #WebDevelopment",
+            "x": "Google may rewrite your page title. It builds title links automatically and rewrites empty, outdated, inaccurate or copy-paste titles. Write one clear, accurate title per page and it's more likely to keep yours."
+        }
     },
-    "thinking": "For Filipino online sellers, clinics, schools and service businesses that keep customer names, numbers and addresses in notebooks, group chats, spreadsheets and order forms, often without thinking of it as regulated data. The fact: the Data Privacy Act of 2012 (RA 10173, approved August 15, 2012) defines personal information as information from which a person's identity is apparent; Section 11 requires data to be collected for specified, legitimate purposes declared before, or as soon as reasonably practicable after, collection and to be adequate and not excessive; Section 12 lists consent as the first lawful basis; Section 20 requires reasonable organizational, physical and technical security measures (Lawphil). The post gives three practical habits and says it is not legal advice. The photo is three padlocks: keeping data locked. We want owners to review what customer data they collect and where it sits.",
-    "sources": [
-      "https://lawphil.net/statutes/repacts/ra2012/ra_10173_2012.html"
-    ],
-    "image": {
-      "ref": "wc:61064046",
-      "why": "Three padlocks and a pair of keys: the plain idea of keeping customer data locked and limited to those who need it.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61064046",
-      "title": "Three padlocks",
-      "creator": "Mx. Granger",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Three_padlocks.jpg/1280px-Three_padlocks.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Three_padlocks.jpg",
-      "width": 1648,
-      "height": 1818,
-      "credit": "Photo: Mx. Granger / Wikimedia Commons (CC0)",
-      "attribution": "\"Three padlocks\" by Mx. Granger, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Three_padlocks.jpg"
+    {
+        "key": "johntugare-v2-opi-010",
+        "pillar": "critical_opinion",
+        "title": "Selling only on Shopee or Lazada means building on rented land",
+        "words": {
+            "label": "STRAIGHT TALK",
+            "headline": "Selling only on Shopee or Lazada? You're building *on rented land*",
+            "sub": "Keep the marketplace. Add a simple site you own, so people who Google your brand find you, not just a listing."
+        },
+        "thinking": "For Filipino online sellers who run their whole business inside a marketplace store. The tension: marketplaces bring buyers, but the seller doesn't set the platform's rules, and when someone searches the brand name on Google, the seller has no page of their own to show. This is John's opinion with reasons, not a claim about any platform's policies or numbers, and it ends with a balanced 'do both' answer: a small owned site (about, catalog linking to the stores, FAQ, wholesale or bulk orders, contact), linked from a Google Business Profile, and a customer list built with consent under the Data Privacy Act of 2012 (RA 10173), with a pointer to the National Privacy Commission. The design is words only on the dark facets page with the highlight on 'on rented land'. The LinkedIn caption carries the batch's one soft {website} line. We want sellers to argue both sides in the comments.",
+        "sources": [
+            "https://support.google.com/business/answer/3038177?hl=en",
+            "https://privacy.gov.ph/data-privacy-act/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: STRAIGHT TALK. Selling only on Shopee or Lazada? You're building on rented land. Keep the marketplace. Add a simple site you own, so people who Google your brand find you, not just a listing.",
+        "captions": {
+            "facebook": "Hot take: kung Shopee o Lazada lang ang store mo, nagpapatayo ka ng bahay sa lupang inuupahan. 🏠\n\nHuwag mo akong mamisinterpret. Maganda ang marketplace. Nandoon ang buyers. Hindi ko sinasabing umalis ka.\n\nPero isipin mo ito:\n- Hindi ikaw ang gumagawa ng rules ng platform. Puwede silang magbago anumang oras.\n- Kapag may nag-Google ng brand name mo, saan sila mapupunta? Sa page mo, o sa listing na katabi ng kakumpitensya mo?\n- Ang mga wholesale, reseller at corporate inquiries, saan sila magtatanong?\n\nKaya sa tingin ko, do both.\n\nHindi kailangang mamahaling website. Puwedeng simple lang:\n1. About page: sino kayo, saan kayo\n2. Catalog na may link papunta sa Shopee o Lazada store mo\n3. FAQ: shipping, returns, bulk orders\n4. Contact o inquiry form\n5. I-link sa Google Business Profile mo\n\nAt kung mag-iipon ka ng sarili mong customer list, humingi ng pahintulot at sundin ang Data Privacy Act. Ang National Privacy Commission ang tamang pagtanungan diyan.\n\nAgree ka ba, o sapat na ang marketplace para sa'yo?",
+            "instagram": "Hot take: if your whole business lives on Shopee or Lazada, you're building on rented land.\n\nKeep the marketplace. The buyers are there.\n\nBut add one small thing you own:\n- an About page\n- a catalog that links to your stores\n- an FAQ for shipping, returns and bulk orders\n- a contact form\n\nSo when someone Googles your brand, they find you first.\n\nAgree or disagree? Sabihin mo sa comments 👇\n\n#ShopeeSeller #LazadaSeller #EcommercePH #SEOPhilippines #SmallBusinessPH #DigitalMarketingPH",
+            "linkedin": "An opinion I hold firmly: a business that sells only through a marketplace is building on rented land.\n\nShopee and Lazada are excellent for reach. I would not tell any seller to leave. But a marketplace store is a tenancy, not an asset. The platform sets the rules, and the rules can change.\n\nThere is also a search problem many sellers don't notice. When a buyer, a reseller or a corporate client searches your brand name on Google, what do they find? Often a listing, sitting next to competitors, with no place to ask about wholesale, bulk orders or partnerships.\n\nMy recommendation is to do both, and to keep the owned part small:\n1. An About page that says who you are and where you operate.\n2. A catalog that links out to your marketplace stores.\n3. A clear FAQ: shipping, returns, bulk and wholesale.\n4. A contact or inquiry form.\n5. A Google Business Profile that links to that site.\n\nIf you build your own customer list, do it with consent and follow the Data Privacy Act of 2012. The National Privacy Commission is the right place for questions.\n\nNone of this replaces the marketplace. It makes sure your brand has a home when someone goes looking for it.\n\nIf you are planning one, I am happy to compare notes through {website}.\n\n#Ecommerce #SEO #SmallBusiness",
+            "x": "Selling only on Shopee or Lazada? You're building on rented land. Keep the marketplace, but own a small site too, so people who Google your brand find you first, not a listing beside your competitors."
+        }
     },
-    "alt": "Three padlocks, two brass and one red with number dials, lying on a beige surface beside a small set of keys.",
-    "captions": {
-      "facebook": "'Yung customer list mo, names, numbers, addresses, birthdays... alam mo bang protected 'yan ng batas?\n\nUnder the Data Privacy Act of 2012 (RA 10173), personal information is any information that can identify a person. That includes your customer list, order forms, and chat screenshots.\n\nA few principles in the law na dapat alam ng bawat may negosyo:\n- Your reason for collecting the data must be clear and legitimate, and you tell people before you collect it, or right after.\n- Collect only enough, not more, for that reason.\n- A person's consent is one of the legal bases for using their data.\n- There must be reasonable security.\n\nIn practice, ganito:\n1. Collect only what you need. If it's just for delivery, bakit mo pa kukunin ang birthday?\n2. Say what it's for. \"Gagamitin namin ang number mo para sa updates ng order mo.\"\n3. Store it properly. Password on the file, hindi naka-post sa group chat, and only a few people have access.\n\nThis isn't legal advice. Pero simple lang ang point: your customers' trust is part of what you take care of.\n\nSaan mo ngayon tinatago ang customer list mo?",
-      "instagram": "Your customer list is personal data under Philippine law (Data Privacy Act of 2012, RA 10173).\n\nThree habits:\n1. Collect only what you need.\n2. Tell people why you're collecting it.\n3. Keep it secure: password-protected, limited access, not floating in group chats.\n\nNot legal advice. Just good business.\n\nSave this and share it with your team.\n\n#dataprivacy #smallbusinessph #onlineseller #negosyotips #entrepreneurph #cybersecurity #customertrust",
-      "linkedin": "Many small businesses in the Philippines hold more personal data than they realise: customer lists, delivery addresses, order forms, chat screenshots, booking sheets.\n\nUnder the Data Privacy Act of 2012 (Republic Act 10173), personal information is any information from which a person's identity is apparent. A few of the law's principles translate directly into everyday habits:\n\n- Purpose. Data should be collected for specified and legitimate purposes, declared before collection or as soon as reasonably practicable after.\n- Proportionality. It should be adequate and not excessive for those purposes.\n- Lawful basis. Consent is the first of the criteria the law lists for lawful processing.\n- Security. Organizations must implement reasonable and appropriate organizational, physical and technical measures to protect it.\n\nIn practice:\n1. Collect only the fields you need for the transaction.\n2. Tell customers plainly what you will use their details for.\n3. Store data with access controls, not in shared folders or group chats anyone can open.\n\nThis is not legal advice, and larger operations should look at the full law and the National Privacy Commission's guidance. But these habits are a sensible baseline, and they also matter before any AI or automation touches customer data.\n\nWhere does your team keep customer information today?\n\n#dataprivacy #philippines #smallbusiness",
-      "x": "Your customer list is personal data under PH law (RA 10173).\n\nCollect only what you need. Say why. Keep it secure."
+    {
+        "key": "johntugare-v2-wow-010",
+        "pillar": "amazing_share",
+        "title": "The first website already had an FAQ",
+        "words": {
+            "label": "WEB HISTORY",
+            "headline": "The world's first website already had *an FAQ*",
+            "sub": "CERN's restored copy of info.cern.ch links to Frequently Asked Questions. Answering questions is as old as the web."
+        },
+        "thinking": "For marketers who think FAQ pages are a modern SEO trick. The facts are from CERN: info.cern.ch was the address of the world's first web server and website, on a NeXT computer at CERN, set up by Tim Berners-Lee in 1990, with the first public announcement on 6 August 1991; in 2013 CERN put the first website back online from a copy it describes as from 1992, the earliest it could find. That restored page links to 'Frequently Asked Questions' and says everything online about the project 'is linked directly or indirectly to this document', which we checked on the live page. The design is words only on the dark facets page, with the highlight on 'an FAQ'. We want shares and comments on the questions their own customers ask most.",
+        "sources": [
+            "https://web30.web.cern.ch/web-history.html",
+            "https://first-website.web.cern.ch/archived/first-website/node/16.html",
+            "http://info.cern.ch/hypertext/WWW/TheProject.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: WEB HISTORY. The world's first website already had an FAQ. CERN's restored copy of info.cern.ch links to Frequently Asked Questions. Answering questions is as old as the web.",
+        "captions": {
+            "facebook": "Alam mo bang ang kauna-unahang website sa mundo ay may FAQ na? 😮\n\nAng address: info.cern.ch. Ginawa ni Tim Berners-Lee sa CERN, sa isang NeXT computer, noong 1990. Na-announce sa publiko noong August 1991.\n\nNoong 2013, ibinalik ito online ng CERN gamit ang copy mula 1992, ang pinakaluma raw na nahanap nila. Puwede mo pa itong bisitahin hanggang ngayon.\n\nAno ang laman? Isang simpleng page na puro text at links. Pero tingnan mo ang mga nakalista doon:\n- executive summary ng project\n- mailing lists\n- news\n- at \"Frequently Asked Questions\" 👀\n\nMay isang linya pa doon: lahat ng nasa online tungkol sa project ay \"linked directly or indirectly to this document.\" Isang page na sentro, at lahat ng iba ay naka-link dito.\n\nAng lesson para sa atin:\nMula pa sa unang araw ng web, dalawang bagay ang laman ng magandang site: sagot sa mga tanong ng tao, at malinaw na links papunta sa susunod na kailangan nila.\n\nHanggang ngayon, gumagana pa rin 'yan.\n\nAno ang top 3 na tanong ng customers mo? Nasa website mo na ba ang sagot?",
+            "instagram": "The world's first website already had an FAQ. 😮\n\ninfo.cern.ch went live at CERN in 1990 and was announced to the public in 1991. CERN restored it in 2013 from a 1992 copy.\n\nOn that simple page of text and links: a summary, news, mailing lists and \"Frequently Asked Questions\".\n\nFrom day one of the web, a good site did two things: answered people's questions and linked to what they needed next.\n\nStill works. What are your customers' top 3 questions?\n\n#WebHistory #SEOPhilippines #ContentMarketing #DigitalMarketingPH #WebsiteTips",
+            "linkedin": "A small piece of web history I love sharing with teams: the world's first website already had an FAQ.\n\nAccording to CERN, info.cern.ch was the address of the world's first web server, running on a NeXT computer at CERN, and the first website was dedicated to the World Wide Web project itself. Tim Berners-Lee's first public announcement of the project was on 6 August 1991. In 2013, CERN put the site back online from a copy it describes as from 1992, the earliest it had found.\n\nThat restored page is mostly text and links: an executive summary, mailing lists, news, and a link to \"Frequently Asked Questions\". It also says that everything online about the project \"is linked directly or indirectly to this document.\"\n\nTwo ideas in that page still carry most of good content strategy:\n1. Answer the questions people actually ask, in their words.\n2. Make one clear hub page and link the details to it, so readers and crawlers can follow the path.\n\nFormats have changed many times since then. Those two habits have not stopped working.\n\nIf you want a quick exercise, list your customers' ten most common questions and check how many your website answers today.\n\n#ContentStrategy #SEO #WebHistory",
+            "x": "The world's first website (info.cern.ch, CERN) already linked to \"Frequently Asked Questions\". From day one, good sites answered people's questions and linked to what came next. Still the job."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-010",
+        "pillar": "quotes",
+        "title": "Brin and Page on advertising and search, 1998",
+        "words": {
+            "quote": "We expect that advertising funded search engines will be inherently biased towards the advertisers and away from the needs of the consumers.",
+            "name": "Sergey Brin and Larry Page",
+            "quoteType": "verified"
+        },
+        "thinking": "A verified quote from Sergey Brin and Lawrence Page's 1998 paper 'The Anatomy of a Large-Scale Hypertextual Web Search Engine', written at Stanford and published in 1998 (the printed version is in Computer Networks and ISDN Systems, volume 30, pages 107 to 117). The line is in Appendix A, 'Advertising and Mixed Motives', of the full version, which we read in the copy Google Research hosts; the original sentence begins 'For this type of reason and historical experience with other media [Bagdikian 83], we expect...' and we capitalised its first word. For marketers it opens a useful tension: Google itself went on to build a huge ad business, yet the founders' point about trust still guides how to treat organic results. The design is the quote alone on the dark facets page. We want comments on whether people trust ads or organic results more.",
+        "sources": [
+            "https://research.google.com/pubs/archive/334.pdf",
+            "https://snap.stanford.edu/class/cs224w-readings/Brin98Anatomy.pdf",
+            "https://about.google/company-info/our-story/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “We expect that advertising funded search engines will be inherently biased towards the advertisers and away from the needs of the consumers.” (Sergey Brin and Larry Page)",
+        "captions": {
+            "facebook": "Isang quote mula sa mga founder mismo ng Google, noong 1998 pa:\n\n\"We expect that advertising funded search engines will be inherently biased towards the advertisers and away from the needs of the consumers.\"\n\nNasa Appendix A ito ng paper nina Sergey Brin at Larry Page, \"The Anatomy of a Large-Scale Hypertextual Web Search Engine\", na isinulat nila sa Stanford.\n\nAng ironic, 'di ba? Ang Google mismo, naging isa sa pinakamalaking advertising business sa mundo.\n\nPero para sa atin na nasa marketing, may aral pa rin dito:\n\nAng ads, nabibili. Ang tiwala, hindi.\n\nMaganda ang ads para makita ka agad. Pero kapag ang tao ay naghahanap ng totoong sagot, ang page na tunay na nakakatulong ang naaalala nila. 'Yan ang trabaho ng SEO at ng magandang content.\n\nKaya huwag mong pagpilian. Gamitin ang ads para sa bilis, at ang content para sa tiwala.\n\nIkaw, mas nagki-click ka ba sa ads o sa organic results? Bakit?",
+            "instagram": "\"We expect that advertising funded search engines will be inherently biased towards the advertisers and away from the needs of the consumers.\"\n\nSergey Brin and Larry Page, in their 1998 Stanford paper on the Google prototype.\n\nYears later, Google built a huge ad business.\nThe point still stands for marketers: ads buy attention, usefulness earns trust.\n\nDo you click ads or organic results more? Comment below.\n\n#SEOPhilippines #GoogleAds #DigitalMarketingPH #SEOHistory #MarketingTips #SearchMarketing",
+            "linkedin": "\"We expect that advertising funded search engines will be inherently biased towards the advertisers and away from the needs of the consumers.\"\n\nSergey Brin and Larry Page wrote this in 1998, in Appendix A (\"Advertising and Mixed Motives\") of their Stanford paper, \"The Anatomy of a Large-Scale Hypertextual Web Search Engine.\" Their example: their prototype ranked a study on the dangers of using a cell phone while driving near the top for \"cellular phone\", a result they doubted an ad-funded engine would be eager to show its advertisers.\n\nThe irony is obvious, since Google went on to build one of the largest advertising businesses in the world. But I think the line is more useful as a lesson for marketers than as a gotcha.\n\nPaid and organic do different jobs:\n1. Ads buy visibility, quickly and predictably.\n2. Organic results are where people go when they want the answer they can trust.\n3. The businesses that do well usually run both, and never confuse one for the other.\n\nWhen I plan search work for a business, I keep that distinction explicit. Ads for speed and testing. Content and SEO for the trust that compounds.\n\nWhich do you click first when you really need an answer?\n\n#SEO #SearchMarketing #DigitalMarketing",
+            "x": "1998, Brin and Page: \"advertising funded search engines will be inherently biased towards the advertisers and away from the needs of the consumers.\" Ads buy attention. Usefulness earns trust. Run both, confuse neither."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-010",
+        "pillar": "tips",
+        "title": "Three Core Web Vitals checks for your site in 2026",
+        "words": {
+            "label": "PAGE SPEED",
+            "headline": "Speed up your site *where Google measures*",
+            "points": [
+                "Open the Core Web Vitals report in Search Console",
+                "Aim for LCP under 2.5 s, INP under 200 ms, CLS under 0.1",
+                "Test key pages on a mid-range phone using mobile data"
+            ]
+        },
+        "thinking": "For owners and marketers who hear 'make your site faster' but don't know what to measure. Why it is true: Google's Core Web Vitals documentation names three metrics with targets (Largest Contentful Paint within 2.5 seconds, Interaction to Next Paint under 200 milliseconds, Cumulative Layout Shift under 0.1) and points to the Core Web Vitals report in Search Console; web.dev says the targets are judged at the 75th percentile of page loads and that INP replaced First Input Delay on March 12, 2024; Google's page experience page says Core Web Vitals are used by its ranking systems but that Google always seeks to show the most relevant content even if page experience is sub-par, so the post keeps speed in its place. The design is words only on the dark facets page, with three checks and the highlight on 'where Google measures'. We want saves and a test on a real phone.",
+        "sources": [
+            "https://developers.google.com/search/docs/appearance/core-web-vitals",
+            "https://web.dev/articles/vitals",
+            "https://web.dev/blog/inp-cwv-march-12",
+            "https://developers.google.com/search/docs/appearance/page-experience"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: PAGE SPEED. Speed up your site where Google measures. 1. Open the Core Web Vitals report in Search Console. 2. Aim for LCP under 2.5 s, INP under 200 ms, CLS under 0.1. 3. Test key pages on a mid-range phone using mobile data.",
+        "captions": {
+            "facebook": "Mabilis ang website mo sa office WiFi. Pero paano sa customer na naka-mobile data sa probinsya? 📱\n\nIto ang tatlong check na puwede mong gawin ngayon:\n\n1. Buksan ang Core Web Vitals report sa Google Search Console\nLibre ito. Makikita mo kung aling pages ang \"Poor\", \"Need improvement\" o \"Good\", base sa totoong bisita.\n\n2. Alamin ang tatlong target ng Google\n- LCP (gaano kabilis lumabas ang main content): within 2.5 seconds\n- INP (gaano kabilis sumagot ang page kapag pinindot): under 200 milliseconds\n- CLS (gumagalaw ba ang layout habang naglo-load): under 0.1\nPaalala: simula March 12, 2024, INP na ang pumalit sa lumang FID.\n\n3. I-test sa ordinaryong phone at mobile data\nHindi sa flagship phone mo. Sa phone na kapareho ng gamit ng customers mo.\n\nPero para malinaw: sabi mismo ng Google, mas inuuna pa rin nila ang pinaka-relevant na content kahit hindi perpekto ang page experience. Kaya ayusin ang bilis, pero huwag kalimutan ang laman.\n\nAno ang pinakamabagal na page mo ngayon?",
+            "instagram": "Fast on office WiFi doesn't mean fast for your customers on mobile data. 📱\n\n3 checks:\n1. Open the Core Web Vitals report in Search Console (free).\n2. Know Google's targets: LCP under 2.5 s, INP under 200 ms, CLS under 0.1. (INP replaced FID in March 2024.)\n3. Test your key pages on a mid-range phone using mobile data.\n\nGoogle still puts relevant content first. Speed helps good pages shine.\n\nSave this for your next website review.\n\n#PageSpeed #CoreWebVitals #SEOPhilippines #WebDevelopment #SEOTips #DigitalMarketingPH",
+            "linkedin": "\"Make the site faster\" is advice that only becomes useful once you know what to measure. Google's Core Web Vitals give you three numbers:\n\n1. Largest Contentful Paint (LCP), loading: the main content should appear within 2.5 seconds.\n2. Interaction to Next Paint (INP), responsiveness: under 200 milliseconds. INP replaced First Input Delay as a Core Web Vital on March 12, 2024.\n3. Cumulative Layout Shift (CLS), visual stability: under 0.1.\n\nPer web.dev, these are judged at the 75th percentile of real page loads, on mobile and desktop separately. That matters for Philippine audiences, where many customers browse on mid-range phones and mobile data rather than fast office connections.\n\nThree practical checks:\n1. Open the Core Web Vitals report in Search Console. It uses real-user data and groups your URLs into good, needs improvement and poor.\n2. Fix the worst page types first, usually heavy hero images, sliders, chat widgets and pop-ups.\n3. Re-test on an ordinary phone over mobile data, not on your laptop.\n\nOne honest caveat from Google's own page experience guidance: Core Web Vitals are used by its ranking systems, but Google \"always seeks to show the most relevant content, even if the page experience is sub-par.\" Speed supports good content. It does not replace it.\n\n#WebPerformance #SEO #WebDevelopment",
+            "x": "3 Core Web Vitals checks: open the report in Search Console, aim for LCP under 2.5 s, INP under 200 ms and CLS under 0.1 (INP replaced FID in March 2024), then test on a mid-range phone on mobile data."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-010",
+        "pillar": "stories",
+        "title": "The week Google removed BMW Germany from its index",
+        "words": {
+            "label": "TRUE STORY",
+            "headline": "In 2006, Google removed *BMW Germany* from its index",
+            "sub": "bmw.de showed search engines keyword pages but sent people somewhere else. It came back days later, once fixed."
+        },
+        "thinking": "For marketers tempted by tricks that show search engines one thing and people another. The story, from primary and reliable sources: on February 4, 2006, Google's Matt Cutts wrote that Google was removing bmw.de from its index because pages like bmw.de/bmw-neuwagen.html showed search engines one page while a JavaScript redirect sent users' browsers to a different URL; Pinsent Masons' Out-Law reported on February 7, 2006 that BMW's spokesman told the BBC the company had used doorway pages; on February 7, 2006 Cutts wrote that bmw.de was back in the index after BMW removed the JavaScript-redirecting pages. Google's spam policies (updated November 2026) still name cloaking, doorway abuse and sneaky redirects. The design is words only on the dark facets page, with the highlight on 'BMW Germany'. We want comments on tricks people have been offered.",
+        "sources": [
+            "https://www.mattcutts.com/blog/ramping-up-on-international-webspam/",
+            "https://www.mattcutts.com/blog/recent-reinclusions/",
+            "https://www.pinsentmasons.com/out-law/news/google-removes-bmwde-over-optimisation-tactic",
+            "https://developers.google.com/search/docs/essentials/spam-policies"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TRUE STORY. In 2006, Google removed BMW Germany from its index. bmw.de showed search engines keyword pages but sent people somewhere else. It came back days later, once fixed.",
+        "captions": {
+            "facebook": "Kahit malaking brand, puwedeng mawala sa Google. Ito ang nangyari sa BMW Germany noong 2006. 🚗\n\nFebruary 4, 2006. Sinulat ni Matt Cutts, na noon ay nangunguna sa laban ng Google sa webspam, na tatanggalin nila ang bmw.de sa index ng Google.\n\nBakit? May mga page sila, tulad ng bmw.de/bmw-neuwagen.html, na iba ang ipinapakita sa search engines. Pero kapag tao ang bumisita, may JavaScript redirect na agad nagpapadala sa ibang page. Tinatawag itong \"doorway pages\".\n\nAyon sa ulat ng Out-Law noong February 7, 2006, inamin ng spokesman ng BMW sa BBC na gumamit sila ng doorway pages.\n\nAng maganda: mabilis silang umayos. Tinanggal nila ang mga page na 'yon, at noong February 7, 2006, sinabi ni Cutts na balik na ang bmw.de sa index.\n\nAng lesson para sa atin:\nKung ano ang nakikita ng Google, 'yun din dapat ang nakikita ng tao. Hanggang ngayon, nasa spam policies ng Google ang cloaking, doorway abuse at sneaky redirects.\n\nKung ang BMW nga, natanggal. Ang maliit na website pa kaya?\n\nMay nag-alok na ba sa'yo ng \"SEO trick\" na parang ganito?",
+            "instagram": "In 2006, Google removed BMW Germany from its index. 🚗\n\nGoogle's Matt Cutts wrote that pages like bmw.de/bmw-neuwagen.html showed search engines one page, while a JavaScript redirect sent real visitors somewhere else.\n\nBMW removed those pages. Days later, bmw.de was back.\n\nThe rule still holds: show Google what you show people. Google's spam policies still list cloaking, doorway abuse and sneaky redirects.\n\nEver been offered a trick like this? Share below.\n\n#SEOPhilippines #SEOHistory #DigitalMarketingPH #SEOTips #MarketingLessons",
+            "linkedin": "In February 2006, one of the world's best-known car brands disappeared from Google's index.\n\nOn February 4, 2006, Matt Cutts, then leading Google's webspam work, wrote that Google was removing bmw.de from its index. When a search engine visited a page like bmw.de/bmw-neuwagen.html, it saw one page. A user's browser, he wrote, \"would immediately trigger a JavaScript redirect to a completely different url.\" These were doorway pages.\n\nPinsent Masons' Out-Law reported on February 7 that a BMW spokesman told the BBC the company had used doorway pages. BMW removed the JavaScript-redirecting pages, and on February 7, 2006, Cutts wrote that Google had reincluded bmw.de in its index.\n\nWhat I take from the story:\n1. Size doesn't protect you. Rules applied to a global brand apply to a small business too.\n2. Fixing fast works. BMW was back within days because it removed the pages, not because it argued.\n3. The rule is simple and has not changed: show search engines what you show people.\n\nGoogle's spam policies today still describe cloaking, doorway abuse and sneaky redirects in detail. When a vendor offers a clever trick that only Google will see, that is the moment to say no.\n\n#SEO #DigitalMarketing #MarketingLessons",
+            "x": "2006: Google removed bmw.de from its index. Its pages showed search engines one thing while a JavaScript redirect sent people elsewhere. BMW removed them and was back days later. Show Google what you show people."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-010",
+        "pillar": "questions",
+        "title": "Is your business name, address and phone the same everywhere?",
+        "words": {
+            "label": "QUICK POLL",
+            "headline": "Are your business name, address and phone *the same everywhere*?",
+            "points": [
+                "Yes, the same on every page and profile",
+                "Medyo iba-iba, depende kung sino nag-post"
+            ]
+        },
+        "thinking": "For small and provincial businesses whose name, address and phone number differ across the website footer, Facebook page, Google Business Profile, marketplace stores and directories. The facts in the captions come from Google's Business Profile guidelines (support page 3038177): represent the business 'as it's consistently represented and recognized in the real world', the name should reflect the real-world name 'as used consistently on your storefront, website, stationery, and as known to customers', the address should be 'accurate and precise', and adding unnecessary information to the name isn't permitted and could lead to suspension. The post does not claim consistency is a ranking factor; it frames it as clarity for customers and following Google's rules. The design is words only on the dark facets page, with two answers and the highlight on 'the same everywhere'. We want honest A or B comments and a 15-minute check.",
+        "sources": [
+            "https://support.google.com/business/answer/3038177?hl=en"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: QUICK POLL. Are your business name, address and phone the same everywhere? Choices: Yes, the same on every page and profile or Medyo iba-iba, depende kung sino nag-post.",
+        "captions": {
+            "facebook": "Quick poll: pare-pareho ba ang business name, address at phone number mo sa lahat ng lugar online? 📍\n\nA: Oo, pareho sa bawat page at profile\nB: Medyo iba-iba, depende kung sino nag-post\n\nHalimbawa: sa Facebook \"Aling Nena's Carinderia\", sa Google \"Nena Eatery Dagupan Best Food\", sa website footer lumang number pa.\n\nPara sa customer, nakakalito. Alin ba ang tama? Alin ang tatawagan?\n\nAt sa Google Business Profile, may malinaw na rules ang Google:\n- ang name mo ay dapat ang totoong pangalan na ginagamit mo sa storefront, website at resibo\n- ang address ay dapat \"accurate and precise\"\n- bawal magdagdag ng extra keywords o tagline sa name, at puwedeng ma-suspend ang profile dahil dito\n\n15-minute check na puwede mong gawin ngayon:\n1. Website footer at contact page\n2. Facebook page\n3. Google Business Profile\n4. Shopee, Lazada o iba pang listings\n\nPareho ba lahat? Kung hindi, isulat mo ang isang \"official\" na version, tapos 'yun ang gamitin kahit saan.\n\nA o B ka? Huwag mahiya, marami tayong B dito. 😄",
+            "instagram": "Quick poll: are your business name, address and phone the same everywhere online?\n\nA: Yes, the same on every page and profile\nB: Medyo iba-iba, depende kung sino nag-post\n\nGoogle's Business Profile rules are clear:\n- use your real-world business name\n- keep your address accurate and precise\n- no extra keywords in your name (it can get a profile suspended)\n\n15-minute check: website footer, Facebook page, Business Profile, marketplace stores.\n\nA or B? Comment below 👇\n\n#LocalSEO #GoogleBusinessProfile #SEOPhilippines #SmallBusinessPH #DigitalMarketingPH",
+            "linkedin": "A quick poll for business owners: are your business name, address and phone number the same everywhere online?\n\nA: Yes, the same on every page and profile.\nB: Not quite. It depends on who posted it.\n\nMany small businesses end up with several versions of themselves: one name on Facebook, a longer one on Google, an old phone number in the website footer, a different branch address on a marketplace store. Customers notice before search engines do.\n\nGoogle's Business Profile guidelines set a clear standard:\n1. Represent your business \"as it's consistently represented and recognized in the real world.\"\n2. Your name \"should reflect your business's real-world name, as used consistently on your storefront, website, stationery, and as known to customers.\"\n3. Make your address or service area \"accurate and precise.\"\n4. Including unnecessary information in the name, like taglines or keywords, isn't permitted and could result in suspension.\n\nA fifteen-minute audit is enough to start: your website footer and contact page, your Facebook page, your Google Business Profile, and any marketplace or directory listing. Write one official version, then use it everywhere.\n\nWhich group are you in, A or B?\n\n#LocalSEO #SmallBusiness #DigitalMarketing",
+            "x": "Quick poll: are your business name, address and phone the same everywhere online? A: yes, everywhere. B: medyo iba-iba. Google's Business Profile rules ask for your real-world name and a precise address."
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-010",
+        "pillar": "myth_fact",
+        "title": "There is no duplicate content penalty",
+        "words": {
+            "label": "SEO MYTHS",
+            "headline": "Is there really a *duplicate content penalty*?",
+            "points": [
+                "Google punishes your site if the same content shows on two of your URLs.",
+                "Duplicates on your own site aren't a spam violation. Copying others' content is (Google, 2026)."
+            ]
+        },
+        "thinking": "For owners and marketers who panic when the same product or page appears under several URLs (categories, www and non-www, print versions). Why it is true: Susan Moskwa wrote on Google's Webmaster Central blog in September 2008 'There's no such thing as a \"duplicate content penalty.\"'; Google's SEO Starter Guide (updated December 1, 2026) says content under multiple URLs is 'fine; don't fret about it. It's inefficient, but it's not something that will cause a manual action. Copying others' content, however, is a different story.'; the canonicalization page (updated August 2026) says some duplicate content is normal and not a violation of spam policies, and explains rel=canonical and redirects. The design is words only on the dark facets page: myth above, fact below, with the highlight on 'duplicate content penalty'. We want saves and fewer panicked site rebuilds.",
+        "sources": [
+            "https://developers.google.com/search/blog/2008/09/demystifying-duplicate-content-penalty",
+            "https://developers.google.com/search/docs/fundamentals/seo-starter-guide",
+            "https://developers.google.com/search/docs/crawling-indexing/canonicalization",
+            "https://developers.google.com/search/docs/essentials/spam-policies"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: SEO MYTHS. Is there really a duplicate content penalty? Myth: Google punishes your site if the same content shows on two of your URLs. Fact: Duplicates on your own site aren't a spam violation. Copying others' content is (Google, 2026).",
+        "captions": {
+            "facebook": "\"May duplicate content penalty daw kami kaya bumaba ang ranking!\" Hmm, hindi ganoon. 😅\n\nMYTH: Pinaparusahan ng Google ang site mo kapag may parehong content sa dalawang URL mo.\n\nFACT: Sabi mismo ng SEO Starter Guide ng Google (updated December 2026): kung ang content mo ay makikita sa iba't ibang URL, \"it's fine; don't fret about it.\" Hindi raw ito magdudulot ng manual action.\n\nNoong 2008 pa, sinulat na ng Google: \"There's no such thing as a 'duplicate content penalty.'\"\n\nAno ang nangyayari talaga? Pipili ang Google ng isang URL na ipapakita sa search results. Normal 'yan, lalo na sa online stores na may parehong product sa dalawang category.\n\nPero may ayusin ka pa rin para malinis:\n- gamitin ang rel=\"canonical\" para sabihin kung alin ang main page\n- i-redirect ang mga lumang URL na hindi na kailangan\n- piliin kung www o walang www, at isa lang ang gamitin\n\nIsang malaking BUT: iba ang usapan kapag kinopya mo ang content ng ibang website. 'Yan ay \"scraping\" sa spam policies ng Google.\n\nKaya: duplicate sa sariling site, ayusin nang kalmado. Pagkopya sa iba, huwag talaga.",
+            "instagram": "MYTH: Google punishes your site when the same content appears on two of your URLs.\n\nFACT: Google's SEO Starter Guide (2026) says it's fine, \"don't fret about it\", and it won't cause a manual action. Google picks one URL to show.\n\nTidy it up anyway:\n- use rel=\"canonical\"\n- redirect old URLs\n- pick www or non-www\n\nCopying other sites' content is a different story. That's scraping.\n\nSave this for your next site audit.\n\n#SEOMyths #SEOPhilippines #TechnicalSEO #SEOTips #DigitalMarketingPH",
+            "linkedin": "Few SEO myths cause as much unnecessary panic as the \"duplicate content penalty.\"\n\nGoogle has addressed it for years. In 2008, Susan Moskwa wrote on Google's Webmaster Central blog: \"There's no such thing as a 'duplicate content penalty.'\" Google's SEO Starter Guide, updated in December 2026, puts it even more plainly: if some content is accessible under multiple URLs, \"it's fine; don't fret about it. It's inefficient, but it's not something that will cause a manual action. Copying others' content, however, is a different story.\"\n\nWhat actually happens is canonicalization. Google chooses one URL to show for a piece of content. The canonicalization documentation calls some duplicate content on a site normal and not a violation of Google's spam policies, while noting it can confuse users and waste crawling on URLs you don't care about.\n\nSo the right response is housekeeping, not panic:\n1. Add rel=\"canonical\" to point duplicates at the main version.\n2. Use permanent redirects for duplicate URLs you are retiring.\n3. Choose one preferred host, with or without www, and redirect the other.\n\nThe real risk is the one Google flags: scraping and republishing other sites' content without adding value. That is a spam policy issue. Your own product listed in two categories is not.\n\n#TechnicalSEO #SEO #Ecommerce",
+            "x": "Myth: there's a \"duplicate content penalty\". Google's 2026 SEO Starter Guide: content under multiple URLs is fine, \"don't fret about it\", no manual action. Use canonicals for housekeeping. Copying other sites is the real problem."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-010",
-    "pillar": "critical_opinion",
-    "title": "Don't drop your price at the first pa-less",
-    "words": {
-      "label": "MY TAKE",
-      "headline": "Don't drop your price at the first *\"pa-less naman\"*",
-      "sub": "Lower the scope, add a bonus or offer a payment plan. Cutting your price on the spot teaches people to always ask."
-    },
-    "thinking": "For Filipino sellers, freelancers and service providers who give a discount the moment a customer says 'pa-less naman' or 'last price?', then wonder why margins are thin. The opinion: an instant discount signals the first price was padded and trains customers to haggle every time; better responses are to reduce scope, add a small bonus, offer a payment plan, or hold the price politely. Haggling is normal in Philippine markets, so the post respects it and suggests trade-offs rather than refusing to talk. No statistics; it complements edu-006 (pricing) without repeating it. The photo is a busy Philippine public market stall: where haggling lives. We want people to share how they answer 'pa-less' in the comments.",
-    "sources": [],
-    "image": {
-      "ref": "wc:5669245",
-      "why": "A busy public market in Danao, Cebu, with vegetables piled on stalls: the everyday home of 'pa-less naman'.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "5669245",
-      "title": "Palengke - Danao City Public Market 02 by Hulagway",
-      "creator": "Hulagway on Flickr",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Palengke_-_Danao_City_Public_Market_02_by_Hulagway.jpg/1280px-Palengke_-_Danao_City_Public_Market_02_by_Hulagway.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Palengke_-_Danao_City_Public_Market_02_by_Hulagway.jpg",
-      "width": 1280,
-      "height": 977,
-      "credit": "Photo: Hulagway on Flickr / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Palengke - Danao City Public Market 02 by Hulagway\" by Hulagway on Flickr, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Palengke_-_Danao_City_Public_Market_02_by_Hulagway.jpg"
-    },
-    "alt": "A crowded Philippine public market with vendors and buyers among stalls piled high with vegetables and fruit.",
-    "captions": {
-      "facebook": "\"Pa-less naman.\"\n\"Last price na po?\"\n\"Suki naman ako eh.\"\n\nPamilyar? Normal 'yan sa atin. Tawaran is part of the culture.\n\nPero here's my unpopular opinion: don't drop your price at the first \"pa-less.\"\n\nBakit?\n\nWhen you drop it right away, two things ang natututunan ng customer:\n1. That your first price had a patong pala.\n2. That next time, magtatanong ulit sila. At ulit. At ulit.\n\nThat doesn't mean you can't negotiate. Pero instead of cutting the price, try this:\n- Reduce the scope. \"Kung ito ang budget, ito ang kaya natin.\"\n- Add a small bonus. Free delivery, an extra item, a faster schedule.\n- Offer hulugan or a payment plan.\n- Or say it politely: \"Ito na po ang best price namin, at sulit po ito dahil...\"\n\nYour price should have a reason. Once you know the reason, mas madali mo itong panindigan.\n\nPaano mo sinasagot ang \"pa-less naman\"?",
-      "instagram": "Don't drop your price at the first \"pa-less naman.\"\n\nAn instant discount tells customers your first price was padded, and teaches them to ask every time.\n\nInstead:\nReduce the scope to fit their budget.\nAdd a small bonus.\nOffer a payment plan.\nOr hold your price kindly, and explain the value.\n\nHow do you answer \"pa-less\"?\n\n#pricing #negosyotips #smallbusinessph #onlineseller #entrepreneurph #freelancerph #sales",
-      "linkedin": "Haggling is part of how business is done in the Philippines. \"Pa-less naman\" and \"last price?\" are not insults; they are an opening.\n\nMy view: do not answer that opening by cutting your price on the spot.\n\nAn immediate discount sends two messages. First, that your original price had room in it, which makes every future quote less credible. Second, that asking works, so the same customer, and the friends they refer, will ask every time.\n\nThere are better responses that keep the conversation going:\n1. Adjust scope to budget. \"At that amount, here is what we can deliver.\"\n2. Add value instead of subtracting price: delivery, a small extra, a faster timeline.\n3. Offer payment terms that make the same price easier to say yes to.\n4. Hold the price politely and explain what it covers.\n\nA price you can explain is a price you can defend. If you cannot explain yours, that is worth fixing before the next negotiation.\n\nHow do you usually respond when a customer asks for a lower price?\n\n#pricing #sales #smallbusiness",
-      "x": "Don't drop your price at the first \"pa-less naman.\"\n\nTrim the scope, add a bonus, or offer terms. Instant discounts teach people to always ask."
-    }
-  },
-  {
-    "key": "johntugare-wow-010",
-    "pillar": "amazing_share",
-    "title": "One of the first web banner ads got clicked by 44% of viewers",
-    "words": {
-      "label": "AD HISTORY",
-      "headline": "One of the first banner ads was clicked by *about 44%* of viewers",
-      "sub": "AT&T on HotWired, October 1994: \"Have you ever clicked your mouse right here? You will.\""
-    },
-    "thinking": "For business owners who spend on online ads and wonder why results are lower than the gurus promise. The fact: HotWired's first sold banner, paid for by AT&T, went online on October 27, 1994, asking 'Have you ever clicked your mouse right here? You will.'; The Atlantic reported that about 44 percent of the people who saw it clicked (Wikipedia, The Atlantic via Yahoo). Digiday and Wikipedia note that 'first banner ad' is disputed (HotWired ran ads from several brands at launch, and other sites claim earlier ones), so the headline says 'one of the first'. No modern click-rate figure is given. The lesson: novelty gets attention once; over time people learn to ignore ads, so lasting results come from being relevant and useful. The photo is a computer mouse: the 'click' in the tagline. We want people to share the fun fact and rethink ad creative.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Web_banner",
-      "https://www.yahoo.com/news/first-ever-banner-ad-083000895.html",
-      "https://digiday.com/media/history-of-the-banner-ad/"
-    ],
-    "image": {
-      "ref": "wc:39981764",
-      "why": "A plain black computer mouse on white: the click that 1994 banner famously asked for.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "39981764",
-      "title": "ComputerMouseCloseup3",
-      "creator": "Raysonho @ Open Grid Scheduler / Grid Engine",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/ComputerMouseCloseup3.jpg/1920px-ComputerMouseCloseup3.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:ComputerMouseCloseup3.jpg",
-      "width": 1920,
-      "height": 1272,
-      "credit": "Photo: Raysonho @ Open Grid Scheduler / Grid Engine / Wikimedia Commons (CC0)",
-      "attribution": "\"ComputerMouseCloseup3\" by Raysonho @ Open Grid Scheduler / Grid Engine, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:ComputerMouseCloseup3.jpg"
-    },
-    "alt": "A black two-button computer mouse with a red scroll wheel and a curling cable, on a plain white background.",
-    "captions": {
-      "facebook": "October 27, 1994. On the website HotWired, a small banner from AT&T appeared:\n\n\"Have you ever clicked your mouse right here? You will.\"\n\nAccording to The Atlantic, about 44% of the people who saw it clicked.\n\n44%. Almost half.\n\nBakit ganun kataas? Everything was new pa kasi. No one had seen an ad on the web before. Curious ang lahat.\n\n(Fair note: it's debated whether this was really the \"very first\" banner ad. Several brands launched ads around the same time. Pero isa ito sa mga pinakauna.)\n\nToday? Sanay na tayong mag-scroll past ads. Minsan hindi na natin sila napapansin.\n\nThe lesson for business:\n\nNew things get noticed. Pero hindi forever. Once people get used to it, the only ads that last are the ones useful to them: clear problem solved, clear offer, clear next step.\n\nKailan ka huling nag-click ng ad, at bakit?",
-      "instagram": "October 1994: AT&T runs a banner on HotWired. \"Have you ever clicked your mouse right here? You will.\"\n\nAbout 44% of the people who saw it clicked, according to The Atlantic.\n\nNovelty gets attention once. After that, only relevant, useful ads get noticed.\n\nWhen did you last click an ad, and why?\n\n#adhistory #digitalmarketing #onlineads #didyouknow #smallbusinessph #marketingph #entrepreneurph",
-      "linkedin": "On October 27, 1994, HotWired put online a banner paid for by AT&T. It read: \"Have you ever clicked your mouse right here? You will.\" According to The Atlantic, about 44 percent of the people who saw it clicked.\n\nWhether it was truly the first banner ad is debated; HotWired launched with ads from several brands, and other sites claim earlier ones. But it is one of the earliest, and its results are a useful reminder of how attention works.\n\nThat click rate came from novelty. Nobody had seen an ad on a web page before. Novelty is powerful, but it does not last. As audiences get used to a format, they learn to scroll past it.\n\nFor businesses running online ads today, the practical lesson is to stop relying on attention tricks and focus on what keeps working once the novelty fades:\n1. A specific problem the viewer recognises as theirs.\n2. A clear, credible offer.\n3. One obvious next step.\n\nWhat was the last ad you clicked, and what made you click it?\n\n#digitalmarketing #advertising #marketinghistory",
-      "x": "1994: \"Have you ever clicked your mouse right here? You will.\" About 44% of viewers clicked.\n\nNovelty works once. Relevance keeps working."
-    }
-  },
-  {
-    "key": "johntugare-quo-010",
-    "pillar": "quotes",
-    "title": "Write it down once so you never explain it twice",
-    "words": {
-      "quote": "Write it down once, and you never have to explain it twice.",
-      "name": "John Tugare",
-      "quoteType": "original"
-    },
-    "thinking": "For owners who repeat the same instructions to every new staff member, VA or relative helping in the store, and feel stuck because only they know how things are done. The insight: a simple written guide (steps, photos, sample replies) turns knowledge in the owner's head into something the team can use without them, and is the starting point for training, delegation and later automation. An original line in John's process-first voice; no statistics. It fits with earlier posts on checklists and writing the job before hiring without repeating them. The photo is a notebook and pen next to a tablet: writing things down, on paper or screen. We want owners to write down one task they explain often, this week.",
-    "sources": [],
-    "image": {
-      "ref": "wc:69986816",
-      "why": "A notebook with a pen beside a tablet and stylus: writing a process down once, on paper or on screen.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "69986816",
-      "title": "Writing for posterity versus writing for the next 15 minutes (5499523857)",
-      "creator": "Jose Camões Silva",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Writing_for_posterity_versus_writing_for_the_next_15_minutes_%285499523857%29.jpg/1920px-Writing_for_posterity_versus_writing_for_the_next_15_minutes_%285499523857%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Writing_for_posterity_versus_writing_for_the_next_15_minutes_(5499523857).jpg",
-      "width": 1920,
-      "height": 1073,
-      "credit": "Photo: Jose Camões Silva / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Writing for posterity versus writing for the next 15 minutes (5499523857)\" by Jose Camões Silva, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Writing_for_posterity_versus_writing_for_the_next_15_minutes_(5499523857).jpg"
-    },
-    "alt": "A small notebook with a striped pen lying on it, beside a tablet and stylus, on a stone tile floor.",
-    "captions": {
-      "facebook": "\"Write it down once, and you never have to explain it twice.\"\n\nIlang beses mo nang naituro kung paano mag-pack ng order? How to answer an inquiry? How to compute the delivery fee?\n\nWith every new staff, VA or kamag-anak na tumutulong, ituturo mo ulit. Then someone forgets. Uulitin mo na naman.\n\nNot because they're slow. Nasa isip mo lang kasi ang process.\n\nThe fix isn't a thick manual. Simple lang:\n1. Pick one task na paulit-ulit mong tinuturo.\n2. Write down the steps. Kahit sa Google Doc, notebook o notes app.\n3. Add photos or sample replies if needed.\n\nNext time someone asks, i-send mo na lang ang link. And when something changes, you update one document, not ten people.\n\nBonus: this is also the first step if you plan to automate or use AI someday. You can't automate a process that isn't written down.\n\nAnong task ang isusulat mo muna?",
-      "instagram": "\"Write it down once, and you never have to explain it twice.\"\n\nPick one task you keep teaching.\nWrite the steps.\nAdd photos or sample replies.\n\nNext time someone asks, send the doc. When something changes, update one file, not ten people.\n\nSave this as your sign to start.\n\n#sop #systems #smallbusinessph #delegation #entrepreneurph #productivity #negosyotips",
-      "linkedin": "\"Write it down once, and you never have to explain it twice.\"\n\nIn many small businesses, the most important processes exist only in the owner's head: how orders are packed, how inquiries are answered, how fees are computed, what to do when a customer complains.\n\nThe result is predictable. Every new hire, VA or family member who helps out gets the same verbal explanation, remembers part of it, and comes back with questions. The owner becomes the bottleneck.\n\nThe fix does not need to be a thick operations manual:\n1. Choose one task you explain repeatedly.\n2. Write the steps in plain language, in whatever tool your team already uses.\n3. Add screenshots, photos or sample replies where they help.\n\nThen share the link instead of repeating yourself, and update one document when the process changes.\n\nThere is a second benefit. A written process is the prerequisite for any serious automation or AI assistant. You cannot automate something nobody has described.\n\nWhat is the first task you would write down?\n\n#operations #delegation #smallbusiness",
-      "x": "Write it down once, and you never have to explain it twice.\n\nPick the task you teach most. Write the steps today."
-    }
-  },
-  {
-    "key": "johntugare-tip-010",
-    "pillar": "tips",
-    "title": "How to reply to a bad review",
-    "words": {
-      "label": "REVIEW TIPS",
-      "headline": "How to reply to *a bad review*",
-      "points": [
-        "Reply soon, calmly, and thank them for telling you",
-        "Own what went wrong; take details to private chat",
-        "Fix it, then follow up and update the thread"
-      ]
-    },
-    "thinking": "For small business owners who feel hurt or angry when a one-star review or public complaint appears, and either ignore it or argue back in public. The insight: a public reply is read by future customers more than by the reviewer, so a calm, prompt, accountable response that moves details to private messages and ends with a fix shows how the business treats people when things go wrong. Practical customer service advice; no statistics claimed. It follows tip-006 (getting reviews) without repeating it. The photo is an old painting of a woman writing carefully at her desk: a reply written with care, not in anger. We want owners to save this and use it the next time a bad review comes in.",
-    "sources": [],
-    "image": {
-      "ref": "wc:66432535",
-      "why": "An old painting of a young woman writing carefully at her desk: a reply written with care, not in anger.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "66432535",
-      "title": "A Young Lady Writing at her Desklabel QS:Len,\"A Young Lady Writing at her Desk\"label QS:Lsl,\"Mlada dama piše za pisalno mizo\"label QS:Lde,\"Briefschreiberin\"",
-      "creator": "Circle of Gerard ter Borch",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Gerard_ter_Borch_-_A_Young_Lady_Writing_at_her_Desk_L09631-157-lr-1.jpg/1280px-Gerard_ter_Borch_-_A_Young_Lady_Writing_at_her_Desk_L09631-157-lr-1.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Gerard_ter_Borch_-_A_Young_Lady_Writing_at_her_Desk_L09631-157-lr-1.jpg",
-      "width": 1280,
-      "height": 1568,
-      "credit": "Photo: Circle of Gerard ter Borch / Wikimedia Commons (public domain)",
-      "attribution": "\"A Young Lady Writing at her Desklabel QS:Len,\"A Young Lady Writing at her Desk\"label QS:Lsl,\"Mlada dama piše za pisalno mizo\"label QS:Lde,\"Briefschreiberin\"\" by Circle of Gerard ter Borch, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Gerard_ter_Borch_-_A_Young_Lady_Writing_at_her_Desk_L09631-157-lr-1.jpg"
-    },
-    "alt": "An old oil painting of a young woman in a red dress, seated at a table and carefully writing a letter.",
-    "captions": {
-      "facebook": "May nag-iwan ng 1-star review. Ang sakit, 'no?\n\nYour first instinct: reply nang mainit. \"Hindi po totoo 'yan!\" Or just ignore it.\n\nPero remember this: your reply isn't just for the reviewer. It's for every future customer na babasa.\n\nThree steps:\n\n1. Reply fast, stay calm, and say thank you.\n\"Salamat po sa pagsabi nito. Pasensya na po sa naging experience niyo.\"\nYou're not admitting you're a bad business. You're showing you listen.\n\n2. Own the mistake, and take the details private.\n\"Gusto po naming ayusin ito. Pwede po ba kayong mag-message sa amin ng order number niyo?\"\nNo need to argue in public.\n\n3. Fix it, then follow up.\nOnce it's fixed, you can go back to the thread: \"Na-replace na po namin ang item. Salamat ulit.\" Sometimes, the customer will even update the review.\n\nYou can't control every review. Pero kontrolado mo kung paano ka sumagot.\n\nI-save mo 'to para sa susunod na kailangan mo.",
-      "instagram": "How to reply to a bad review:\n\n1. Reply soon, calmly, and thank them for telling you.\n2. Own what went wrong, and take the details to private chat.\n3. Fix it, then follow up and update the thread.\n\nYour reply isn't just for the reviewer. It's for every future customer who reads it.\n\nSave this for the next time you need it.\n\n#customerservice #onlinereviews #smallbusinessph #negosyotips #entrepreneurph #reputation #onlineseller",
-      "linkedin": "A negative review feels personal, and the instinct is either to defend yourself publicly or to ignore it. Both tend to backfire.\n\nIt helps to remember who the reply is really for. The reviewer has already formed an opinion. The audience is every future customer who reads the exchange and asks: how does this business treat people when something goes wrong?\n\nA simple structure:\n\n1. Respond promptly and calmly, and thank them for the feedback. Acknowledging the experience is not the same as admitting every claim.\n2. Take responsibility for what you can, and move the details to a private channel. Ask for an order number or contact details so the conversation does not become a public argument.\n3. Resolve it, then close the loop publicly. A short follow-up such as \"We have replaced the item, thank you for your patience\" shows the outcome to everyone else.\n\nYou cannot control every review. You can control the pattern of your responses, and that pattern is visible to everyone deciding whether to buy from you.\n\nHow does your team handle negative reviews today?\n\n#customerexperience #reputationmanagement #smallbusiness",
-      "x": "Bad review? Reply soon and calmly. Own it. Take details to DM. Fix it, then follow up publicly.\n\nFuture customers are reading."
-    }
-  },
-  {
-    "key": "johntugare-sto-010",
-    "pillar": "stories",
-    "title": "Coca-Cola sold about nine drinks a day in its first year",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "In its first year, Coca-Cola sold about *nine drinks a day*",
-      "sub": "Atlanta, 1886: five cents a glass at a pharmacy soda fountain. Slow starts are normal."
-    },
-    "thinking": "For new business owners and side hustlers discouraged by slow first months. The true story: Coca-Cola was first served on May 8, 1886, at Jacobs' Pharmacy in Atlanta, sold for five cents a glass at the soda fountain, and the company's own history says sales averaged a modest nine drinks per day in the first year; Snopes rated the viral '25 bottles in the first year' claim false, noting bottled sales only began in 1894. The post uses the company's figure and gently corrects the meme. The lesson: a slow start says little about the ceiling; consistency and improving the offer matter more. The photo is a 1947 soda fountain counter: the kind of counter where the drink was sold by the glass. We want people to share it with someone starting out.",
-    "sources": [
-      "https://www.coca-colacompany.com/about-us/history/the-birth-of-a-refreshing-idea",
-      "https://uk.news.yahoo.com/fact-check-truth-behind-claims-130000012.html"
-    ],
-    "image": {
-      "ref": "wc:65679995",
-      "why": "A 1947 soda fountain counter with staff serving customers: the kind of counter where drinks were sold by the glass.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "65679995",
-      "title": "Soda Fountain Counter Oak Ridge 1947 (10977389803)",
-      "creator": "doe-oakridge",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Soda_Fountain_Counter_Oak_Ridge_1947_%2810977389803%29.jpg/1920px-Soda_Fountain_Counter_Oak_Ridge_1947_%2810977389803%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Soda_Fountain_Counter_Oak_Ridge_1947_(10977389803).jpg",
-      "width": 1920,
-      "height": 1510,
-      "credit": "Photo: doe-oakridge / Wikimedia Commons (public domain)",
-      "attribution": "\"Soda Fountain Counter Oak Ridge 1947 (10977389803)\" by doe-oakridge, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Soda_Fountain_Counter_Oak_Ridge_1947_(10977389803).jpg"
-    },
-    "alt": "A black-and-white 1947 photo of a soda fountain counter, with two young men in white caps and aprons serving customers.",
-    "captions": {
-      "facebook": "Kung mabagal ang sales mo these first few months, basahin mo 'to.\n\nMay 8, 1886. Atlanta, Georgia. Coca-Cola was first sold at Jacobs' Pharmacy. Five cents per glass sa soda fountain.\n\nIlan ang nabenta sa first year?\n\nAccording to the Coca-Cola Company itself: an average of about nine drinks a day.\n\nNine. A day.\n\n(Baka nakita mo na 'yung viral post na \"25 bottles lang ang nabenta nila sa first year.\" Hindi totoo 'yan. According to Snopes' fact-check, there was no bottled Coke yet. Bottles only started in 1894. Pero totoo na mabagal ang simula.)\n\nI'm not saying your business will become Coca-Cola. The point: a slow start doesn't decide how far you'll go.\n\nWhat matters at the start:\n- You keep showing up.\n- You listen to your first customers.\n- You keep improving the product and how you sell it.\n\nIlan ang naging customer mo sa first month mo?",
-      "instagram": "In its first year (1886), Coca-Cola sold about nine drinks a day, five cents a glass, at a pharmacy soda fountain in Atlanta. That's from the company's own history.\n\n(The viral \"25 bottles in year one\" claim is false. Bottles only came in 1894.)\n\nA slow start isn't a verdict. Keep showing up, listen, improve.\n\nShare this with someone in their first year of business.\n\n#businessstory #entrepreneurph #startup #smallbusinessph #negosyo #motivation #didyouknow",
-      "linkedin": "On May 8, 1886, Coca-Cola was first served at Jacobs' Pharmacy in Atlanta, at five cents a glass from the soda fountain. According to the company's own history, sales in that first year averaged about nine drinks per day.\n\nYou may have seen a popular version of this story claiming Coca-Cola sold only 25 bottles in its first year. Snopes rated that claim false: the company did not sell bottled Coca-Cola until 1894. The real figure is less dramatic, but the point survives: the start was modest.\n\nI share it because early results discourage many founders more than they should. A slow first year tells you very little about the eventual ceiling of a business. What matters more in that period is whether you keep showing up, learn from the first customers you do have, and steadily improve the product and how it is sold.\n\nIt is also a good reminder to check the stories we pass on. The true version is usually just as useful as the viral one.\n\nWhat did your first months in business look like?\n\n#entrepreneurship #startups #businesshistory",
-      "x": "In its first year (1886), Coca-Cola sold about nine drinks a day.\n\nA slow start isn't a verdict. Keep showing up."
-    }
-  },
-  {
-    "key": "johntugare-ask-010",
-    "pillar": "questions",
-    "title": "Instant chatbot at 2 AM or a person at 9 AM",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "Messaging a shop at 2 AM, which would you rather get: *bot or person*?",
-      "points": [
-        "A: An instant reply from a chatbot",
-        "B: A reply from a person at 9 AM"
-      ]
-    },
-    "thinking": "For business owners considering an AI or chatbot for after-hours inquiries, many of whom are unsure how customers feel about talking to a bot. Asking people as customers gives owners honest input, and both answers are reasonable (speed vs human touch), with room for 'both: bot first, then a person'. It connects to John's human-in-the-loop view without claiming any statistics. Unlike ask-005 (a fast template vs a slower personal reply during the day), this is about after-hours cover: an AI bot now or a person in the morning. The photo is a bedside table at night: the hour people often message shops. We want people to answer A or B and explain.",
-    "sources": [],
-    "image": {
-      "ref": "wc:50324959",
-      "why": "A bedside table at night: the late hour when many customers send their inquiries.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "50324959",
-      "title": "The use of Nightstand",
-      "creator": "Brad Coy",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/The_use_of_Nightstand.jpg/1920px-The_use_of_Nightstand.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:The_use_of_Nightstand.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Brad Coy / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"The use of Nightstand\" by Brad Coy, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:The_use_of_Nightstand.jpg"
-    },
-    "alt": "A bedside nightstand with a lamp and a few personal items, in a dim bedroom.",
-    "captions": {
-      "facebook": "2 AM. Hindi ka makatulog, nag-scroll ka, may nakita kang gusto mong bilhin. Nag-message ka sa shop.\n\nWhich do you prefer?\n\nA: An instant reply from a chatbot\nB: A reply from a real person, pero 9 AM pa\n\nComment A or B, at bakit.\n\nSa mga may negosyo na nag-iisip mag-chatbot: read the answers here.",
-      "instagram": "It's 2 AM and you message a shop about something you want to buy. Which would you rather get?\n\nA: An instant reply from a chatbot\nB: A reply from a person at 9 AM\n\nComment A or B and tell us why.\n\n#chatbot #ai #customerservice #smallbusinessph #onlineshopping #entrepreneurph #customerexperience",
-      "linkedin": "Picture this as a customer.\n\nIt is 2 AM. You message a business about something you want to buy. Which would you rather receive?\n\nA: An instant reply from a chatbot\nB: A reply from a person at 9 AM\n\nMany businesses are deciding whether to put an AI assistant on their after-hours inquiries. The right answer may depend on what you are buying and what the bot can actually do, so I am curious about your reasoning.\n\nReply with A or B, and tell me why.\n\n#ai #customerexperience",
-      "x": "2 AM, you message a shop. Which would you rather get?\n\nA: Instant reply from a chatbot\nB: A person's reply at 9 AM\n\nReply A or B."
-    }
-  },
-  {
-    "key": "johntugare-myt-010",
-    "pillar": "myth_fact",
-    "title": "AI text detectors are not reliable",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Can an AI detector *really tell*?",
-      "points": [
-        "AI detectors can reliably tell if a text was written by AI.",
-        "OpenAI shut down its own AI-text classifier in 2023 because of its low accuracy."
-      ]
-    },
-    "thinking": "For business owners, managers, teachers and clients who run applicants', writers' or students' work through 'AI detectors' and treat the score as proof. The fact: OpenAI released an AI-text classifier in early 2023 and withdrew it on July 20, 2023, 'due to its low rate of accuracy'; in OpenAI's own evaluation it correctly identified 26% of AI-written text and wrongly labelled human text as AI-written 9% of the time (OpenAI). The post does not claim every detector performs the same; it says even the maker of ChatGPT could not make its classifier reliable, so a detector score alone should not decide anyone's fate. The better approach: judge the work, ask for drafts or a short conversation. The photo is a fountain pen writing in cursive: human writing that a detector could still wrongly flag. We want people to stop treating detector scores as proof.",
-    "sources": [
-      "https://openai.com/index/new-ai-classifier-for-indicating-ai-written-text/"
-    ],
-    "image": {
-      "ref": "wc:61807042",
-      "why": "A fountain pen writing cursive on lined paper: human writing that an unreliable detector could still flag as AI.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61807042",
-      "title": "Writing with a fountain pen (Unsplash)",
-      "creator": "Aaron Burden aaronburden",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Writing_with_a_fountain_pen_%28Unsplash%29.jpg/1920px-Writing_with_a_fountain_pen_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Writing_with_a_fountain_pen_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1442,
-      "credit": "Photo: Aaron Burden aaronburden / Wikimedia Commons (CC0)",
-      "attribution": "\"Writing with a fountain pen (Unsplash)\" by Aaron Burden aaronburden, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Writing_with_a_fountain_pen_(Unsplash).jpg"
-    },
-    "alt": "Close-up of a fountain pen nib writing flowing cursive handwriting on lined paper.",
-    "captions": {
-      "facebook": "\"Na-check ko sa AI detector, 80% AI daw ang sinulat niya.\"\n\nTeka lang. How reliable ba talaga ang mga detector na 'yan?\n\nGanito: in 2023, OpenAI, the company behind ChatGPT, built its own tool to tell if a text was written by AI.\n\nIn their own test:\n- It correctly caught only 26% of AI-written text.\n- It wrongly flagged 9% of human writing as AI.\n\nOn July 20, 2023, they shut it down. The reason, in their own words: \"low rate of accuracy.\"\n\nIf the makers of ChatGPT couldn't get their own detector to work well, mag-ingat tayo bago husgahan ang isang tao base lang sa score.\n\nIf you have doubts about what your applicant, writer or freelancer wrote:\n1. Look at the quality of the work itself. Tama ba? Malinaw ba? Swak ba sa brief?\n2. Ask for a draft or notes.\n3. Talk to them about what they wrote. Mabilis mong malalaman kung naiintindihan nila ito.\n\nA detector score is not proof.\n\nGumagamit ka ba ng AI detector?",
-      "instagram": "Myth: AI detectors can reliably tell if a text was written by AI.\n\nFact: OpenAI shut down its own AI-text classifier on July 20, 2023, citing its low rate of accuracy. In its own tests it caught only 26% of AI-written text and flagged 9% of human writing as AI.\n\nJudge the work. Ask for drafts. Talk to the writer. A detector score isn't proof.\n\n#ai #chatgpt #aidetector #freelancerph #smallbusinessph #hiring #entrepreneurph",
-      "linkedin": "AI detectors are increasingly used to screen job applications, freelance work and student essays. It is worth knowing how unreliable they can be.\n\nIn early 2023, OpenAI released a classifier to indicate whether a text was AI-written. In its own evaluation, it correctly identified 26% of AI-written text and incorrectly labelled human-written text as AI-written 9% of the time. On July 20, 2023, OpenAI withdrew it, citing its low rate of accuracy.\n\nOther tools may perform differently, but the lesson is clear: if the company behind ChatGPT could not make its own detector reliable enough to keep offering it, a detector score should not be the deciding factor in hiring, payment or discipline.\n\nBetter ways to assess written work:\n1. Evaluate the work itself: accuracy, clarity, fit with the brief.\n2. Ask for drafts, outlines or sources.\n3. Have a short conversation about the piece. Understanding, or the lack of it, shows quickly.\n\nHow does your organisation handle concerns about AI-written work?\n\n#ai #hiring #riskmanagement",
-      "x": "OpenAI shut down its own AI-text detector in 2023 because of low accuracy.\n\nA detector score isn't proof. Judge the work."
-    }
-  }
 ]

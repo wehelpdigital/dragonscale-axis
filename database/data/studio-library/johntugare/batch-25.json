@@ -1,319 +1,192 @@
 [
-  {
-    "key": "johntugare-edu-025",
-    "pillar": "educational",
-    "title": "AI workflow or AI agent? Start with the simpler one",
-    "words": {
-      "label": "AI BASICS",
-      "headline": "AI workflow or AI agent? *Start with the simpler one*",
-      "sub": "Workflows follow steps you set in advance. Agents decide their own steps. Agents can cost more and stack up errors."
+    {
+        "key": "johntugare-v2-edu-025",
+        "pillar": "educational",
+        "title": "The Philippines' national AI plans from 2021 to 2026, in one timeline",
+        "words": {
+            "label": "PH AI POLICY",
+            "headline": "The Philippines has *a national AI plan*. Here's the timeline.",
+            "sub": "DTI roadmap in 2021, Roadmap 2.0 in 2024, DOST's NAIS-PH in 2025, a National AI Council in November 2026."
+        },
+        "thinking": "For Philippine owners, marketers and managers who hear 'national AI strategy' but do not know what exists or what changed. The facts, with dates: the DTI's National AI Strategy Roadmap launched in 2021 (NAISR site); the DTI launched Roadmap 2.0, adding generative AI, and the Center for AI Research in July 2024 (OECD.AI), and its site is now archived as superseded by a new national strategy under DOST; President Marcos approved DOST's National AI Strategy for the Philippines (NAIS-PH) at a sectoral meeting on May 20, 2025, with five areas through 2028 (Newsbytes; DOST); and Executive Order No. 131, signed November 12, 2026, adopted an AI Governance Framework and created the National Artificial Intelligence Council chaired by the Executive Secretary, whose mandates include a national AI competency and workforce program and mobilising investment including for MSMEs and startups (SunStar; TechWire Asia). The post explains and does not predict regulation. The design is words only on the dark facets page, the highlight 'a national AI plan' surprising readers who assume there is none, and we want saves and shares to teams that plan AI work.",
+        "sources": [
+            "https://naisr.cair.ph/introduction/",
+            "https://oecd.ai/en/dashboards/policy-initiatives/national-ai-strategy-roadmap-20-naisr-20",
+            "https://newsbytes.ph/2025/05/23/marcos-jr-approves-national-ai-strategy-to-position-ph-as-regional-ai-leader/",
+            "https://dost.gov.ph/knowledge-resources/news/86-2025-news/3989-dost-builds-on-ai-national-strategy.html",
+            "https://www.sunstar.com.ph/manila/marcos-signs-eo-for-ai-governance-framework",
+            "https://techwireasia.com/2026/11/philippines-national-ai-council/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: PH AI POLICY. The Philippines has a national AI plan. Here's the timeline. DTI roadmap in 2021, Roadmap 2.0 in 2024, DOST's NAIS-PH in 2025, a National AI Council in November 2026.",
+        "captions": {
+            "facebook": "Alam mo ba na may national AI plan ang Pilipinas? Ito ang timeline in simple terms. 🇵🇭\n\n2021: Inilunsad ng DTI ang National AI Strategy Roadmap.\n\nJuly 2024: Roadmap 2.0 ng DTI, kasama na ang generative AI, at inilunsad din ang Center for AI Research (CAIR).\n\nMay 2025: In-approve ni President Marcos ang National AI Strategy for the Philippines (NAIS-PH) na binuo ng DOST. May limang areas ito, kasama ang workforce at AI deployment, hanggang 2028.\n\nNovember 12, 2026: Pinirmahan ang Executive Order No. 131. In-adopt nito ang AI Governance Framework at binuo ang National AI Council, na pinamumunuan ng Executive Secretary.\n\nAno ang kinalaman nito sa negosyo mo?\nAyon sa ulat ng SunStar, kasama sa mga gawain ng council ang national AI competency program para sa workforce, at pag-mobilize ng investment, kasama ang para sa MSMEs at startups.\n\nPayo ko: sundan ang balita mula sa DOST at sa council, at simulan nang ihanda ang team: simpleng AI policy, training, at maliliit na pilots na may sukatan.\n\nAlam mo na ba ang tungkol dito bago mo nabasa ito?",
+            "instagram": "The Philippines has a national AI plan. Quick timeline: 🇵🇭\n\n2021: DTI launches the National AI Strategy Roadmap\nJuly 2024: Roadmap 2.0 adds generative AI, plus the Center for AI Research\nMay 2025: The President approves DOST's National AI Strategy (NAIS-PH), through 2028\nNov 12, 2026: Executive Order No. 131 creates the National AI Council\n\nIts work includes a national AI competency program and investment for MSMEs and startups (SunStar).\n\nSave this for reference, and share it with your team.\n\n#AIPhilippines #PHAIPolicy #DigitalPhilippines #SMEPhilippines #FutureOfWork #AIforBusiness",
+            "linkedin": "For anyone planning AI work in the Philippines, it helps to know the policy timeline. It has moved faster than many people realize.\n\n2021: The DTI launched the National AI Strategy Roadmap, laying groundwork before the rise of generative AI.\n\nJuly 2024: The DTI launched National AI Strategy Roadmap 2.0, adding generative AI, along with the Center for AI Research (CAIR). The roadmap's website now lists it as superseded by a new national strategy under DOST.\n\nMay 2025: President Marcos approved the National AI Strategy for the Philippines (NAIS-PH), developed by DOST, with five areas through 2028: infrastructure, workforce, innovation, data governance and policy, and AI deployment.\n\nNovember 12, 2026: Executive Order No. 131 adopted a national AI Governance Framework and created the National Artificial Intelligence Council, chaired by the Executive Secretary. As reported by SunStar, its mandates include a national AI competency and digital workforce program and mobilizing investment, including for MSMEs and startups.\n\nWhat this means for businesses today: the direction is clear (adoption, skills and responsible use), while many details will come through the council's working groups. A practical response is to build internal capability now: a simple AI policy, trained staff and small, measured pilots.\n\nWhich part of the national plan matters most to your sector?\n\n#AIPolicy #Philippines #DigitalTransformation",
+            "x": "PH AI policy timeline:\n2021: DTI AI roadmap\n2024: Roadmap 2.0 + Center for AI Research\n2025: DOST's National AI Strategy (to 2028)\nNov 2026: EO 131 creates the National AI Council\nGood time to train your team."
+        }
     },
-    "thinking": "For owners who hear \"AI agents\" everywhere and wonder whether they need one. The source is Anthropic's engineering guide \"Building effective agents\" (19 December 2024): workflows are systems where LLMs and tools are orchestrated through predefined code paths; agents are systems where LLMs dynamically direct their own processes and tool usage; it recommends finding the simplest solution possible and only increasing complexity when needed, which might mean not building agentic systems at all; agentic systems often trade latency and cost for better task performance, and their autonomy means higher costs and the potential for compounding errors. This matches the site's narrow-pilot theme. The inquiry example in the captions is illustrative. The photo shows railway tracks running through switches: paths laid down in advance, like a workflow. We want readers to name one repeated process they could map as a workflow first.",
-    "sources": [
-      "https://www.anthropic.com/engineering/building-effective-agents"
-    ],
-    "image": {
-      "ref": "wc:24990724",
-      "why": "Railway tracks running through a set of switches: routes fixed in advance, the way a workflow's steps are.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "24990724",
-      "title": "Railroad switch from Sumiyoshi Koen DSCN0578 20050927",
-      "creator": "Ogiyoshisan",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Railroad_switch_from_Sumiyoshi_Koen_DSCN0578_20050927.JPG/1920px-Railroad_switch_from_Sumiyoshi_Koen_DSCN0578_20050927.JPG",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Railroad_switch_from_Sumiyoshi_Koen_DSCN0578_20050927.JPG",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Ogiyoshisan / Wikimedia Commons (public domain)",
-      "attribution": "\"Railroad switch from Sumiyoshi Koen DSCN0578 20050927\" by Ogiyoshisan, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Railroad_switch_from_Sumiyoshi_Koen_DSCN0578_20050927.JPG"
+    {
+        "key": "johntugare-v2-opi-025",
+        "pillar": "critical_opinion",
+        "title": "The best time to build with AI is after the hype fades",
+        "words": {
+            "label": "HOT TAKE",
+            "headline": "The best time to build with AI is *after the hype fades*",
+            "sub": "In 2025, Gartner research said GenAI was sliding into the trough. To me, that is when the useful work begins."
+        },
+        "thinking": "For owners tired of AI hype, or burned by an AI project that underdelivered. The facts behind the opinion: Gartner's Hype Cycle has five phases (Innovation Trigger, Peak of Inflated Expectations, Trough of Disillusionment, Slope of Enlightenment, Plateau of Productivity), and Gartner describes the trough as the phase where interest wanes as experiments and implementations fail to deliver; Gartner research published June 13, 2025 ('Elusive Business Value Sends GenAI Into the Trough of Disillusionment') said GenAI was sliding into the trough as widespread business value remained elusive, and Gartner's October 2026 article on its 2026 Hype Cycle for AI says concerns have moved from model capability to application reliability and return on investment. The stand is John's opinion, given with reasons: less noise, realistic expectations, and an advantage for teams that measure. The design is words only on the dark facets page, the highlight 'after the hype fades' carrying the contrarian point, and we want comments on where readers think their industry sits on the curve.",
+        "sources": [
+            "https://www.gartner.com/en/research/methodologies/gartner-hype-cycle",
+            "https://www.gartner.com/en/documents/6579402",
+            "https://www.gartner.com/en/articles/hype-cycle-for-artificial-intelligence"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: HOT TAKE. The best time to build with AI is after the hype fades. In 2025, Gartner research said GenAI was sliding into the trough. To me, that is when the useful work begins.",
+        "captions": {
+            "facebook": "Hot take: ang pinakamagandang time para mag-build with AI ay kapag humupa na ang hype. 🔥\n\nKilala mo ba ang Gartner Hype Cycle? Limang phases:\n1. Innovation Trigger\n2. Peak of Inflated Expectations (sobrang taas ng expectations)\n3. Trough of Disillusionment (dismayado na ang marami)\n4. Slope of Enlightenment\n5. Plateau of Productivity\n\nNoong 2025, sinabi ng Gartner research na pababa na ang generative AI papunta sa Trough of Disillusionment, kasi mahirap pa ring makita ang malawakang business value. At sa 2026 Hype Cycle nila para sa AI, lumipat na ang usapan sa reliability at ROI.\n\nPara sa marami, bad news 'yan. Para sa akin, good news.\n\nBakit?\n- Mas kaunti na ang ingay, kaya mas malinaw kung ano talaga ang gumagana.\n- Mas makatotohanan na ang expectations ng boss at ng team.\n- Ang mananalo ay 'yung mga boring pero sinusukat na projects: isang task, isang number, tuloy-tuloy na improvement.\n\nHindi kailangan ng hype para gumana ang AI. Kailangan ng malinaw na problema at tamang sukatan.\n\nSang-ayon ka ba, o hype pa rin ang tingin mo sa AI?",
+            "instagram": "Hot take: the best time to build with AI is after the hype fades. 🔥\n\nGartner's Hype Cycle: Innovation Trigger, Peak of Inflated Expectations, Trough of Disillusionment, Slope of Enlightenment, Plateau of Productivity.\n\nGartner research in 2025 said GenAI was sliding into the trough as broad business value stayed elusive. In 2026, the talk turned to reliability and ROI.\n\nLess noise. Real expectations. Boring, measured projects win.\n\nAgree? Comment below.\n\n#GartnerHypeCycle #AIforBusiness #AIPhilippines #AIStrategy #TechTrends #SMEPhilippines",
+            "linkedin": "My view: for most businesses, the best time to build with AI is after the hype fades.\n\nGartner's Hype Cycle describes five phases a technology moves through: the Innovation Trigger, the Peak of Inflated Expectations, the Trough of Disillusionment, the Slope of Enlightenment and the Plateau of Productivity. In the trough, as Gartner puts it, interest wanes as experiments and implementations fail to deliver.\n\nIn June 2025, Gartner research described generative AI as sliding into the Trough of Disillusionment as widespread business value remained elusive. Gartner's commentary on its 2026 Hype Cycle for AI says concerns have moved from model capability to application reliability and return on investment.\n\nMany read that as bad news. I read it as the start of the useful phase, for three reasons:\n\n1. With less noise, it is easier to see which use cases actually pay off.\n2. Expectations from leadership and teams become realistic, so honest pilots get a fair hearing.\n3. The advantage shifts to teams that measure: one task, one number, steady iteration.\n\nThe Hype Cycle describes attention, not usefulness. The work that matters is rarely the work that trends.\n\nWhere do you think your industry sits on the curve right now?\n\n#AIStrategy #GartnerHypeCycle #AIAdoption",
+            "x": "Hot take: the best time to build with AI is after the hype fades.\nGartner research said GenAI was sliding into the Trough of Disillusionment in 2025. That's when boring, measured projects start to win."
+        }
     },
-    "alt": "Several railway tracks crossing and branching through a set of switches near a station, with a green fence along one side.",
-    "captions": {
-      "facebook": "Puro \"AI agent\" ang naririnig mo ngayon.\n\nPero before you get one built, alamin muna ang difference ng dalawa:\n\nAI WORKFLOW\nYou set the steps. For example: may pumasok na inquiry, the AI drafts a reply, titingnan ng tao, then it gets sent. Same path every time, parang riles ng tren.\n\nAI AGENT\nThe AI itself decides what to do next and which tool to use. More freedom, pero mas mahirap hulaan.\n\nAccording to Anthropic, the company behind Claude, look for the simplest solution and only add complexity when needed. Minsan, that means you don't need an agent at all.\n\nBakit? Also according to them, agents are often slower and more expensive in exchange for better results. At dahil malaya sila, puwedeng magpatong-patong ang mali.\n\nSo kung nagsisimula ka pa lang, try one clear workflow first for one repetitive task.\n\nAnong task sa negosyo mo ang paulit-ulit at may malinaw na steps?",
-      "instagram": "AI workflow vs AI agent:\n\nWorkflow: you set the steps. Same path every time.\nAgent: the AI decides its own steps and tools.\n\nAgents can cost more, run slower and stack up errors. Start with the simplest thing that works, and add complexity only when needed.\n\n#ai #aiforbusiness #automation #smallbusinessph #aiagents #digitaltransformation #techtips #businesstips",
-      "linkedin": "Before asking \"Do we need an AI agent?\", it helps to separate two ideas that often get blended together.\n\nIn its guide \"Building effective agents\" (December 2024), Anthropic draws the line clearly:\n- Workflows are systems where LLMs and tools are orchestrated through predefined code paths.\n- Agents are systems where LLMs dynamically direct their own processes and tool usage.\n\nThe same guide recommends \"finding the simplest solution possible, and only increasing complexity when needed,\" noting that this might mean not building agentic systems at all. Agentic systems often trade latency and cost for better task performance, and their autonomy brings higher costs and the potential for compounding errors.\n\nFor a small business, a practical path is to map one repeated process (an inquiry, a quote, a booking), automate the predictable steps as a workflow with a person reviewing the output, and consider an agent only when the steps genuinely cannot be fixed in advance.\n\nWhich process in your business has steps clear enough to map this week?\n\n#ai #automation #smallbusiness",
-      "x": "AI workflow: you set the steps. AI agent: the AI picks its own. Agents can cost more and stack up errors. Start with the simplest that works."
+    {
+        "key": "johntugare-v2-wow-025",
+        "pillar": "amazing_share",
+        "title": "Philippine IT-BPM grew to over $40 billion and about 1.9 million workers in 2025",
+        "words": {
+            "label": "PH IT-BPM FACTS",
+            "headline": "Philippine IT-BPM *kept growing* in the AI era",
+            "sub": "Over $40 billion in revenue and about 1.9 million workers in 2025, up from $38 billion and 1.82 million (IBPAP)."
+        },
+        "thinking": "For Filipino BPO professionals, their families and employers who hear 'AI will kill the BPO industry'. The facts: IBPAP figures reported by The Philippine Star (January 29, 2026) and SunStar (January 5, 2026) show revenue of $38 billion and 1.82 million workers in 2024, then above $40 billion and about 1.9 million workers in 2025, with 2026 baseline targets of $42 billion and nearly 1.97 million jobs; IBPAP lists scaling AI responsibly and upskilling as 2026 priorities and describes demand moving from traditional contact center work toward analytics, business intelligence, and transformation and strategy roles. At its September 2026 preview of the IT-BPM Roadmap 2028 (Daily Tribune), IBPAP set an accelerated scenario of up to $50.5 billion and 2.14 million jobs and a slower one in which employment dips, released a voluntary Ethical AI Use and Risk Governance Policy Framework, and its outgoing president said the next chapter belongs to the 'AI-Enabled Digital Filipino Worker'. No doom and no promises: the message is a skills shift. The design is words only on the dark facets page, the highlight 'kept growing' carrying the surprise, and we want shares to friends in BPO and comments on the AI skills they are learning.",
+        "sources": [
+            "https://www.philstar.com/business/2026/01/29/2504140/it-bpm-revenues-breach-40-billion-mark/amp/",
+            "https://www.sunstar.com.ph/cebu/it-bpm-eyes-42b-exports-near-2-million-jobs-in-2026",
+            "https://tribune.net.ph/2026/09/24/it-bpm-sector-eyes-505b-by-2028"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: PH IT-BPM FACTS. Philippine IT-BPM kept growing in the AI era. Over $40 billion in revenue and about 1.9 million workers in 2025, up from $38 billion and 1.82 million (IBPAP).",
+        "captions": {
+            "facebook": "\"Papatayin ng AI ang BPO industry.\" Ilang beses mo na bang narinig 'yan?\n\nTingnan natin ang numbers mula sa IBPAP, ang IT and Business Process Association of the Philippines:\n- 2024: $38 billion revenue, 1.82 million workers\n- 2025: lampas $40 billion revenue, mga 1.9 million workers (Philstar, January 2026)\n- 2026 baseline target: $42 billion at halos 1.97 million jobs\n\nLumalaki pa rin. 📈\n\nPero hindi ibig sabihin na walang nagbabago. Ayon sa IBPAP, lumilipat ang demand mula sa traditional contact center work papunta sa analytics, business intelligence at strategy roles. \"Scaling AI responsibly\" at upskilling ang priorities nila for 2026. Sa preview ng IT-BPM Roadmap 2028 noong September 2026, tinawag nilang \"AI-Enabled Digital Filipino Worker\" ang susunod na chapter.\n\nAng takeaway ko: hindi ang AI ang kalaban. Ang kalaban ay ang hindi pag-aaral.\n\nKung nasa BPO ka, anong AI skill ang inaaral mo ngayon?",
+            "instagram": "\"AI will kill the BPO industry.\" The numbers say otherwise, so far. 📈\n\nIBPAP figures:\n2024: $38B revenue, 1.82M workers\n2025: over $40B, about 1.9M workers\n2026 target: $42B, nearly 1.97M jobs\n\nWhat's changing: demand is moving toward analytics, business intelligence and strategy roles, and IBPAP's 2026 priorities include scaling AI responsibly and upskilling.\n\nNot doom. A skills shift.\n\nShare this with a friend in BPO.\n\n#BPOPhilippines #ITBPM #AIPhilippines #FutureOfWork #Upskilling #CareerPH",
+            "linkedin": "A useful set of numbers for anyone worried that AI will hollow out the Philippine IT-BPM industry.\n\nAccording to IBPAP, the IT and Business Process Association of the Philippines, the industry earned $38 billion in 2024 with 1.82 million workers. In 2025 it passed $40 billion in revenue with about 1.9 million workers, as reported by The Philippine Star in January 2026. IBPAP's 2026 baseline targets are $42 billion and nearly 1.97 million jobs.\n\nGrowth does not mean nothing is changing. IBPAP has described demand moving from traditional contact center work toward analytics, business intelligence, and transformation and strategy roles, and listed scaling AI responsibly and upskilling among its 2026 priorities. Previewing its IT-BPM Roadmap 2028 in September 2026, the association also released a voluntary Ethical AI Use and Risk Governance Policy Framework, and its outgoing president said the next chapter belongs to the 'AI-Enabled Digital Filipino Worker.'\n\nThe roadmap's own scenarios show the outcome is not automatic: an accelerated path to $50.5 billion and 2.14 million jobs by 2028, and a slower path in which employment dips.\n\nFor professionals and employers the practical message is the same: the risk is less about AI arriving and more about skills not keeping up.\n\nWhat AI skill is your team building this year?\n\n#ITBPM #FutureOfWork #Philippines",
+            "x": "PH IT-BPM (IBPAP): $38B and 1.82M workers in 2024, over $40B and about 1.9M in 2025, $42B targeted for 2026.\nAI is shifting the work toward analytics and strategy roles. Not doom. A skills shift."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-025",
+        "pillar": "quotes",
+        "title": "Herbert A. Simon: a wealth of information creates a poverty of attention",
+        "words": {
+            "quote": "A wealth of information creates a poverty of attention.",
+            "name": "Herbert A. Simon",
+            "quoteType": "verified"
+        },
+        "thinking": "For marketers who now produce far more content with AI and wonder why engagement has not kept up. Herbert A. Simon wrote this in his 1971 essay 'Designing Organizations for an Information-Rich World', published in Computers, Communications, and the Public Interest, edited by Martin Greenberger (Johns Hopkins Press, 1971, pp. 37 to 52); the full sentence reads 'Hence a wealth of information creates a poverty of attention and a need to allocate that attention efficiently among the overabundance of information sources that might consume it' (a scan of the essay, and its citation by economist Timothy Taylor's Conversable Economist and UBS Nobel Perspectives). Simon received the 1975 ACM Turing Award with Allen Newell for basic contributions to artificial intelligence, and the 1978 Nobel Prize in economic sciences. The lesson: AI makes content cheap while attention stays scarce, so publish fewer, clearer, more useful pieces. The design is the quote alone on the dark facets page, and we want saves before content planning.",
+        "sources": [
+            "https://www.gwern.net/doc/design/1971-simon.pdf",
+            "https://conversableeconomist.com/2015/08/17/economics-of-information-overload-thoughts-from-herb-simon/",
+            "https://www.ubs.com/global/en/our-firm/what-we-do/our-brand/nobel-perspectives/laureates/behavioral-economics/attention-economy.html",
+            "https://amturing.acm.org/award_winners/simon_1031467.cfm"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “A wealth of information creates a poverty of attention.” (Herbert A. Simon)",
+        "captions": {
+            "facebook": "\"A wealth of information creates a poverty of attention.\" Herbert A. Simon\n\nIsinulat 'yan ni Herbert Simon noong 1971, sa essay niyang \"Designing Organizations for an Information-Rich World.\" Si Simon ay nanalo ng Nobel Prize sa economics noong 1978, at isa rin sa mga pioneer ng artificial intelligence.\n\nFifty-five years later, mas totoo pa.\n\nDahil sa AI, sobrang dali nang gumawa ng content. Isang click, sampung posts. Isang prompt, isang buong blog.\n\nPero hindi dumami ang oras ng customers mo. Pareho pa rin ang attention nila, at mas marami nang nag-aagawan doon.\n\nKaya ang tanong sa marketing ngayon ay hindi \"Gaano karami ang kaya nating i-post?\"\nKundi \"Ano ang karapat-dapat sa attention nila?\"\n\nMas kaunti pero mas malinaw. Mas kaunti pero mas useful. 🎯\n\nIlan sa posts mo this month ang talagang may natutunan ang readers mo?",
+            "instagram": "\"A wealth of information creates a poverty of attention.\" Herbert A. Simon, 1971\n\nAI made content cheap. Attention is still scarce.\n\nSo the question isn't \"how much can we post?\" It's \"what deserves their attention?\"\n\nFewer, clearer, more useful posts. 🎯\n\nSave this for your next content planning session.\n\n#ContentMarketing #AttentionEconomy #AIforMarketing #DigitalMarketingPH #MarketingTips #AIPhilippines",
+            "linkedin": "'A wealth of information creates a poverty of attention.' Herbert A. Simon\n\nSimon, who won the 1978 Nobel Prize in economic sciences and shared the 1975 Turing Award for basic contributions to artificial intelligence, wrote this in 1971, in his essay 'Designing Organizations for an Information-Rich World,' published in Computers, Communications, and the Public Interest (Johns Hopkins Press). His point was that information consumes the attention of its recipients, so more information creates a need to allocate attention carefully.\n\nGenerative AI has made his observation sharper. Producing content now costs very little. The attention of customers has not grown at all, and far more content competes for it.\n\nFor marketing teams, that changes the question. Not 'how much can we publish now?' but 'what is worth a customer's attention?' In practice:\n\n1. Publish fewer pieces, each with one clear point.\n2. Answer real customer questions rather than filling a calendar.\n3. Measure whether people read, save, reply or buy, not how much was produced.\n\nVolume was never the goal. It is even less of one now.\n\nHow has AI changed the amount your team publishes, and has engagement kept up?\n\n#ContentStrategy #AttentionEconomy #Marketing",
+            "x": "\"A wealth of information creates a poverty of attention.\" Herbert A. Simon, 1971\nAI made content cheap. Attention is still scarce. Post less, say more."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-025",
+        "pillar": "tips",
+        "title": "Three ways to teach your team AI: leadership briefings, workshops, playbooks",
+        "words": {
+            "label": "TEACH YOUR TEAM",
+            "headline": "Teach your team AI on *their own work*",
+            "points": [
+                "Brief leaders first so they set the standards",
+                "Run workshops on real tasks, not generic demos",
+                "Write a playbook: prompts, examples and checks"
+            ]
+        },
+        "thinking": "For managers, HR and owners rolling out AI who wonder how to train people beyond a one-time demo. The three formats are John's own Teach work (leadership briefings, workshops and playbooks for teams), in the order he uses them. Supporting data from Microsoft's 2026 Work Trend Index (Philippine release, August 10, 2026): 61% of what it calls Frontier teams share AI tips, new agents and lessons learned, compared with 45% of other teams, and 56% discuss quality standards for AI-assisted work, compared with 43%. The design is words only on the dark facets page, with the highlight 'their own work' as the main idea: practice on real tasks builds judgment faster. We want saves and shares to HR and team leads, and comments on which of the three their organization already has.",
+        "sources": [
+            "https://news.microsoft.com/source/asia/2026/08/10/filipino-workers-outpace-global-peers-in-ai-driven-reinvention-new-microsoft-work-trend-index-reveals/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TEACH YOUR TEAM. Teach your team AI on their own work. 1. Brief leaders first so they set the standards. 2. Run workshops on real tasks, not generic demos. 3. Write a playbook: prompts, examples and checks.",
+        "captions": {
+            "facebook": "Bumili na kayo ng AI tools. Ngayon, paano ituturo sa team? 🎓\n\nIto ang tatlong paraan na ginagamit ko sa Teach part ng trabaho ko, sa ganitong order:\n\n1. Leadership briefing muna.\nKapag hindi alam ng managers kung ano ang \"good\" sa AI-assisted work, kanya-kanyang standard ang team. Sila muna ang dapat malinawan.\n\n2. Workshops sa totoong tasks, hindi generic demos.\nDalhin ng bawat isa ang sarili nilang trabaho: 'yung inquiry na sinasagot nila araw-araw, 'yung report na ginagawa nila linggo-linggo. Doon mismo mag-practice.\n\n3. Playbook na pwedeng balikan.\nSimple lang: mga prompts na gumagana, examples ng maganda at pangit na output, at checklist bago mag-send. Kapag may bagong hire, may babasahin agad.\n\nMay data din dito. Sa 2026 Work Trend Index ng Microsoft, 61% ng tinatawag nilang \"Frontier\" teams ang nagshe-share ng AI tips at lessons, kumpara sa 45% ng ibang teams.\n\nI-share mo 'to sa HR o team lead mo. Alin ang uunahin ninyo?",
+            "instagram": "Teach your team AI on their own work. 🎓\n\n1. Brief leaders first, so managers set the standard\n2. Run workshops on real tasks, not generic demos\n3. Write a playbook: prompts that work, examples of good output, a checklist before sending\n\nMicrosoft's 2026 Work Trend Index: 61% of \"Frontier\" teams share AI tips and lessons, vs 45% of other teams.\n\nSave this and share it with your team lead.\n\n#AITraining #TeamDevelopment #AIPhilippines #Leadership #Upskilling #AIforBusiness",
+            "linkedin": "Rolling out AI tools is the easy part. Teaching a team to use them well is where results come from. In my Teach work I use three formats, usually in this order.\n\n1. Leadership briefings first. Managers need to understand what AI does well, where it fails, and what 'good' looks like for AI-assisted work in their area. Without that, every team member invents their own standard.\n\n2. Workshops on real tasks. People bring their own work: the inquiry they answer daily, the report they write weekly, the proposal they draft. Practising on familiar material builds judgment faster than generic demos.\n\n3. A living playbook. Prompts that work, examples of strong and weak output, a short checklist before anything is sent, and the data rules. New hires get it on day one, and the team adds to it.\n\nMicrosoft's 2026 Work Trend Index points the same way. Among what it calls Frontier teams, 61% share AI tips, new agents and lessons learned, compared with 45% of other teams, and 56% discuss quality standards for AI-assisted work, compared with 43%.\n\nWhich of the three does your organization have today?\n\n#AITraining #Leadership #ChangeManagement",
+            "x": "Teach your team AI in three steps:\n1. Brief leaders first so they set the standards\n2. Workshops on real tasks, not generic demos\n3. A playbook of prompts, examples and checks"
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-025",
+        "pillar": "stories",
+        "title": "AlphaGo's Move 37 and Lee Sedol's Move 78, Seoul 2016",
+        "words": {
+            "label": "THE STORY OF MOVE 37",
+            "headline": "AlphaGo's Move 37 had *a 1 in 10,000* chance",
+            "sub": "Seoul, March 2016. AlphaGo beat Lee Sedol 4 to 1, but he won game four with a 1 in 10,000 move of his own."
+        },
+        "thinking": "For marketers and strategists who either dismiss AI's odd suggestions or accept them without thinking. The story, from DeepMind's AlphaGo page: in March 2016 in Seoul, AlphaGo beat Lee Sedol, winner of 18 world titles, 4 to 1 in a match watched by over 200 million people; in game two it played Move 37, which had a 1 in 10,000 chance of being used, and Lee said it changed his mind about AlphaGo being merely a machine ('Surely, AlphaGo is creative'); in game four Lee played Move 78, which also had a 1 in 10,000 chance of being played, and won that game. The lesson: use AI to widen the options a team would dismiss out of habit, then decide with your own experience and data. The design is words only on the dark facets page, with the highlight 'a 1 in 10,000' as the number that hooks. We want comments about an AI suggestion that surprised them.",
+        "sources": [
+            "https://deepmind.google/research/breakthroughs/alphago/"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: THE STORY OF MOVE 37. AlphaGo's Move 37 had a 1 in 10,000 chance. Seoul, March 2016. AlphaGo beat Lee Sedol 4 to 1, but he won game four with a 1 in 10,000 move of his own.",
+        "captions": {
+            "facebook": "March 2016, Seoul. AlphaGo ng DeepMind laban kay Lee Sedol, isa sa pinakamagaling na Go players sa mundo, may 18 world titles. ⚫⚪\n\nGame 2. Tumira ang AlphaGo ng move na kilala na ngayon bilang \"Move 37.\" Ayon sa DeepMind, 1 in 10,000 lang ang chance na gamitin ang move na 'yon.\n\nSabi ni Lee Sedol: \"I thought AlphaGo was based on probability calculation and that it was merely a machine. But when I saw this move, I changed my mind. Surely, AlphaGo is creative.\"\n\nNanalo ang AlphaGo, 4 to 1. Mahigit 200 million ang nanood.\n\nPero ito ang paborito kong part: sa Game 4, si Lee Sedol naman ang tumira ng sarili niyang 1 in 10,000 move, ang Move 78. At nanalo siya sa game na 'yon.\n\nAng lesson para sa marketing at negosyo:\n- Gamitin ang AI para makakita ng options na hindi mo maiisip, tulad ng kakaibang angle sa campaign o bagong paraan ng pag-group ng customers.\n- Pero ikaw pa rin ang magdedesisyon. May sariling Move 78 ang experience mo.\n\nNapa-\"wow\" ka na ba sa isang AI suggestion na hindi mo inakala?",
+            "instagram": "Move 37. ⚫⚪\n\nSeoul, March 2016. In game two against Lee Sedol, DeepMind's AlphaGo played a move with a 1 in 10,000 chance of being used. Lee: \"Surely, AlphaGo is creative.\"\n\nAlphaGo won 4 to 1. But in game four, Lee answered with his own 1 in 10,000 move, Move 78, and won that game.\n\nUse AI to find options you'd never consider. Then let your own experience decide.\n\nSave this, and tell me the AI idea that surprised you most.\n\n#AlphaGo #AIHistory #AIforMarketing #AIPhilippines #Creativity #DigitalMarketingPH",
+            "linkedin": "In March 2016 in Seoul, DeepMind's AlphaGo played Lee Sedol, winner of 18 world titles, in a five-game Go match watched by over 200 million people.\n\nIn game two, AlphaGo played Move 37, a move DeepMind says had a 1 in 10,000 chance of being used. Lee Sedol said: 'I thought AlphaGo was based on probability calculation and that it was merely a machine. But when I saw this move, I changed my mind. Surely, AlphaGo is creative.'\n\nAlphaGo won the match 4 to 1. The part I find most instructive came in game four, when Lee played Move 78, which also had a 1 in 10,000 chance of being played, and won that game.\n\nTwo lessons for anyone using AI in marketing or strategy:\n\n1. AI is useful for widening the option set. It can surface angles, segments or approaches a team would dismiss out of habit. Ask for unusual options on purpose.\n2. Human experience still produces its own rare moves. The point is not to defer to the machine, but to let it raise the level of the conversation, then decide with judgment and data.\n\nHas an AI suggestion ever changed your mind about a problem?\n\n#AIHistory #Strategy #Creativity",
+            "x": "2016: AlphaGo's Move 37 had a 1 in 10,000 chance of being played. Lee Sedol: \"Surely, AlphaGo is creative.\"\nThen he won game four with his own 1 in 10,000 move.\nLet AI widen your options. You still decide."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-025",
+        "pillar": "questions",
+        "title": "What gets better AI results: a better tool or a better process?",
+        "words": {
+            "label": "THIS OR THAT",
+            "headline": "What gets better AI results: *a better tool* or a better process?",
+            "points": [
+                "A better, more powerful AI tool",
+                "A clearer process and better data"
+            ]
+        },
+        "thinking": "For owners and teams who keep switching AI tools when results disappoint. The tension: new models do raise the ceiling, but an AI given an outdated price list or a vague brief will give outdated or vague answers however capable it is. John's leaning is B, from his own lines 'Before buying another tool, ayusin muna natin 'yung process' and 'karamihan ng AI problems ay data problems', but the post asks for cases where A wins and makes no statistical claims, so no sources are needed. The design is words only on the dark facets page, with the A and B badges and the highlight 'a better tool' framing the usual instinct. We want comments with A or B and real examples from their teams.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: THIS OR THAT. What gets better AI results: a better tool or a better process? Choices: A better, more powerful AI tool or A clearer process and better data.",
+        "captions": {
+            "facebook": "Tanong para sa'yo: ano ang mas nagpapaganda ng AI results? 🤔\n\nA: Mas magaling at mas bagong AI tool.\nMas malakas na model, mas maraming features. Minsan, malaking tulong talaga.\n\nB: Mas malinaw na process at mas maayos na data.\nMalinaw na brief, updated na FAQs at price list, tamang examples, at taong nagche-check.\n\nMy take: madalas, hindi solusyon ang palipat-lipat ng tool. Kasi kung luma ang price list na binigay mo sa AI, luma rin ang isasagot niya, kahit gaano kagaling ang tool.\n\nSa totoo lang, karamihan ng \"AI problems\" ay data problems. Before buying another tool, ayusin muna natin 'yung process.\n\nPero baka iba ang experience mo. A o B? I-comment kung bakit.",
+            "instagram": "What gets better AI results? 🤔\n\nA: A better, more powerful AI tool\nB: A clearer process and better data\n\nIf the price list you gave the AI is outdated, the answer will be outdated too, however good the tool.\n\nSa totoo lang, most \"AI problems\" are data problems.\n\nComment A or B and tell me why. 👇\n\n#AIforBusiness #AIPhilippines #ProcessImprovement #SMEPhilippines #DataQuality #DigitalMarketingPH",
+            "linkedin": "When AI output disappoints, the usual instinct is to switch tools. I want to test that instinct with you.\n\nWhat improves AI results more in a typical business?\n\nA. A better, more capable AI tool. Newer models and features do raise the ceiling, and sometimes the tool really is the bottleneck.\n\nB. A clearer process and better data. A precise brief, current FAQs and price lists, good examples, defined checks and a person accountable for the output.\n\nMy own bias is toward B. A model given an outdated price list will confidently give outdated prices, and the most capable model on the market will do it fluently. Before buying another tool, I would fix the process and the inputs, then judge the tool again.\n\nBut there are cases where A wins, and I would like to hear them.\n\nWhich has made the bigger difference for your team?\n\n#AIStrategy #ProcessImprovement #DataQuality",
+            "x": "What gets better AI results?\nA) A better, more powerful tool\nB) A clearer process and better data\nAn outdated price list gives outdated answers, whatever the tool. A or B?"
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-025",
+        "pillar": "myth_fact",
+        "title": "Myth: AI is only for big companies with big budgets",
+        "words": {
+            "label": "MYTH CHECK",
+            "headline": "Is AI really *only for big companies*?",
+            "points": [
+                "AI is only for big companies with big budgets.",
+                "ChatGPT and Microsoft Copilot both have free plans. A phone is enough to start (2026)."
+            ]
+        },
+        "thinking": "For sari-sari store owners, online sellers, small clinics, resorts and other SMEs who assume AI is out of reach. Why the fact is true: OpenAI's ChatGPT pricing page for the Philippines, checked on December 24, 2026, lists Free at ₱0, Go at ₱300 a month and Plus at ₱1,100 a month (Go launched in the Philippines at ₱300 in October 2025, Unbox.ph), and Microsoft's support page says Microsoft Copilot is available at no cost, including as a mobile app. The post is honest about limits: big companies keep advantages in data and integration, some projects need real budgets, and free consumer plans have different data terms, so customer personal data stays out of public tools. The design is words only on the dark facets page (the picture writes P0 because the peso sign may not render in every font, the captions use ₱): myth and fact in the two badges, with the highlight 'only for big companies'. We want comments on the first small task they would try.",
+        "sources": [
+            "https://chatgpt.com/pricing",
+            "https://unbox.ph/news/chatgpt-go-philippines/",
+            "https://support.microsoft.com/topic/understanding-the-different-microsoft-copilot-experiences-cfff4791-694a-4d90-9c9c-1eb3fb28e842"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH CHECK. Is AI really only for big companies? Myth: AI is only for big companies with big budgets. Fact: ChatGPT and Microsoft Copilot both have free plans. A phone is enough to start (2026).",
+        "captions": {
+            "facebook": "\"Pang-malalaking kumpanya lang ang AI. Wala kaming budget para diyan.\"\n\nMyth 'yan. ❌\n\nFact: may free plans ang mga kilalang AI tools. Sa pricing page ng ChatGPT ngayong December 2026, ₱0 ang Free plan, ₱300 a month ang Go, at ₱1,100 a month ang Plus. May free version din ang Microsoft Copilot.\n\nAt hindi mo kailangan ng mamahaling computer. Phone mo lang, pwede nang magsimula.\n\nAng talagang puhunan sa AI ay hindi pera. Ito ay:\n- oras para matuto,\n- isang malinaw na task na paulit-ulit,\n- at disiplina na i-check ang output.\n\nSari-sari store, online seller sa Shopee o Lazada, maliit na clinic, resort sa probinsya: lahat pwedeng magsimula sa isang task. Halimbawa, pag-draft ng sagot sa mga common na tanong sa Messenger, o pag-ayos ng product descriptions.\n\nPaalala lang: huwag ilagay ang personal data ng customers sa free public tools.\n\nAnong maliit na task ang pwede mong subukan ngayong linggo?",
+            "instagram": "Myth: AI is only for big companies. ❌\n\nFact: ChatGPT's Free plan is ₱0, Go is ₱300 a month and Plus is ₱1,100 a month (OpenAI pricing page, December 2026). Microsoft Copilot has a free version too.\n\nA phone is enough to start. The real investment is time, one clear task and the habit of checking the output.\n\n(Keep customer personal data out of free public tools.)\n\nSave this and pick one task to try this week.\n\n#AIMyths #SMEPhilippines #AIforBusiness #AIPhilippines #SmallBusinessPH #OnlineSellerPH",
+            "linkedin": "Myth: AI is only for big companies with big budgets.\n\nThe entry cost has dropped close to zero. As of December 2026, OpenAI's pricing page for the Philippines lists ChatGPT Free at ₱0, Go at ₱300 a month and Plus at ₱1,100 a month. Microsoft offers Copilot at no cost, including as a mobile app. A smartphone is enough to begin.\n\nWhat small businesses actually need to invest is different:\n1. Time to learn the basics, including what the tools get wrong.\n2. One repetitive task worth improving, such as drafting answers to common inquiries or cleaning up product descriptions.\n3. A habit of checking output before it reaches a customer.\n\nBig companies have advantages in data and integration, and some projects do need serious budgets. But the first useful steps are open to a sari-sari store, an online seller or a provincial clinic as much as to a corporation.\n\nOne caution: free consumer plans have different data terms from business plans. Keep customers' personal data out of public tools.\n\nWhat would you try first if cost were not the barrier?\n\n#AIAdoption #SME #Philippines",
+            "x": "Myth: AI is only for big companies.\nFact: ChatGPT Free is ₱0 and Go is ₱300/month in PH (Dec 2026). Copilot has a free version too.\nThe real investment: time, one clear task, and checking the output."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-025",
-    "pillar": "critical_opinion",
-    "title": "Customers don't buy AI, they buy the result",
-    "words": {
-      "label": "MY TAKE",
-      "headline": "Customers don't buy AI. *They buy the result*",
-      "sub": "Nobody wakes up wanting a chatbot. They want inquiries answered and hours back. Lead with that, explain the tool later."
-    },
-    "thinking": "For freelancers, agencies and tech-minded owners, including AI and web service providers, who describe their offer by its tools: AI, chatbot, automation, platform names. This is an opinion with no statistic claimed: customers think in outcomes in their own words (inquiries answered at night, fewer no-shows, hours back each week), and tool names mostly matter to the seller; the tool can be explained once the customer sees the result. It fits the site's stated approach of starting with the process and the problem, with AI as the next layer. The before-and-after one-liner in the captions is clearly marked as an example, framed as a made-up chatbot freelancer so it is not read as John's own clients. It differs from the earlier post that AI won't fix an unclear offer, which was about having a clear offer at all; this one is about how to describe it. The photo is a row of drill bits, a nod to the old marketing line that people want the hole, not the drill. The LinkedIn caption has a soft {website} line. We want readers to rewrite their one-line offer in the comments.",
-    "sources": [],
-    "image": {
-      "ref": "wc:57015223",
-      "why": "A row of drill bits: the old marketing line that people want the hole, not the drill.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "57015223",
-      "title": "Drill bits 2017 G1",
-      "creator": "George Chernilevsky",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Drill_bits_2017_G1.jpg/1920px-Drill_bits_2017_G1.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Drill_bits_2017_G1.jpg",
-      "width": 1920,
-      "height": 1200,
-      "credit": "Photo: George Chernilevsky / Wikimedia Commons (public domain)",
-      "attribution": "\"Drill bits 2017 G1\" by George Chernilevsky, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Drill_bits_2017_G1.jpg"
-    },
-    "alt": "A row of large black spiral drill bits laid side by side on a workshop surface.",
-    "captions": {
-      "facebook": "One question para sa mga nagbebenta ng services, especially in tech:\n\nHow do you describe what you do?\n\n\"Gumagawa ako ng AI chatbot.\"\n\"Nag-a-automate ako ng workflows.\"\n\"Gumagamit kami ng pinakabagong AI tools.\"\n\nAll true. Pero ang tanong ng customer: \"So ano'ng mangyayari sa negosyo ko?\"\n\nNo one wakes up wanting a chatbot. What they want:\n- Masagot agad ang inquiries kahit tulog sila\n- Fewer no-shows on bookings\n- A few hours back every week\n\nThere's an old marketing saying: people don't want a drill, they want the hole.\n\nSo try this: take your business one-liner. Replace the tool's name with what changes for the customer.\n\nFor example, for a freelancer who builds chatbots:\nBefore: \"Gumagawa ako ng AI chatbot para sa Facebook page.\"\nAfter: \"Tinutulungan ko ang mga resort na masagot ang inquiries kahit hatinggabi.\"\n\nExplain the tool later, kapag interested na sila.\n\nAno ang bago mong one-liner? I-comment mo.",
-      "instagram": "Nobody wakes up wanting a chatbot.\n\nThey want:\n- Inquiries answered fast\n- Fewer no-shows\n- A few hours back each week\n\nLead with the result. Explain the tool later.\n\nTry it: rewrite your one-liner without naming any tool.\n\n#marketingtips #salestips #ai #smallbusinessph #freelancerph #negosyotips #copywriting #entrepreneurph",
-      "linkedin": "Many service providers in tech lead with the tool: AI, automation, chatbots, the latest model. It is understandable. The tool is what we work with every day.\n\nBut customers rarely buy the tool. They buy what changes for them: inquiries answered while they sleep, fewer no-shows, hours returned to their week. The tool becomes relevant once they can see that result.\n\nA simple exercise: take your one-line offer and remove every tool name. What is left should describe the customer and the change.\n\nAn example, for a made-up chatbot freelancer:\nBefore: \"I build AI chatbots for Facebook pages.\"\nAfter: \"I help resorts answer inquiries even at midnight.\"\n\nThe second version invites a conversation. The first invites a comparison of tools and prices.\n\nI start AI projects from the problem and the result, then choose the tool. More on that here:\n{website}\n\n#ai #sales #marketing",
-      "x": "Nobody wakes up wanting a chatbot. They want inquiries answered and hours back. Lead with the result. Explain the tool later."
-    }
-  },
-  {
-    "key": "johntugare-wow-025",
-    "pillar": "amazing_share",
-    "title": "The oldest surviving camera photo took hours, maybe days",
-    "words": {
-      "label": "TECH HISTORY",
-      "headline": "The oldest surviving camera photo *took hours, maybe days*",
-      "sub": "Niepce made it in 1827 from a window in France. The usual estimate is 8 hours of exposure; a recreation suggests days."
-    },
-    "thinking": "For tech lovers, and for creators and owners frustrated that their first attempts look rough. The facts, from Wikipedia's View from the Window at Le Gras article: the oldest surviving camera photograph, made by French inventor Nicephore Niepce between June and July 1827 (first dated 1826) at Saint-Loup-de-Varennes, from a high window of his estate; his heliography process projected a camera obscura image onto a pewter plate thinly coated with bitumen of Judea, which hardens in light; the traditional exposure estimate is about eight hours, but a researcher who recreated his process concluded it must have continued for several days; Helmut and Alison Gernsheim tracked it down in 1952; it is displayed at the Harry Ransom Center, University of Texas at Austin. Both exposure estimates are given. The lesson: first versions are slow and rough, and they make the next ones possible. The photo is Helmut Gernsheim's enhanced copy (about 1952), public domain; the article says he heavily retouched it, so the captions and alt call it an enhanced copy. We want readers to share their own first version.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/View_from_the_Window_at_Le_Gras"
-    ],
-    "image": {
-      "ref": "wc:107221",
-      "why": "An enhanced copy (about 1952) of the oldest surviving camera photograph: grainy and rough, and the start of everything after it.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "107221",
-      "title": "View from the Window at Le Gras, Joseph Nicéphore Niépce, uncompressed UMN source",
-      "creator": "Joseph Nicéphore Niépce",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/View_from_the_Window_at_Le_Gras%2C_Joseph_Nic%C3%A9phore_Ni%C3%A9pce%2C_uncompressed_UMN_source.png/1920px-View_from_the_Window_at_Le_Gras%2C_Joseph_Nic%C3%A9phore_Ni%C3%A9pce%2C_uncompressed_UMN_source.png",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:View_from_the_Window_at_Le_Gras,_Joseph_Nic%C3%A9phore_Ni%C3%A9pce,_uncompressed_UMN_source.png",
-      "width": 1920,
-      "height": 1334,
-      "credit": "Photo: Joseph Nicéphore Niépce / Wikimedia Commons (public domain)",
-      "attribution": "\"View from the Window at Le Gras, Joseph Nicéphore Niépce, uncompressed UMN source\" by Joseph Nicéphore Niépce, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:View_from_the_Window_at_Le_Gras,_Joseph_Nic%C3%A9phore_Ni%C3%A9pce,_uncompressed_UMN_source.png"
-    },
-    "alt": "A grainy black-and-white image of rooftops and buildings seen from a high window: an enhanced copy, made around 1952, of Niépce's 1827 photograph.",
-    "captions": {
-      "facebook": "This is the oldest surviving camera photograph.\n\nMalabo. Madilim. Halos hindi mo makilala.\n\nAnd that's already an enhanced copy, made in the 1950s. Mas mahirap pang makita ang image sa original plate.\n\nFrench inventor Nicéphore Niépce took it in 1827, from an upstairs window of his house in France.\n\nNo film. No digital. He used a pewter plate coated with bitumen, a kind of natural asphalt that hardens when hit by light.\n\nGaano katagal bago nabuo ang image?\n\nThe traditional estimate: about eight hours.\nPero one researcher recreated his process, and concluded: malamang inabot pa ng ilang araw.\n\nNgayon, isang pindot lang sa phone.\n\nThe lesson:\nThe first version of anything is slow, rough, and far from perfect. Pero kung wala ang first version, walang susunod.\n\nAno ang \"first version\" mo na nakakahiya noon pero nagdala sa'yo kung nasaan ka ngayon?",
-      "instagram": "This is the oldest surviving camera photograph (an enhanced copy from the 1950s).\n\nNicéphore Niépce, France, 1827. A pewter plate coated with bitumen, exposed through a camera.\n\nExposure time? About 8 hours by the traditional estimate. Possibly several days.\n\nToday it takes a tap.\n\nEvery first version is slow and rough. Make it anyway.\n\n#techhistory #photography #history #innovation #funfacts #smallbusinessph #entrepreneurph #firstversion",
-      "linkedin": "This is the oldest surviving camera photograph, in the enhanced copy made around 1952.\n\nFrench inventor Nicéphore Niépce made it in 1827 from a high window at his estate in Saint-Loup-de-Varennes. His process, heliography, projected the image from a camera obscura onto a pewter plate thinly coated with bitumen of Judea, which hardens where light falls on it.\n\nThe exposure time is still discussed. The traditional estimate is about eight hours. A modern researcher who recreated Niépce's process concluded that it must have continued for several days.\n\nThe plate dropped out of public view for decades until historians Helmut and Alison Gernsheim tracked it down in 1952. Today it is displayed at the Harry Ransom Center at the University of Texas at Austin.\n\nWhat strikes me is how unimpressive it looks, and how much it started. First versions of anything, whether a product, a website or a service, are usually slow and rough. The point is that they exist.\n\nWhat was your business's first version, and how different is it today?\n\n#innovation #history #entrepreneurship",
-      "x": "The oldest surviving camera photo (Niépce, 1827) needed about 8 hours of exposure, maybe days. Today: a tap. First versions are slow. Make them anyway."
-    }
-  },
-  {
-    "key": "johntugare-quo-025",
-    "pillar": "quotes",
-    "title": "Arthur C. Clarke on technology that looks like magic",
-    "words": {
-      "quote": "Any sufficiently advanced technology is indistinguishable from magic.",
-      "name": "Arthur C. Clarke, Profiles of the Future (1973)",
-      "quoteType": "verified"
-    },
-    "thinking": "For owners who either fear AI because it feels like magic or trust it too much for the same reason. Verified: Wikiquote lists the line as Clarke's Third Law, citing Profiles of the Future (revised edition, 1973); Wikipedia's Clarke's three laws article gives the same wording and says it was added to the 1973 revision of his essay \"Hazards of Prophecy: The Failure of Imagination\" in that book, after Clarke first stated it in a 1968 letter to Science. The name line uses the 1973 book edition, which both sources agree on. The caption's point: treating AI as magic leads to avoidance or over-trust; knowing the basics (it produces likely output from patterns, is strong at drafting and summarising, and can be confidently wrong, as earlier posts explained) lets a team use it with review. The photo is a glowing plasma globe: real physics that looks like magic. We want readers to name a technology that felt like magic the first time.",
-    "sources": [
-      "https://en.wikiquote.org/wiki/Arthur_C._Clarke",
-      "https://en.wikipedia.org/wiki/Clarke%27s_three_laws"
-    ],
-    "image": {
-      "ref": "wc:9003289",
-      "why": "A glowing plasma globe: ordinary physics that still looks like magic to anyone who doesn't know how it works.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "9003289",
-      "title": "Plasma globe 2009-16-1",
-      "creator": "Supportstorm",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Plasma_globe_2009-16-1.JPG/1920px-Plasma_globe_2009-16-1.JPG",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Plasma_globe_2009-16-1.JPG",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Supportstorm / Wikimedia Commons (public domain)",
-      "attribution": "\"Plasma globe 2009-16-1\" by Supportstorm, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Plasma_globe_2009-16-1.JPG"
-    },
-    "alt": "A glowing plasma globe with pink and purple filaments of light reaching from the central sphere to the glass, against a black background.",
-    "captions": {
-      "facebook": "\"Any sufficiently advanced technology is indistinguishable from magic.\"\n- Arthur C. Clarke, Profiles of the Future (1973)\n\nThis is called Clarke's Third Law.\n\nNaaalala mo ba ang first time mong nakakita ng video call? O ng phone na sumasagot kapag kinausap mo?\n\nParang magic, 'di ba?\n\nThat's what AI is like for many people today. It writes. It answers. It makes images.\n\nPero hindi ito magic. It's technology with a way of working, with limits, and it can make mistakes.\n\nTwo dangers when we treat it like magic:\n1. Matatakot tayong gamitin, kasi hindi natin naiintindihan.\n2. Or we'll trust it too much, at hindi na natin tsine-check ang results.\n\nYou don't need to be an engineer. Enough na alam mo ang basics: how it works, where it's good, and where it makes mistakes.\n\nAnong technology ang parang magic sa'yo noong una mo itong nakita?",
-      "instagram": "\"Any sufficiently advanced technology is indistinguishable from magic.\"\n- Arthur C. Clarke, Profiles of the Future (1973)\n\nAI can feel like magic. It isn't.\n\nLearn the basics: how it works, where it's strong, where it fails.\n\nThen you won't fear it, and you won't over-trust it.\n\n#ai #technology #quotes #arthurcclarke #aiforbusiness #smallbusinessph #techquotes #innovation",
-      "linkedin": "\"Any sufficiently advanced technology is indistinguishable from magic.\"\nArthur C. Clarke, Profiles of the Future (1973)\n\nClarke's Third Law describes how many people experience AI today. A tool drafts a proposal, answers a customer or summarises a meeting, and it feels like magic.\n\nTreating it as magic creates two opposite risks for a business:\n1. Avoidance. If nobody understands it, nobody wants to be responsible for using it.\n2. Over-trust. If it seems magical, its output stops being checked.\n\nThe remedy is not becoming an engineer. It is knowing the basics well enough to explain them: these tools generate likely output based on patterns, they are strong at drafting and summarising, and they can be confidently wrong, so a person should review anything that matters.\n\nOnce a team can explain the trick, it stops being magic and becomes a tool they can manage.\n\nWhat technology felt like magic to you the first time you used it?\n\n#ai #technology #leadership",
-      "x": "\"Any sufficiently advanced technology is indistinguishable from magic.\" Arthur C. Clarke. AI isn't magic: learn the basics so you neither fear it nor over-trust it."
-    }
-  },
-  {
-    "key": "johntugare-tip-025",
-    "pillar": "tips",
-    "title": "Write an away message that still helps the customer",
-    "words": {
-      "label": "CUSTOMER SERVICE TIPS",
-      "headline": "An away message that *still helps the customer*",
-      "points": [
-        "Say when you'll reply, with a real day and time",
-        "Answer the top questions: prices, hours, location",
-        "Give a next step: order form, booking link, urgent contact"
-      ]
-    },
-    "thinking": "For owners who are away on evenings, weekends and holidays, and whose automatic reply only says thanks and \"we'll get back to you soon\". The tip: make the away message useful by stating when you will reply with a real day and time, answering the most common questions up front (prices, hours, location, how to order) with a link where possible, and giving a next step (order form, booking link, or an urgent contact if the business needs one), then replying within the stated time. No platform feature is named, to avoid claims about specific apps. The sample message is clearly marked as an example. It builds on the earlier day-off question and the kept-promise quote by giving the how. No numbers are claimed. The photo is a smiley-face service bell on a shop counter: a friendly way to say someone will be with you soon. We want readers to rewrite their away message today.",
-    "sources": [],
-    "image": {
-      "ref": "wc:157046666",
-      "why": "A smiley-face service bell on a counter: a friendly sign that someone will be with you, even when nobody is at the desk.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "157046666",
-      "title": "Smiley face service bell",
-      "creator": "Funknendai",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Smiley_face_service_bell.png/1920px-Smiley_face_service_bell.png",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Smiley_face_service_bell.png",
-      "width": 1920,
-      "height": 2560,
-      "credit": "Photo: Funknendai / Wikimedia Commons (CC0)",
-      "attribution": "\"Smiley face service bell\" by Funknendai, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Smiley_face_service_bell.png"
-    },
-    "alt": "A yellow service bell with a smiley face on a shop counter, beside a stack of paper napkins.",
-    "captions": {
-      "facebook": "Ano ang auto-reply ng page mo kapag wala ka?\n\nIf it's just \"Thank you for your message! We'll get back to you soon.\" sayang.\n\nKasi ang nag-message, may tanong. And if there's no answer, baka sa iba na siya bumili.\n\nMake your away message useful:\n\n1. SAY WHEN YOU'LL REPLY\nNot \"soon.\" A real day and time. For example: \"Sasagot kami bukas, 9 AM.\"\n\n2. ANSWER THE COMMON QUESTIONS\nPrice, opening hours, location, how to order. Add a link or a short answer.\n\n3. GIVE A NEXT STEP\nOrder form, booking link, or a number for urgent orders.\n\nExample lang:\n\"Hi! Salamat sa message. Sarado kami ngayong Sunday at sasagot kami bukas ng 9 AM. Price list at paano umorder: [link]. Para sa urgent na order, i-text ang [number].\"\n\nAnd most important: sumagot ka sa oras na sinabi mo.\n\nAno ang nakalagay sa away message mo ngayon?",
-      "instagram": "Your away message can do more than say thanks.\n\n1. Say when you'll reply (a real day and time)\n2. Answer the common questions: prices, hours, location\n3. Give a next step: order form, booking link or urgent contact\n\nThen reply when you said you would.\n\nSave this and update yours today.\n\n#customerservice #smallbusinessph #businesstips #negosyotips #onlineselling #customerexperience #entrepreneurph",
-      "linkedin": "An automatic reply that only says \"Thanks, we'll get back to you soon\" wastes a moment when the customer is paying attention.\n\nA more useful away message does three things:\n\n1. It sets an expectation. A real day and time (\"We'll reply Monday by 10 AM\"), not \"soon\".\n2. It answers the most common questions up front: prices, hours, location, how to order, with a link where possible.\n3. It offers a next step: an order form, a booking link, or an urgent contact if your business needs one.\n\nThen comes the part that builds trust: replying within the time you stated.\n\nIt is a small rewrite, and it keeps working every evening, weekend and holiday you are away.\n\nWhat does your current away message say?\n\n#customerservice #customerexperience #smallbusiness",
-      "x": "An away message should say when you'll reply, answer the common questions and give a next step. Then reply when you said you would."
-    }
-  },
-  {
-    "key": "johntugare-sto-025",
-    "pillar": "stories",
-    "title": "WD-40 is named after its 40th attempt",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "WD-40 is named after *its 40th attempt*",
-      "sub": "In 1953, a three-person company in San Diego worked on a water-displacing formula. They got it right on the 40th try."
-    },
-    "thinking": "For owners discouraged by failed first attempts, and for anyone who thinks a product must be right the first time. The facts, from WD-40 Company's own history page: in 1953 Rocket Chemical Company and its staff of three, in a small lab in San Diego, set out to create rust-prevention solvents and degreasers for the aerospace industry; WD-40 stands for Water Displacement, perfected on the 40th try; aerospace contractor Convair first used it to protect the outer skin of the Atlas missile from rust and corrosion; employees liked it so much that some took cans home; founder Norm Larsen put it in aerosol cans and it first appeared on store shelves in San Diego in 1958; in 1960 the company had seven people selling from the trunks of their cars to hardware and sporting goods stores. Lessons: noticing how people use your product (made for missile skins, carried home by staff, then sold in stores) and starting small; the reviewer moved the moral away from persistence because sto-020 (Dyson's 5,127 prototypes) already makes that point. No sales figures are claimed. The photo is a 1958 Atlas missile launch, public domain. We want readers to share an unexpected way customers use what they sell.",
-    "sources": [
-      "https://www.wd40.com/history/"
-    ],
-    "image": {
-      "ref": "wc:613574",
-      "why": "An Atlas missile launch in 1958: WD-40's first use was protecting the skin of Atlas missiles from rust.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "613574",
-      "title": "Atlas missile launch",
-      "creator": "US Air Force",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Atlas_missile_launch.jpg/1920px-Atlas_missile_launch.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Atlas_missile_launch.jpg",
-      "width": 1920,
-      "height": 2795,
-      "credit": "Photo: US Air Force / Wikimedia Commons (public domain)",
-      "attribution": "\"Atlas missile launch\" by US Air Force, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Atlas_missile_launch.jpg"
-    },
-    "alt": "An Atlas missile lifting off from a launch pad in 1958, with white exhaust clouds billowing below it against a blue sky.",
-    "captions": {
-      "facebook": "Alam mo ba kung ano ang ibig sabihin ng \"WD-40\"?\n\n1953, San Diego. A small company with just three staff: Rocket Chemical Company.\n\nWhat they wanted to make: rust-prevention products for the aerospace industry.\n\nHindi nila nakuha agad.\n\nNot on the first try. Not the tenth. Not the thirtieth.\n\nOn the 40th attempt, saka nila na-perfect ang formula.\n\nKaya ang pangalan: WD-40. WD for \"Water Displacement.\" 40 for the 40th attempt.\n\nThe first user? Convair, an aerospace contractor, to protect the outer skin of the Atlas missile from rust.\n\nAccording to the company, the employees liked it so much na may ilang palihim na nag-uwi ng lata para gamitin sa bahay.\n\nFounder Norm Larsen put it in an aerosol can, and in 1958, it hit store shelves in San Diego.\n\nBy 1960? Pito na sila, selling from the trunks of their cars to hardware stores.\n\nThe lesson:\n1. Pansinin kung paano ginagamit ng tao ang product mo. It was made for a missile. Pero the employees themselves took it home. Doon nasilip ang mas malaking market.\n2. Every big brand started small. Three people in a lab. Seven, selling from car trunks.\n\nIkaw, may customer ka bang gumagamit ng product mo sa paraang hindi mo inaasahan?",
-      "instagram": "WD-40 = Water Displacement, 40th try.\n\n1953: a three-person company in San Diego works on a rust-fighting formula.\n40 attempts later, it works.\nFirst user: an aerospace contractor protecting Atlas missiles.\nThen employees started sneaking cans home.\n1958: on store shelves in San Diego.\n\nMade for missiles. Wanted at home. Watch how people actually use what you make.\n\n#businessstory #entrepreneurship #productdevelopment #smallbusinessph #negosyotips #entrepreneurph #customerinsight #startupstory",
-      "linkedin": "WD-40 carries its origin story in its name.\n\nIn 1953, Rocket Chemical Company, a staff of three in a small San Diego lab, set out to create rust-prevention solvents and degreasers for the aerospace industry. According to the company's own history, the water-displacing formula was perfected on the 40th try. Hence the name: Water Displacement, 40th attempt.\n\nIts first user was aerospace contractor Convair, which used it to protect the outer skin of the Atlas missile from rust and corrosion. The company says several employees liked it so much that they snuck cans out to use at home. Founder Norm Larsen then put it in aerosol cans, and it reached store shelves in San Diego in 1958. By 1960, seven people were selling it from the trunks of their cars to local hardware and sporting goods stores.\n\nTwo lessons I take from it:\n1. Watch how people actually use your product. It was made for missile skins, and employees carrying cans home pointed to a much bigger market.\n2. Every established brand once had a staff of three and a car trunk.\n\nHave your customers ever used your product in a way you did not plan for?\n\n#entrepreneurship #innovation #smallbusiness",
-      "x": "WD-40: Water Displacement, perfected on the 40th try in 1953. Made for missiles, then employees took cans home. Watch how people use what you make."
-    }
-  },
-  {
-    "key": "johntugare-ask-025",
-    "pillar": "questions",
-    "title": "What's harder for you: getting started or staying consistent?",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "What's harder for you: *getting started* or staying consistent?",
-      "points": [
-        "A: Getting started",
-        "B: Staying consistent"
-      ]
-    },
-    "thinking": "For aspiring and current owners, freelancers and content creators. A simple A or B question with no statistics claimed: some people struggle to begin (waiting until they feel ready, always one more thing to prepare), while others start easily but lose momentum after a few weeks (posting, follow-ups, bookkeeping, a new habit). The captions treat both as normal and ask what helped, so the comments become peer advice. The LinkedIn version adds an opinion that the two need different fixes (a smaller first step, or a simpler routine). It is a mindset question, different from earlier ones about money, time, quitting a job or hiring. The photo is the start line of an empty running track with numbered lanes: the start, and the long run after it. We want many A or B comments, each with one thing that helped.",
-    "sources": [],
-    "image": {
-      "ref": "wc:204319224",
-      "why": "The start line of an empty running track: the moment of starting, and the long run that follows.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "204319224",
-      "title": "Kilbogget Running Track (Oct 2026)",
-      "creator": "Alan Grant",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Kilbogget_Running_Track_%28Oct_2026%29.jpg/1920px-Kilbogget_Running_Track_%28Oct_2026%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Kilbogget_Running_Track_(Oct_2026).jpg",
-      "width": 1920,
-      "height": 1441,
-      "credit": "Photo: Alan Grant / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Kilbogget Running Track (Oct 2026)\" by Alan Grant, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Kilbogget_Running_Track_(Oct_2026).jpg"
-    },
-    "alt": "The start line of an empty red running track, with white lane numbers 1, 2 and 3 painted on the lanes under a blue sky.",
-    "captions": {
-      "facebook": "Honest question:\n\nAlin ang mas mahirap para sa'yo?\n\nA: Getting started\nB: Keeping it going\n\nSome people find it hard to start. Laging \"kapag ready na ako.\" Laging may kulang pa.\n\nOthers start easily. New page, new plan, new habit. Pero pagdating ng third week, tahimik na.\n\nBoth are real. Parehong normal.\n\nIkaw, A o B?\n\nAnd if you've gotten past it, ano ang nakatulong sa'yo?",
-      "instagram": "Be honest. Which is harder for you?\n\nA: Getting started\nB: Staying consistent\n\nComment A or B, plus one thing that helped you.\n\n#tanonglang #mindset #smallbusinessph #entrepreneurph #negosyo #consistency #productivity",
-      "linkedin": "A question that applies to businesses, content, fitness and most goals worth pursuing.\n\nWhich is harder for you?\n\nA: Getting started\nB: Staying consistent\n\nSome people struggle to begin. There is always one more thing to prepare, one more course to take, one more detail to fix before launch.\n\nOthers start easily, with a new page, a new plan or a new system, but momentum fades after a few weeks.\n\nBoth are real, and in my view they need different fixes: the first usually needs a smaller first step, the second a simpler routine that survives busy weeks.\n\nWhich one is yours, and what has helped you?\n\n#mindset #entrepreneurship #productivity",
-      "x": "Which is harder for you?\n\nA: Getting started\nB: Staying consistent\n\nAnd what helped you?"
-    }
-  },
-  {
-    "key": "johntugare-myt-025",
-    "pillar": "myth_fact",
-    "title": "Price changes how people experience a product",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Does price change *how good something tastes*?",
-      "points": [
-        "Customers judge a product only by the product itself, not its price.",
-        "In a 2008 study, people rated the same wine higher when told it cost $90 instead of $10."
-      ]
-    },
-    "thinking": "For small sellers who price low believing quality will speak for itself, and owners who skimp on presentation. The facts, from Caltech's news release on the study published in PNAS in January 2008 (\"Marketing actions can modulate neural representations of experienced pleasantness\", Antonio Rangel and colleagues at Caltech and Stanford): 20 volunteers were told they would taste five wines priced from $5 to $90 but sampled only three; two wines were served twice under different prices, for example the $90 wine also presented as a $10 wine; subjects liked it more at $90; fMRI showed higher activity in the medial orbitofrontal cortex, an area linked to pleasure, for wines they found more pleasant. The captions say it is a small lab study about wine, and that it is not a licence to overcharge. The lesson: price, packaging and presentation are part of how people experience a product, so underpricing can undersell quality. The photo shows red wine poured from an unlabelled bottle. We want readers to rethink a price that is too low.",
-    "sources": [
-      "https://www.caltech.edu/about/news/wine-study-shows-price-influences-perception-1374"
-    ],
-    "image": {
-      "ref": "wc:25757130",
-      "why": "Red wine poured from a bottle with no visible label: the same wine, judged differently once a price is attached.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "25757130",
-      "title": "Wine being poured into a glass",
-      "creator": "Fabio Ingrosso",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Wine_being_poured_into_a_glass.jpg/1920px-Wine_being_poured_into_a_glass.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Wine_being_poured_into_a_glass.jpg",
-      "width": 1920,
-      "height": 1277,
-      "credit": "Photo: Fabio Ingrosso / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Wine being poured into a glass\" by Fabio Ingrosso, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Wine_being_poured_into_a_glass.jpg"
-    },
-    "alt": "Hands pouring red wine from a dark bottle into a wine glass.",
-    "captions": {
-      "facebook": "Myth: \"Kung maganda ang product ko, hindi na mahalaga ang presyo. Quality will speak for itself.\"\n\nLet's look at an experiment.\n\n2008, Caltech and Stanford. 20 volunteers tasted wine. They were told they'd taste five kinds, priced from $5 to $90.\n\nThe truth: tatlong wine lang. Two were repeated, with a different price shown.\n\nFor example, one wine was introduced as $90. Later, the same wine was introduced as $10.\n\nThe result? Mas nagustuhan nila ito noong akala nila $90 ang halaga.\n\nAnd in brain scans, the part of the brain linked to pleasure was more active when they liked the wine more.\n\nIt's a small study, 20 people, and only wine was tested. Pero may lesson:\n\nCustomers don't just buy the product. Kasama ang presyo, ang packaging, at kung paano mo ito ipinapakita.\n\nSo kung sobrang baba ng presyo mo, baka hindi lang profit ang nababawasan. Baka pati ang tingin ng tao sa quality.\n\nThis isn't a license to overprice. Dapat totoo pa rin ang value.\n\nNaranasan mo na bang hindi pansinin ang product mo dahil \"masyadong mura\"?",
-      "instagram": "Myth: price doesn't change how people experience a product.\n\nIn a 2008 Caltech and Stanford study, people rated the same wine higher when told it cost $90 instead of $10.\n\nSmall study, 20 people. But a real lesson: price and presentation are part of the product.\n\nDon't underprice good work.\n\n#pricing #pricingstrategy #marketingpsychology #smallbusinessph #negosyotips #mythvsfact #entrepreneurph #consumerbehavior",
-      "linkedin": "A common belief among small sellers: \"If my product is good, customers will judge it on quality alone. Price is just a number.\"\n\nA well-known study suggests otherwise.\n\nIn research published in PNAS in January 2008, Antonio Rangel of Caltech and colleagues had 20 volunteers taste what they were told were five wines, priced from $5 to $90. In fact there were only three. Two were served twice under different prices: one wine, for example, was presented both as a $90 bottle and as a $10 bottle. Participants liked it more when they believed it cost $90, and brain scans showed higher activity in the medial orbitofrontal cortex, an area linked to pleasure, for the wines they rated as more pleasant.\n\nIt is a small lab study about wine, so it should not be stretched too far. But it supports a practical point: price, packaging and presentation are part of how people experience what they buy.\n\nFor a small business, that means underpricing can do more than cut your margin. It can also lower how people perceive your quality. It does not mean overcharging. The value still has to be real.\n\nHow do you decide when a price is too low for the quality you deliver?\n\n#pricing #marketing #smallbusiness",
-      "x": "In a 2008 study, people rated the same wine higher when told it cost $90 instead of $10. Price is part of the product. Don't underprice good work."
-    }
-  }
 ]

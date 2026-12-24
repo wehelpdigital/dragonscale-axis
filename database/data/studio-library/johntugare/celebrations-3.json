@@ -1,739 +1,412 @@
 [
-  {
-    "key": "johntugare-cel-036",
-    "pillar": "ph_celebrations",
-    "occasion": "halloween",
-    "title": "Halloween: the scariest things in a small business",
-    "words": {
-      "label": "HAPPY HALLOWEEN",
-      "headline": "Ghosts? No. *One password* only one person knows.",
-      "sub": "Three small-business horror stories you can fix in an afternoon."
+    {
+        "key": "johntugare-v2-cel-036",
+        "pillar": "ph_celebrations",
+        "occasion": "halloween",
+        "title": "Halloween: scarier than ghosts is a business with no backup",
+        "words": {
+            "label": "HAPPY HALLOWEEN",
+            "headline": "Scarier than any ghost: *no backup*",
+            "sub": "Three small-business horror stories you can fix this week, before they happen to you."
+        },
+        "thinking": "For business owners, founders and managers on October 31. Light fun with a real use: the scary stories in a small business are single points of failure (no backup, one admin on key accounts, a process only one person knows), all cheap to fix; the fixes are standard practice and carry no invented numbers. True: Wikipedia says Halloween comes from the Scots form of All Hallows' Eve, the eve of All Saints' Day, observed on 31 October, and that people in Ireland and Scotland carved turnips before immigrants in North America switched to pumpkins. Halloween is kept festive and separate from Undas. The design is words only on the dark facets page, with a wink: the highlight lands on 'no backup'. We want comments on which scare is closest to home, and one fix done this week.",
+        "sources": [
+            "https://en.wikipedia.org/wiki/Halloween"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: HAPPY HALLOWEEN. Scarier than any ghost: no backup. Three small-business horror stories you can fix this week, before they happen to you.",
+        "captions": {
+            "facebook": "Happy Halloween! 🎃\n\nFun fact muna: ang \"Halloween\" ay galing sa \"All Hallows' Eve\", ang bisperas ng All Saints' Day. At alam mo ba na sa Ireland at Scotland, turnip ang tradisyonal na inuukit na lantern, hindi kalabasa? Kalabasa na lang nang dumating sa North America.\n\nPero ito ang mga totoong nakakatakot sa negosyo, mas nakakakilabot pa sa multo: 👻\n\n1. Walang backup. Nasira ang laptop, kasama ang lahat ng records mo.\n2. Isang tao lang ang admin ng Facebook page, ng domain o ng website. Paano kung hindi na siya makontak?\n3. Ang buong proseso ay nasa isip ng isang staff lang. Pag nag-leave siya, tigil ang lahat.\n\nAng good news: lahat ng 'yan, kayang ayusin ngayong linggo. Mag-set up ng automatic backup. Magdagdag ng pangalawang admin na pinagkakatiwalaan mo. Isulat ang proseso, step by step.\n\nAlin sa tatlo ang pinaka-nakakatakot para sa'yo? 😅",
+            "instagram": "Halloween comes from All Hallows' Eve, the night before All Saints' Day. And in Ireland and Scotland, the lanterns were traditionally carved from turnips, not pumpkins. 🎃\n\nNow, three small-business horror stories:\nNo backup when the laptop dies.\nOne person is the only admin of your page or domain.\nThe whole process lives in one staff member's head.\n\nAll three can be fixed this week. Back up automatically. Add a second trusted admin. Write the process down.\n\nHappy Halloween! Share this with a business owner friend. 👻\n\n#Halloween #HappyHalloween #SmallBusinessPH #BusinessTips #NegosyoPH",
+            "linkedin": "Happy Halloween.\n\nTwo pieces of trivia before the real scare. The name comes from All Hallows' Eve, the evening before All Saints' Day. And in Ireland and Scotland, carved lanterns were traditionally turnips; pumpkins took over in North America because they are bigger and easier to carve.\n\nNow the scary part. In small businesses, the things behind the worst days are rarely dramatic. They are single points of failure nobody noticed:\n\n1. No backup. One dead laptop or one lost phone, and years of records go with it.\n2. One admin. A single person holds the only login to the Facebook page, the domain, the website or the ad account. If they leave, or simply lose their phone, the business is locked out.\n3. One head. A critical process lives only in one person's memory. When they are sick or on leave, the work stops.\n\nNone of these needs a big budget. Turn on automatic backups. Add a second trusted admin to every important account and use a password manager. Write the process down, step by step, while the person who knows it is still around to check it.\n\nIt is also the first thing I check before building any automation. Automating a process that only one person understands just hides the risk.\n\nFix one of the three before the week ends.\n\n#Halloween #SmallBusiness #RiskManagement",
+            "x": "Scarier than ghosts: no backup, one admin on your Facebook page or domain, and a process that lives in one person's head. All fixable this week. Happy Halloween! 🎃"
+        }
     },
-    "thinking": "For business owners, founders and managers on Halloween, October 31. Light fun with a real use: the scary stories in a small business are single points of failure, not ghosts, and all three are cheap to fix. Facts are limited to the day itself: Halloween is All Hallows' Eve, the eve of All Saints' Day (Wikipedia). The three fixes are standard practice and carry no invented numbers. Photo: a glowing jack-o'-lantern at night, the clearest Halloween sign, centred for every crop. We want people to comment with the near-miss that scared them, and to fix one of the three this week.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Halloween"
-    ],
-    "image": {
-      "ref": "wc:128804500",
-      "why": "A glowing jack-o-lantern on a dark step: instantly reads as Halloween, centred and clean.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "128804500",
-      "title": "Jack-O-Lantern at night",
-      "creator": "Alabama Extension",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Jack-O-Lantern_at_night.jpg/1920px-Jack-O-Lantern_at_night.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Jack-O-Lantern_at_night.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Alabama Extension / Wikimedia Commons (CC0)",
-      "attribution": "\"Jack-O-Lantern at night\" by Alabama Extension, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Jack-O-Lantern_at_night.jpg"
+    {
+        "key": "johntugare-v2-cel-037",
+        "pillar": "ph_celebrations",
+        "occasion": "undas",
+        "title": "Undas: a candle for those we miss",
+        "words": {
+            "label": "UNDAS",
+            "headline": "A candle for *those we miss*",
+            "sub": "Can't make it to the cemetery? Many families light a candle by the front door on November 1 and 2."
+        },
+        "thinking": "For John's whole audience on November 1 and 2. Quiet: no lesson, no business tie, no call to action and no question, never 'Happy', one candle emoji; only remembrance and a wish for safe travel. True: the Inquirer describes families visiting cemeteries and columbaria on November 1 and 2 with flowers, food, candles and prayers, bringing children so the tradition continues, and those who cannot visit leaving candles by their front doors; RA 9492 lists All Saints' Day, November 1, as a nationwide special day. Undas is kept apart from Halloween in tone. The design is words only on the dark facets page: the highlight rests on 'those we miss'. We only want a quiet moment of remembrance.",
+        "sources": [
+            "https://newsinfo.inquirer.net/1688456/keeping-filipinos-undas-traditions-alive",
+            "https://lawphil.net/statutes/repacts/ra2007/ra_9492_2007.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: UNDAS. A candle for those we miss. Can't make it to the cemetery? Many families light a candle by the front door on November 1 and 2.",
+        "captions": {
+            "facebook": "Undas. 🕯️\n\nNgayong Nobyembre 1 at 2, dadalaw tayo sa mga puntod ng mga mahal natin sa buhay, may dalang bulaklak, kandila at dasal.\n\nSa mga hindi makauwi sa probinsya o makapunta sa sementeryo: maraming pamilya ang nagsisindi ng kandila sa may pintuan ng bahay.\n\nSa lahat ng may inaalala ngayong Undas: payapa nawa ang inyong puso. At sa mga bumibiyahe pauwi, ingat po kayo.",
+            "instagram": "Undas. 🕯️\n\nNovember 1 and 2: flowers, candles and prayers for the people we miss.\n\nIf you can't make it to the cemetery this year, many families light a candle by the front door.\n\nPeace to everyone remembering someone today. Ingat sa biyahe.\n\n#Undas #AllSaintsDay #AllSoulsDay",
+            "linkedin": "Undas, November 1 and 2.\n\nFor many Filipino families these are days of travel and remembrance: visiting the graves of loved ones with flowers, candles, food and prayers, and bringing the children along so the tradition continues. Those who cannot make the trip often light a candle by their front door instead.\n\nTo everyone remembering someone this Undas: may your hearts be at peace. And to everyone on the road home, ingat po.\n\n#Undas #Philippines",
+            "x": "Undas. Flowers, candles and prayers for the people we miss. If you can't make it to the cemetery, a candle by the door is enough. Ingat sa biyahe, everyone. 🕯️"
+        }
     },
-    "alt": "A carved pumpkin with a grinning face glowing orange from a candle inside, on a dark brick step at night.",
-    "captions": {
-      "facebook": "Happy Halloween! 🎃\n\nThe scariest things in a business aren't ghosts.\n\nIto 'yon:\n\n1. Only one person knows the password. Kapag nag-resign siya, nagkasakit, o hindi ma-contact... locked out ang buong team.\n\n2. No backup. One broken laptop or phone, and the customer list, the files and the records are gone.\n\n3. The inquiry from last week that nobody answered. Tahimik lang. Parang horror movie talaga. 😅\n\nThe good news: hindi kailangan ng exorcist dito. One afternoon lang.\n\nUse a password manager, and give every important account two admins.\nSet up automatic backups, and test once in a while kung talagang nare-restore.\nAssign one person per channel (FB page, email, Viber) to answer inquiries, with a set time to reply.\n\nFun fact: Halloween comes from \"All Hallows' Eve\", the night before All Saints' Day.\n\nAno ang pinakanakakatakot na nangyari sa negosyo mo? (Pwede rin 'yung muntik na.)",
-      "instagram": "Happy Halloween. 🎃\n\nThe scariest things in a small business aren't ghosts:\n\n1. One password only one person knows.\n2. No backup of your customer list.\n3. An inquiry from last week that nobody answered.\n\nAll three are fixable in an afternoon: a password manager with two admins, automatic backups, and a clear owner for every inquiry.\n\nWhich one haunts your business? Comment below.\n\n#halloween #smallbusiness #entrepreneurph #businesstips #cybersecurity #backup #customerservice #negosyo",
-      "linkedin": "Happy Halloween.\n\nHalloween comes from \"All Hallows' Eve\", the night before All Saints' Day. In business, the scary stories are less supernatural and far more common.\n\nThree worth checking today:\n\n1. The single point of failure. One person holds the passwords, the admin access or the supplier contacts. If they are sick, on leave or gone, the business stops. Fix: a password manager with shared vaults, and at least two admins on every critical account.\n\n2. The missing backup. The customer list lives on one phone or one laptop. Fix: automatic backups to a second location, and a test restore once in a while. A backup you have never restored is a hope, not a plan.\n\n3. The silent inquiry. Someone asked about your service last week and nobody replied. Fix: one named owner for each channel and a response time everyone knows.\n\nNone of this needs AI or a big budget. It needs an afternoon and a checklist.\n\nWhich of the three would scare you most if it happened tomorrow?\n\n#smallbusiness #riskmanagement #halloween",
-      "x": "Happy Halloween. 🎃\n\nThe scariest things in a small business: one password only one person knows, no backup, and the inquiry nobody answered.\n\nAll fixable in an afternoon."
+    {
+        "key": "johntugare-v2-cel-038",
+        "pillar": "ph_celebrations",
+        "occasion": "rice",
+        "title": "Rice Awareness Month: leftover rice adds up to P24.4 billion a year",
+        "words": {
+            "label": "RICE AWARENESS MONTH",
+            "headline": "Leftover rice adds up to *P24.4 billion a year*",
+            "sub": "DOST-FNRI: each Filipino wastes about two tablespoons a day, about 11 million sacks a year. Finish your rice."
+        },
+        "thinking": "For business owners, managers and families during November, National Rice Awareness Month. Proud and practical: respect for the farmer's work first (John farms in Pangasinan, a site fact), then the point that small daily leaks compound, at home and in a business. True: the Department of Agriculture's November 2026 article cites DOST-FNRI: an average of two tablespoons of rice wasted by every Filipino each day, equal to 11 million sacks a year worth P24.4 billion, enough to feed 5.17 million Filipinos for a year; Proclamation 524 (2004) declares the month (cited by the DA and on lawphil). The design is words only on the dark facets page: the peso figure is the highlight, with the tablespoon detail in the sub. We want people to finish their rice and share the post at the family table.",
+        "sources": [
+            "https://www.da.gov.ph/national-rice-awareness-month-celebration-urges-filipinos-to-be-riceponsible-every-day/",
+            "https://lawphil.net/executive/proc/proc2004/proc_524_2004.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: RICE AWARENESS MONTH. Leftover rice adds up to P24.4 billion a year. DOST-FNRI: each Filipino wastes about two tablespoons a day, about 11 million sacks a year. Finish your rice.",
+        "captions": {
+            "facebook": "Naubos mo ba ang kanin mo kanina? 🍚\n\nNgayong Nobyembre, National Rice Awareness Month. At may numerong talagang tumatak sa akin.\n\nAyon sa DOST-FNRI (na binanggit ng Department of Agriculture), mga dalawang kutsara ng kanin ang nasasayang ng bawat Pilipino araw-araw. Maliit lang, 'di ba?\n\nPero sa isang taon, katumbas 'yan ng 11 milyong sako ng bigas, na nagkakahalaga ng P24.4 bilyon. Sapat para pakainin ang 5.17 milyong Pilipino sa buong taon.\n\nBilang isang nagtatanim din, alam ko kung gaano kahirap ang bawat butil: buwan ng pag-aalaga, init, ulan, peste.\n\nKaya simple lang ang hiling ko ngayong buwan: kumuha lang ng kaya mong ubusin. Ubusin ang nasa plato.\n\nAt isang paalala para sa mga negosyante: tulad ng kanin, ang maliliit na araw-araw na \"tagas\" sa negosyo, nadadagdag din.\n\nAno ang ginagawa ng pamilya mo para walang kaning nasasayang?",
+            "instagram": "Two tablespoons of rice. That's about how much each Filipino wastes a day, says DOST-FNRI (via the DA).\n\nIn a year: 11 million sacks, worth P24.4 billion. Enough to feed 5.17 million Filipinos for a whole year. 🍚\n\nEvery grain took a farmer months of work.\n\nThis Rice Awareness Month: take only what you can finish, and finish what you take.\n\nShare this at your next family lunch.\n\n#RiceAwarenessMonth #BeRiceponsible #Kanin #SalamatMagsasaka #FoodWastePH",
+            "linkedin": "November is National Rice Awareness Month, declared by Proclamation 524 of 2004.\n\nIn 2026 the Department of Agriculture opened the month with a figure from the DOST Food and Nutrition Research Institute that every business owner should sit with for a moment. On average, each Filipino wastes about two tablespoons of rice a day. Across the country, that adds up to about 11 million sacks of rice a year, worth P24.4 billion, enough to feed 5.17 million Filipinos for an entire year.\n\nI farm in Pangasinan, so I know a little of what each of those grains costs: months of work, weather no one controls, and a price decided on harvest day.\n\nThe first lesson is simply respect for that work. Take only what you can finish, at home and at company events.\n\nThe second is one I think about in every business. Big losses are rarely one big event. They are small, repeated leaks: a few minutes lost per order, a few messages that go unanswered each day, a few percent of stock that expires. Each looks too small to fix. Together, over a year, they can decide whether a business does well or struggles.\n\nFinish your rice, and go looking for your small leaks.\n\n#RiceAwarenessMonth #Agriculture #Philippines",
+            "x": "About two tablespoons of rice wasted per Filipino a day adds up to 11 million sacks a year, worth P24.4 billion (DOST-FNRI via the DA). Every grain is a farmer's work. Finish your rice. 🍚"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-039",
+        "pillar": "ph_celebrations",
+        "occasion": "bonifacio",
+        "title": "Bonifacio Day: from warehouse keeper to Supremo",
+        "words": {
+            "label": "BONIFACIO DAY",
+            "headline": "From warehouse keeper to *Supremo*",
+            "sub": "Andrés Bonifacio never finished school. He taught himself by reading, and founded the Katipunan in 1892."
+        },
+        "thinking": "For founders, professionals and lifelong learners on November 30. Proud and respectful: the angle is self-education and work experience, a lesson for anyone without the 'right' credentials, tied gently to John's Teach work. True: Wikipedia says Bonifacio was born on November 30, 1863, in Tondo; did not finish formal schooling and was self-educated, reading on the French Revolution, biographies of US presidents, the Philippine penal and civil codes, Les Misérables, Le Juif errant and Rizal's Noli Me Tángere and El Filibusterismo; began as a messenger at Fleming and Company and rose to broker of tar and rattan, then was a bodeguero (warehouse keeper) at Fressell and Company; acted in theatre; and with others founded the Katipunan on the night of July 7, 1892, later becoming its Supremo; RA 9492 lists Bonifacio Day as a regular holiday. The design is words only on the dark facets page: the highlight lands on 'Supremo'. We want shares and comments naming the book that taught them most.",
+        "sources": [
+            "https://en.wikipedia.org/wiki/Andr%C3%A9s_Bonifacio",
+            "https://lawphil.net/statutes/repacts/ra2007/ra_9492_2007.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: BONIFACIO DAY. From warehouse keeper to Supremo. Andrés Bonifacio never finished school. He taught himself by reading, and founded the Katipunan in 1892.",
+        "captions": {
+            "facebook": "Nobyembre 30, 1863. Ipinanganak sa Tondo si Andrés Bonifacio.\n\nAlam mo ba ang mga naging trabaho niya bago naging Supremo ng Katipunan?\n\nMessenger, at kalaunan ay broker, sa Fleming and Company, isang British trading firm. Bodeguero, tagabantay ng warehouse inventory, sa Fressell and Company. Umaarte rin siya sa teatro.\n\nHindi niya natapos ang pormal na pag-aaral. Pero nagbasa siya: tungkol sa French Revolution, mga talambuhay ng mga presidente ng Amerika, ang Les Misérables, at ang Noli Me Tángere at El Filibusterismo ni Rizal.\n\nAt noong gabi ng July 7, 1892, kasama ang iba pa, itinatag niya ang Katipunan.\n\nPara sa akin, isa ito sa pinakamagandang paalala para sa ating lahat ngayon: hindi diploma o job title ang hangganan ng kaya mong matutunan. Ang mahalaga, hindi ka tumitigil magbasa at matuto.\n\nMaligayang Araw ni Bonifacio! Anong libro ang may pinakamalaking naituro sa'yo?",
+            "instagram": "Messenger. Broker. Warehouse keeper. Theatre actor. Then Supremo of the Katipunan.\n\nAndrés Bonifacio, born November 30, 1863, in Tondo, never finished formal school. He taught himself by reading: the French Revolution, Les Misérables, Rizal's Noli and Fili.\n\nYour diploma or job title is not the limit of what you can learn.\n\nMaligayang Araw ni Bonifacio!\n\nComment the book that taught you the most.\n\n#BonifacioDay #AndresBonifacio #Katipunan #PhilippineHistory #KeepLearning",
+            "linkedin": "Today is Bonifacio Day. Andrés Bonifacio was born in Tondo on November 30, 1863.\n\nHis working life before the revolution is worth knowing. He started as a messenger at Fleming and Company, a British trading firm, and rose to broker of tar, rattan and other goods. He later worked as a bodeguero, keeping warehouse inventory, at Fressell and Company. He also acted in theatre.\n\nHe did not finish his formal schooling. He educated himself by reading: books on the French Revolution, biographies of United States presidents, the Philippine penal and civil codes, Les Misérables, and Rizal's Noli Me Tángere and El Filibusterismo. On the night of July 7, 1892, he and others founded the Katipunan.\n\nPart of my work is teaching teams new skills, and this is the story I would put in front of anyone who thinks they started too late or without the right paper. Bonifacio's education came from his own reading, chosen and pursued while he worked. That path is still open to every one of us, with more books, courses and tools than he could have imagined.\n\nMaligayang Araw ni Bonifacio. What is the book that taught you the most?\n\n#BonifacioDay #Learning #Philippines",
+            "x": "Andrés Bonifacio: messenger, broker, warehouse keeper, then Supremo. He never finished school. He read. Your title is not the limit of what you can learn. Maligayang Araw ni Bonifacio!"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-040",
+        "pillar": "ph_celebrations",
+        "occasion": "immaculate",
+        "title": "December 8: the Feast of the Immaculate Conception",
+        "words": {
+            "label": "IMMACULATE CONCEPTION",
+            "headline": "December 8: the feast of *our Principal Patroness*",
+            "sub": "The Immaculate Conception: the belief that Mary was free from original sin from the moment she was conceived."
+        },
+        "thinking": "For Catholic professionals and anyone curious on December 8. Quiet: calm and short, no lesson, no business tie, no call to action, no question, one praying-hands emoji at most. The angle is a clear, respectful explanation of the feast, which is easy to confuse with Christmas. True: Republic Act 10966 (2017) declares December 8 a special nonworking holiday in the entire country for the Feast of the Immaculate Conception of Mary and recognises Mary as the Principal Patroness of the Philippines (lawphil); Wikipedia defines the Immaculate Conception as the doctrine that Mary was free of original sin from the moment of her conception, proclaimed a dogma by Pope Pius IX on December 8, 1854. The design is words only on the dark facets page: the highlight rests on 'our Principal Patroness'. We only want a calm, informative moment.",
+        "sources": [
+            "https://lawphil.net/statutes/repacts/ra2017/ra_10966_2017.html",
+            "https://en.wikipedia.org/wiki/Immaculate_Conception"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: IMMACULATE CONCEPTION. December 8: the feast of our Principal Patroness. The Immaculate Conception: the belief that Mary was free from original sin from the moment she was conceived.",
+        "captions": {
+            "facebook": "Disyembre 8. Kapistahan ng Immaculate Conception. 🙏\n\nHindi ito ang pagsilang kay Hesus. Ang ginugunita ngayon ay ang paniniwala na si Maria ay malaya sa kasalanang orihinal mula pa sa sandali ng kanyang paglilihi.\n\nAyon sa batas (RA 10966), kinikilala si Maria bilang Principal Patroness ng Pilipinas, at special non-working day ito sa buong bansa.\n\nIsang tahimik at mapagdasal na araw sa ating lahat.",
+            "instagram": "December 8. The Feast of the Immaculate Conception. 🙏\n\nNot the birth of Jesus: the belief that Mary was free from original sin from the moment she was conceived. By law, Mary is honoured as the Principal Patroness of the Philippines.\n\nA quiet and prayerful day to all.\n\n#ImmaculateConception #December8 #Philippines",
+            "linkedin": "Today, December 8, is the Feast of the Immaculate Conception, a special non-working day across the Philippines under Republic Act 10966, which recognises Mary as the Principal Patroness of the Philippines.\n\nIt is easy to mix up with Christmas. The feast is not about the birth of Jesus. It honours the Catholic belief that Mary was free from original sin from the moment of her own conception, a doctrine Pope Pius IX proclaimed as dogma on December 8, 1854.\n\nTo everyone observing the day: wishing you a quiet and prayerful feast.\n\n#ImmaculateConception #Philippines",
+            "x": "December 8, the Feast of the Immaculate Conception: the belief that Mary was free from original sin from her own conception. A quiet and prayerful day to all. 🙏"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-041",
+        "pillar": "ph_celebrations",
+        "occasion": "simbang",
+        "title": "Simbang Gabi: nine dawns in a row, showing up is the gift",
+        "words": {
+            "label": "SIMBANG GABI",
+            "headline": "Nine dawns in a row. *Showing up* is the gift.",
+            "sub": "Simbang Gabi, December 16 to 24. It began in 1669 for farmers who worked before sunrise."
+        },
+        "thinking": "For business owners and professionals during Simbang Gabi. Festive, with a respectful turn: nine Masses in a row is a real test of commitment, the quality behind anything worth building (publishing, replying, improving week after week); stated as John's reflection. True: Philstar (2023) says Simbang Gabi is a series of nine Masses from December 16 to 24, the last called Misa de Gallo; times vary by parish, from 11 p.m. or midnight to around 4 or 5 a.m.; it began in 1669, when priests held early-morning Masses for farmers who worked before sunrise to avoid the midday heat; many believe completing all nine makes a wish come true; and churchyard vendors sell bibingka and puto bumbong. The design is words only on the dark facets page: the highlight lands on 'Showing up'. We want comments on how many Masses they have completed.",
+        "sources": [
+            "https://www.philstar.com/lifestyle/2023/12/15/2318642/christmas-philippines-why-simbang-gabi-important-filipino-tradition"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: SIMBANG GABI. Nine dawns in a row. Showing up is the gift. Simbang Gabi, December 16 to 24. It began in 1669 for farmers who worked before sunrise.",
+        "captions": {
+            "facebook": "Siyam na madaling-araw, sunod-sunod. ✨\n\nSimbang Gabi, December 16 hanggang 24 (sa ibang parokya, gabi ang misa). At sa labas ng simbahan, ang amoy ng bibingka at puto bumbong. 😋\n\nAlam mo ba kung paano ito nagsimula? Ayon sa Philstar, noong 1669 pa, nagsimula ang mga misa sa madaling-araw para sa mga magsasaka na nagtatrabaho bago sumikat ang araw, para iwas sa init ng tanghali.\n\nAt ang paniniwala: kapag nakumpleto mo ang siyam, matutupad ang hiling mo.\n\nAng hinahangaan ko dito ay ang dedikasyon. Siyam na araw, kahit inaantok, kahit malamig, kahit pagod.\n\nSa trabaho, ganyan din ang pinakamahirap at pinakamahalaga: ang tuloy-tuloy na pagpapakita. Hindi 'yung isang malaking effort, kundi 'yung paulit-ulit na maliit na paggawa.\n\nKumpleto ka ba ngayong taon? Ilang Simbang Gabi na ang natapos mo? 🙏",
+            "instagram": "Nine dawns in a row. Showing up is the gift. ✨\n\nSimbang Gabi runs from December 16 to 24, ending with the Misa de Gallo. It began in 1669, timed for farmers who worked before sunrise (Philstar).\n\nMany believe that completing all nine means your wish will come true.\n\nBibingka and puto bumbong after Mass are part of the deal. 😋\n\nComment how many you have completed so far.\n\n#SimbangGabi #MisaDeGallo #PaskongPinoy #ChristmasPH #Bibingka",
+            "linkedin": "Simbang Gabi has begun: nine consecutive Masses from December 16 to December 24, the last one called the Misa de Gallo.\n\nIts history is practical. According to Philstar, it dates back to 1669, when priests held the Masses in the early morning for farmers, who worked before sunrise to avoid the midday heat and were too tired for evening novenas. Today the schedule varies by parish, from late evening to around 4 or 5 a.m., and many believe that completing all nine brings your wish to life. Outside, the bibingka and puto bumbong are waiting.\n\nWhat I admire most is the commitment. Nine days in a row, through sleepiness, cold mornings and a full December calendar.\n\nMost valuable work is built the same way. Not by one heroic effort, but by showing up again and again: publishing every week, replying to every customer, improving one process at a time. Consistency rarely looks impressive on a single day. Over time, it is what compounds.\n\nTo everyone completing their Simbang Gabi this year: may your prayers and wishes be answered.\n\n#SimbangGabi #Consistency #Philippines",
+            "x": "Simbang Gabi: nine dawns in a row, since 1669, first timed for farmers who worked before sunrise. Showing up nine times is the gift. Kumpleto ka ba this year? ✨"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-042",
+        "pillar": "ph_celebrations",
+        "occasion": "nochebuena",
+        "title": "Noche Buena: close the laptop and pull up a chair",
+        "words": {
+            "label": "NOCHE BUENA",
+            "headline": "Close the laptop. *Pull up a chair.*",
+            "sub": "Noche Buena is the night the whole family comes home. The messages can wait until tomorrow."
+        },
+        "thinking": "For business owners, freelancers and managers on Christmas Eve. Festive and warm: a gentle reminder to switch off, with one honest use of automation (an auto-reply that says when you will be back), no selling. True: Arab News describes Noche Buena as the Christmas Eve dinner after the last Mass of the season, the moment the entire family gets together, with relatives who work elsewhere making the effort to come home; it lists queso de bola and Christmas ham among the dishes, and describes families greeting and hugging one another as the clock strikes midnight. The three steps are general advice. The design is words only on the dark facets page: two short commands, the highlight on 'Pull up a chair.'. We want people to log off and tag the person they cannot wait to see at the table.",
+        "sources": [
+            "https://www.arabnews.com/node/2584160/world"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: NOCHE BUENA. Close the laptop. Pull up a chair. Noche Buena is the night the whole family comes home. The messages can wait until tomorrow.",
+        "captions": {
+            "facebook": "Mamayang gabi, Noche Buena na! 🎄\n\nPagkatapos ng huling misa, uuwi tayo sa mesang may hamon, queso de bola, at ang paboritong luto ng pamilya. At pag tumunog ang alas-dose, yakapan at batian.\n\nPara sa maraming pamilya, ito ang gabing kumpleto ang lahat. Ang mga nagtatrabaho sa malayo, talagang umuuwi.\n\nKaya sa mga business owner, freelancer at boss: isang maliit na request.\n\nMag-set ka ng auto-reply sa Messenger at email. Sabihin mo kung kailan ka babalik. I-silent mo ang notifications.\n\nTapos isara mo ang laptop. Umupo ka sa mesa.\n\nKayang maghintay ng inbox. Ang gabing ito, hindi na mauulit nang ganito.\n\nMaligayang Noche Buena sa inyong lahat! Sino ang uuwi sa mesa ninyo ngayong gabi? ❤️",
+            "instagram": "Close the laptop. Pull up a chair. 🎄\n\nNoche Buena is the night the whole family comes home: hamon, queso de bola, the family's favourite dish, and hugs at midnight.\n\nSet your auto-reply. Say when you'll be back. Silence the notifications.\n\nThe inbox can wait. Tonight won't come again in quite the same way.\n\nMaligayang Noche Buena!\n\nTag the person you can't wait to see at the table.\n\n#NocheBuena #ChristmasEve #PaskongPinoy #MaligayangPasko #FamilyFirst",
+            "linkedin": "Tonight is Noche Buena, the Christmas Eve feast that, for many Filipino families, follows the last Mass of the season.\n\nIt is the night the whole family gathers. Relatives who work elsewhere make the effort to come home. The table fills with queso de bola, hamon and the dishes each family is known for, and at midnight everyone moves around the room to greet and hug one another.\n\nSo here is a small, practical request for business owners, freelancers and managers:\n\n1. Set an auto-reply on Messenger and email that says when you will be back and where urgent questions should go.\n2. Tell your team, clearly, that no one is expected to answer tonight.\n3. Turn off notifications, close the laptop and sit at the table.\n\nI build automation, and this is one of the best uses of it I know: letting a system say \"we will reply on the 26th\" so a person can be fully present tonight.\n\nMaligayang Noche Buena to you and your family.\n\n#NocheBuena #Christmas #WorkLifeBalance",
+            "x": "Noche Buena: the night the whole family comes home. Set your auto-reply, say when you'll be back, close the laptop and pull up a chair. The inbox can wait. Maligayang Noche Buena! 🎄"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-043",
+        "pillar": "ph_celebrations",
+        "occasion": "christmas",
+        "title": "Christmas: Maligayang Pasko, and salamat for this year",
+        "words": {
+            "label": "MALIGAYANG PASKO",
+            "headline": "Merry Christmas, and *salamat* for this year",
+            "sub": "To every team, customer, supplier and friend who carried the year with us. Maligayang Pasko!"
+        },
+        "thinking": "For John's whole audience on Christmas Day. Festive and warm: a thank-you to the people who read, asked and shared through the year (no invented messages or events), and a wish for real rest; no selling. True: RA 9849 lists Christmas Day, December 25, as a regular holiday (lawphil); CNBC (2021) reports that the Philippine Christmas season runs from September 1 to the first week of January and that the country is said to have the longest Christmas celebration in the world. The design is words only on the dark facets page: the greeting leads and the highlight lands on 'salamat'. We want comments about each family's favourite Christmas dish, and a day offline.",
+        "sources": [
+            "https://lawphil.net/statutes/repacts/ra2009/ra_9849_2009.html",
+            "https://www.cnbc.com/2021/12/21/philippines-the-longest-christmas-celebrations-in-the-world-.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MALIGAYANG PASKO. Merry Christmas, and salamat for this year. To every team, customer, supplier and friend who carried the year with us. Maligayang Pasko!",
+        "captions": {
+            "facebook": "Maligayang Pasko sa inyong lahat! 🎄\n\nMula pa September, nagbibilang na tayo. Ngayon, nandito na ang araw mismo.\n\nBago ako mag-offline para sa araw na ito, gusto ko lang magpasalamat.\n\nSa lahat ng nagbasa ng posts ko ngayong taon, nagtanong sa comments, at nag-share sa team nila: salamat. Kayo ang dahilan kung bakit masarap magsulat at magturo.\n\nAt sa mga negosyong tumakbo buong taon, sa mga team na sumalo sa isa't isa, sa mga magulang na nagtrabaho para may handa ngayong araw: saludo ako sa inyo.\n\nSana ngayong Pasko, makapagpahinga kayo nang totoo. Walang laptop. Walang Messenger. Pamilya, pagkain at tawanan lang.\n\nMaligayang Pasko! ❤️ Ano ang paboritong handa ng pamilya ninyo ngayong Pasko?",
+            "instagram": "Maligayang Pasko! 🎄\n\nWe have been counting down since September. Today is the day itself.\n\nSalamat to everyone who read, asked, commented and shared this year. You make this worth writing.\n\nToday, rest for real. No laptop, no Messenger. Family, food and laughter.\n\nComment your family's favourite Christmas dish.\n\n#MaligayangPasko #MerryChristmas #PaskongPinoy #ChristmasPH",
+            "linkedin": "Merry Christmas, and Maligayang Pasko.\n\nIn the Philippines the season started back in September, in what is said to be the world's longest Christmas celebration. Today is the heart of it, and Christmas Day is a regular holiday for good reason.\n\nBefore I log off for the day, a thank you.\n\nTo everyone who read these posts this year, asked a question in the comments, or shared something with your team: thank you. Your questions and comments are what make writing and teaching worth doing.\n\nTo the owners who kept their businesses running through a demanding year, the teams who covered for each other, and the parents who worked so there would be a feast on the table today: I hope you get a real rest.\n\nNo laptop and no inbox today. Family, food and people first.\n\nMaligayang Pasko to you and everyone you love.\n\n#Christmas #MaligayangPasko #Gratitude",
+            "x": "Maligayang Pasko! Salamat to everyone who read, asked and shared this year. Today: no laptop, no inbox. Family, food and laughter. Merry Christmas! 🎄"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-044",
+        "pillar": "ph_celebrations",
+        "occasion": "rizal",
+        "title": "Rizal Day: in exile, he kept building for others",
+        "words": {
+            "label": "RIZAL DAY",
+            "headline": "In exile, Rizal kept building *for others*",
+            "sub": "In Dapitan he built a school, a hospital and a water system. December 30, 1896: we remember José Rizal."
+        },
+        "thinking": "For professionals and business owners on December 30. Quiet: a calm tribute, no lesson, no business tie, no call to action, no question, never 'Happy Rizal Day', one candle emoji at most. The angle is what Rizal built for others during his exile, told as plain history. True: Wikipedia says he was deported to Dapitan in July 1892 and stayed about four years, building a school, a hospital and a water supply system and teaching and farming; he was executed at Bagumbayan on December 30, 1896, aged 35; 'Mi último adiós' is believed written a few days before and was hidden in an alcohol stove returned to his family; his remains rest under the Rizal Monument, inaugurated December 30, 1913. The design is words only on the dark facets page: the highlight rests on 'for others'. We only want quiet remembrance.",
+        "sources": [
+            "https://en.wikipedia.org/wiki/Jos%C3%A9_Rizal",
+            "https://lawphil.net/statutes/repacts/ra2007/ra_9492_2007.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: RIZAL DAY. In exile, Rizal kept building for others. In Dapitan he built a school, a hospital and a water system. December 30, 1896: we remember José Rizal.",
+        "captions": {
+            "facebook": "Disyembre 30. Araw ni Rizal. 🕯️\n\nNoong 1896, sa Bagumbayan, binaril si José Rizal. 35 taong gulang siya.\n\nBago noon, apat na taon siyang ipinatapon sa Dapitan. Doon, nagtayo siya ng paaralan, ospital at water system para sa bayan, at nagturo at nagsaka.\n\nNgayong araw, tahimik natin siyang alalahanin.",
+            "instagram": "December 30, 1896. José Rizal was executed at Bagumbayan. He was 35.\n\nIn his four years of exile in Dapitan, he built a school, a hospital and a water supply system for the town.\n\nToday, we remember him. 🕯️\n\n#RizalDay #JoseRizal #December30",
+            "linkedin": "Today is Rizal Day.\n\nOn December 30, 1896, José Rizal was executed at Bagumbayan, now Rizal Park, in Manila. He was 35. A few days before, he is believed to have written \"Mi último adiós\", hidden in an alcohol stove that was later returned to his family.\n\nIn his four years of exile in Dapitan before that, he built a school, a hospital and a water supply system, and spent his days teaching and farming.\n\nHis remains rest under the Rizal Monument in the same park, inaugurated on December 30, 1913.\n\nToday, we remember him.\n\n#RizalDay #Philippines",
+            "x": "December 30, 1896. José Rizal was executed at Bagumbayan, aged 35. In exile in Dapitan, he had built a school, a hospital and a water system for the town. Today, we remember him. 🕯️"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-045",
+        "pillar": "ph_celebrations",
+        "occasion": "nye",
+        "title": "New Year's Eve: close the year well before midnight",
+        "words": {
+            "label": "NEW YEAR'S EVE",
+            "headline": "Before midnight, *close the year well*",
+            "sub": "Three quiet things to do today, and one loud thing to skip: firecrackers. Torotot is enough."
+        },
+        "thinking": "For business owners and professionals on December 31, a nationwide special day under RA 9492. Festive with practical year-end steps (back up the year's files, write three lessons, thank three people) and a safety line; no selling. True: GMA News (December 2025) reports the Department of Health urging people to skip firecrackers, use safer alternatives such as torotot and light sticks, and celebrate at designated community fireworks displays instead of individual ones. The checklist is general advice, not a claim. The design is words only on the dark facets page: the highlight lands on 'close the year well', and the sub names the one thing to skip. We want readers to do the checklist, celebrate safely, and share one lesson they will carry forward.",
+        "sources": [
+            "https://www.gmanetwork.com/news/topstories/nation/969372/doh-urges-skip-firecrackers-welcome-new-year-2026-iwas-paputok/story",
+            "https://lawphil.net/statutes/repacts/ra2007/ra_9492_2007.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: NEW YEAR'S EVE. Before midnight, close the year well. Three quiet things to do today, and one loud thing to skip: firecrackers. Torotot is enough.",
+        "captions": {
+            "facebook": "Huling araw ng taon! 🎉\n\nBago mag-Media Noche, may tatlong tahimik na bagay na gusto kong gawin mo ngayong araw:\n\n1. I-backup ang mga files ng buong taon: records, resibo, contacts. Ilang minuto lang, pero malaking ginhawa sa January.\n2. Isulat ang tatlong natutunan mo ngayong taon. Hindi goals. Lessons.\n3. Mag-message sa tatlong taong tumulong sa'yo ngayong taon. Simpleng \"salamat\" lang.\n\nAt isang maingay na bagay na i-skip natin: paputok.\n\nAyon sa DOH, mas ligtas ang torotot at light sticks, at kung gusto ng fireworks, doon na lang sa community fireworks display. Walang selebrasyon na mas mahalaga kaysa sa sampung daliri natin. 😅\n\nManigong Bagong Taon sa inyong lahat! Ano ang isang lesson ng taong ito na dadalhin mo sa susunod?",
+            "instagram": "Before midnight, close the year well. 🎉\n\nBack up the year's files: records, receipts, contacts.\nWrite down three lessons, not goals.\nThank three people who helped you this year.\n\nAnd skip one loud thing: firecrackers. The DOH suggests torotot and light sticks, and community fireworks displays instead.\n\nManigong Bagong Taon! Celebrate safely.\n\n#NewYearsEve #IwasPaputok #MediaNoche #BagongTaon #SafeNewYear",
+            "linkedin": "It is the last day of the year, and before the noise of midnight, I like to close the year with three quiet tasks.\n\n1. Back up the year. Export and store your records, receipts, contracts and contact lists somewhere other than your laptop. It takes minutes, and you will be grateful in January.\n2. Write down three lessons, not goals. What worked, what did not, and what you would do differently. Goals are easier to set well once the lessons are on paper.\n3. Thank three people who helped you this year, by message or call. A specific thank-you is a good way to end anything.\n\nAnd one loud thing I hope we all skip: firecrackers. The Department of Health's Iwas Paputok campaign urges safer alternatives such as torotot and light sticks, and celebrating at designated community fireworks displays instead of setting off our own.\n\nManigong Bagong Taon. Celebrate safely, and see you next year.\n\n#NewYear #Reflection #Safety",
+            "x": "Before midnight: back up the year's files, write three lessons, thank three people. Then skip the firecrackers: torotot and community fireworks are safer (DOH). Manigong Bagong Taon! 🎉"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-046",
+        "pillar": "ph_celebrations",
+        "occasion": "ramadan",
+        "title": "Ramadan begins: Ramadan Mubarak to our Muslim friends",
+        "words": {
+            "label": "RAMADAN MUBARAK",
+            "headline": "Ramadan Mubarak to *our Muslim friends*",
+            "sub": "A month of fasting from dawn to dusk, prayer and reflection. Peace to all who observe it."
+        },
+        "thinking": "For professionals, employers and Muslim colleagues at the start of Ramadan. Quiet: short and respectful, no lesson, no business tie, no call to action, no question, one crescent emoji, and no date, since the start depends on the moon sighting. True: GMA News (February 2026) describes Ramadan as the ninth month of the Islamic lunar calendar and the holiest month in Islam, observed with fasting, prayer and spiritual reflection from dawn to dusk. The design is words only on the dark facets page: the greeting is the headline and the highlight rests on 'our Muslim friends'. We want respect and understanding.",
+        "sources": [
+            "https://www.gmanetwork.com/news/topstories/nation/976888/filipino-muslims-government-offices-hours-ramadan/story"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: RAMADAN MUBARAK. Ramadan Mubarak to our Muslim friends. A month of fasting from dawn to dusk, prayer and reflection. Peace to all who observe it.",
+        "captions": {
+            "facebook": "Ramadan Mubarak. 🌙\n\nSa ating mga kapatid na Muslim na nagsisimula ng banal na buwan ng Ramadan: isang buwan ng pag-aayuno mula madaling-araw hanggang takipsilim, ng dasal at ng pagninilay.\n\nNawa'y maging mapayapa at makabuluhan ang inyong Ramadan.",
+            "instagram": "Ramadan Mubarak. 🌙\n\nTo our Muslim friends and colleagues beginning the holy month: a month of fasting from dawn to dusk, of prayer and of reflection.\n\nMay it be peaceful and meaningful.\n\n#RamadanMubarak #Ramadan",
+            "linkedin": "Ramadan Mubarak to all our Muslim friends, colleagues and partners.\n\nRamadan, the ninth month of the Islamic lunar calendar and the holiest month in Islam, is observed with fasting from dawn to dusk, with prayer and with spiritual reflection. Its start follows the sighting of the new moon.\n\nTo everyone observing it: may this month be peaceful, meaningful and blessed.\n\n#Ramadan #RamadanMubarak",
+            "x": "Ramadan Mubarak to our Muslim friends and colleagues. A month of fasting from dawn to dusk, prayer and reflection. May it be peaceful and meaningful. 🌙"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-047",
+        "pillar": "ph_celebrations",
+        "occasion": "qadr",
+        "title": "Lailatul Qadr: a night better than a thousand months",
+        "words": {
+            "label": "LAILATUL QADR",
+            "headline": "A night better than *a thousand months*",
+            "sub": "Lailatul Qadr is sought in the last ten nights of Ramadan. Peace to all keeping these nights in prayer."
+        },
+        "thinking": "For professionals, employers and Muslim colleagues during the last ten nights of Ramadan. Quiet: short and respectful, no lesson, no business tie, no call to action, no question, no date, and not called a holiday. The angle is a brief explanation so non-Muslim colleagues understand these nights, and a wish of peace. True: Middle East Eye explains that Muslims believe the first verses of the Quran were revealed on this night, that the Quran calls it better than a thousand months, that Sunni Muslims seek it on the odd nights of the last ten days of Ramadan with many pointing to the 27th, and that it is kept with prayer, supplication, Quran recitation, charity and, for some, seclusion in the mosque. The design is words only on the dark facets page: the highlight rests on 'a thousand months'. We want respect and understanding.",
+        "sources": [
+            "https://www.middleeasteye.net/discover/islam-laylat-qadr-night-power-holiest-night-explained"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: LAILATUL QADR. A night better than a thousand months. Lailatul Qadr is sought in the last ten nights of Ramadan. Peace to all keeping these nights in prayer.",
+        "captions": {
+            "facebook": "Lailatul Qadr. 🌙\n\nSa huling sampung gabi ng Ramadan, hinahanap ng ating mga kapatid na Muslim ang Lailatul Qadr, ang Gabi ng Kapangyarihan, na ayon sa Quran ay mas mabuti pa kaysa sa isang libong buwan.\n\nSa lahat ng nagdarasal, nagbabasa ng Quran at nagbibigay ng kawanggawa ngayong mga gabing ito: kapayapaan sa inyo.",
+            "instagram": "Lailatul Qadr, the Night of Power. 🌙\n\nSought in the last ten nights of Ramadan, it is the night the Quran calls better than a thousand months.\n\nPeace to all our Muslim friends keeping these nights in prayer.\n\n#LailatulQadr #LaylatAlQadr #Ramadan",
+            "linkedin": "In these last ten nights of Ramadan, our Muslim friends and colleagues seek Lailatul Qadr, the Night of Power.\n\nMuslims believe it is the night the first verses of the Quran were revealed, and the Quran describes it as better than a thousand months. The exact night is not known; many look for it on the odd-numbered nights of the last ten, often the 27th, and keep these nights with prayer, recitation of the Quran, charity and, for some, seclusion in the mosque.\n\nPeace to everyone keeping these nights.\n\n#LailatulQadr #Ramadan",
+            "x": "Lailatul Qadr, the Night of Power, sought in the last ten nights of Ramadan: a night the Quran calls better than a thousand months. Peace to all keeping these nights in prayer. 🌙"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-048",
+        "pillar": "ph_celebrations",
+        "occasion": "eidfitr",
+        "title": "Eid'l Fitr: after a month of fasting, a day of joy",
+        "words": {
+            "label": "EID MUBARAK",
+            "headline": "After a month of fasting, *a day of joy*",
+            "sub": "Eid'l Fitr ends Ramadan with prayer, family visits, shared meals and forgiveness. Eid Mubarak!"
+        },
+        "thinking": "For professionals and business owners, Muslim and non-Muslim, on Eid'l Fitr. Festive and warm, no selling, no forced business tie; the only practical note is for employers to greet Muslim colleagues and plan around moon-based dates; no date given. True: RA 9177 declares the first day of Shawwal, which marks the end of the thirty-day fast of Ramadan, a national holiday, and RA 9849 lists Eidul Fitr as a regular holiday (lawphil); the Inquirer (2019) describes BARMM Muslims at congregational prayer in mosques and open fields, visiting relatives, neighbours and friends, and sharing food even with strangers, along with forgiveness and help for the needy. The design is words only on the dark facets page: the highlight lands on 'a day of joy'. We want greetings to Muslim friends and colleagues in the comments.",
+        "sources": [
+            "https://lawphil.net/statutes/repacts/ra2002/ra_9177_2002.html",
+            "https://lawphil.net/statutes/repacts/ra2009/ra_9849_2009.html",
+            "https://newsinfo.inquirer.net/1126833/barmm-celebrates-eid-al-fitr"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: EID MUBARAK. After a month of fasting, a day of joy. Eid'l Fitr ends Ramadan with prayer, family visits, shared meals and forgiveness. Eid Mubarak!",
+        "captions": {
+            "facebook": "Eid Mubarak sa ating mga kapatid na Muslim! 🌙\n\nPagkatapos ng isang buwang pag-aayuno, dumating na ang Eid'l Fitr, ang unang araw ng Shawwal.\n\nIsang araw ito ng sama-samang dasal sa mga mosque at open fields, ng pagbisita sa mga kamag-anak at kapitbahay, at ng pagbabahagi ng pagkain, kahit sa mga hindi kakilala. Araw din ito ng pagpapatawad at pagtulong sa nangangailangan.\n\nAng ganda ng diwa nito, 'di ba? Pagkatapos ng sakripisyo, pagbabahagi.\n\nRegular holiday ito sa buong Pilipinas (RA 9849). Sa mga may katrabaho o team member na Muslim: batiin natin sila ngayong araw.\n\nEid Mubarak! Sino ang kaibigan o katrabaho mong Muslim na babatiin mo ngayon? 👇",
+            "instagram": "Eid Mubarak! 🌙\n\nAfter a month of fasting, Eid'l Fitr: congregational prayer, visits to family and neighbours, food shared even with strangers, and forgiveness.\n\nAfter sacrifice, sharing.\n\nIt is a regular holiday across the Philippines. Greet your Muslim friends and colleagues today.\n\nTag someone you're greeting this Eid.\n\n#EidMubarak #EidAlFitr #EidlFitr #Philippines",
+            "linkedin": "Eid Mubarak to our Muslim friends, colleagues and partners.\n\nEid'l Fitr marks the end of Ramadan. Republic Act 9177 declared it a national holiday, describing it as the first day of Shawwal, which ends the thirty days of fasting, and it is a regular holiday under Republic Act 9849.\n\nIt is a day of congregational prayer in mosques and open fields, of visits to relatives, neighbours and friends, of food shared even with strangers, and of forgiveness and help for those in need.\n\nI find the order of it beautiful: a month of discipline and sacrifice, followed by a day of generosity.\n\nFor employers and team leads: greet your Muslim colleagues today, and when you plan schedules around Islamic holidays, remember that the dates follow the moon and are confirmed close to the day.\n\nEid Mubarak.\n\n#EidMubarak #EidAlFitr #Philippines",
+            "x": "Eid Mubarak to our Muslim friends and colleagues! After a month of fasting: prayer, family visits, food shared even with strangers, and forgiveness. After sacrifice, sharing. 🌙"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-049",
+        "pillar": "ph_celebrations",
+        "occasion": "eidadha",
+        "title": "Eid'l Adha: a feast of faith and sharing",
+        "words": {
+            "label": "EID'L ADHA",
+            "headline": "Eid'l Adha: a feast of *faith and sharing*",
+            "sub": "It honours Ibrahim's act of sacrifice and obedience to God. Eid Mubarak to our Muslim friends and colleagues."
+        },
+        "thinking": "For professionals and employers, Muslim and non-Muslim, on Eid'l Adha. Festive and warm, no selling, no date, and no animal images or details. True: RA 9177 places Eidul Adha on the tenth day of the month of the Hajj and says Muslims pay homage to Abraham's supreme act of sacrifice, a sign of obedience to God; RA 9849 declares the 10th of Zhul Hijja a national holiday and lists Eidul Adha as a regular holiday (lawphil); Arab News (May 2026) describes Muslim Filipino families rising for morning prayers and sharing feasts with relatives, friends, neighbours and guests, the values of sacrifice, gratitude, charity and compassion, and quotes chef Tahir Malikol calling it 'a feast where everyone is welcome'. The design is words only on the dark facets page: the highlight lands on 'faith and sharing'. We want greetings to Muslim colleagues and friends.",
+        "sources": [
+            "https://lawphil.net/statutes/repacts/ra2002/ra_9177_2002.html",
+            "https://lawphil.net/statutes/repacts/ra2009/ra_9849_2009.html",
+            "https://www.arabnews.com/node/2645109/amp"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: EID'L ADHA. Eid'l Adha: a feast of faith and sharing. It honours Ibrahim's act of sacrifice and obedience to God. Eid Mubarak to our Muslim friends and colleagues.",
+        "captions": {
+            "facebook": "Ngayong Eid'l Adha: Eid Mubarak sa ating mga kapatid na Muslim! 🌙\n\nGinugunita sa araw na ito ang sakripisyo at pagsunod ni Ibrahim (Abraham) sa Diyos, ayon sa paglalarawan ng ating batas (RA 9177). Regular holiday ito sa buong bansa sa ilalim ng RA 9849.\n\nPagkatapos ng dasal sa umaga, may salo-salo para sa pamilya, kaibigan, kapitbahay at bisita. Sabi nga ng isang chef sa Arab News: \"a feast where everyone is welcome.\"\n\nSakripisyo, pasasalamat, kawanggawa at malasakit. Magandang paalala ito para sa ating lahat, anuman ang ating pananampalataya.\n\nSa mga may Muslim na katrabaho at kaibigan: batiin natin sila ngayong araw.\n\nEid Mubarak! Nakatikim ka na ba ng handa sa isang Eid open house?",
+            "instagram": "\"A feast where everyone is welcome.\" 🌙\n\nThat is how one chef described Eid'l Adha to Arab News. The day honours Ibrahim's act of sacrifice and obedience to God, and after morning prayers families share a feast with relatives, neighbours and guests.\n\nSacrifice, gratitude, charity, compassion.\n\nEid Mubarak to our Muslim friends and colleagues. Greet them today.\n\n#EidMubarak #EidAlAdha #EidlAdha #Philippines",
+            "linkedin": "Today Muslim Filipinos celebrate Eid'l Adha. Eid Mubarak to all our Muslim friends, colleagues and partners.\n\nThe feast falls on the tenth day of Dhul Hijjah, the month of the Hajj. In the words of Republic Act 9177, Muslims \"pay homage to Abraham's supreme act of sacrifice\", a sign of obedience to God. Republic Act 9849 made it a regular holiday across the Philippines.\n\nIn Muslim Filipino communities the day begins with morning prayers and continues with shared meals for relatives, friends, neighbours and guests. Arab News described it in 2026 through the words of chef Tahir Malikol: \"a feast where everyone is welcome.\" Sacrifice, gratitude, charity and compassion run through the whole day.\n\nFor employers and team leads: greet your Muslim colleagues, and keep in mind that the holiday follows the lunar calendar, so its date is confirmed close to the day.\n\nEid Mubarak.\n\n#EidMubarak #EidAlAdha #Philippines",
+            "x": "Eid Mubarak to our Muslim friends and colleagues! Eid'l Adha honours Ibrahim's sacrifice and obedience to God, kept with prayer and a feast where everyone is welcome. 🌙"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-050",
+        "pillar": "ph_celebrations",
+        "occasion": "amunjadid",
+        "title": "Amun Jadid: a peaceful start to the Islamic New Year",
+        "words": {
+            "label": "AMUN JADID",
+            "headline": "A peaceful start to *the Islamic New Year*",
+            "sub": "1 Muharram begins a new Hijri year, counted from the journey to Medina in 622. Peace to all who mark it."
+        },
+        "thinking": "For professionals, employers and Muslim colleagues on the first day of Muharram. Quiet: short and respectful, no lesson, no business tie, no call to action, no question, no date. The angle is a brief, correct explanation and a greeting. True: Presidential Decree 1083, the Code of Muslim Personal Laws, lists 'Amun Jadid (New Year), the first day of Muharram, among the official Muslim holidays (lawphil); Wikipedia's Islamic New Year article says the Hijri era starts from the Hijrah, the migration from Mecca to Medina in 622 CE, and that the lunar year is eleven to twelve days shorter than the solar year, so the date moves. The design is words only on the dark facets page: the highlight rests on 'the Islamic New Year'. We want respect and greetings.",
+        "sources": [
+            "https://lawphil.net/statutes/presdecs/pd1977/pd_1083_1977.html",
+            "https://en.wikipedia.org/wiki/Islamic_New_Year"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: AMUN JADID. A peaceful start to the Islamic New Year. 1 Muharram begins a new Hijri year, counted from the journey to Medina in 622. Peace to all who mark it.",
+        "captions": {
+            "facebook": "Amun Jadid. 🌙\n\nSa ating mga kapatid na Muslim: isang payapa at pinagpalang Bagong Taon ng Islam.\n\nAng unang araw ng Muharram ang simula ng bagong taon sa kalendaryong Hijri, na binibilang mula sa Hijrah, ang paglalakbay mula Mecca papuntang Medina noong 622.",
+            "instagram": "Amun Jadid. 🌙\n\nThe first day of Muharram, the start of a new year in the Hijri calendar, counted from the Hijrah of 622.\n\nA peaceful new year to our Muslim friends and colleagues.\n\n#AmunJadid #IslamicNewYear #Muharram",
+            "linkedin": "Today Muslim Filipinos mark Amun Jadid, the Islamic New Year, which the Code of Muslim Personal Laws lists among the official Muslim holidays.\n\nIt falls on the first day of Muharram. The Hijri calendar counts its years from the Hijrah, the migration from Mecca to Medina in 622 CE, and because the lunar year is eleven to twelve days shorter than the solar year, the date moves earlier each year.\n\nA peaceful and blessed new year to all our Muslim friends and colleagues.\n\n#AmunJadid #IslamicNewYear",
+            "x": "Amun Jadid: the first day of Muharram and a new Hijri year, counted from the Hijrah of 622. A peaceful new year to our Muslim friends and colleagues. 🌙"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-051",
+        "pillar": "ph_celebrations",
+        "occasion": "maulid",
+        "title": "Maulid un-Nabi: a day of prayer and family",
+        "words": {
+            "label": "MAULID UN-NABI",
+            "headline": "Maulid un-Nabi: *a day of prayer*",
+            "sub": "Observed on the 12th of Rabi-ul-Awwal. Peace to our Muslim friends and colleagues and their families."
+        },
+        "thinking": "For professionals, employers and Muslim colleagues on Maulid un-Nabi. Quiet: short and respectful, no lesson, no business tie, no call to action, no question, no date, and nothing about the Prophet beyond what the law and the news say the day is. True: Presidential Decree 1083 lists Maulid-un-Nabi (Birthday of the Prophet Muhammad), the twelfth day of Rabi-ul-Awwal, among the official Muslim holidays (lawphil); the Manila Bulletin (September 2025) reports that Muslims in the Zamboanga Peninsula held communal prayers at mosques and spent the day with family. The design is words only on the dark facets page: the name of the day leads and the highlight rests on 'a day of prayer'. We want respect and understanding.",
+        "sources": [
+            "https://lawphil.net/statutes/presdecs/pd1977/pd_1083_1977.html",
+            "https://mb.com.ph/2025/09/05/muslims-in-zamboanga-peninsula-celebrate-mauluddin-nabi"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MAULID UN-NABI. Maulid un-Nabi: a day of prayer. Observed on the 12th of Rabi-ul-Awwal. Peace to our Muslim friends and colleagues and their families.",
+        "captions": {
+            "facebook": "Maulid un-Nabi. 🌙\n\nNgayong araw, ginugunita ng ating mga kapatid na Muslim ang kaarawan ng Propeta Muhammad, sa pamamagitan ng sama-samang dasal sa mga mosque at panahon kasama ang pamilya.\n\nKapayapaan sa inyo at sa inyong mga pamilya.",
+            "instagram": "Maulid un-Nabi. 🌙\n\nA day of communal prayer at the mosque and time with family for our Muslim friends and colleagues.\n\nPeace to you and your families.\n\n#MaulidUnNabi #Mawlid #MuslimFilipinos",
+            "linkedin": "Today Muslim Filipinos observe Maulid un-Nabi, which the Code of Muslim Personal Laws lists among the official Muslim holidays: the birthday of the Prophet Muhammad, on the twelfth day of Rabi-ul-Awwal.\n\nIn communities such as those of the Zamboanga Peninsula, as the Manila Bulletin has reported, the day is kept with communal prayers at the mosque and time with family.\n\nPeace to all our Muslim friends and colleagues, and to their families.\n\n#MaulidUnNabi #Philippines",
+            "x": "Maulid un-Nabi: a day of prayer at the mosque and time with family for our Muslim friends and colleagues. Peace to you and your families. 🌙"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-052",
+        "pillar": "ph_celebrations",
+        "occasion": "isramiraj",
+        "title": "Isra' Mi'raj: a night remembered in supplication and prayer",
+        "words": {
+            "label": "ISRA' MI'RAJ",
+            "headline": "A night remembered in *supplication and prayer*",
+            "sub": "Lailatul Isra Wal Mi'raj, the 27th of Rajab. Peace to our Muslim friends and colleagues."
+        },
+        "thinking": "For professionals, employers and Muslim colleagues on Isra' Mi'raj. Quiet: short and respectful, no lesson, no business tie, no call to action, no question, no date, and only a one-line, sourced explanation. True: Presidential Decree 1083 lists Lailatul Isra Wal Mi'raj (Nocturnal Journey and Ascension of the Prophet Muhammad), the 27th day of Rajab, the seventh lunar month, among the official Muslim holidays (lawphil); the Philippine Star (January 2025) reports that it recalls the journey from Mecca to Jerusalem and the ascension, and that it is observed through supplication and prayer; holiday declarations for it vary by year and place, so the post claims nothing beyond the Code. The design is words only on the dark facets page: the highlight rests on 'supplication and prayer'. We want respect and understanding.",
+        "sources": [
+            "https://lawphil.net/statutes/presdecs/pd1977/pd_1083_1977.html",
+            "https://philstar.com/headlines/2025/01/26/2417025/january-27-declared-muslim-holiday-isra-wal-miraj/amp"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: ISRA' MI'RAJ. A night remembered in supplication and prayer. Lailatul Isra Wal Mi'raj, the 27th of Rajab. Peace to our Muslim friends and colleagues.",
+        "captions": {
+            "facebook": "Isra' Mi'raj. 🌙\n\nNgayong gabi, inaalala ng ating mga kapatid na Muslim ang Lailatul Isra Wal Mi'raj, ang Night Journey and Ascension, sa pamamagitan ng dasal at pagsusumamo.\n\nKapayapaan sa inyong lahat.",
+            "instagram": "Isra' Mi'raj. 🌙\n\nLailatul Isra Wal Mi'raj, the Night Journey and Ascension, remembered by our Muslim friends with supplication and prayer.\n\nPeace to all who observe it.\n\n#IsraMiraj #IsraWalMiraj #MuslimFilipinos",
+            "linkedin": "Muslim Filipinos observe Lailatul Isra Wal Mi'raj, which the Code of Muslim Personal Laws lists among the official Muslim holidays, on the 27th day of Rajab, the seventh month of the Islamic calendar.\n\nAs the Philippine Star has explained, it recalls the Night Journey from Mecca to Jerusalem and the Ascension, and it is observed through supplication and prayer.\n\nPeace to all our Muslim friends and colleagues who observe it.\n\n#IsraMiraj #Philippines",
+            "x": "Isra' Mi'raj: the Night Journey and Ascension, remembered by our Muslim friends with supplication and prayer. Peace to all who observe it. 🌙"
+        }
+    },
+    {
+        "key": "johntugare-v2-cel-053",
+        "pillar": "ph_celebrations",
+        "occasion": "fiesta",
+        "title": "Town fiesta: treat every customer like a fiesta guest",
+        "words": {
+            "label": "FIESTA NA!",
+            "headline": "Fiesta hospitality: *walang uuwing gutom*",
+            "sub": "Banderitas weeks ahead, the best dishes for guests. Treat every customer like a fiesta visitor."
+        },
+        "thinking": "For small business owners in any town, on their fiesta (no date, since every town has its own). Festive with one light business idea, no selling: fiesta hospitality (preparing weeks ahead, welcoming every visitor, serving the best dishes) is a model for how to treat customers, with automation allowed only if it makes the welcome warmer. True: Philippine Primer says preparations begin weeks before the feast day, signalled by colourful banderitas on the streets; each town honours its own patron saint; households cook favourite dishes for guests from dawn, visitors arrive all day and plates are passed around; and the patron's procession goes around town later in the day with a marching band. The design is words only on the dark facets page: a Filipino highlight, 'walang uuwing gutom', carries the warmth. We want readers to share what is always on their town's fiesta table.",
+        "sources": [
+            "https://primer.com.ph/tips-guides/?p=7687"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: FIESTA NA! Fiesta hospitality: walang uuwing gutom. Banderitas weeks ahead, the best dishes for guests. Treat every customer like a fiesta visitor.",
+        "captions": {
+            "facebook": "Fiesta na! 🎉\n\nAlam na alam natin ang senyales: banderitas sa kalye, ilang linggo bago ang araw. Tapos sa mismong araw, madaling-araw pa lang, nagluluto na ang buong bahay. Buong araw may dumarating na bisita, at walang uuwing gutom. Sa hapon, ang prusisyon ng patron, kasama ang banda.\n\nBawat bayan, may sariling patron. Pero pare-pareho ang diwa: handa ang bahay para sa bisita.\n\nNapapaisip ako: paano kung ganito natin tratuhin ang customers?\n\nHanda bago pa sila dumating: may sagot na sa mga madalas nilang tanong.\nMainit ang pagtanggap: mabilis at magalang ang reply sa Messenger.\nIbinibigay ang pinakamaganda: hindi 'yung tira-tira.\n\nSa tingin ko, ang fiesta ang isa sa pinakamagandang customer service training na meron tayong mga Pilipino. 😄\n\nMaligayang fiesta! Ano ang hindi nawawala sa handaan ng bayan ninyo?",
+            "instagram": "Fiesta na! 🎉\n\nBanderitas weeks ahead. Cooking from dawn. Visitors all day, and no one goes home hungry. The patron's procession with the band.\n\nEvery town has its own patron, and the same spirit: the house is ready for guests.\n\nImagine treating customers like that:\nReady before they arrive.\nA warm, quick welcome.\nThe best you have, not the leftovers.\n\nMaligayang fiesta! Comment what is always on your town's fiesta table.\n\n#Fiesta #PistaNgBayan #FiestaPH #CustomerService #NegosyoPH",
+            "linkedin": "Every town in the Philippines has its fiesta, and each does it a little differently because each honours its own patron saint.\n\nThe pattern is familiar, though. Banderitas go up on the streets weeks before. On the day itself, households start cooking at dawn, guests arrive all day long, plates are passed around and the celebration runs late into the night. Later in the day, the patron's procession goes around town with a marching band.\n\nI think the fiesta is one of the best customer-service lessons Filipinos grow up with:\n\n1. Prepare before the guests arrive. In business terms: have clear answers ready for the questions customers always ask.\n2. Welcome everyone warmly and quickly. A Messenger inquiry that waits a day is a guest left standing at the gate.\n3. Serve your best. Not what is left over, and not a different standard for small orders.\n\nNone of this needs AI. But if you do use automation, it should make the welcome faster and warmer, never colder.\n\nMaligayang fiesta to every town celebrating this week.\n\n#Fiesta #CustomerService #Philippines",
+            "x": "Fiesta rule: banderitas weeks ahead, cooking from dawn, and no guest goes home hungry. Treat customers the same way: ready before they arrive, a warm welcome, your best. Maligayang fiesta! 🎉"
+        }
     }
-  },
-  {
-    "key": "johntugare-cel-037",
-    "pillar": "ph_celebrations",
-    "occasion": "undas",
-    "title": "Undas: remembering the people who shaped us",
-    "words": {
-      "label": "UNDAS",
-      "headline": "Remembering the people who *shaped us*",
-      "sub": "Can't make it to the cemetery? Many families light a candle by the front door instead."
-    },
-    "thinking": "For business owners and professionals on November 1 and 2. Quiet: no selling, no link, no lesson pitch, one candle emoji. The angle is a pause to remember the parents, grandparents and mentors whose lessons we still use at work. True: November 1 is a nationwide special day under RA 9849, and the Inquirer reports that families who cannot visit the cemetery leave burning candles by their front doors on November 1 and 2. Photo: a single candle flame in soft dark light, the plainest sign of remembrance, with no people or brand. We want a quiet moment and, for those who wish, a comment naming someone they remember.",
-    "sources": [
-      "https://newsinfo.inquirer.net/1688456/keeping-filipinos-undas-traditions-alive",
-      "https://lawphil.net/statutes/repacts/ra2009/ra_9849_2009.html"
-    ],
-    "image": {
-      "ref": "wc:182040323",
-      "why": "One lit candle in soft light matches the caption: a candle by the front door for those who cannot visit the cemetery.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "182040323",
-      "title": "Burning candle marco",
-      "creator": "Donald Olszewski",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Burning_candle_marco.jpg/1920px-Burning_candle_marco.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Burning_candle_marco.jpg",
-      "width": 1920,
-      "height": 1920,
-      "credit": "Photo: Donald Olszewski / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Burning candle marco\" by Donald Olszewski, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Burning_candle_marco.jpg"
-    },
-    "alt": "Close-up of a single burning candle flame on a red candle, with warm blurred lights in the dark background.",
-    "captions": {
-      "facebook": "This Undas, let's pause muna. 🕯️\n\nNot for work. Not for goals.\n\nBut to remember the people who shaped us. The parent who taught us how to work hard. The lolo or lola who believed in us first. The mentor or friend who's gone, pero dala pa rin natin ang mga aral nila.\n\nFor those who can't go home or visit the cemetery, some families light a candle by the front door instead. Simple, pero may meaning.\n\nSa mga bibiyahe, ingat. No need to rush.\n\nSino ang inaalala mo ngayong Undas?",
-      "instagram": "This Undas, we remember the people who shaped us. 🕯️\n\nThe parent who taught us to work hard. The lolo or lola who believed in us first. The mentor whose lessons we still use.\n\nCan't make it to the cemetery? Some families light a candle by the front door instead.\n\nTravel safe.\n\n#undas #allsaintsday #allsoulsday #remembrance #family #filipinotradition",
-      "linkedin": "All Saints' Day and All Souls' Day are a pause in the Filipino calendar. November 1 is a nationwide special day, and families travel home to visit the graves of their loved ones.\n\nIt is a good moment to remember the people who shaped how we work: the parent who modelled patience and honesty, the grandparent who believed in us first, the mentor whose advice we still repeat to our own teams. Many of them are no longer here to see what those lessons became.\n\nFor families who cannot travel, a candle by the front door is a common way to remember.\n\nTo everyone on the road this week: travel safely.\n\nWho is someone you are remembering this Undas?\n\n#undas #remembrance #philippines",
-      "x": "This Undas, a quiet moment for the people who shaped us. 🕯️\n\nCan't visit the cemetery? A candle by the front door works too.\n\nTravel safe."
-    }
-  },
-  {
-    "key": "johntugare-cel-038",
-    "pillar": "ph_celebrations",
-    "occasion": "rice",
-    "title": "Rice Awareness Month: two tablespoons a day",
-    "words": {
-      "label": "RICE AWARENESS MONTH",
-      "headline": "Two tablespoons a day becomes *11 million sacks* a year",
-      "sub": "The DA, citing DOST-FNRI, on the rice Filipinos waste. Small daily leaks add up, in rice and in business."
-    },
-    "thinking": "For business owners and managers during November, National Rice Awareness Month. Proud and practical: the striking rice-waste figure makes the point that small daily leaks compound, at home and in a business. True: the DA's Rice Awareness Month article cites DOST-FNRI: about two tablespoons of rice wasted per Filipino a day, equal to 11 million sacks a year worth P24.4 billion, enough to feed 5.17 million Filipinos for a year; Proclamation No. 524 (2004) declares the month. Photo: a plain bowl of cooked white rice, the exact thing the number is about. We want people to finish their rice, and to name one small leak in their business in the comments.",
-    "sources": [
-      "https://www.da.gov.ph/national-rice-awareness-month-celebration-urges-filipinos-to-be-riceponsible-every-day/",
-      "https://lawphil.net/executive/proc/proc2004/proc_524_2004.html"
-    ],
-    "image": {
-      "ref": "wc:43976882",
-      "why": "A plain bowl of cooked white rice: exactly what the two-tablespoon figure is about.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "43976882",
-      "title": "A bowl of rice",
-      "creator": "Douglas Perkins",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/A_bowl_of_rice.jpg/1920px-A_bowl_of_rice.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:A_bowl_of_rice.jpg",
-      "width": 1920,
-      "height": 1695,
-      "credit": "Photo: Douglas Perkins / Wikimedia Commons (CC0)",
-      "attribution": "\"A bowl of rice\" by Douglas Perkins, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:A_bowl_of_rice.jpg"
-    },
-    "alt": "A white bowl with a blue rim, filled with fluffy cooked white rice, on a plain light background.",
-    "captions": {
-      "facebook": "November is National Rice Awareness Month. 🌾\n\nTwo tablespoons.\n\nThat's about how much rice the average Filipino wastes every day, based on DOST-FNRI data cited by the DA.\n\nMaliit lang, diba? Parang wala lang.\n\nPero pag pinagsama-sama for the whole country, for a whole year: about 11 million sacks of rice. Worth around ₱24.4 billion. Enough to feed 5.17 million Filipinos for a year.\n\nGanyan din sa negosyo.\n\nMadalas, hindi 'yung malaking gastos ang kumakain sa kita. Kundi 'yung maliliit na leaks araw-araw:\n\nA subscription nobody uses anymore.\nA follow-up that always gets forgotten.\nHours lost to the same manual work, over and over.\n\nSo this Rice Awareness Month, two reminders:\n\nAt the table: kumuha lang ng kaya mong ubusin.\nIn your business: find your \"two tablespoons\".\n\nWhat's the small leak in your business na matagal mo nang hindi napapansin?",
-      "instagram": "Two tablespoons. 🌾\n\nThat's about how much rice the average Filipino wastes a day, based on DOST-FNRI data cited by the DA.\n\nNationwide, that adds up to about 11 million sacks a year.\n\nSmall leaks add up. In rice, and in business.\n\nThis Rice Awareness Month: finish your rice, and find your \"two tablespoons\".\n\n#riceawarenessmonth #bericeponsible #foodwaste #smallbusiness #entrepreneurph #negosyo #philippines",
-      "linkedin": "November is National Rice Awareness Month in the Philippines, and one number from the Department of Agriculture is worth sitting with.\n\nCiting DOST-FNRI, the DA says the average Filipino wastes about two tablespoons of rice a day. Across the country and across a year, that becomes roughly 11 million sacks of rice, worth about P24.4 billion, enough to feed 5.17 million Filipinos for a year.\n\nTwo tablespoons is nothing on one plate. It is enormous at scale.\n\nMost businesses leak the same way. Rarely through one big, visible loss. Usually through small, repeated ones nobody owns: a software subscription no one uses, an inquiry that waits a day for a reply, a report rebuilt by hand every week, stock that expires on a shelf.\n\nEach one looks too small to fix. Together they decide your margin.\n\nA useful exercise this month: list the small things that repeat every day or every week, and put a rough yearly number on each. The biggest leak is rarely the one you expect.\n\nWhat is the \"two tablespoons\" in your business?\n\n#smallbusiness #operations #riceawarenessmonth",
-      "x": "Two tablespoons of rice wasted per Filipino a day adds up to about 11 million sacks a year (DOST-FNRI, via the DA).\n\nSmall leaks add up. In rice, and in business. #RiceAwarenessMonth"
-    }
-  },
-  {
-    "key": "johntugare-cel-039",
-    "pillar": "ph_celebrations",
-    "occasion": "bonifacio",
-    "title": "Bonifacio Day: the self-taught Supremo",
-    "words": {
-      "label": "BONIFACIO DAY",
-      "headline": "He never finished school. *He read.*",
-      "sub": "Andrés Bonifacio taught himself with books, from Les Misérables to Rizal's novels, then founded the Katipunan in 1892."
-    },
-    "thinking": "For founders, professionals and lifelong learners on November 30. Proud and respectful: the angle is self-education, a lesson for anyone without the \"right\" credentials. True: Wikipedia, with the NHCP, says Bonifacio was born on November 30, 1863, in Tondo, did not finish formal schooling and taught himself by reading, including works on the French Revolution, Les Miserables and Rizal's Noli Me Tangere and El Filibusterismo; he worked for Fleming and Company and Fressel and Company and founded the Katipunan on the night of July 7, 1892. Photo: the only surviving portrait photograph of Bonifacio, public domain. We want shares and comments naming the book that taught them most.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Andr%C3%A9s_Bonifacio",
-      "https://nhcp.gov.ph/values-we-must-learn-from-andres-bonifacio/"
-    ],
-    "image": {
-      "ref": "wc:106409995",
-      "why": "The only surviving portrait photograph of Andrés Bonifacio: the man himself, public domain.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "106409995",
-      "title": "Andrés Bonifacio photo (cropped)",
-      "creator": "Chofre y Cia (now Cacho Hermanos Inc.)",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Andr%C3%A9s_Bonifacio_photo_%28cropped%29.jpg/1280px-Andr%C3%A9s_Bonifacio_photo_%28cropped%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Andr%C3%A9s_Bonifacio_photo_(cropped).jpg",
-      "width": 1280,
-      "height": 1615,
-      "credit": "Photo: Chofre y Cia (now Cacho Hermanos Inc.) / Wikimedia Commons (public domain)",
-      "attribution": "\"Andrés Bonifacio photo (cropped)\" by Chofre y Cia (now Cacho Hermanos Inc.), Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Andr%C3%A9s_Bonifacio_photo_(cropped).jpg"
-    },
-    "alt": "A sepia portrait photograph of Andrés Bonifacio as a young man with short dark hair, in a dark coat, looking at the camera.",
-    "captions": {
-      "facebook": "November 30. Bonifacio Day.\n\nAndrés Bonifacio never finished formal schooling.\n\nPero hindi siya tumigil matuto.\n\nHe read. Books on the French Revolution. Victor Hugo's Les Misérables. Rizal's Noli Me Tangere and El Filibusterismo.\n\nHabang nagtatrabaho: messenger and broker for a British trading firm, then storehouse keeper for a German firm.\n\nOn the night of July 7, 1892, he and his companions founded the Katipunan.\n\nAng aral para sa ating mga negosyante at professionals:\n\nNobody gives you permission to learn.\n\nYou don't need a diploma to read, to study, or to think deeply. Kailangan mo lang ng oras at ng tamang libro.\n\nAno ang librong pinakamalaki ang naituro sa'yo?",
-      "instagram": "He never finished school. He read.\n\nAndrés Bonifacio, born November 30, 1863, taught himself with books: the French Revolution, Les Misérables, Rizal's novels. He worked as a messenger, a broker and a storehouse keeper.\n\nThen, on July 7, 1892, he co-founded the Katipunan.\n\nNobody gives you permission to learn.\n\nWhat book taught you the most? Comment below.\n\n#bonifacioday #andresbonifacio #philippinehistory #selftaught #lifelonglearning #leadership #reading",
-      "linkedin": "November 30 is Bonifacio Day in the Philippines, marking the birth of Andrés Bonifacio in Tondo in 1863.\n\nWe often remember him for the Katipunan. Less often for how he prepared for it.\n\nBonifacio did not finish formal schooling. He educated himself by reading: works on the French Revolution, biographies of American presidents, Victor Hugo's Les Misérables, and Rizal's Noli Me Tangere and El Filibusterismo. He did this while working, first as a messenger and broker for Fleming and Company, later as a storehouse keeper for Fressel and Company.\n\nOn the night of July 7, 1892, he and his companions founded the Katipunan.\n\nThere is a lesson here for anyone building something without the \"right\" background. Credentials open some doors, but the habit of learning on your own, consistently and with purpose, is what lets you walk through the ones that matter.\n\nNobody gives you permission to learn. You just start.\n\nWhat book or self-taught skill changed the direction of your career?\n\n#leadership #lifelonglearning #philippines",
-      "x": "Andrés Bonifacio never finished school. He read: the French Revolution, Les Misérables, Rizal's novels.\n\nThen he co-founded the Katipunan.\n\nNobody gives you permission to learn. #BonifacioDay"
-    }
-  },
-  {
-    "key": "johntugare-cel-040",
-    "pillar": "ph_celebrations",
-    "occasion": "immaculate",
-    "title": "December 8: what the Immaculate Conception means",
-    "words": {
-      "label": "DECEMBER 8",
-      "headline": "Not the Virgin Birth. *Mary's own conception.*",
-      "sub": "The feast honours the belief that Mary was free from original sin from the moment she was conceived."
-    },
-    "thinking": "For Catholic professionals and anyone curious on December 8. Quiet: calm, short, no business lesson, no link, one candle emoji. The angle is a clear, respectful explanation of the feast, which is easy to mix up with Christmas. True: Wikipedia defines the Immaculate Conception as the doctrine that Mary was free of original sin from the moment of her conception, distinct from the Virgin Birth, proclaimed a dogma by Pope Pius IX on December 8, 1854; RA 10966 makes December 8 a special nonworking holiday nationwide. Photo: Manila Cathedral, the Minor Basilica and Metropolitan Cathedral of the Immaculate Conception. We want a calm, informative moment.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Immaculate_Conception",
-      "https://lawphil.net/statutes/repacts/ra2017/ra_10966_2017.html",
-      "https://en.wikipedia.org/wiki/Manila_Cathedral"
-    ],
-    "image": {
-      "ref": "wc:114473449",
-      "why": "Manila Cathedral, dedicated to the Immaculate Conception: the feast in one picture.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "114473449",
-      "title": "Manila, Manila Cathedral, Philippines",
-      "creator": "Vyacheslav Argenberg",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Manila%2C_Manila_Cathedral%2C_Philippines.jpg/1920px-Manila%2C_Manila_Cathedral%2C_Philippines.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Manila,_Manila_Cathedral,_Philippines.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Vyacheslav Argenberg / Wikimedia Commons, CC BY 4.0",
-      "attribution": "\"Manila, Manila Cathedral, Philippines\" by Vyacheslav Argenberg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Manila,_Manila_Cathedral,_Philippines.jpg"
-    },
-    "alt": "The stone facade, rose window, bell tower and green dome of Manila Cathedral in Intramuros against a pale sky.",
-    "captions": {
-      "facebook": "December 8. Feast of the Immaculate Conception. 🕯️\n\nAno nga ba ang ibig sabihin nito?\n\nHindi ito tungkol sa pagsilang ni Hesus.\n\nIt's about Mary herself: the belief that she was free from original sin from the very moment she was conceived. Pope Pius IX proclaimed it a dogma on December 8, 1854.\n\nDito sa Pilipinas, special non-working holiday ang December 8 sa buong bansa, under RA 10966, for the Principal Patroness of the Philippines.\n\nSa mga magsisimba today, payapang araw sa inyo at sa inyong pamilya.",
-      "instagram": "December 8. Feast of the Immaculate Conception. 🕯️\n\nIt's not about the birth of Jesus. It's about Mary herself: the belief that she was free from original sin from the moment she was conceived.\n\nA special non-working holiday nationwide, for the Principal Patroness of the Philippines.\n\nA peaceful day to all.\n\n#december8 #immaculateconception #feastday #faith #philippines",
-      "linkedin": "December 8 is the Feast of the Immaculate Conception, and a special nonworking holiday across the Philippines under Republic Act 10966.\n\nThe feast is easy to mix up with Christmas, but it is about something else. The Immaculate Conception is the belief that Mary was free from original sin from the moment of her own conception. It is distinct from the Virgin Birth of Jesus. Pope Pius IX proclaimed it a dogma on December 8, 1854.\n\nIn the Philippines, the Immaculate Conception is honoured as the Principal Patroness of the country, and Manila Cathedral is dedicated to her.\n\nTo everyone observing the feast: a peaceful day to you and your family.\n\nWill you be spending the day with family?\n\n#december8 #philippines #faith",
-      "x": "December 8, Feast of the Immaculate Conception. 🕯️\n\nNot about the birth of Jesus, but Mary's own conception, free from original sin. A peaceful day to all."
-    }
-  },
-  {
-    "key": "johntugare-cel-041",
-    "pillar": "ph_celebrations",
-    "occasion": "simbang",
-    "title": "Simbang Gabi: nine dawns in a row",
-    "words": {
-      "label": "SIMBANG GABI",
-      "headline": "Nine early mornings in a row. *That is commitment.*",
-      "sub": "Many believe that completing all nine Masses, December 16 to 24, means your wish will come true."
-    },
-    "thinking": "For business owners and professionals during Simbang Gabi, December 16 to 24. Festive, with a respectful turn: nine dawns in a row is a real test of consistency, the quality that builds anything worth building. True: the Philippine Star describes Simbang Gabi as nine midnight or early dawn Masses from December 16, the last called Misa de Gallo, and the belief that completing all nine makes your wish come true; the Manila Bulletin says Masses start as early as 4 a.m. Photo: crowds at the lit St. Joseph Parish church in Las Pinas during Simbang Gabi, seen from a distance. We want people to comment whether they are completing the nine.",
-    "sources": [
-      "https://www.philstar.com/lifestyle/2023/12/15/2318642/christmas-philippines-why-simbang-gabi-important-filipino-tradition",
-      "https://mb.com.ph/2022/12/19/guess-which-popular-christmas-novena-tradition-has-agricultural-roots"
-    ],
-    "image": {
-      "ref": "wc:128460179",
-      "why": "Crowds at a lit parish church during Simbang Gabi, seen from a distance: the nine nights in one scene.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "128460179",
-      "title": "Devotees flock to attend the \"Simbang Gabi\" at the St. Joseph Parish Church, Las Piñas City on December 17, 2017 (049A1256)",
-      "creator": "Government of the Philippines",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Devotees_flock_to_attend_the_%22Simbang_Gabi%22_at_the_St._Joseph_Parish_Church%2C_Las_Pi%C3%B1as_City_on_December_17%2C_2017_%28049A1256%29.jpg/1920px-Devotees_flock_to_attend_the_%22Simbang_Gabi%22_at_the_St._Joseph_Parish_Church%2C_Las_Pi%C3%B1as_City_on_December_17%2C_2017_%28049A1256%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Devotees_flock_to_attend_the_%22Simbang_Gabi%22_at_the_St._Joseph_Parish_Church,_Las_Pi%C3%B1as_City_on_December_17,_2017_(049A1256).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Government of the Philippines / Wikimedia Commons (public domain)",
-      "attribution": "\"Devotees flock to attend the \"Simbang Gabi\" at the St. Joseph Parish Church, Las Piñas City on December 17, 2017 (049A1256)\" by Government of the Philippines, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Devotees_flock_to_attend_the_%22Simbang_Gabi%22_at_the_St._Joseph_Parish_Church,_Las_Pi%C3%B1as_City_on_December_17,_2017_(049A1256).jpg"
-    },
-    "alt": "A crowd gathered at night in the churchyard of St. Joseph Parish in Las Pinas, the church lit up behind trees strung with star lights.",
-    "captions": {
-      "facebook": "Simbang Gabi na. ⭐\n\nNine early mornings. December 16 to 24. Back to back.\n\nGigising nang madaling-araw. Kahit puyat. Kahit malamig. Even with work later that day.\n\nSabi ng marami, kapag nakumpleto mo ang siyam, matutupad daw ang wish mo.\n\nWhatever your wish is, there's already a lesson here:\n\nTalent is not the hard part. Coming back tomorrow is.\n\nGanyan din sa negosyo. Posting every day. Following up with clients. Learning a new skill, even just 30 minutes a day. No single day is magic. The magic is in the repetition.\n\nSo to everyone completing Simbang Gabi this year, saludo. Hindi biro ang siyam na umaga.\n\nKumpleto ka ba sa siyam this year?",
-      "instagram": "Nine early mornings in a row. That is commitment. ⭐\n\nSimbang Gabi runs December 16 to 24, and many believe that completing all nine means your wish will come true.\n\nWhatever your wish, the lesson is already there: talent is not the hard part. Coming back tomorrow is.\n\nAre you completing the nine this year? Comment below.\n\n#simbanggabi #paskongpinoy #consistency #discipline #entrepreneurph #christmasphilippines",
-      "linkedin": "Simbang Gabi, the nine dawn Masses from December 16 to 24, is one of the most demanding Filipino Christmas traditions. Many people wake before dawn for nine days straight, often before a full day of work.\n\nThere is a popular belief that completing all nine Masses means your wish or petition will come true.\n\nWhatever one believes about the wish, the practice itself carries a lesson every builder knows. Talent is rarely the scarce thing. Showing up again tomorrow is. Nine mornings in a row is not one heroic effort; it is the same small decision made nine times.\n\nMost of what works in business looks like this too: the follow-up sent every time, the weekly review that is never skipped, the skill practised for thirty minutes a day. None of it is impressive on day one.\n\nTo everyone completing their nine this year: that is real discipline.\n\nWhat is one habit you are trying to keep for nine days straight?\n\n#consistency #leadership #philippines",
-      "x": "Simbang Gabi: nine early mornings in a row, December 16 to 24. ⭐\n\nTalent is not the hard part. Coming back tomorrow is."
-    }
-  },
-  {
-    "key": "johntugare-cel-042",
-    "pillar": "ph_celebrations",
-    "occasion": "nochebuena",
-    "title": "Noche Buena: the table that brings everyone home",
-    "words": {
-      "label": "NOCHE BUENA",
-      "headline": "The inbox can wait. *This table can't.*",
-      "sub": "Noche Buena is the night the whole family comes home. Close the laptop and be there."
-    },
-    "thinking": "For business owners and professionals on Christmas Eve. Festive and warm, a gentle reminder to switch off, no selling, no link. True: Arab News describes Noche Buena as the Christmas Eve family feast after the last Mass, the moment \"the entire family gets together\", with relatives who work elsewhere making the effort to come home, and families greeting and hugging as the clock strikes midnight. The three tips are general advice. Photo: a plate of Filipino-style spaghetti with hotdog slices, the kind of home food that pulls everyone to the table; no people, no laptops. We want readers to log off, and comments on who is coming home this year.",
-    "sources": [
-      "https://www.arabnews.com/node/2584160/world"
-    ],
-    "image": {
-      "ref": "wc:75107509",
-      "why": "A plate of Filipino-style spaghetti with hotdog slices: plain home food that says family table, not office.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "75107509",
-      "title": "Filipino Spaghetti (repost)",
-      "creator": "Arnold Gatilao",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Filipino_Spaghetti_%28repost%29.jpg/1920px-Filipino_Spaghetti_%28repost%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Filipino_Spaghetti_(repost).jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Arnold Gatilao / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Filipino Spaghetti (repost)\" by Arnold Gatilao, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Filipino_Spaghetti_(repost).jpg"
-    },
-    "alt": "A white plate of spaghetti in a sweet red meat sauce with round slices of hotdog and grated cheese on top.",
-    "captions": {
-      "facebook": "Maligayang Noche Buena! 🎄\n\nA quick reminder for business owners and professionals tonight:\n\nClose the laptop. Mute the work group chats muna.\n\nNoche Buena is the night the whole family comes home. 'Yung kapatid na nagtatrabaho sa malayo, umuuwi. The table is complete again, and at midnight, everyone greets and hugs.\n\nThe inbox will still be there on the 26th. Pero ang mesang ito, hindi palaging ganito kakumpleto.\n\nA few small things that help:\n1. Set an out-of-office reply today.\n2. Tell your clients when you'll be back.\n3. Let your team go home early, kung kaya.\n\nTonight, be fully there. Sino ang uuwi sa inyo this Noche Buena?",
-      "instagram": "Merry Christmas Eve. 🎄\n\nClose the laptop. Mute the work chats.\n\nNoche Buena is the night the whole family comes home. Relatives who work far away make the trip, and everyone greets and hugs at midnight.\n\nThe inbox will still be there on the 26th. This table won't always be this complete.\n\nBe fully there tonight.\n\n#nochebuena #christmaseve #worklifebalance #family #entrepreneurph #paskongpinoy",
-      "linkedin": "Tonight is Noche Buena, the Filipino Christmas Eve feast after the last Mass of the season. For many families it is the one night of the year when everyone is home: relatives who work in other cities make the effort to come back, and at midnight the whole table stands up to greet and hug each other.\n\nIf you run a business, tonight is a good test of how you have built it. Can it run for one evening without you checking your phone?\n\nA few things that make it easier:\n1. Set an out-of-office reply that says when you will be back.\n2. Tell your key clients your holiday schedule ahead of time.\n3. If you can, let your team leave early so they get home before the traffic.\n\nThe inbox will still be there on the 26th. The people around the table may not always be.\n\nWho are you most looking forward to seeing at the table tonight?\n\n#nochebuena #worklifebalance #leadership",
-      "x": "Merry Christmas Eve. 🎄 Close the laptop tonight. Noche Buena is the night everyone comes home, and the inbox will still be there on the 26th."
-    }
-  },
-  {
-    "key": "johntugare-cel-043",
-    "pillar": "ph_celebrations",
-    "occasion": "christmas",
-    "title": "Christmas: say thank you by name",
-    "words": {
-      "label": "MERRY CHRISTMAS",
-      "headline": "This Christmas, say thank you *by name*",
-      "sub": "To the team, the suppliers and the customers who kept the business going all year."
-    },
-    "thinking": "For business owners and professionals on Christmas Day. Festive and warm, one small practical idea, no selling, no link. The angle: a specific thank-you means more than a generic greeting blast. True: RA 9849 lists Christmas Day, December 25, as a regular holiday; the photo's PIA caption says families visit the Iloilo Provincial Capitol every night of the season to see its lights. No invented personal stories; the examples are generic. Photo: families under the Christmas lights and tree at the Iloilo Provincial Capitol. We want readers to send real thank-you messages and share who they are thanking.",
-    "sources": [
-      "https://lawphil.net/statutes/repacts/ra2009/ra_9849_2009.html"
-    ],
-    "image": {
-      "ref": "wc:54080743",
-      "why": "Families out under the Christmas lights of the Iloilo Provincial Capitol: the warm, shared side of Christmas.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "54080743",
-      "title": "Christmas at Iloilo Provincial Capitol",
-      "creator": "Philippine Information Agency",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Christmas_at_Iloilo_Provincial_Capitol.jpg/1920px-Christmas_at_Iloilo_Provincial_Capitol.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Christmas_at_Iloilo_Provincial_Capitol.jpg",
-      "width": 1920,
-      "height": 1281,
-      "credit": "Photo: Philippine Information Agency / Wikimedia Commons (public domain)",
-      "attribution": "\"Christmas at Iloilo Provincial Capitol\" by Philippine Information Agency, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Christmas_at_Iloilo_Provincial_Capitol.jpg"
-    },
-    "alt": "A tall lit Christmas tree and a building covered in festive lights at night, with families walking on the plaza in front.",
-    "captions": {
-      "facebook": "Merry Christmas! 🎄\n\nOne simple idea for business owners this Pasko:\n\nInstead of one \"Merry Christmas po sa lahat!\" blast, try sending a few personal messages. With names.\n\nTo the staff who did overtime noong peak season.\nTo the supplier who delivered kahit umuulan.\nTo the customer who keeps coming back, at nag-refer pa ng iba.\n\nIsang linya lang: \"Salamat, [name], for ___ this year.\"\n\nMas tumatatak 'yan kaysa sa kahit anong Christmas promo.\n\nThis Christmas, sino ang unang papasalamatan mo? 💛",
-      "instagram": "Merry Christmas! 🎄\n\nOne small idea for business owners today: skip the generic greeting blast and send a few thank-yous by name.\n\nTo the staff who stayed late in peak season.\nTo the supplier who delivered in the rain.\nTo the customer who keeps coming back.\n\nOne line is enough: \"Thank you, [name], for ___ this year.\"\n\n#merrychristmas #smallbusiness #gratitude #entrepreneurph #leadership #paskongpinoy",
-      "linkedin": "Merry Christmas.\n\nBy now most of us have received dozens of identical holiday greetings: a graphic, a company logo, \"Season's greetings from all of us.\" They are nice, and they are forgotten within a minute.\n\nThis year, try something smaller and more personal. Pick five to ten people who made your year possible and send each of them one specific line.\n\nThe team member who stayed late during the busiest weeks.\nThe supplier who delivered on time when it mattered.\nThe customer who kept coming back and sent friends your way.\n\n\"Thank you, [name], for ___ this year.\" That is all it takes. A specific thank-you shows that you noticed, and people remember being noticed far longer than they remember a promo.\n\nWho is the first person you want to thank this Christmas?\n\n#gratitude #leadership #smallbusiness",
-      "x": "Merry Christmas! 🎄 Skip the generic greeting blast this year. Send five people a thank-you with their name and one specific reason."
-    }
-  },
-  {
-    "key": "johntugare-cel-044",
-    "pillar": "ph_celebrations",
-    "occasion": "rizal",
-    "title": "Rizal Day: what he built in four years of exile",
-    "words": {
-      "label": "RIZAL DAY",
-      "headline": "Four years in exile. *A school, a hospital, a water system.*",
-      "sub": "In Dapitan, Rizal kept building for the town around him. December 30, we remember him."
-    },
-    "thinking": "For professionals and business owners on December 30. Quiet: a calm tribute, no selling, no link, no lesson beyond one reflective question, one candle emoji, never \"Happy Rizal Day\". The angle is what Rizal built for others during his exile. True: Wikipedia says that in Dapitan (1892-1896) he built a school, a hospital and a water supply system, and taught and engaged in farming; he was executed on December 30, 1896, aged 35; the Rizal Monument, about 100 m from the Bagumbayan execution site, holds his remains and was unveiled on December 30, 1913. Photo: the reconstruction of Rizal's octagonal clinic in Dapitan, a bahay kubo design. We want quiet reflection.",
-    "sources": [
-      "https://en.wikipedia.org/wiki/Jos%C3%A9_Rizal",
-      "https://en.wikipedia.org/wiki/Rizal_Monument"
-    ],
-    "image": {
-      "ref": "wc:189177834",
-      "why": "The reconstructed octagonal clinic in Dapitan: one of the things Rizal built for the town during his exile.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "189177834",
-      "title": "Rizal's Octagonal Clinic",
-      "creator": "Esteban A. de Ocampo",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Rizal%27s_Octagonal_Clinic.jpg/1920px-Rizal%27s_Octagonal_Clinic.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Rizal%27s_Octagonal_Clinic.jpg",
-      "width": 1920,
-      "height": 2560,
-      "credit": "Photo: Esteban A. de Ocampo / Wikimedia Commons (CC0)",
-      "attribution": "\"Rizal's Octagonal Clinic\" by Esteban A. de Ocampo, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Rizal%27s_Octagonal_Clinic.jpg"
-    },
-    "alt": "A reconstructed eight-sided nipa hut clinic raised on wooden stilts, with a thatched roof and a wooden stair, among trees in Dapitan.",
-    "captions": {
-      "facebook": "December 30. Ginugunita natin si Dr. José Rizal. 🕯️\n\nIn 1892, ipinatapon siya sa Dapitan. Malayo sa pamilya, at binabantayan.\n\nBut in four years there, he built a school, a hospital, and a water supply system para sa bayan. He taught. He even farmed.\n\nHe was executed on December 30, 1896. 35 years old lang siya.\n\nNgayong araw, one quiet question for all of us: kahit walang nag-uutos, what can we build for others?",
-      "instagram": "December 30. We remember Dr. José Rizal. 🕯️\n\nExiled to Dapitan in 1892, he spent four years building for the town: a school, a hospital, a water supply system.\n\nHe was executed on December 30, 1896, at 35.\n\n#rizalday #joserizal #dapitan #philippinehistory #legacy",
-      "linkedin": "December 30 is Rizal Day. On this date in 1896, Dr. José Rizal was executed at Bagumbayan, about 100 metres from where the Rizal Monument now stands. He was 35. The monument, which holds his remains, was unveiled on the same date in 1913.\n\nOne part of his life is worth remembering today: his exile in Dapitan from 1892 to 1896. Far from his family and under watch, he did not stop working. He built a school, a hospital and a water supply system for the town. He taught, and he farmed.\n\nNone of it was required of him. He built because the people around him needed it.\n\nToday is not a day for plans or targets. It is a day to remember him quietly.\n\nWhat did Rizal leave behind that you think still matters most today?\n\n#rizalday #philippinehistory #legacy",
-      "x": "December 30. We remember Dr. José Rizal. 🕯️ In four years of exile in Dapitan, he built a school, a hospital and a water supply system for the town."
-    }
-  },
-  {
-    "key": "johntugare-cel-045",
-    "pillar": "ph_celebrations",
-    "occasion": "nye",
-    "title": "New Year's Eve: close the year before you open the next",
-    "words": {
-      "label": "NEW YEAR'S EVE",
-      "headline": "Close this year *before you open the next*",
-      "sub": "Three quiet things to do before midnight, and one loud thing to skip: firecrackers."
-    },
-    "thinking": "For business owners and professionals on December 31. Festive with practical tips and a safety line, no selling, no link. The angle is a short year-end checklist plus the DOH's safer way to celebrate. True: GMA reports the DOH Iwas Paputok campaign urging horns (torotot) and light sticks instead of firecrackers, and designated community fireworks displays instead of individual ones; Arab News describes Media Noche, the midnight family dinner. The checklist is general advice, not a claim. Photo: an open laptop beside a blank notepad and pen on a wooden desk, the year-end list and the laptop the post says to close; no fireworks, no faces, no readable writing. We want readers to do the checklist, celebrate safely, and share one goal.",
-    "sources": [
-      "https://www.gmanetwork.com/news/topstories/nation/969372/doh-urges-skip-firecrackers-welcome-new-year-2026-iwas-paputok/story",
-      "https://www.arabnews.pk/node/2627931"
-    ],
-    "image": {
-      "ref": "wc:41722100",
-      "why": "An open laptop beside a blank notepad and pen on a wooden desk: the year-end checklist and the 'close the laptop' idea in one calm picture, with no fireworks.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "41722100",
-      "title": "Laptop picture with notepad",
-      "creator": "Eric Bailey",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/0/06/Laptop_picture_with_notepad.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Laptop_picture_with_notepad.jpg",
-      "width": 1080,
-      "height": 1080,
-      "credit": "Photo: Eric Bailey / Wikimedia Commons (CC0)",
-      "attribution": "\"Laptop picture with notepad\" by Eric Bailey, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Laptop_picture_with_notepad.jpg"
-    },
-    "alt": "An open silver laptop on a wooden desk beside a blank grid notepad with a black pen resting on it.",
-    "captions": {
-      "facebook": "Mamayang hatinggabi, bagong taon na! 🎉\n\nBefore Media Noche, three quick tasks for business owners:\n\n1. Back up your files. A few minutes lang, para hindi ka magsimula ng taon na may kaba.\n2. Write down three things that worked this year, and one thing you won't repeat.\n3. Send one thank-you message to someone who helped you this year.\n\nThen... close the laptop.\n\nAnd one thing to skip: paputok. The DOH says use torotot and light sticks, and if you want fireworks, watch a community fireworks display na lang.\n\nManigong Bagong Taon! Ano ang isang goal mo for next year?",
-      "instagram": "Happy New Year's Eve! 🎉\n\nBefore midnight:\n1. Back up your files.\n2. Write down three things that worked this year, and one you won't repeat.\n3. Send one thank-you message.\n\nThen close the laptop.\n\nSkip the firecrackers: use horns and light sticks, and watch a community fireworks display instead.\n\n#newyearseve #smallbusiness #entrepreneurph #yearendreview #goals #iwaspaputok",
-      "linkedin": "It is the last day of the year. Before the Media Noche and the countdown, here is a short checklist for anyone who runs a business or a team.\n\n1. Back up your files. It takes minutes, and you start the year without that quiet worry.\n2. Write down three things that worked this year and one thing you will not repeat. Keep it to one page.\n3. Send one thank-you message to someone who made your year easier.\n\nThen close the laptop. The new year does not need you online at midnight.\n\nOne more thing to skip tonight: firecrackers. The Department of Health's Iwas Paputok campaign asks Filipinos to use horns and light sticks instead, and to enjoy designated community fireworks displays rather than lighting their own. A safe start is the best start.\n\nWhat is one thing you will do differently next year?\n\n#newyear #smallbusiness #planning",
-      "x": "Before midnight: back up your files, write down 3 things that worked this year, send one thank-you. Then close the laptop. And skip the paputok. 🎉"
-    }
-  },
-  {
-    "key": "johntugare-cel-046",
-    "pillar": "ph_celebrations",
-    "occasion": "ramadan",
-    "title": "Ramadan: how to support colleagues who are fasting",
-    "words": {
-      "label": "RAMADAN MUBARAK",
-      "headline": "Ramadan Mubarak to colleagues *who are fasting*",
-      "sub": "Small, respectful ways a workplace can make the month easier, from meeting times to lunch invites."
-    },
-    "thinking": "For employers, managers and professionals at the start of Ramadan. Quiet: respectful and practical, no selling, no link, no emoji, no date. The angle is simple workplace courtesies. True: GMA describes Ramadan as a dawn-to-dusk period of fasting, prayer and spiritual reflection, and cites a 1981 Civil Service resolution under which Muslim government employees may observe office hours of 7:30 a.m. to 3:30 p.m. without a noon break, the difference not charged as undertime. The tips for private workplaces are general courtesy, not legal claims. Photo: a heap of dates, a food often shared to break the fast, simple and respectful, with no people, calligraphy or religious figures. We want readers to adjust schedules kindly and share good practices.",
-    "sources": [
-      "https://www.gmanetwork.com/news/topstories/nation/976888/filipino-muslims-government-offices-hours-ramadan/story"
-    ],
-    "image": {
-      "ref": "wc:81586684",
-      "why": "Dates, often eaten to break the fast at iftar: a simple, respectful food image for a post about fasting colleagues.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "81586684",
-      "title": "2019 Dates (48608157288)",
-      "creator": "Michael Gaylard",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/2019_Dates_%2848608157288%29.jpg/1920px-2019_Dates_%2848608157288%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:2019_Dates_(48608157288).jpg",
-      "width": 1920,
-      "height": 1214,
-      "credit": "Photo: Michael Gaylard / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"2019 Dates (48608157288)\" by Michael Gaylard, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:2019_Dates_(48608157288).jpg"
-    },
-    "alt": "A close view of a heap of glossy brown dried dates filling the frame.",
-    "captions": {
-      "facebook": "Ramadan Mubarak sa ating mga kapatid na Muslim.\n\nFor those with a team or an office: some of our colleagues will be fasting from dawn to sunset this month.\n\nA few simple ways to help:\n\n1. Schedule important meetings in the morning, kung kaya.\n2. Don't be offended if they decline a lunch o merienda invite.\n3. Avoid late meetings near sunset, oras 'yan ng iftar.\n4. Ask if they need any schedule adjustment.\n\nIn government, according to the NCMF, Muslim employees may work 7:30 a.m. to 3:30 p.m. without a noon break, based on a 1981 Civil Service resolution.\n\nMaliit na bagay, pero malaking respeto.\n\nRamadan Kareem.",
-      "instagram": "Ramadan Mubarak to our Muslim friends and colleagues.\n\nFor teams this month:\n1. Hold important meetings earlier in the day.\n2. Don't take a declined lunch invite personally.\n3. Avoid late meetings near sunset, when the fast is broken.\n4. Ask if any schedule adjustment would help.\n\nRamadan Kareem.\n\n#ramadan #ramadanmubarak #workplace #inclusion #leadership #muslimfilipinos",
-      "linkedin": "Ramadan Mubarak to our Muslim colleagues, clients and friends.\n\nRamadan is a month of fasting from dawn to sunset, prayer and reflection. For many Filipino teams, that means some colleagues will be working while fasting for the whole month.\n\nThe government already has a model. The National Commission on Muslim Filipinos cites a 1981 Civil Service resolution that lets Muslim government employees observe office hours of 7:30 a.m. to 3:30 p.m. without a noon break during Ramadan, without the difference being charged as undertime.\n\nPrivate workplaces can do something similar in small ways:\n1. Hold important meetings earlier in the day where possible.\n2. Don't take a declined lunch or merienda invitation personally.\n3. Avoid scheduling late meetings close to sunset, when the fast is broken with iftar.\n4. Simply ask whether any schedule adjustment would help.\n\nNone of this costs much, and it tells people they are respected.\n\nWhat has your workplace done to support colleagues during Ramadan?\n\n#ramadan #inclusion #leadership",
-      "x": "Ramadan Mubarak to our Muslim colleagues. This month, hold key meetings earlier, avoid late ones near sunset, and ask if any schedule change would help."
-    }
-  },
-  {
-    "key": "johntugare-cel-047",
-    "pillar": "ph_celebrations",
-    "occasion": "qadr",
-    "title": "Lailatul Qadr: the Night of Power",
-    "words": {
-      "label": "LAILATUL QADR",
-      "headline": "The Night of Power, *sought in the last ten nights*",
-      "sub": "Peace to our Muslim friends and colleagues in the final nights of Ramadan."
-    },
-    "thinking": "For professionals, employers and Muslim colleagues during the last ten nights of Ramadan. Quiet: short and respectful, no selling, no link, no emoji, no date. The angle is a brief explanation so non-Muslim colleagues understand these nights, and a greeting. True: Middle East Eye explains that it is believed to be the night the first verses of the Quran were revealed, that the Quran calls it better than a thousand months, that it falls on one of the odd nights of the last ten days of Ramadan with many believing it is the 27th, and that it is kept with prayer, supplication, charity, Quran recitation and, for some, seclusion in the mosque. Not called a holiday. Photo: the Sultan Omar Ali Saifuddin Mosque in neighbouring Brunei at dusk, photographed on the eve of Ramadan; calm and respectful, with no people, calligraphy or symbols in focus. We want respect and understanding.",
-    "sources": [
-      "https://www.middleeasteye.net/discover/islam-laylat-qadr-night-power-holiest-night-explained"
-    ],
-    "image": {
-      "ref": "wc:3994525",
-      "why": "The Sultan Omar Ali Saifuddin Mosque in neighbouring Brunei at dusk, lit and mirrored in its lagoon, shot on the eve of Ramadan: a calm evening of prayer, no people or calligraphy in focus.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "3994525",
-      "title": "Sultan Omar Ali Saifuddin Mosque 02",
-      "creator": "sam garza",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Sultan_Omar_Ali_Saifuddin_Mosque_02.jpg/1920px-Sultan_Omar_Ali_Saifuddin_Mosque_02.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Sultan_Omar_Ali_Saifuddin_Mosque_02.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: sam garza / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Sultan Omar Ali Saifuddin Mosque 02\" by sam garza, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Sultan_Omar_Ali_Saifuddin_Mosque_02.jpg"
-    },
-    "alt": "A white mosque with a golden dome and slender minarets lit up at dusk, reflected in a still lagoon under a deep blue sky.",
-    "captions": {
-      "facebook": "To our Muslim friends and colleagues: payapang huling sampung gabi ng Ramadan.\n\nThese nights are sought for Lailatul Qadr, the Night of Power. It is believed to be the night the first verses of the Quran were revealed, and the Quran describes it as better than a thousand months.\n\nNo one knows exactly which night. It is sought among the odd nights, and many believe it is the 27th. Kaya marami ang nagpupuyat sa pagdarasal at pagbabasa ng Quran.\n\nIf a colleague looks tired this week, unawain natin.\n\nNawa ay tanggapin ang inyong mga dasal.",
-      "instagram": "To our Muslim friends and colleagues: peace in these last ten nights of Ramadan.\n\nLailatul Qadr, the Night of Power, is sought among them. The Quran describes it as better than a thousand months.\n\nMay your prayers be accepted.\n\n#lailatulqadr #ramadan #nightofpower #muslimfilipinos #respect",
-      "linkedin": "To our Muslim colleagues, clients and friends: peace in these last ten nights of Ramadan.\n\nThese nights are sought for Lailatul Qadr, the Night of Power, believed to be the night the first verses of the Quran were revealed. The Quran describes it as better than a thousand months. Its exact date is not known; it is sought among the odd nights of the last ten days, and many believe it is the 27th night. Many Muslims spend these nights in prayer, supplication, Quran recitation and charity, and some stay in the mosque in seclusion.\n\nIf a colleague seems tired this week after long nights of prayer, a little understanding goes a long way.\n\nMay your prayers be accepted.\n\nHow does your team make room for colleagues during the last days of Ramadan?\n\n#ramadan #inclusion #workplace",
-      "x": "To our Muslim friends and colleagues: peace in these last ten nights of Ramadan, when Lailatul Qadr, the Night of Power, is sought."
-    }
-  },
-  {
-    "key": "johntugare-cel-048",
-    "pillar": "ph_celebrations",
-    "occasion": "eidfitr",
-    "title": "Eid al-Fitr: a day to visit, share and forgive",
-    "words": {
-      "label": "EID MUBARAK",
-      "headline": "Eid Mubarak: *visit, share, forgive*",
-      "sub": "Eid al-Fitr ends the month of fasting with prayer, family visits, shared meals and forgiveness."
-    },
-    "thinking": "For professionals and business owners, Muslim and non-Muslim, on Eid al-Fitr. Festive and warm, no selling, no link, no date. The angle is the three things the day is about, and a respectful note for employers. True: RA 9177 declares the first day of Shawwal a national holiday for Eidul Fitr, which ends the fasting month, and RA 9849 lists it as a regular holiday; the Inquirer describes congregational prayer in mosques and open fields, visits to relatives, neighbours and friends, shared meals even with strangers, help for the needy and forgiveness in BARMM. Photo: the Santa Barbara Mosque on an ordinary street in Zamboanga City, a Filipino mosque in everyday city life; no flags or calligraphy in focus. We want greetings to Muslim colleagues and reflection on the three habits.",
-    "sources": [
-      "https://lawphil.net/statutes/repacts/ra2002/ra_9177_2002.html",
-      "https://lawphil.net/statutes/repacts/ra2009/ra_9849_2009.html",
-      "https://newsinfo.inquirer.net/1126833/barmm-celebrates-eid-al-fitr"
-    ],
-    "image": {
-      "ref": "wc:12469132",
-      "why": "The Santa Barbara Mosque on an ordinary Zamboanga City street: Filipino Muslim life as part of the everyday city.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "12469132",
-      "title": "Santa Barbara Mosque",
-      "creator": "Wowzamboangacity",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "3.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Santa_Barbara_Mosque.JPG/1920px-Santa_Barbara_Mosque.JPG",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Santa_Barbara_Mosque.JPG",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Wowzamboangacity / Wikimedia Commons, CC BY 3.0",
-      "attribution": "\"Santa Barbara Mosque\" by Wowzamboangacity, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:Santa_Barbara_Mosque.JPG"
-    },
-    "alt": "A cream-coloured mosque with arched windows and a tall slender minaret beside a tree-lined street in Zamboanga City.",
-    "captions": {
-      "facebook": "Eid Mubarak sa ating mga kapatid na Muslim! 🌙\n\nEid al-Fitr marks the end of Ramadan. After a month of fasting, the day begins with congregational prayer in mosques and open fields.\n\nThen three things fill the day:\n\n1. Visiting. Relatives, neighbors, friends.\n2. Sharing. Meals are shared, kahit sa mga hindi kakilala, at tinutulungan ang nangangailangan.\n3. Forgiving. Pinapatawad ang mga nakasakit.\n\nFor employers: Eid al-Fitr is a national regular holiday. Kung may Muslim team members kayo, a simple personal \"Eid Mubarak\" goes a long way.\n\nSa inyong lahat: Eid Mubarak! May your prayers be accepted.",
-      "instagram": "Eid Mubarak to our Muslim friends and colleagues! 🌙\n\nEid al-Fitr ends the month of fasting. After morning prayer, the day is for three things:\n\nVisiting family, neighbors and friends.\nSharing meals and helping those in need.\nForgiving those who have hurt us.\n\n#eidmubarak #eidalfitr #muslimfilipinos #forgiveness #community #inclusion",
-      "linkedin": "Eid Mubarak to our Muslim colleagues, clients and friends.\n\nEid al-Fitr marks the end of Ramadan. In the Philippines it is a national regular holiday. In the Bangsamoro, the day begins with congregational prayer in mosques and open fields, and then turns to three things: visiting relatives, neighbours and friends; sharing meals, even with strangers, and helping those in need; and forgiving those who have caused hurt.\n\nThose three habits travel well beyond the holiday. Teams that check on each other, share what they have and let old grudges go are simply better places to work.\n\nFor employers, the day is also a chance to show respect: a personal greeting to Muslim team members, and no meetings set on the holiday.\n\nTo everyone celebrating: Eid Mubarak, and may your prayers be accepted.\n\nWhich of the three, visiting, sharing or forgiving, does your team need most right now?\n\n#eidmubarak #inclusion #leadership",
-      "x": "Eid Mubarak to our Muslim friends and colleagues! 🌙 After a month of fasting, Eid al-Fitr is a day to visit, to share, and to forgive."
-    }
-  },
-  {
-    "key": "johntugare-cel-049",
-    "pillar": "ph_celebrations",
-    "occasion": "eidadha",
-    "title": "Eid'l Adha: gratitude, charity and an open door",
-    "words": {
-      "label": "EID'L ADHA",
-      "headline": "Eid al-Adha: *sacrifice, gratitude, compassion*",
-      "sub": "A national regular holiday, and in the Bangsamoro the day before and the day after are special holidays too."
-    },
-    "thinking": "For professionals and employers on Eid al-Adha. Festive and warm, no selling, no link, no date, no animal images or details. The angle is the meaning of the day and a practical note on holiday days for teams with Muslim members. True: RA 9177 describes Eidul Adha as the tenth day of the month of the Hajj, honouring Abraham's act of sacrifice and obedience to God, and RA 9849 lists it as a regular holiday; the Bangsamoro government says its holidays law makes the Day of Arafah (9 Dhul Hijjah) and the 1st Day of Tashriq (11 Dhul Hijjah) special non-working days in BARMM, and SunStar reports BARMM observing the Day of Arafah, Eid'l Adha and the 1st Day of Tashriq on three straight days in 2026; Arab News describes the holiday as tied to sacrifice, gratitude, charity and compassion, with open-house meals. Photo: a panolong, the carved and painted beam end of a Maranao torogan, in okir patterns: Bangsamoro heritage in festive colours; no people, no calligraphy, no animal images. We want greetings and planning that respects Muslim colleagues.",
-    "sources": [
-      "https://lawphil.net/statutes/repacts/ra2002/ra_9177_2002.html",
-      "https://lawphil.net/statutes/repacts/ra2009/ra_9849_2009.html",
-      "https://bangsamoro.gov.ph/news/latest-news/parliament-approves-bill-regulating-declaration-of-holidays-in-barmm-2",
-      "https://www.arabnews.com/node/2645109/amp",
-      "https://www.sunstar.com.ph/davao/barmm-to-observe-3-islamic-holidays"
-    ],
-    "image": {
-      "ref": "wc:83670541",
-      "why": "A panolong, the carved and painted beam end of a Maranao torogan, in bright okir patterns: Bangsamoro heritage in festive colours, with no people or religious images.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "83670541",
-      "title": "Panolong",
-      "creator": "Nikka Cunom",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Panolong.jpg/1920px-Panolong.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Panolong.jpg",
-      "width": 1920,
-      "height": 1277,
-      "credit": "Photo: Nikka Cunom / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Panolong\" by Nikka Cunom, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Panolong.jpg"
-    },
-    "alt": "A wooden beam end carved in curling okir patterns and painted bright red, yellow, green and blue, jutting out like a wing, with trees behind.",
-    "captions": {
-      "facebook": "Eid Mubarak sa ating mga kapatid na Muslim! 🌙\n\nEid al-Adha falls in the month of the Hajj, and it honors Abraham's (Ibrahim's) obedience to God. For many Muslim Filipino families, it's a day of sacrifice, gratitude, charity and compassion, at bukas ang pinto ng bahay para sa lahat.\n\nFor employers and team leads, a quick note:\n\nEid al-Adha is a national regular holiday.\nIn BARMM, the Day of Arafah before it and the first day of Tashriq after it are special non-working days din.\n\nKung may team members kayo sa Mindanao, plan deadlines around those days, at batiin sila ng personal na \"Eid Mubarak.\"\n\nEid Mubarak sa inyong lahat!",
-      "instagram": "Eid Mubarak to our Muslim friends and colleagues! 🌙\n\nEid al-Adha honors Abraham's obedience to God: a day of sacrifice, gratitude, charity and compassion.\n\nA national regular holiday. In BARMM, the Day of Arafah and the first day of Tashriq are special non-working days too. Plan your deadlines around them.\n\n#eidmubarak #eidaladha #muslimfilipinos #inclusion #leadership #bangsamoro",
-      "linkedin": "Eid Mubarak to our Muslim colleagues, clients and friends.\n\nEid al-Adha is a national regular holiday in the Philippines. Republic Act 9177 describes it as the tenth day of the month of the Hajj, the pilgrimage to Mecca, when Muslims honour Abraham's act of sacrifice and obedience to God. For many Muslim Filipino families it is a day of sacrifice, gratitude, charity and compassion, often with an open house where relatives, friends and guests share a meal.\n\nIf you manage a team with members in Mindanao, one practical detail matters. Under the Bangsamoro holidays law, the Day of Arafah the day before Eid al-Adha and the first day of Tashriq the day after are special non-working days in BARMM. That can mean three days off in a row for colleagues there.\n\nSo plan deadlines around those days, avoid scheduling client calls on them, and send a personal greeting.\n\nEid Mubarak to everyone celebrating.\n\nHow does your team plan around regional holidays across the country?\n\n#eidmubarak #inclusion #leadership",
-      "x": "Eid Mubarak to our Muslim friends and colleagues! 🌙 A national regular holiday, and in BARMM the days before and after are special days too. Plan around them."
-    }
-  },
-  {
-    "key": "johntugare-cel-050",
-    "pillar": "ph_celebrations",
-    "occasion": "amunjadid",
-    "title": "Amun Jadid: greeting the Islamic New Year",
-    "words": {
-      "label": "AMUN JADID",
-      "headline": "A peaceful *Islamic New Year*",
-      "sub": "The first day of Muharram, counted from the Hijrah of 622. Peace to our Muslim friends and colleagues."
-    },
-    "thinking": "For professionals, employers and Muslim colleagues on the first day of Muharram. Quiet: short and respectful, no selling, no lesson, no link, no emoji, no date. The angle is a brief, correct explanation and a greeting. True: PD 1083 lists 'Amun Jadid (New Year), the first day of Muharram, among the official Muslim holidays; Wikipedia's Islamic New Year article says the year count starts from the Hijrah, the migration from Mecca to Medina in 622 CE, and that the lunar year is eleven to twelve days shorter than the solar year, so the date moves. Photo: a sharp crescent on a black sky, for the lunar calendar the Islamic year follows; quiet, no symbols. We want respect and greetings.",
-    "sources": [
-      "https://lawphil.net/statutes/presdecs/pd1977/pd_1083_1977.html",
-      "https://en.wikipedia.org/wiki/Islamic_New_Year"
-    ],
-    "image": {
-      "ref": "wc:29515863",
-      "why": "A clear crescent moon on a black sky: the lunar calendar the Islamic year follows, in one quiet image.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "29515863",
-      "title": "New moon, photographed in May 2013",
-      "creator": "محمد البدارين",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/New_moon%2C_photographed_in_May_2013.jpg/1920px-New_moon%2C_photographed_in_May_2013.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:New_moon,_photographed_in_May_2013.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: محمد البدارين / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"New moon, photographed in May 2013\" by محمد البدارين, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:New_moon,_photographed_in_May_2013.jpg"
-    },
-    "alt": "A bright, sharp crescent moon curving against a completely black sky.",
-    "captions": {
-      "facebook": "To our Muslim friends and colleagues: a peaceful Amun Jadid.\n\nAmun Jadid is the Islamic New Year, the first day of the month of Muharram. Kinikilala ito bilang isa sa mga official Muslim holidays sa ilalim ng Code of Muslim Personal Laws of the Philippines.\n\nThe Islamic calendar counts its years from the Hijrah, the migration from Mecca to Medina in 622. At dahil sumusunod ito sa buwan, the year is about 11 to 12 days shorter than ours, kaya iba-iba ang petsa nito bawat taon.\n\nNawa ay maging mapayapa ang bagong taon para sa inyo at sa inyong pamilya.",
-      "instagram": "To our Muslim friends and colleagues: a peaceful Amun Jadid.\n\nThe Islamic New Year, the first day of Muharram, is counted from the Hijrah of 622. It follows the moon, so its date moves each year.\n\nMay the new year bring you peace.\n\n#amunjadid #islamicnewyear #muharram #muslimfilipinos #respect",
-      "linkedin": "To our Muslim colleagues, clients and friends: a peaceful Amun Jadid.\n\nAmun Jadid, the Islamic New Year, falls on the first day of Muharram and is one of the official Muslim holidays recognised in the Code of Muslim Personal Laws of the Philippines. The Islamic calendar counts its years from the Hijrah, the migration from Mecca to Medina in 622.\n\nBecause the calendar follows the moon, the Islamic year is about eleven to twelve days shorter than the solar year, so Amun Jadid falls on a different date every year. Teams that work with Muslim colleagues may find it worth keeping an Islamic calendar alongside the usual one.\n\nMay the new year bring peace to you and your families.\n\nDoes your team's calendar include the Islamic holidays?\n\n#amunjadid #inclusion #workplace",
-      "x": "To our Muslim friends and colleagues: a peaceful Amun Jadid, the Islamic New Year. May the new year bring peace to you and your families."
-    }
-  },
-  {
-    "key": "johntugare-cel-051",
-    "pillar": "ph_celebrations",
-    "occasion": "maulid",
-    "title": "Maulid un-Nabi: a day of prayer for Muslim colleagues",
-    "words": {
-      "label": "MAULID UN-NABI",
-      "headline": "A peaceful *Maulid un-Nabi*",
-      "sub": "A day of prayer and family for our Muslim friends and colleagues."
-    },
-    "thinking": "For professionals, employers and Muslim colleagues on Maulid un-Nabi. Quiet: short and respectful, no selling, no lesson, no link, no emoji, no date, and nothing about the Prophet beyond the name of the day. The angle is a brief explanation and a practical courtesy for employers. True: PD 1083 lists Maulid-un-Nabi, the twelfth day of Rabi-ul-Awwal, among the official Muslim holidays; the Manila Bulletin reports prayers in mosques and time with loved ones in the Zamboanga Peninsula; PD 1083 also excuses Muslim government employees outside the listed holiday areas from reporting for work. Photo: the white minaret and green domes of a mosque in Zamboanga at dusk, among palm trees, a quiet place of prayer; no calligraphy in focus. We want respect and understanding.",
-    "sources": [
-      "https://lawphil.net/statutes/presdecs/pd1977/pd_1083_1977.html",
-      "https://mb.com.ph/2025/09/05/muslims-in-zamboanga-peninsula-celebrate-mauluddin-nabi"
-    ],
-    "image": {
-      "ref": "wc:202042967",
-      "why": "The minaret and domes of a mosque in Zamboanga at dusk, among palm trees: a calm Filipino setting for a day of prayer.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "202042967",
-      "title": "A Home of Faith and UnIty",
-      "creator": "Asraaazqqq",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8f/A_Home_of_Faith_and_UnIty.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:A_Home_of_Faith_and_UnIty.jpg",
-      "width": 1125,
-      "height": 1156,
-      "credit": "Photo: Asraaazqqq / Wikimedia Commons (CC0)",
-      "attribution": "\"A Home of Faith and UnIty\" by Asraaazqqq, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:A_Home_of_Faith_and_UnIty.jpg"
-    },
-    "alt": "A white minaret topped with a crescent and green domes of a mosque rising above palm trees under a soft dusk sky.",
-    "captions": {
-      "facebook": "To our Muslim friends and colleagues: a peaceful Maulid un-Nabi.\n\nMaulid un-Nabi marks the birth of the Prophet Muhammad (peace be upon him). It falls on the twelfth day of Rabi-ul-Awwal, and it is one of the official Muslim holidays in the Philippines.\n\nMany spend the day in prayer at the mosque and with their families. At kahit sa mga lugar na hindi ito holiday, Muslim government employees are excused from reporting for work para makadalo.\n\nKung may Muslim colleagues kayo, a little understanding today goes a long way.\n\nKapayapaan sa inyo at sa inyong pamilya.",
-      "instagram": "To our Muslim friends and colleagues: a peaceful Maulid un-Nabi.\n\nA day of prayer in the mosques and time with loved ones.\n\nPeace and blessings to you and your families.\n\n#maulidunnabi #mawlid #muslimfilipinos #respect #inclusion",
-      "linkedin": "To our Muslim colleagues, clients and friends: a peaceful Maulid un-Nabi.\n\nMaulid un-Nabi falls on the twelfth day of Rabi-ul-Awwal and is one of the official Muslim holidays recognised in the Code of Muslim Personal Laws of the Philippines. Many Muslims spend the day in prayer at the mosque and with their families.\n\nWhere the day is not a local holiday, the Code excuses Muslim government employees from reporting for work so they can observe it. For managers, that means one simple thing: know the date, and plan around it without making anyone ask twice.\n\nPeace and blessings to you and your families.\n\nDoes your workplace calendar include the Muslim holidays?\n\n#maulidunnabi #inclusion #workplace",
-      "x": "To our Muslim friends and colleagues: a peaceful Maulid un-Nabi, a day of prayer and time with loved ones."
-    }
-  },
-  {
-    "key": "johntugare-cel-052",
-    "pillar": "ph_celebrations",
-    "occasion": "isramiraj",
-    "title": "Isra' Mi'raj: understanding the day",
-    "words": {
-      "label": "ISRA' MI'RAJ",
-      "headline": "A peaceful *Isra' Mi'raj*",
-      "sub": "To our Muslim friends and colleagues: a night remembered in supplication and prayer."
-    },
-    "thinking": "For professionals, employers and Muslim colleagues on Isra' Mi'raj. Quiet: short and respectful, no selling, no lesson, no link, no emoji, no date, and only a one-line, sourced explanation. True: PD 1083 lists Lailatul Isra Wal Mi'raj, the 27th day of Rajab, among the official Muslim holidays, names the provinces and cities where they are officially observed, and excuses Muslim government employees elsewhere from reporting for work; the Philippine Star reports that it commemorates the journey from Mecca to Jerusalem and the ascension and is observed through supplication and prayer. Holiday declarations for it vary by year, so the post claims nothing beyond the Code. Photo: a starry night sky over dark rooftops, a quiet night picture; no people, depictions or calligraphy. We want respect and understanding.",
-    "sources": [
-      "https://lawphil.net/statutes/presdecs/pd1977/pd_1083_1977.html",
-      "https://philstar.com/headlines/2025/01/26/2417025/january-27-declared-muslim-holiday-isra-wal-miraj/amp"
-    ],
-    "image": {
-      "ref": "wc:61889112",
-      "why": "A purple night sky full of stars above dark rooftops: a calm picture of a night of prayer, with no people.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61889112",
-      "title": "Purple starry sky (Unsplash)",
-      "creator": "Dawid Zawiła davealmine",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Purple_starry_sky_%28Unsplash%29.jpg/1920px-Purple_starry_sky_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Purple_starry_sky_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1251,
-      "credit": "Photo: Dawid Zawiła davealmine / Wikimedia Commons (CC0)",
-      "attribution": "\"Purple starry sky (Unsplash)\" by Dawid Zawiła davealmine, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Purple_starry_sky_(Unsplash).jpg"
-    },
-    "alt": "A starry purple night sky above the dark silhouettes of house roofs and trees.",
-    "captions": {
-      "facebook": "To our Muslim friends and colleagues: a peaceful Isra' Mi'raj.\n\nLailatul Isra Wal Mi'raj, the Night Journey and Ascension, falls on the 27th day of Rajab. It commemorates the journey from Mecca to Jerusalem and the ascension to heaven, at ginugunita ito sa pamamagitan ng pagdarasal.\n\nHindi ito national holiday, pero isa ito sa official Muslim holidays sa Code of Muslim Personal Laws. Under the same law, Muslim government employees outside the areas where it's officially observed are excused from reporting for work.\n\nKung may Muslim colleagues kayo, unawain natin today.\n\nNawa ay tanggapin ang inyong mga dasal.",
-      "instagram": "To our Muslim friends and colleagues: a peaceful Isra' Mi'raj.\n\nThe Night Journey and Ascension, remembered through supplication and prayer.\n\nMay your prayers be accepted.\n\n#isramiraj #israwalmiraj #muslimfilipinos #respect #inclusion",
-      "linkedin": "To our Muslim colleagues, clients and friends: a peaceful Isra' Mi'raj.\n\nLailatul Isra Wal Mi'raj, the Night Journey and Ascension, falls on the 27th day of Rajab and is one of the official Muslim holidays in the Code of Muslim Personal Laws of the Philippines. It commemorates the journey from Mecca to Jerusalem and the ascension to heaven, and Muslims mark it through supplication and prayer.\n\nIt is not a national holiday. The Code lists the provinces and cities where Muslim holidays are officially observed, and Muslim government employees elsewhere are excused from reporting for work. Local declarations can change from year to year, so for managers it is worth checking ahead of time.\n\nMay your prayers be accepted.\n\nDo your team leads know which Muslim holidays apply where your people work?\n\n#isramiraj #inclusion #workplace",
-      "x": "To our Muslim friends and colleagues: a peaceful Isra' Mi'raj, remembered in supplication and prayer."
-    }
-  },
-  {
-    "key": "johntugare-cel-053",
-    "pillar": "ph_celebrations",
-    "occasion": "fiesta",
-    "title": "Fiesta: treat every customer like a fiesta guest",
-    "words": {
-      "label": "FIESTA NA!",
-      "headline": "Treat every customer *like a fiesta guest*",
-      "sub": "Banderitas weeks ahead, the best dish for the guests: the fiesta already knows hospitality."
-    },
-    "thinking": "For small business owners in any town, on their fiesta. Festive with one light business idea, no selling, no link. The angle: fiesta hospitality, preparing weeks ahead and cooking the best dishes for guests, is a model for how to treat customers. True: Philippine Primer says preparations begin weeks before the fiesta, signalled by colourful banderitas on the streets; each town honours its own patron saint; households prepare favourite Filipino dishes for their guests; the patron's procession goes around town with a marching band. The business tips are general advice. Photo: a heaped plate of home-cooked pancit, the kind of favourite dish households set out for fiesta guests, which matches the post's 'serve your best' habit. We want readers to share their fiesta and one way they welcome customers.",
-    "sources": [
-      "https://primer.com.ph/tips-guides/?p=7687"
-    ],
-    "image": {
-      "ref": "wc:113902155",
-      "why": "A heaped plate of home-cooked pancit: the kind of favourite dish set out for fiesta guests, the 'serve your best' idea the post borrows.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "113902155",
-      "title": "Pancit bihon 1",
-      "creator": "Obsidian Soul",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Pancit_bihon_1.jpg/1920px-Pancit_bihon_1.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Pancit_bihon_1.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Obsidian Soul / Wikimedia Commons (CC0)",
-      "attribution": "\"Pancit bihon 1\" by Obsidian Soul, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Pancit_bihon_1.jpg"
-    },
-    "alt": "A heaped plate of stir-fried pancit noodles with carrots, red bell pepper and bits of meat, on a pink-flowered plate beside green leaves.",
-    "captions": {
-      "facebook": "Fiesta na sa bayan? 🎉\n\nNapansin mo ba how a fiesta works?\n\nWeeks before, nakasabit na ang banderitas. Every household prepares its best dish. And on the day itself, kahit sino ang dumating, may plato para sa'yo.\n\nThat's hospitality na hindi kailangang ituro. And it works for business too:\n\n1. Prepare before the rush. Ang banderitas, weeks ahead nakakabit, hindi sa mismong araw.\n2. Serve your best, not your leftovers. Para sa bisita, ang pinakamasarap na handa.\n3. Make every guest feel expected. Isang \"Uy, buti nakarating ka!\" changes everything.\n\nTreat every customer like a fiesta guest, and they'll keep coming back.\n\nKailan ang fiesta sa inyo? 👇",
-      "instagram": "Fiesta season? 🎉\n\nThe fiesta already knows hospitality:\n\n1. Prepare weeks ahead, like the banderitas.\n2. Serve your best dish to guests.\n3. Make every guest feel expected.\n\nTreat every customer like a fiesta guest.\n\n#fiesta #smallbusiness #customerservice #hospitality #entrepreneurph #negosyo",
-      "linkedin": "Anyone who has been to a Philippine town fiesta has seen excellent hospitality at work.\n\nPreparations start weeks before, and the first sign is the colourful banderitas strung over the streets. Every town honours its own patron saint, and on the day itself households cook their favourite dishes for the guests who arrive, while the procession goes around town with a marching band.\n\nThere are three habits in there that any business can borrow:\n\n1. Prepare before the rush. The banderitas go up weeks ahead, not on the morning of the fiesta.\n2. Serve your best to the guest. The best dish goes to the visitor, not the leftovers.\n3. Make people feel expected. A fiesta host greets every arrival as if they were the one person they were waiting for.\n\nCustomers notice the difference between being processed and being welcomed.\n\nWhat is one fiesta habit you would bring into your business?\n\n#hospitality #smallbusiness #customerexperience",
-      "x": "Fiesta lesson for business: prepare weeks ahead like the banderitas, serve your best, and make every guest feel expected. 🎉"
-    }
-  }
 ]

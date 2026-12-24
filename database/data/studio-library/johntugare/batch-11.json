@@ -1,320 +1,192 @@
 [
-  {
-    "key": "johntugare-edu-011",
-    "pillar": "educational",
-    "title": "A 50% markup is only a 33% margin",
-    "words": {
-      "label": "PRICING MATH",
-      "headline": "A 50% markup is only a *33% margin*",
-      "sub": "Cost P100, price P150. The P50 profit is 50% of the cost, but only 33% of the selling price."
+    {
+        "key": "johntugare-v2-edu-011",
+        "pillar": "educational",
+        "title": "robots.txt can't hide a page from Google, noindex can",
+        "words": {
+            "label": "TECHNICAL SEO",
+            "headline": "robots.txt can't hide a page from Google. *noindex can*",
+            "sub": "robots.txt manages crawling. To keep a page out of Google, use noindex or a password, and don't block it too."
+        },
+        "thinking": "For owners and developers who block a thank-you page, a staging site or a price list in robots.txt and expect it to vanish from Google. Why it is true: Google's robots.txt introduction (updated December 2025) says robots.txt is used mainly to avoid overloading a site and 'is not a mechanism for keeping a web page out of Google', that a blocked URL can still appear in results without a description, and that noindex or password protection is the way to keep a page out; Google's noindex page says the page must not be blocked by robots.txt, or the crawler never sees the noindex rule. The design is words only on the dark facets page; the headline sets up the contrast and the highlight lands on 'noindex can'. We want saves from developers and owners checking their own robots.txt.",
+        "sources": [
+            "https://developers.google.com/search/docs/crawling-indexing/robots/intro",
+            "https://developers.google.com/search/docs/crawling-indexing/block-indexing"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TECHNICAL SEO. robots.txt can't hide a page from Google. noindex can. robots.txt manages crawling. To keep a page out of Google, use noindex or a password, and don't block it too.",
+        "captions": {
+            "facebook": "Akala ng marami: \"I-block ko lang sa robots.txt, mawawala na sa Google.\" Hindi ganoon. 🙅\n\nIto ang sabi mismo ng Google:\n\nrobots.txt = para sa crawling\nSinasabi nito sa crawlers kung aling pages ang puwede nilang bisitahin. Ginagamit ito para hindi ma-overload ang site mo. Pero ayon sa Google, \"it is not a mechanism for keeping a web page out of Google.\"\n\nPuwede pa ring lumabas sa search results ang URL na naka-block, kaso walang description. Lalo na kung may ibang page na nagli-link dito.\n\nnoindex = para hindi lumabas sa Google\nKapag nakita ng Google ang noindex sa page, tatanggalin nito ang page sa results.\n\nAng trap: kung naka-block sa robots.txt ang page, hindi makikita ng Google ang noindex mo. Kaya huwag pagsabayin sa iisang page.\n\nKailan gagamitin ang ano:\n- Thank-you page, internal search results: noindex\n- Staging site o private na files: password\n- Mga folder na hindi kailangang i-crawl para hindi bumigat ang server: robots.txt\n\nCheck mo ngayon: may page ka bang naka-block sa robots.txt na gusto mo palang tanggalin sa Google?",
+            "instagram": "robots.txt can't hide a page from Google. noindex can.\n\nGoogle's own docs:\nrobots.txt controls crawling. It's \"not a mechanism for keeping a web page out of Google.\" A blocked URL can still show up, just without a description.\n\nnoindex keeps a page out of results. But Google has to crawl the page to see it, so don't block it in robots.txt too.\n\nPrivate stuff? Use a password.\n\nSave this for your next website check.\n\n#TechnicalSEO #SEOPhilippines #SEOTips #WebDevelopment #DigitalMarketingPH",
+            "linkedin": "One of the most common technical SEO mix-ups I see: using robots.txt to hide a page from Google.\n\nGoogle's documentation is explicit. robots.txt tells crawlers which URLs they can access, and is \"used mainly to avoid overloading your site with requests; it is not a mechanism for keeping a web page out of Google.\" A URL blocked by robots.txt can still appear in search results, typically without a description, for example when other pages link to it.\n\nTo keep a page out of Google, the tools are different:\n1. noindex, as a meta tag or HTTP header. When Google crawls the page and sees it, the page is dropped from results.\n2. Password protection, for anything genuinely private, such as a staging site or internal documents.\n\nThe trap is combining them. Google notes that for noindex to work, the page must not be blocked by robots.txt. If it is, the crawler never sees the noindex rule, and the page can still show up.\n\nA simple way to decide:\n- Thank-you pages, filtered or internal search pages: noindex.\n- Staging sites, client files, internal price lists: password.\n- Sections that waste crawling and add load to your server: robots.txt.\n\nWorth a five-minute check on any site you manage.\n\n#TechnicalSEO #SEO #WebDevelopment",
+            "x": "robots.txt can't hide a page from Google. It controls crawling; a blocked URL can still appear. Use noindex (and don't block that page in robots.txt) or a password for private stuff."
+        }
     },
-    "thinking": "For sellers, resellers and small manufacturers who price by adding a percentage to cost and then compare it with the 'margin' an accountant, supplier or marketplace talks about. The confusion: markup is profit divided by cost, margin is profit divided by the selling price, so the same peso of profit gives two different percentages (AccountingTools defines both and shows a $70 cost, $100 price example: 42.9% markup, 30% margin). The worked peso example is simple arithmetic: P100 cost, P150 price, P50 profit = 50% markup, 33% margin; a 50% margin needs a 100% markup. Knowing the difference stops owners from thinking they earn more than they do once fees and discounts come out of the price. The photo is a close-up of calculator keys with no brand in view. We want owners to recompute their real margins and save the post.",
-    "sources": [
-      "https://www.accountingtools.com/articles/what-is-the-difference-between-margin-and-markup.html"
-    ],
-    "image": {
-      "ref": "wc:148911169",
-      "why": "A close-up of calculator keys: the post is one simple calculation every seller should run once.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "148911169",
-      "title": "Mathematical calculator buttons with ruler",
-      "creator": "Old Photo Profile",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Mathematical_calculator_buttons_with_ruler.jpg/1920px-Mathematical_calculator_buttons_with_ruler.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Mathematical_calculator_buttons_with_ruler.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Old Photo Profile / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Mathematical calculator buttons with ruler\" by Old Photo Profile, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Mathematical_calculator_buttons_with_ruler.jpg"
+    {
+        "key": "johntugare-v2-opi-011",
+        "pillar": "critical_opinion",
+        "title": "Don't buy backlinks: earn mentions people would actually click",
+        "words": {
+            "label": "UNPOPULAR OPINION",
+            "headline": "Don't buy backlinks. *Earn mentions* people would actually click",
+            "sub": "Google's spam policies call buying links for ranking link spam. The links worth having come from real relationships."
+        },
+        "thinking": "For owners who get offers like '100 high-DA backlinks for 1,500 pesos' and marketers under pressure to show quick wins. John's stand: don't buy links for ranking; earn them. The reasons come from Google's spam policies (updated November 2026), which list as link spam buying or selling links for ranking, including exchanging money, goods or services, or a free product for a link, plus excessive link exchanges, automated link building and low-quality directories; Google's March 5, 2024 post says sites that violate spam policies may rank lower or not appear at all; Google's outbound links page says paid placements should be marked rel=\"sponsored\". The design is words only on the dark facets page; the highlight 'Earn mentions' is the alternative, not just the warning. We want owners to share where their best real link came from.",
+        "sources": [
+            "https://developers.google.com/search/docs/essentials/spam-policies",
+            "https://developers.google.com/search/blog/2024/03/core-update-spam-policies",
+            "https://developers.google.com/search/docs/crawling-indexing/qualify-outbound-links"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: UNPOPULAR OPINION. Don't buy backlinks. Earn mentions people would actually click. Google's spam policies call buying links for ranking link spam. The links worth having come from real relationships.",
+        "captions": {
+            "facebook": "\"100 high-quality backlinks for ₱1,500 lang!\" Nakita mo na rin siguro 'yang offer sa inbox mo. 😅\n\nAng stand ko: huwag kang bumili.\n\nBakit? Hindi lang dahil sa tingin ko. Nakasulat ito sa spam policies ng Google. Ang tawag nila: link spam. Kasama dito ang:\n- pagbabayad ng pera para sa links\n- pagbibigay ng produkto o serbisyo kapalit ng link\n- sobrang \"link mo ako, link kita\" na palitan\n- automated na paggawa ng links\n- mga low-quality na directory\n\nSabi pa ng Google, ang sites na lumalabag sa spam policies ay puwedeng bumaba sa ranking o tuluyang hindi lumabas.\n\nKung may binayaran kang placement, okay lang 'yon bilang advertising. Pero dapat naka-mark ito ng rel=\"sponsored\" para hindi magbigay ng ranking credit.\n\nAno ang mas sulit gawin? Kumita ng mention na kusang ibinigay:\n- supplier o partner na naglilista ng mga tindahan nila\n- local na samahan o chamber kung saan ka miyembro\n- balita o blog na nag-feature sa'yo dahil may kuwento ka\n- isang guide sa site mo na sobrang useful kaya ini-share ng iba\n\nMabagal? Oo. Pero sa'yo talaga 'yan.\n\nSaan galing ang pinakamagandang link ng website mo?",
+            "instagram": "Unpopular opinion: don't buy backlinks.\n\nGoogle's spam policies call it link spam:\n- money for links\n- goods or services for links\n- excessive \"link to me, I'll link to you\"\n- automated link building\n\nSites that break spam policies can rank lower or disappear from results.\n\nEarn mentions instead:\n- suppliers and partners\n- local associations\n- news and blogs with a real story\n- guides so useful people share them\n\nWhere did your best link come from? 👇\n\n#LinkBuilding #SEOPhilippines #SEOTips #DigitalMarketingPH #SmallBusinessPH",
+            "linkedin": "My position on paid backlinks is simple: don't buy links for ranking. Earn mentions that people would actually click.\n\nThis is not only a moral preference. Google's spam policies define link spam as creating links primarily to manipulate rankings, and the examples are specific: exchanging money for links, exchanging goods or services for links, sending someone a product in exchange for a post with a link, excessive link exchanges, automated link building and low-quality directory links. Google's March 2024 update post adds that sites violating spam policies \"may rank lower in results or not appear in results at all.\"\n\nPaid placements are not banned as advertising. Google asks that they be marked with rel=\"sponsored\", so they don't pass ranking credit. The problem is paying for links disguised as editorial ones.\n\nWhat I recommend instead takes longer and lasts longer:\n1. Make your partners' lives easy. Suppliers, distributors and associations often list members or stockists.\n2. Create one resource that deserves citing: a price guide, a checklist, original data from your own operations.\n3. Give journalists and local bloggers a real story, not a press release about a press release.\n4. Show up in your community. Events and sponsorships create mentions, and the paid ones should be marked as sponsored.\n\nA link someone chose to give you is a recommendation. A link you bought is a liability you're paying for.\n\n#SEO #LinkBuilding #DigitalMarketing",
+            "x": "Don't buy backlinks. Google's spam policies call money, goods or services for links \"link spam\", and violators can rank lower or vanish. Earn mentions instead: partners, local groups, real stories, useful guides."
+        }
     },
-    "alt": "Close-up of a black calculator's grey keys and red ON/C key, with a blank display and a ruler along one edge.",
-    "captions": {
-      "facebook": "\"50% ang patong ko, so 50% ang kita ko.\"\n\nHmm. Hindi ganun.\n\nExample:\nPuhunan (cost): P100\nSelling price: P150\nKita: P50\n\nThat P50 is 50% of your puhunan. 'Yan ang MARKUP.\nPero that same P50 is only 33% of your price. 'Yan ang MARGIN.\n\nSame P50. Different percentages. Kasi iba ang pinaghahatian.\n\nBakit mahalaga 'to?\n\nBecause deductions, discounts, platform fees and commissions are taken from the PRICE, hindi sa puhunan. If you think you're making 50% but it's really 33%, mas mabilis maubos ang tubo kaysa sa inaasahan mo.\n\nQuick guide:\n- 25% markup = 20% margin\n- 50% markup = 33% margin\n- 100% markup = 50% margin\n\nIf you want a 50% margin, kailangan doble ng puhunan ang price mo.\n\nKunin mo ang calculator ngayon and check your three best sellers. Ilang percent talaga ang margin mo?",
-      "instagram": "A 50% markup is only a 33% margin.\n\nCost P100, price P150, profit P50.\nMarkup: P50 / P100 cost = 50%.\nMargin: P50 / P150 price = 33%.\n\nFees and discounts come out of your price, so margin is the number to watch.\n\n25% markup = 20% margin\n50% markup = 33% margin\n100% markup = 50% margin\n\nSave this for your next pricing session.\n\n#pricing #negosyotips #smallbusinessph #onlineseller #entrepreneurph #businessmath #reseller",
-      "linkedin": "Markup and margin are often used as if they mean the same thing. They do not, and the gap can quietly erode profits.\n\nMarkup is profit as a percentage of cost. Margin is profit as a percentage of the selling price.\n\nTake a product that costs P100 and sells for P150. The P50 profit is a 50% markup, but only a 33% margin. The same profit produces two different percentages because the base is different.\n\nThis matters because most deductions, such as discounts, platform fees, payment charges and sales commissions, are taken from the selling price. An owner who believes they earn 50% may actually be working with 33% before those deductions.\n\nA quick reference:\n- 25% markup = 20% margin\n- 50% markup = 33% margin\n- 100% markup = 50% margin\n\nIf you want a 50% margin, the price has to be double the cost.\n\nWhen did you last check the actual margin on your best-selling products?\n\n#pricing #smallbusiness #finance",
-      "x": "A 50% markup is only a 33% margin.\n\nCost P100, price P150: P50 is half your cost, but a third of your price."
+    {
+        "key": "johntugare-v2-wow-011",
+        "pillar": "amazing_share",
+        "title": "Google sees more than 5 trillion searches a year",
+        "words": {
+            "label": "BY THE NUMBERS",
+            "headline": "Google sees more than *5 trillion searches* a year",
+            "sub": "Google's own figure (2025), up from the 'more than 2 trillion' it confirmed in 2016. Your small niche is in there."
+        },
+        "thinking": "For owners who think their niche is too small for search. The number is Google's own: 'We already see more than 5 trillion searches on Google annually' (Vidhya Srinivasan, Google blog, March 3, 2025, citing Google internal data from January 2025) and 'Every year, we see over 5 trillion searches on Google' (Debbie Weinstein, May 6, 2025); Search Engine Roundtable notes the previous public figure was 2 trillion a year in 2016. As of December 2026 we found no newer official figure, so the post gives the year. The arithmetic in the captions (about 13.7 billion a day on average) is simply 5 trillion divided by 365, marked as 'more than' and 'on average'. The design is words only on the dark facets page, with the highlight on '5 trillion searches'. We want comments naming a very specific search their customers would type.",
+        "sources": [
+            "https://blog.google/products/ads-commerce/ai-personalization-and-the-future-of-shopping/",
+            "https://blog.google/company-news/inside-google/around-the-globe/google-europe/debbie-weinsteins-remarks-at-omr-germany/",
+            "https://www.seroundtable.com/google-5-trillion-searches-per-year-38995.html"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: BY THE NUMBERS. Google sees more than 5 trillion searches a year. Google's own figure (2025), up from the 'more than 2 trillion' it confirmed in 2016. Your small niche is in there.",
+        "captions": {
+            "facebook": "5,000,000,000,000. 'Yan ang bilang ng searches na nakikita ng Google kada taon, ayon sa Google mismo. 🤯\n\nNoong March 2025, sinabi ng Google sa blog nila: \"We already see more than 5 trillion searches on Google annually.\" Inulit ito ulit noong May 2025.\n\nPara may idea ka: noong 2016, \"more than 2 trillion\" pa lang ang inamin nilang bilang.\n\nKung hahatiin mo sa 365 days, more than 13 billion searches 'yan kada araw, on average.\n\nBakit ko 'to sine-share?\n\nKasi madalas kong marinig: \"Masyadong maliit ang niche ko, walang nagse-search niyan.\"\n\nSa laki ng bilang na 'yan, malamang may nagse-search ng:\n- \"pinakamalapit na vulcanizing na bukas ng Linggo\"\n- \"saan makakabili ng bagoong sa Lingayen\"\n- \"resort sa Bolinao na may cottage para sa 20 tao\"\n\nHindi mo kailangang manalo sa malalaking keywords. Kailangan mo lang maging pinakamalinaw na sagot sa maliit na bahagi mo.\n\nAno ang pinaka-specific na search na sa tingin mo tina-type ng customers mo?",
+            "instagram": "Google sees more than 5 trillion searches a year. 🤯\n\nThat's Google's own figure from 2025. In 2016, it was \"more than 2 trillion\".\n\nOn average that's over 13 billion searches a day.\n\nSo when someone says \"walang nagse-search ng niche ko\"... someone probably is.\n\nYou don't need to win the biggest keywords. Be the clearest answer for your slice.\n\nWhat's the most specific search your customers type? Comment below.\n\n#SEOPhilippines #GoogleSearch #DigitalMarketingPH #SmallBusinessPH #SEOTips #MarketingPH",
+            "linkedin": "Google says it sees more than 5 trillion searches a year.\n\nThe figure comes from Google itself. In March 2025, Vidhya Srinivasan wrote on Google's blog: \"We already see more than 5 trillion searches on Google annually,\" citing internal data from January 2025. Debbie Weinstein repeated it in May 2025. The previous public figure, from 2016, was \"more than 2 trillion.\" As of this writing I have not seen a newer official number.\n\nDivide by 365 and you get more than 13 billion searches a day on average.\n\nI share this number with small businesses for a practical reason. The most common objection I hear to SEO is \"nobody searches for what we do.\" At this scale, demand for very specific needs almost always exists. It is spread across thousands of small, specific phrasings rather than one big keyword.\n\nThat shapes the strategy:\n1. Don't compete for the broadest terms first. Own the specific ones close to a purchase.\n2. Write pages that answer specific situations: location, budget, timing, group size.\n3. Measure inquiries and sales from search, not just positions.\n\nThe pie is enormous. A small slice of it, served well, can be a very good business.\n\n#SEO #DigitalMarketing #SmallBusiness",
+            "x": "Google sees more than 5 trillion searches a year (its own figure, 2025), up from 2 trillion in 2016. That's 13 billion+ a day on average. Your \"too small\" niche is in there. Be the clearest answer for it."
+        }
+    },
+    {
+        "key": "johntugare-v2-quo-011",
+        "pillar": "quotes",
+        "title": "A ranking nobody buys from is a trophy",
+        "words": {
+            "quote": "Ranking first for a keyword nobody buys from is a trophy, not a business. Rank for the search that ends in a call, a visit or an order.",
+            "name": "John Tugare",
+            "quoteType": "original"
+        },
+        "thinking": "An original John Tugare line for owners and marketers who report rankings instead of results. The tension: a screenshot of position one feels like success, but the right measure is whether the search leads to calls, visits, bookings or orders. No statistic is claimed; the line is his view, in his builder's voice: measure what matters, then scale. The captions turn it into a small exercise: list the keywords you rank for and ask which ones bring inquiries. The design is the quote alone on the dark facets page; the contrast between 'trophy' and 'business' carries it. We want shares to teammates and comments on which keyword actually brings their customers.",
+        "sources": [],
+        "alt": "A dark navy graphic with bright faceted triangles and a quote: “Ranking first for a keyword nobody buys from is a trophy, not a business. Rank for the search that ends in a call, a visit or an order.” (John Tugare)",
+        "captions": {
+            "facebook": "\"Ranking first for a keyword nobody buys from is a trophy, not a business.\"\n\nNaiintindihan ko ang saya kapag nakita mong number one ka sa Google. 😄 Pero tanong ko lang: may tumawag ba? May nag-book ba? May bumili ba?\n\nHalimbawa, isang resort sa Pangasinan:\n- Number 1 sa \"history ng Hundred Islands\" = maraming bisita sa page, pero karamihan naghahanap lang ng impormasyon\n- Number 5 sa \"resort sa Alaminos na may cottage para sa barkada\" = mas kaunting bisita, pero sila ang nagme-message para mag-book\n\nAlin ang mas mahalaga sa business? 'Yung pangalawa.\n\nHindi ko sinasabing masama ang informational content. Maganda 'yan para sa tiwala at para makilala ka. Pero huwag mong sukatin ang SEO sa posisyon lang.\n\nSukatin mo sa:\n- inquiries sa Messenger at form\n- tawag\n- bookings at orders\n\nI-share mo 'to sa kasama mo sa marketing. Ano ang keyword na talagang nagdadala ng customer sa inyo?",
+            "instagram": "\"Ranking first for a keyword nobody buys from is a trophy, not a business.\"\n\nPosition one feels great. 🏆\nBut did anyone call? Book? Order?\n\nRank for the searches that end in a sale:\n- specific service + location\n- price and availability questions\n- \"near\" and \"open now\" needs\n\nMeasure SEO by inquiries, not screenshots.\n\nShare this with your marketing team.\n\n#SEOPhilippines #DigitalMarketingPH #SEOTips #SmallBusinessPH #MarketingMindset",
+            "linkedin": "\"Ranking first for a keyword nobody buys from is a trophy, not a business. Rank for the search that ends in a call, a visit or an order.\"\n\nI say this often when reviewing SEO reports. Position charts are easy to celebrate and easy to share. They are also easy to misread.\n\nTwo keywords can tell very different stories. One brings thousands of readers who will never buy. Another brings a few dozen people a month, and many of them message, call or book. A report that ranks the first above the second has the priorities upside down.\n\nThree habits that keep SEO honest:\n1. Tie every target keyword to a likely next step: a call, a visit, an inquiry, an order.\n2. Track those actions per landing page, alongside clicks and positions.\n3. Keep informational content, but treat it as trust building, and judge it by whether it moves people toward the pages that convert.\n\nRankings are a means. The business is the end.\n\n#SEO #DigitalMarketing #Analytics",
+            "x": "\"Ranking first for a keyword nobody buys from is a trophy, not a business.\" Rank for the search that ends in a call, a visit or an order. Measure SEO by inquiries, not screenshots."
+        }
+    },
+    {
+        "key": "johntugare-v2-tip-011",
+        "pillar": "tips",
+        "title": "Three free ways to find the keywords your customers use",
+        "words": {
+            "label": "KEYWORD RESEARCH",
+            "headline": "Find your keywords *without paying for tools*",
+            "points": [
+                "Check Search Console's Queries tab for real searches",
+                "Use Keyword Planner for volume ranges, no ad spend needed",
+                "Type your service into Google and note autocomplete"
+            ]
+        },
+        "thinking": "For small businesses and freelancers who think keyword research needs an expensive subscription. Why it is true: Google's Search Console Performance report shows the queries that show a site, with clicks, impressions, CTR and average position; Google's Keyword Planner page says the tool is 'available at no cost once you complete your account setup and enter your billing information, with no active campaigns or ad spend required', and that accounts without spend see broad volume ranges; Google Search Help says autocomplete predictions 'reflect real searches that have been done on Google'. The captions say these honestly (ranges, not exact numbers). The design is words only on the dark facets page with three steps and the highlight on 'without paying for tools'. We want saves and people trying one step today.",
+        "sources": [
+            "https://support.google.com/webmasters/answer/7576553?hl=en",
+            "https://business.google.com/us/ad-tools/keyword-planner/",
+            "https://support.google.com/websearch/answer/7368877?hl=en"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: KEYWORD RESEARCH. Find your keywords without paying for tools. 1. Check Search Console's Queries tab for real searches. 2. Use Keyword Planner for volume ranges, no ad spend needed. 3. Type your service into Google and note autocomplete.",
+        "captions": {
+            "facebook": "Hindi mo kailangan ng mamahaling SEO tool para malaman ang keywords ng customers mo. 💡\n\nTatlong libreng paraan, galing mismo sa Google:\n\n1. Search Console > Performance > Queries\nDito mo makikita ang mga totoong search na nagpapakita ng site mo, kasama ang clicks, impressions at average position. Ito ang pinaka-accurate kasi galing sa sarili mong site.\n\n2. Google Keyword Planner\nNasa Google Ads ito. Ayon sa Google, libre ito kapag na-setup mo na ang account at billing info, kahit walang active na campaign o ad spend. Ang catch: kung walang gastos sa ads, ranges lang ang makikita mo, tulad ng \"1K to 10K\". Sapat na 'yan para magkumpara.\n\n3. Google autocomplete\nI-type ang service mo sa Google, tapos tingnan ang suggestions. Sabi ng Google, ang mga predictions na 'yan ay galing sa totoong searches. Halimbawa: \"aircon cleaning dagupan...\" tingnan mo kung ano ang kasunod.\n\nPagsamahin mo ang tatlo, at may listahan ka na ng mga salitang ginagamit talaga ng tao. Hindi 'yung jargon ng industry mo.\n\nAlin dito ang susubukan mo muna?",
+            "instagram": "No budget for SEO tools? Use these 3 free ones from Google:\n\n1. Search Console > Performance > Queries: the real searches that show your site.\n2. Keyword Planner: free once your Ads account and billing are set up, no ad spend needed. You'll see volume ranges.\n3. Autocomplete: type your service into Google. Google says predictions reflect real searches.\n\nUse their words, not your industry jargon.\n\nSave this for your next content plan. 💾\n\n#KeywordResearch #SEOPhilippines #SEOTips #DigitalMarketingPH #SmallBusinessPH #FreeTools",
+            "linkedin": "Keyword research does not have to start with a paid subscription. Three free sources from Google cover most of what a small business needs.\n\n1. Search Console's Performance report. The Queries view shows the searches that already surface your site, with clicks, impressions, click-through rate and average position. It is your own data, which makes it the most reliable starting point.\n\n2. Google Keyword Planner. Google says it is available at no cost once you complete your Google Ads account setup and billing information, with no active campaigns or ad spend required. Without spend you will usually see broad ranges rather than exact volumes. For comparing options, ranges are enough.\n\n3. Google autocomplete. Type your service and look at the predictions. Google's help page says they \"reflect real searches that have been done on Google,\" shaped by language, location and trending interest.\n\nHow I combine them:\n- Start from Search Console to see what you already rank for.\n- Use Keyword Planner to compare a shortlist of options by size.\n- Use autocomplete to find the specific phrasings people add, such as location, price and timing.\n\nThe result is a list in your customers' words, which is the whole point of the exercise.\n\n#KeywordResearch #SEO #DigitalMarketing",
+            "x": "Free keyword research: Search Console's Queries tab (your real searches), Keyword Planner (free with an Ads account, no spend, shows ranges) and Google autocomplete (Google says it reflects real searches)."
+        }
+    },
+    {
+        "key": "johntugare-v2-sto-011",
+        "pillar": "stories",
+        "title": "The 2024 Google search documents leak, and what it didn't show",
+        "words": {
+            "label": "TRUE STORY",
+            "headline": "In 2024, Google's internal *search docs leaked*",
+            "sub": "2,500+ pages, which Google confirmed were real. What they didn't show: how much any factor actually counts."
+        },
+        "thinking": "For marketers who saw the 2024 leak headlines and wondered what to change. What reliable sources say: Rand Fishkin of SparkToro published on May 28, 2024 that an anonymous source shared more than 2,500 pages of Google 'Content API Warehouse' documentation with 14,014 attributes, apparently uploaded to GitHub by accident on March 27, 2024 and removed on May 7; he wrote that it does not show the weight of elements or prove which are used in ranking. Search Engine Roundtable (May 30, 2024) reported Google's statement cautioning 'against making inaccurate assumptions about Search based on out-of-context, outdated, or incomplete information', given to The Verge. We tell only that, without claiming what Google uses. The lesson: build for people's real choices, not a leaked list. The design is words only on the dark facets page, with the highlight on 'search docs leaked'. We want comments on how people judge SEO advice.",
+        "sources": [
+            "https://sparktoro.com/blog/an-anonymous-source-shared-thousands-of-leaked-google-search-api-documents-with-me-everyone-in-seo-should-see-them/",
+            "https://www.seroundtable.com/google-confirmed-search-leak-37476.html",
+            "https://www.theverge.com/2024/5/29/24167407/google-search-algorithm-documents-leak-confirmation"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: TRUE STORY. In 2024, Google's internal search docs leaked. 2,500+ pages, which Google confirmed were real. What they didn't show: how much any factor actually counts.",
+        "captions": {
+            "facebook": "Noong 2024, nag-leak ang internal na documents ng Google tungkol sa Search. Ito ang nangyari, at ang natutunan natin. 📄\n\nAyon kay Rand Fishkin ng SparkToro, isang anonymous source ang nagpadala sa kanya ng mahigit 2,500 pages ng documentation. Para ito sa tinatawag na \"Content API Warehouse\" ng Google, may 14,014 na attributes. Mukhang aksidenteng na-upload sa GitHub noong March 27, 2024, at natanggal noong May 7.\n\nNa-publish niya ito noong May 28, 2024. Pagkatapos, kinumpirma ng Google na totoo ang documents. Pero may babala sila: huwag gumawa ng maling assumptions base sa \"out-of-context, outdated, or incomplete information.\"\n\nAng pinaka-importanteng detalye, ayon mismo kay Rand: hindi ipinapakita ng documents kung gaano kabigat ang bawat factor, at hindi nito napapatunayan kung alin talaga ang ginagamit sa ranking.\n\nKaya ang lesson ko dito:\nHuwag kang magbago ng buong strategy dahil sa isang listahan na walang timbang.\n\nAng ligtas na direksyon, leak man o wala: gumawa ng page na pinipili ng tao, at kapag binuksan nila, nasagot ang tanong nila.\n\nIkaw, paano mo sinasala ang SEO advice na nababasa mo online?",
+            "instagram": "In 2024, Google's internal search docs leaked. 📄\n\n2,500+ pages of API documentation, apparently put on GitHub by accident. Google confirmed they were real, but warned against assumptions based on \"out-of-context, outdated, or incomplete information.\"\n\nThe detail most people skipped: the docs didn't show how much any factor counts.\n\nLesson: don't rebuild your strategy around a list with no weights. Build pages people choose and that answer them.\n\nHow do you filter SEO advice? Comment below.\n\n#SEOPhilippines #SEONews #GoogleSearch #DigitalMarketingPH #SEOTips",
+            "linkedin": "In May 2024, the SEO world spent weeks reading leaked Google documents. Here is what the reliable reporting supports, and what I took from it.\n\nRand Fishkin of SparkToro wrote on May 28, 2024 that an anonymous source had shared more than 2,500 pages of API documentation for Google's internal \"Content API Warehouse\", with 14,014 attributes. He wrote that the documents appear to have been uploaded to GitHub on March 27, 2024 and removed on May 7.\n\nGoogle then confirmed the documents were real, while cautioning \"against making inaccurate assumptions about Search based on out-of-context, outdated, or incomplete information.\"\n\nThe most important caveat came from Fishkin himself: the documents don't show the weight of particular elements in ranking, nor prove which elements are used in the ranking systems.\n\nMy takeaways for teams:\n1. A list of attributes is not a recipe. Without weights or context, it is easy to overreact.\n2. Be careful with any advice that suddenly claims certainty because of the leak.\n3. The direction that was sound before the leak is still sound: make pages people choose in the results and are satisfied with when they arrive.\n\nLeaks make headlines. Useful pages make customers.\n\n#SEO #DigitalMarketing #SearchMarketing",
+            "x": "2024: 2,500+ pages of Google's internal search docs leaked. Google said they were real but warned against assumptions from \"out-of-context, outdated, or incomplete information\". No weights shown. Build for people, not lists."
+        }
+    },
+    {
+        "key": "johntugare-v2-ask-011",
+        "pillar": "questions",
+        "title": "Your next content hour: update an old post or write a new one?",
+        "words": {
+            "label": "YOUR TAKE",
+            "headline": "Your next content hour: *update an old post* or write a new one?",
+            "points": [
+                "Update an old post that already gets views",
+                "Write a brand-new post on a new topic"
+            ]
+        },
+        "thinking": "For small teams with one or two content hours a week who always default to writing something new. The question has no single right answer, which invites comments, and the captions add Google's guidance so people refresh the right way: Google's helpful content page (updated October 2026) lists as warning signs 'changing the date of pages to make them seem fresh when the content has not substantially changed' and adding or removing lots of content just to seem fresh ('No, it won't'); Google's ranking systems guide describes freshness systems that show fresher content where it is expected. The Search Console tip (pages with impressions but few clicks) uses the Performance report. The design is words only on the dark facets page with two answers and the highlight on 'update an old post'. We want A or B comments with reasons.",
+        "sources": [
+            "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+            "https://developers.google.com/search/docs/appearance/ranking-systems-guide",
+            "https://support.google.com/webmasters/answer/7576553?hl=en"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: YOUR TAKE. Your next content hour: update an old post or write a new one? Choices: Update an old post that already gets views or Write a brand-new post on a new topic.",
+        "captions": {
+            "facebook": "May isang oras ka para sa content ngayong linggo. Saan mo gagamitin? ⏰\n\nA: I-update ang lumang post na may views na\nB: Gumawa ng bagong post sa bagong topic\n\nWalang maling sagot dito. Pero may tamang paraan ng pag-update.\n\nAyon sa Google, isang warning sign ang pagpapalit lang ng date para magmukhang bago ang page kahit halos walang nagbago. Hindi rin daw makakatulong ang basta pagdagdag o pagbura ng maraming content para lang magmukhang \"fresh\".\n\nKaya kung A ka, gawin itong totoong update:\n- palitan ang lumang presyo, oras o contact details\n- sagutin ang mga bagong tanong ng customers\n- dagdagan ng totoong photos o bagong halimbawa\n- tanggalin ang hindi na totoo\n\nPaano pumili ng i-a-update? Buksan ang Search Console, tingnan ang pages na maraming impressions pero kaunti ang clicks. Doon madalas ang pinakamabilis na panalo.\n\nKung B ka, siguraduhing may tanong talagang sinasagot ang bagong post.\n\nA o B ka? Sabihin mo kung bakit.",
+            "instagram": "You have one content hour this week. Where does it go?\n\nA: Update an old post that already gets views\nB: Write a brand-new post on a new topic\n\nIf A: make it a real update. Google warns against just changing the date to look fresh.\nFix old prices, answer new questions, add real photos, cut what's no longer true.\n\nIf B: make sure it answers a real question.\n\nA or B? Tell me why 👇\n\n#ContentMarketing #SEOPhilippines #SEOTips #DigitalMarketingPH #ContentStrategy",
+            "linkedin": "A question for anyone running content on a small team: you have one content hour this week. Do you use it to\n\nA: Update an old post that already gets views, or\nB: Write a brand-new post on a new topic?\n\nBoth can be right. I lean towards A more often than most teams do, but only when the update is real.\n\nGoogle's guidance is clear on what doesn't count. Its helpful content page lists as a warning sign \"changing the date of pages to make them seem fresh when the content has not substantially changed,\" and says adding or removing a lot of content just to seem fresh won't help.\n\nA real update looks like this:\n1. Correct what has changed: prices, schedules, contact details, screenshots.\n2. Answer the questions customers have asked since you published.\n3. Add first-hand detail: photos, examples, results from your own work.\n4. Remove what is no longer true.\n\nTo choose which post, use Search Console: pages with many impressions but few clicks are often the quickest wins, because Google is already showing them.\n\nChoose B when there is a real question your site doesn't answer yet.\n\nWhich way does your team lean, and why?\n\n#ContentStrategy #SEO #ContentMarketing",
+            "x": "One content hour this week: A) update an old post that already gets views, or B) write a new one? If A, make it a real update. Google warns against changing the date just to look fresh."
+        }
+    },
+    {
+        "key": "johntugare-v2-myt-011",
+        "pillar": "myth_fact",
+        "title": "You don't have to submit your website to Google",
+        "words": {
+            "label": "MYTH VS FACT",
+            "headline": "Do you need to *submit your site* to Google?",
+            "points": [
+                "You have to submit your new website to Google, or it won't show up.",
+                "Google finds most sites on its own as it crawls. Search Console just helps you check (Google, 2026)."
+            ]
+        },
+        "thinking": "For new business owners who paid someone to 'submit' their site, or who worry their new site is invisible until they do. Why it is true: Google's SEO Starter Guide (updated December 1, 2026) says 'You usually don't need to do anything except publish your site on the web' and that 'the vast majority of sites listed in our results are found and added automatically as we crawl the web'; Search Console Help says you don't have to sign up for Search Console to be included; Google's 'Do you need an SEO?' page warns about anyone advertising a 'priority submit'; the sitemaps page (updated November 2026) says a sitemap helps large sites and new sites with few external links, and small, well-linked sites of about 500 pages or fewer may not need one. The design is words only on the dark facets page: myth above, fact below, with the highlight on 'submit your site'. We want shares to new site owners.",
+        "sources": [
+            "https://developers.google.com/search/docs/fundamentals/seo-starter-guide",
+            "https://support.google.com/webmasters/answer/9128668?hl=en",
+            "https://developers.google.com/search/docs/fundamentals/do-i-need-seo",
+            "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview"
+        ],
+        "alt": "A dark navy graphic with bright faceted triangles that reads: MYTH VS FACT. Do you need to submit your site to Google? Myth: You have to submit your new website to Google, or it won't show up. Fact: Google finds most sites on its own as it crawls. Search Console just helps you check (Google, 2026).",
+        "captions": {
+            "facebook": "\"Ma'am/Sir, i-submit po namin ang website ninyo sa Google for ₱5,000.\" Wait lang. 🛑\n\nMYTH: Kailangan mong i-submit ang bagong website mo sa Google, kung hindi, hindi ito lalabas.\n\nFACT: Sabi mismo ng SEO Starter Guide ng Google (updated December 2026): \"You usually don't need to do anything except publish your site on the web.\" Karamihan daw ng sites sa results ay kusang nahahanap habang nagcra-crawl ang Google.\n\nAt sa \"Do you need an SEO?\" page nila, pinag-iingat tayo sa mga nag-aalok ng \"priority submit\" sa Google.\n\nSo ano ang puwede mong gawin, libre lahat:\n- I-search ang site:yourdomain.com para makita kung nasa Google ka na\n- I-set up ang Google Search Console. Libre ito. Hindi ito requirement para lumabas, pero makikita mo kung ano ang nangyayari\n- Kung bago ang site at kaunti pa ang links papunta dito, mag-submit ng sitemap sa Search Console\n- Lagyan ng link ang website mo sa Facebook page at Google Business Profile mo\n\nWalang bayad na kailangan para \"ma-submit\" sa Google.\n\nI-share mo sa kakilala mong bagong gawa ang website.",
+            "instagram": "MYTH: You must submit your new website to Google or it won't show up.\n\nFACT: Google's SEO Starter Guide (2026): \"You usually don't need to do anything except publish your site on the web.\" Most sites are found automatically.\n\nFree things that help:\n- search site:yourdomain.com\n- set up Search Console\n- submit a sitemap if the site is new\n- link to it from your Facebook page and Business Profile\n\nNever pay for \"priority submit\". Google itself warns about it.\n\n#SEOMyths #SEOPhilippines #SEOTips #SmallBusinessPH #DigitalMarketingPH",
+            "linkedin": "A myth that still costs new business owners money: \"You have to submit your website to Google.\"\n\nGoogle's SEO Starter Guide, updated in December 2026, answers it directly: \"You usually don't need to do anything except publish your site on the web. In fact, the vast majority of sites listed in our results are found and added automatically as we crawl the web.\"\n\nTwo related points from Google's own pages:\n1. Search Console Help says you don't have to sign up for Search Console to be included in Google Search. It is a monitoring and troubleshooting tool, and it is free.\n2. Google's guidance on hiring an SEO warns about anyone who advertises a \"priority submit\" to Google.\n\nThere is a sensible middle ground. Google's sitemap documentation says a sitemap helps when a site is large, or new with few external links. Small, well-linked sites of about 500 pages or fewer may not need one. Even then, submitting one in Search Console costs nothing.\n\nWhat I suggest to new site owners:\n- Search site:yourdomain.com to see whether Google already has your pages.\n- Set up Search Console and check the indexing reports.\n- Link to the site from your Business Profile and social pages so it can be discovered.\n\nThe only \"submission\" worth paying for is good work on the site itself.\n\n#SEO #SmallBusiness #WebDevelopment",
+            "x": "Myth: you must submit your site to Google. Google's 2026 SEO Starter Guide: \"You usually don't need to do anything except publish your site on the web.\" Never pay for \"priority submit\"."
+        }
     }
-  },
-  {
-    "key": "johntugare-opi-011",
-    "pillar": "critical_opinion",
-    "title": "A posting schedule you can keep beats daily posting",
-    "words": {
-      "label": "HOT TAKE",
-      "headline": "You don't need to post every day. You need *a schedule you can keep*.",
-      "sub": "Three useful posts a week for a year beat daily posts for one month followed by silence."
-    },
-    "thinking": "For small business owners who feel guilty or burned out because they were told to post daily on every platform, then stop entirely when they fall behind. The opinion: consistency you can sustain matters more than frequency; a realistic rhythm (for example three useful posts a week, batched in one sitting) keeps the page alive and the quality up. It builds on opi-001 (one platform first) without repeating it, and makes no claims about algorithms or statistics. The photo is two blank notebooks, a pen and a coffee on a wooden table: a quiet sitting to plan the week's posts ahead. We want people to pick a rhythm they can keep for three months and share what works for them.",
-    "sources": [],
-    "image": {
-      "ref": "wc:58790811",
-      "why": "Blank notebooks, a pen and a coffee on a wooden table: one calm sitting to plan the week's posts, instead of posting in panic every day.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "58790811",
-      "title": "Coffee, notebooks and pen (Unsplash)",
-      "creator": "Freddy Castro readysetfreddy",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Coffee%2C_notebooks_and_pen_%28Unsplash%29.jpg/1920px-Coffee%2C_notebooks_and_pen_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Coffee,_notebooks_and_pen_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Freddy Castro readysetfreddy / Wikimedia Commons (CC0)",
-      "attribution": "\"Coffee, notebooks and pen (Unsplash)\" by Freddy Castro readysetfreddy, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Coffee,_notebooks_and_pen_(Unsplash).jpg"
-    },
-    "alt": "Top view of a weathered wooden table with two blank notebooks, a black pen and a cup of latte with a heart in the foam.",
-    "captions": {
-      "facebook": "Hot take: you don't need to post every day.\n\nWhat you need: a schedule you can actually keep.\n\nAlam mo 'yung pattern na 'to?\nWeek 1: Post every day! Ganado!\nWeek 3: Medyo nahihirapan na.\nWeek 6: ...wala na. Three months nang tahimik ang page.\n\nThree posts a week, tuloy-tuloy all year, beats posting daily for one month tapos biglang nawala.\n\nPaano gawin?\n1. Pick a rhythm you can keep kahit busy. Maybe 2 or 3 a week.\n2. Batch everything in one sitting. For example, Sunday afternoon, gawin mo na ang posts for the whole week.\n3. Schedule them using the platform's built-in scheduler.\n\nThe key: every post should be useful. Better a few useful posts than many filler posts.\n\nIlang beses ka nagpo-post every week ngayon?",
-      "instagram": "You don't need to post every day. You need a schedule you can keep.\n\nDaily for a month, then silence? Or three useful posts a week, all year?\n\nPick a rhythm that survives busy weeks.\nMake the week's posts in one sitting.\nSchedule them ahead.\n\nHow often do you post now?\n\n#contentmarketing #socialmediatips #smallbusinessph #entrepreneurph #marketingph #consistency #negosyo",
-      "linkedin": "You do not need to post every day. You need a schedule you can keep.\n\nA common pattern among small businesses: a burst of daily posting, a few weeks of struggle, then months of silence. The burst rarely makes up for the silence.\n\nA slower rhythm that survives busy weeks, for example two or three genuinely useful posts a week, tends to serve a business better over a year than an ambitious plan abandoned after a month. It keeps the page active for anyone checking you out, and it leaves time to make each post worth reading.\n\nWhat makes a rhythm sustainable:\n1. Choose a frequency you could keep in your busiest month, not your quietest.\n2. Batch the work: create the week's posts in one sitting.\n3. Schedule them ahead with the platform's own tools.\n\nQuality and consistency compound. Frequency on its own does not.\n\nWhat posting rhythm has actually worked for you over the long term?\n\n#contentmarketing #socialmedia #smallbusiness",
-      "x": "You don't need to post every day.\n\nYou need a schedule you can still keep in your busiest month."
-    }
-  },
-  {
-    "key": "johntugare-wow-011",
-    "pillar": "amazing_share",
-    "title": "Pangasinan literally means where salt is made",
-    "words": {
-      "label": "PANGASINAN TRIVIA",
-      "headline": "Pangasinan literally means *\"where salt is made\"*",
-      "sub": "From panag-asin-an: the coastal salt beds were the main livelihood, and gave the province its name."
-    },
-    "thinking": "For Filipino followers, especially from Pangasinan and Northern Luzon, and anyone who enjoys a 'grabe, ngayon ko lang nalaman' fact. The fact: the Pangasinan provincial government says the name comes from 'panag-asin-an', 'where salt is made', from the rich salt beds that were the livelihood of its coastal towns; Wikipedia gives the same etymology (prefix pang-, root asin, suffix -an) and notes the province is a major salt producer. John is based in Pangasinan (site), so first person is limited to that. The business lesson: a name that plainly says what a place or business does is remembered for centuries. The photo is a salt evaporation pond, the kind of salt bed the name comes from (not taken in Pangasinan, so the post does not claim it is). We want people to share it and comment if they knew.",
-    "sources": [
-      "https://pangasinan.gov.ph/?p=100278",
-      "https://en.wikipedia.org/wiki/Pangasinan"
-    ],
-    "image": {
-      "ref": "wc:145613183",
-      "why": "A pink salt evaporation pond under a blue sky: the kind of salt bed that gave Pangasinan its name.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "145613183",
-      "title": "Salt evaporation pond in Manaure",
-      "creator": "Anfecaro",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Salt_evaporation_pond_in_Manaure.jpg/1920px-Salt_evaporation_pond_in_Manaure.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Salt_evaporation_pond_in_Manaure.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Anfecaro / Wikimedia Commons (CC0)",
-      "attribution": "\"Salt evaporation pond in Manaure\" by Anfecaro, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Salt_evaporation_pond_in_Manaure.jpg"
-    },
-    "alt": "A wide, shallow pink salt evaporation pond with rippling water, white salt edges and a few workers far in the distance.",
-    "captions": {
-      "facebook": "Alam mo ba kung saan galing ang name na \"Pangasinan\"?\n\nAsin.\n\nAccording to the provincial government, it comes from \"panag-asin-an,\" meaning: where salt is made.\n\nSince way back, the salt beds in the coastal towns were the main livelihood. So the whole province was named after what people did there. Until today, Pangasinan is still one of the country's big salt producers.\n\nDito ako naka-base, kaya proud ako dito. Pero may lesson din ito for business:\n\nA name that clearly says what you do lasts. Centuries later, alam pa rin natin kung ano ang ibig sabihin.\n\nIf your business name needs explaining, okay lang. Pero make sure the first line of your page or website says clearly what you do.\n\nTaga-Pangasinan ka ba? Alam mo na ba 'to?\n\n#pangasinan #didyouknow",
-      "instagram": "Pangasinan literally means \"where salt is made.\"\n\nFrom \"panag-asin-an\": the coastal salt beds were the main livelihood, and the province was named after them. It's still a major salt producer today.\n\nA name that says what you do can last for centuries.\n\nTaga-Pangasinan ka ba? Tag a kababayan.\n\n#pangasinan #philippines #didyouknow #pinoytrivia #northluzon #localbusiness #entrepreneurph",
-      "linkedin": "A small piece of local history from the province where I am based.\n\nAccording to the Pangasinan provincial government, the name comes from \"panag-asin-an,\" meaning \"where salt is made.\" The salt beds of the coastal towns were the main source of livelihood, and the province took its name from that work. Pangasinan remains a major salt producer in the Philippines.\n\nI like this as a branding lesson. The name described exactly what the place did, plainly enough that people still understand it centuries later.\n\nMost businesses do not need a literal name. But they do need the first line people see, on a profile, a website or a proposal, to say plainly what they do and for whom. If someone has to guess, they usually move on.\n\nDoes your business's first line say clearly what you do?\n\n#branding #philippines #smallbusiness",
-      "x": "Pangasinan literally means \"where salt is made,\" from panag-asin-an.\n\nName it after what you do, and people remember for centuries."
-    }
-  },
-  {
-    "key": "johntugare-quo-011",
-    "pillar": "quotes",
-    "title": "Bill Gates on unhappy customers as a source of learning",
-    "words": {
-      "quote": "Your most unhappy customers are your greatest source of learning.",
-      "name": "Bill Gates, 1999",
-      "quoteType": "verified"
-    },
-    "thinking": "For owners who dread complaints and treat them as attacks rather than information. The verified line is from Bill Gates's 1999 book Business @ the Speed of Thought, listed in the sourced quotes on Wikiquote. The insight: complaints point to the exact places where the product, process or communication breaks, and most unhappy customers simply leave without saying anything, so the ones who do speak are giving free consulting. (The 'most leave silently' idea is phrased as a general observation, not a statistic.) It pairs with tip-010 (replying to bad reviews) but focuses on learning, not replying. The photo is a tea bowl mended with gold (kintsugi): what broke, fixed so the business is better for it (it replaces a suggestion box with large painted words). We want owners to start a simple complaint log and look for patterns.",
-    "sources": [
-      "https://en.wikiquote.org/wiki/Bill_Gates"
-    ],
-    "image": {
-      "ref": "wc:164793995",
-      "why": "A tea bowl repaired with gold, the Japanese kintsugi way: a crack that was fixed and became part of the story, like a complaint handled well.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "164793995",
-      "title": "Bol à thé (Maison de la Culture du Japon, Paris) - Flickr - dalbera",
-      "creator": "Jean-Pierre Dalbéra",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Bol_%C3%A0_th%C3%A9_%28Maison_de_la_Culture_du_Japon%2C_Paris%29_-_Flickr_-_dalbera.png/1920px-Bol_%C3%A0_th%C3%A9_%28Maison_de_la_Culture_du_Japon%2C_Paris%29_-_Flickr_-_dalbera.png",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Bol_%C3%A0_th%C3%A9_(Maison_de_la_Culture_du_Japon,_Paris)_-_Flickr_-_dalbera.png",
-      "width": 1920,
-      "height": 1438,
-      "credit": "Photo: Jean-Pierre Dalbéra / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"Bol à thé (Maison de la Culture du Japon, Paris) - Flickr - dalbera\" by Jean-Pierre Dalbéra, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Bol_%C3%A0_th%C3%A9_(Maison_de_la_Culture_du_Japon,_Paris)_-_Flickr_-_dalbera.png"
-    },
-    "alt": "A pale ceramic tea bowl with its cracks repaired in gold, standing on a gold-patterned cloth against a dark background.",
-    "captions": {
-      "facebook": "\"Your most unhappy customers are your greatest source of learning.\" - Bill Gates, Business @ the Speed of Thought (1999)\n\nMasakit makatanggap ng reklamo. Natural lang na gusto mong i-defend ang sarili mo.\n\nPero isipin mo...\n\nThe customer who complained told you, for free, where your business has a hole. The others? Wala nang sinasabi. Hindi na lang bumabalik.\n\nSo a complaint isn't just a problem. Data 'yan.\n\nHow do you use it?\n1. Log every complaint. Date, what happened, where it came from.\n2. Every month, read them all. Look for the repeats.\n3. Fix the root cause, not just the one case.\n\nWhen five people complain about slow delivery, hindi na 'yan malas. That's a process na kailangang ayusin.\n\nAno ang pinakamadalas na reklamo sa negosyo mo?",
-      "instagram": "\"Your most unhappy customers are your greatest source of learning.\" - Bill Gates (1999)\n\nA complaint is free feedback on where your business breaks.\n\nWrite every complaint down.\nRead them all once a month.\nFix the pattern, not just the case.\n\nWhat's the most common complaint you get?\n\n#customerservice #customerfeedback #smallbusinessph #entrepreneurph #businesstips #quotes #negosyo",
-      "linkedin": "\"Your most unhappy customers are your greatest source of learning.\" - Bill Gates, Business @ the Speed of Thought (1999)\n\nComplaints are uncomfortable, and the instinct is to resolve each one quickly and move on. But each complaint is also a precise description of where a product, process or message failed someone. Many dissatisfied customers never say anything; they just do not come back. The ones who do speak up are handing you information you would otherwise have to pay to find.\n\nA simple way to use it:\n1. Log every complaint with the date, channel, what happened and the cause.\n2. Review the log monthly and look for repeats.\n3. Fix the underlying process, not just the individual case.\n\nFive complaints about late deliveries are not five unlucky days. They are a process problem with a pattern you can now see.\n\nA complaint log is also one of the most valuable inputs for any later automation or AI support project, because it tells you what customers actually struggle with.\n\nWhat does your most common complaint say about your process?\n\n#customerexperience #operations #smallbusiness",
-      "x": "\"Your most unhappy customers are your greatest source of learning.\" - Bill Gates\n\nLog every complaint. Fix the pattern, not just the case."
-    }
-  },
-  {
-    "key": "johntugare-tip-011",
-    "pillar": "tips",
-    "title": "Better product photos with just your phone",
-    "words": {
-      "label": "PHOTO TIPS",
-      "headline": "Better product photos with *just your phone*",
-      "points": [
-        "Shoot by a window in daylight, flash off",
-        "Use a plain background: white paper or a wall",
-        "Take several angles, plus one that shows size"
-      ]
-    },
-    "thinking": "For online sellers who think they need a professional camera or studio, and post dark, cluttered product photos taken at night under yellow light. The insight: soft daylight from a window, a plain background and a few angles (including one that shows scale) make a phone photo look clean and trustworthy. It follows myt-007 (use your own photos, not borrowed ones) by showing how to take them. Practical craft; no statistics or brand claims. The photo is a simple bar of soap on a plain background in soft light: exactly the kind of shot the tips produce. We want sellers to reshoot one product this week and save the post.",
-    "sources": [],
-    "image": {
-      "ref": "wc:128878819",
-      "why": "A single bar of soap on a plain light background in soft light: a clean product shot of the kind these three tips produce.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "128878819",
-      "title": "Mydło z Aleppo, 2",
-      "creator": "Cybularny",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Myd%C5%82o_z_Aleppo%2C_2.jpg/1920px-Myd%C5%82o_z_Aleppo%2C_2.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Myd%C5%82o_z_Aleppo,_2.jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: Cybularny / Wikimedia Commons (CC0)",
-      "attribution": "\"Mydło z Aleppo, 2\" by Cybularny, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Myd%C5%82o_z_Aleppo,_2.jpg"
-    },
-    "alt": "A brown bar of handmade Aleppo soap with a stamped seal on top, shown at an angle on a plain white and peach background.",
-    "captions": {
-      "facebook": "You don't need an expensive camera to get better product photos. Phone mo lang, plus three habits:\n\n1. Shoot near a window, in the morning or afternoon. Turn off the flash.\nMalambot at natural ang liwanag galing sa bintana. Sa flash at yellow lights sa gabi, nagmumukhang luma o madumi ang product.\n\n2. Use a plain background.\nWhite cartolina, a clean wall, or even a single-color kumot. When the background is simple, the product ang bida.\n\n3. Take a few angles, plus one that shows size.\nFront, side, back, close-up of the details. Then one shot hawak ng kamay or next to a familiar object, para alam ng customer ang totoong size.\n\nBonus: wipe your phone lens before shooting. Maliit na bagay, malaking epekto.\n\nA good photo answers a lot of questions bago pa mag-message ang customer.\n\nI-save mo 'to at i-try sa isang product this week.",
-      "instagram": "Better product photos with just your phone:\n\n1. Shoot by a window in daylight. Flash off.\n2. Use a plain background: white paper or a clean wall.\n3. Take several angles, plus one that shows the real size.\n\nBonus: wipe your lens first.\n\nSave this and reshoot one product this week.\n\n#productphotography #onlineseller #smallbusinessph #phonephotography #negosyotips #entrepreneurph #ecommerceph",
-      "linkedin": "Good product photos do not require a professional camera. For most small online sellers, a phone and three habits are enough.\n\n1. Use daylight from a window, and turn the flash off. Soft natural light shows true colours and texture; flash and warm indoor bulbs make products look flat or dull.\n\n2. Keep the background plain. A sheet of white paper, a clean wall or a single-colour cloth keeps attention on the product.\n\n3. Shoot several angles, including one that shows scale. Front, side, back and a close-up of the details, plus one photo with a hand or a familiar object so buyers understand the real size.\n\nOne more: clean the phone's lens before shooting. It is the simplest fix with the biggest visible effect.\n\nClear photos answer many questions before a customer has to ask them, which saves time on both sides.\n\nWhat is the hardest product you have had to photograph?\n\n#ecommerce #productphotography #smallbusiness",
-      "x": "Product photos with just your phone:\n1. Window light, flash off\n2. Plain background\n3. Several angles, one showing size"
-    }
-  },
-  {
-    "key": "johntugare-sto-011",
-    "pillar": "stories",
-    "title": "The Wright brothers flew without quitting their bike shop",
-    "words": {
-      "label": "TRUE STORY",
-      "headline": "The Wright brothers flew in 1903 *without quitting their bike shop*",
-      "sub": "They timed test trips for the shop's slow season. Their shop mechanic helped build the engine."
-    },
-    "thinking": "For employees and business owners with a big idea who think they must quit everything to pursue it. The true story: the Wright brothers ran a bicycle business in Dayton, Ohio; the National Park Service says that after they became interested in aeronautics they kept the business going, planned their trips to Kitty Hawk during its slow time of year, had someone else oversee operations, and ran it until 1908. The Smithsonian says their bicycle shop mechanic, Charles Taylor, helped build the Flyer's engine, and that on December 17, 1903, with Orville piloting, the Flyer made a 12-second flight covering 120 feet. The lesson: keep what pays the bills while you build the new thing, and use the skills of your current business. The photo is the famous photograph of that first flight (public domain). We want people to share it and think about how to build alongside their current work.",
-    "sources": [
-      "https://www.nps.gov/daav/learn/historyculture/wrightcyclecompany.htm",
-      "https://airandspace.si.edu/collection-objects/1903-wright-flyer/nasm_A19610048000"
-    ],
-    "image": {
-      "ref": "wc:8844577",
-      "why": "The famous 1903 photograph of the Wright Flyer's first flight, with Wilbur watching to the right: the moment the story leads to.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "8844577",
-      "title": "First flight3",
-      "creator": "John T. Daniels",
-      "creatorUrl": "",
-      "license": "pdm",
-      "licenseVersion": "",
-      "licenseUrl": "",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/First_flight3.jpg/1920px-First_flight3.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:First_flight3.jpg",
-      "width": 1920,
-      "height": 1245,
-      "credit": "Photo: John T. Daniels / Wikimedia Commons (public domain)",
-      "attribution": "\"First flight3\" by John T. Daniels, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:First_flight3.jpg"
-    },
-    "alt": "A black-and-white 1903 photo of the Wright Flyer lifting off a sandy beach, with a man standing to the right watching.",
-    "captions": {
-      "facebook": "December 17, 1903. Kitty Hawk, North Carolina.\n\nOrville Wright flew the Flyer. 12 seconds. 120 feet. It's generally recognized as the first powered and controlled airplane flight.\n\nPero ito ang madalas hindi nakukwento:\n\nHindi nila iniwan ang bicycle shop nila.\n\nAccording to the US National Park Service, while they were experimenting with flight, their bike business in Dayton, Ohio kept running. They timed their Kitty Hawk trips to the shop's slow season. May ibang nagbabantay sa shop habang wala sila. They were still running it until 1908.\n\nAnd according to the Smithsonian, their bike shop's own mechanic, Charles Taylor, helped build the plane's engine.\n\nMy point:\n\nYou don't always have to leave everything to start a big idea. Minsan, your current business or job is what funds it, teaches you the skills, and gives you the people for your next step.\n\nMay \"eroplano\" ka bang binubuo habang tumatakbo ang \"bike shop\" mo?",
-      "instagram": "The Wright brothers made their first flight on December 17, 1903, without quitting their bicycle shop.\n\nThey timed their Kitty Hawk trips for the shop's slow season, had someone run it while they were away, and kept it going until 1908. Their shop mechanic, Charles Taylor, helped build the engine.\n\nBuild the new thing alongside what pays the bills.\n\n#businessstory #wrightbrothers #entrepreneurph #sidehustle #smallbusinessph #history #innovation",
-      "linkedin": "On December 17, 1903, at Kitty Hawk, North Carolina, Orville Wright piloted the Flyer on a 12-second flight covering 120 feet.\n\nA detail that rarely makes the retelling: the Wright brothers did not quit their day job. According to the US National Park Service, they kept their bicycle business in Dayton, Ohio, running throughout their aeronautical work. They planned their trips to Kitty Hawk for the slow season of the bicycle trade, had someone else oversee operations while they were away, and continued the business until 1908. The Smithsonian notes that their bicycle shop mechanic, Charles Taylor, helped build the Flyer's engine.\n\nThe existing business did three things for the new venture: it paid the bills, it supplied practical engineering skills, and it provided a key person.\n\nMany founders frame a new idea as all or nothing. The Wrights are a good example of building the future alongside the present, and timing the work around the business's natural rhythm.\n\nWhat could your current business contribute to the next thing you want to build?\n\n#entrepreneurship #innovation #history",
-      "x": "The Wright brothers flew in 1903 without quitting their bike shop. They scheduled test trips for its slow season.\n\nBuild the new thing alongside what pays the bills."
-    }
-  },
-  {
-    "key": "johntugare-ask-011",
-    "pillar": "questions",
-    "title": "Answer business messages on your day off or wait",
-    "words": {
-      "label": "YOUR TURN",
-      "headline": "A customer messages on your day off. Do you *reply right away*?",
-      "points": [
-        "A: Yes, customers come first",
-        "B: No, it can wait until work hours"
-      ]
-    },
-    "thinking": "For small business owners and freelancers who struggle to switch off because customers message at all hours on Messenger and Viber. Both answers are defensible and personal (fast service vs rest and boundaries), so people will happily explain theirs, and the replies give everyone ideas (auto-replies, posted hours, a teammate on duty). It connects to earlier posts on response time without repeating them. No facts claimed. The photo is a hammock by a pier on the sea: a day off. We want people to answer A or B and share how they handle it.",
-    "sources": [],
-    "image": {
-      "ref": "wc:109962745",
-      "why": "A hammock by a seaside pier: the day off that a customer message can interrupt.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "109962745",
-      "title": "DSC01432 Pier and hammock in Samoa",
-      "creator": "Claire Charters",
-      "creatorUrl": "",
-      "license": "by",
-      "licenseVersion": "2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/DSC01432_Pier_and_hammock_in_Samoa.jpg/1920px-DSC01432_Pier_and_hammock_in_Samoa.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:DSC01432_Pier_and_hammock_in_Samoa.jpg",
-      "width": 1920,
-      "height": 1280,
-      "credit": "Photo: Claire Charters / Wikimedia Commons, CC BY 2.0",
-      "attribution": "\"DSC01432 Pier and hammock in Samoa\" by Claire Charters, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:DSC01432_Pier_and_hammock_in_Samoa.jpg"
-    },
-    "alt": "A hammock strung beside a wooden pier over calm blue sea water on a sunny day in Samoa.",
-    "captions": {
-      "facebook": "Day off mo. Nagpapahinga ka. Biglang may nag-message na customer.\n\nWhat do you do?\n\nA: Reply right away. Customer first.\nB: Not yet. Bukas na, during work hours.\n\nWalang maling sagot dito. Some businesses live on fast replies. And some people need to rest para tumagal.\n\nComment A or B, and how you handle it. Baka may matutunan tayo sa isa't isa.",
-      "instagram": "A customer messages on your day off. Do you reply right away?\n\nA: Yes, customers come first\nB: No, it can wait until work hours\n\nComment A or B, and share how you handle it.\n\n#worklifebalance #smallbusinessph #entrepreneurph #freelancerph #customerservice #negosyo #selfcare",
-      "linkedin": "A question for business owners and freelancers.\n\nA customer messages you on your day off. What do you do?\n\nA: Reply right away, because customers come first\nB: Let it wait until work hours\n\nBoth answers have real costs. Fast replies win business; constant availability wears people down. Many owners end up somewhere in between, with auto-replies, posted hours or a teammate on duty.\n\nReply with A or B, and tell me what system, if any, you use.\n\n#worklifebalance #smallbusiness",
-      "x": "A customer messages on your day off. Do you reply right away?\n\nA: Yes, customers first\nB: No, it can wait\n\nReply A or B."
-    }
-  },
-  {
-    "key": "johntugare-myt-011",
-    "pillar": "myth_fact",
-    "title": "Incognito mode does not make you invisible",
-    "words": {
-      "label": "MYTH VS FACT",
-      "headline": "Does incognito mode make you *invisible*?",
-      "points": [
-        "Incognito mode hides what you do online from everyone.",
-        "It stops your browser saving history on the device. Sites, employers and ISPs may still see you."
-      ]
-    },
-    "thinking": "For business owners and staff who use incognito or private browsing on shared office computers and assume it hides their activity, or who use it to 'safely' log in to business accounts on public computers. The fact: Google's Chrome Help page says Incognito 'doesn't make you invisible'; Chrome does not retain a record of sites visited or site data after the session, but websites you visit, and organizations that manage your network such as your school, employer or internet service provider, may still be able to observe your activity. The practical advice: use incognito for what it does (not leaving history and logins on a shared device), and still log out, avoid public computers for sensitive accounts, and use two-step login. The photo is a laptop on a dark desk. We want people to understand what private browsing actually does.",
-    "sources": [
-      "https://support.google.com/chrome/answer/95464?hl=en"
-    ],
-    "image": {
-      "ref": "wc:61738995",
-      "why": "A laptop on a dark desk: everyday browsing that feels private but is not invisible.",
-      "provider": "Wikimedia Commons",
-      "sourceId": "61738995",
-      "title": "Laptop in close-up (Unsplash)",
-      "creator": "seth schwiet schwiet",
-      "creatorUrl": "",
-      "license": "cc0",
-      "licenseVersion": "",
-      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Laptop_in_close-up_%28Unsplash%29.jpg/1920px-Laptop_in_close-up_%28Unsplash%29.jpg",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Laptop_in_close-up_(Unsplash).jpg",
-      "width": 1920,
-      "height": 1440,
-      "credit": "Photo: seth schwiet schwiet / Wikimedia Commons (CC0)",
-      "attribution": "\"Laptop in close-up (Unsplash)\" by seth schwiet schwiet, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Laptop_in_close-up_(Unsplash).jpg"
-    },
-    "alt": "Close-up of the corner of an open silver laptop and its keyboard on a dark desk, with soft light on the screen edge.",
-    "captions": {
-      "facebook": "\"Naka-incognito naman ako, so walang makakaalam.\"\n\nHmm. Not exactly.\n\nAccording to Google Chrome Help itself: Incognito \"doesn't make you invisible.\"\n\nAno ang ginagawa nito?\n- It doesn't save the history of the sites you visited on that device.\n- It deletes cookies and site data after the session.\n\nAno ang HINDI nito ginagawa?\n- It doesn't hide you from the websites you visit.\n- It doesn't hide you from the school, employer or internet provider managing the network.\n\nSo kung nasa office WiFi ka, or using someone else's computer, huwag mong isiping invisible ka.\n\nFor business:\n1. Use incognito on a shared computer para hindi maiwan ang login mo. Pero mag-log out pa rin.\n2. Avoid logging into bank or business accounts on public computers.\n3. Turn on two-step login on every important account.\n\nI-share mo sa officemate mong mahilig mag-incognito.",
-      "instagram": "Myth: Incognito mode hides what you do online from everyone.\n\nFact: Google's own Chrome Help says Incognito \"doesn't make you invisible.\" It doesn't keep your history on the device, but websites, employers, schools and internet providers may still see your activity.\n\nUse it so your logins don't stay on shared computers. Still log out, and turn on two-step login.\n\n#cybersecurity #onlineprivacy #smallbusinessph #techtips #entrepreneurph #digitalliteracy #onlinesafety",
-      "linkedin": "A common assumption in offices: private or incognito browsing hides what you do online.\n\nGoogle's own Chrome Help page is direct about this: Incognito \"doesn't make you invisible.\" What it does is limit what is saved on the device. Chrome does not keep a record of the sites you visited or their data once the session ends. What it does not do is hide your activity from the websites you visit, or from organizations that manage the network, such as an employer, a school or an internet service provider.\n\nFor small businesses, the practical guidance is straightforward:\n1. Incognito is useful on shared computers so logins and history are not left behind, but staff should still log out.\n2. Sensitive accounts, such as banking, payroll and admin panels, should not be accessed from public or untrusted computers at all.\n3. Two-step verification remains the most valuable protection for business accounts.\n\nUnderstanding what a tool actually does is the first step to using it safely.\n\nDoes your team have simple guidance on using shared or public computers?\n\n#cybersecurity #privacy #smallbusiness",
-      "x": "Incognito doesn't make you invisible. Google says so itself.\n\nIt stops history saving on the device. Sites, employers and ISPs may still see you."
-    }
-  }
 ]

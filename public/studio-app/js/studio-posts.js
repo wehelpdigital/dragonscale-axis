@@ -61,7 +61,7 @@
         const left = Math.max(0, (c.starters || 0) - (c.loaded || 0));
         $id('plStarter').innerHTML = left > 0
             ? '<div class="pl-starter"><i class="bx bx-gift"></i><div class="flex-grow-1"><b class="text-dark">' + left + ' ready-made posts are waiting for ' + esc(c.name) + '</b>'
-                + '<small class="text-secondary d-block">Each has its words, a real free-licence photo, the thinking behind it, and a caption for Facebook, Instagram, LinkedIn and X in the company\'s voice. All of it stays editable.</small></div>'
+                + '<small class="text-secondary d-block">Each has its words, the thinking behind it, a real free-licence photo where its design takes one (John Tugare\'s are words on his facets look), and a caption for Facebook, Instagram and LinkedIn in the company\'s voice. All of it stays editable.</small></div>'
                 + '<button type="button" class="btn btn-success" id="plStarterGo"><i class="bx bx-download me-1"></i>Add them to the library</button></div>'
             : '';
     }

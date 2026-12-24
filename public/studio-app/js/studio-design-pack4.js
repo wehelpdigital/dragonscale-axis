@@ -386,7 +386,7 @@
             bbStatsHead: 'Our games in *numbers*', bbStats: ['*50,000* — battles played', '*222* — power-up cards', '*10 min* — a full match'],
         },
         johntugare: {
-            vtLabel: 'CASE STUDY', vtHead: 'An AI agent that books while you *sleep*', vtSub: 'Built on the client\'s own data, live in 3 weeks.', vtCta: "Let's talk →",
+            vtLabel: 'AI BUILD', vtHead: 'An AI agent that books while you *sleep*', vtSub: 'Built on your own data, with a person checking it.', vtCta: "Let's talk →",
             vtbLabel: 'IN THE FIELD', vtbHead: 'AI built for *real* businesses', vtbSub: 'Not in a deck. In the work.',
             vtcLabel: 'NEW PROJECT', vtcHead: 'From *idea* to launch in 30 days',
             vt2Label: 'BEFORE & AFTER', vt2Head: 'Same team, *half* the busywork', vt2Sub: 'What AI took off their plate.',
@@ -394,10 +394,10 @@
             bbSay: 'Start with the task that eats the *most time*', bbSaySub: 'That\'s where AI pays for itself first.',
             bbAsk: 'Is AI *worth it* for a small business?', bbAnswer: 'If it saves your team 10 hours a week, yes. Measure hours, not demos.',
             bb3Head: '3 THINGS I TELL EVERY CLIENT', bb3Points: ['Ground the AI in your own data.', 'Automate the boring part first.', 'Measure hours saved.'],
-            bbQuote: 'The best AI is the one your team actually uses.', bbName: 'John Tugare · AI & web',
-            bbNumLabel: 'RESULTS', bbNum: '$6M+', bbNumLine: 'in client results from AI and marketing',
+            bbQuote: 'No endless pilots, and no AI for AI\'s sake.', bbName: 'John Tugare · AI solutions architect',
+            bbNumLabel: 'TRACK RECORD', bbNum: '13+', bbNumLine: 'years building for the web',
             bbChartHead: 'Where AI saves the *most* hours', bbChartData: [['Lead replies', 40], ['Scheduling', 28], ['Reports', 22]], bbChartSuffix: '%',
-            bbStatsHead: 'Results in *numbers*', bbStats: ['*13+* — years building for the web', '*$6M+* — client results', '*24/7* — AI agents at work'],
+            bbStatsHead: 'Results in *numbers*', bbStats: ['*13+* — years building for the web', '*11* — certifications', '*60+* — farm tools on anee.io'],
         },
         fridaytech: {
             vtLabel: 'TAMBAYAN NOTES', vtHead: 'Ang *setup* sa likod ng bawat episode', vtSub: 'Kape, mic, at maraming tabs.', vtCta: 'Join the tambayan →',

@@ -1,7 +1,9 @@
 /*
  * DS AXIS Studio: Post designer templates for the Post library (2026-12-07).
- * Every one is a real photo with the post's own words, in the company's look,
- * and fits a 4:5 portrait (Facebook, Instagram), a square (LinkedIn), a 16:9
+ * The "lib..." ones are a real photo with the post's own words, in the
+ * company's look; the "libw..." ones (2026-12-24, John Tugare's posts) are
+ * words only on the company's page (its facets triangles, its glows...).
+ * All fit a 4:5 portrait (Facebook, Instagram), a square (LinkedIn), a 16:9
  * (X) and a story. Studio.D.libDoc(template, W, H, brandId, words, mediaId)
  * builds a post's design: the words go in by role (label, headline, sub,
  * quote, name, points); a part the post has no words for is taken out and
@@ -12,7 +14,7 @@
 
     const D = window.Studio && window.Studio.D;
     if (!D) return;
-    const { T, HEAD, SUB, LABEL, S, P, LOGO, LOGOC, PAGE, geo, badgeRow, column, LIST } = D.B;
+    const { T, HEAD, SUB, LABEL, S, P, PANEL, LOGO, LOGOC, DECO_TR, WEB, PAGE, geo, badgeRow, column, stack, LIST } = D.B;
 
     /** The canvas, with a flag for the near-square ones (a LinkedIn post). */
     function shape(W, H) {
@@ -205,6 +207,138 @@
     });
 
     /**
+     * Words only (2026-12-24): the post's words on the company's own page, no
+     * photo. Made for John Tugare's facets look (the triangles keep to the
+     * corners and fade under the words), and they work in every look. `flips`:
+     * the facets art may be mirrored for these (libDoc picks one by the words),
+     * so a feed of them does not repeat the same corners.
+     */
+    /**
+     * The logo top left and the website bottom right (the two corners the
+     * facets art leaves free), the words in the room between, a little above
+     * the middle (the art's lower corner stays clear of short words).
+     */
+    function wordsTop(g) {
+        const range = g.tall ? [0.16, 0.82] : g.land ? [0.2, 0.8] : g.square ? [0.19, 0.8] : [0.17, 0.8];
+        return { range, x: g.M, w: g.land ? 0.62 : g.CW };
+    }
+    function wordsFrame(g, layers) {
+        const logo = LOGO({ x: g.M, y: g.tall ? 0.06 : g.land ? 0.075 : 0.065, w: g.land ? 0.32 : 0.44, size: g.land ? 40 : 46 });
+        const web = WEB({ x: 0.5, y: g.tall ? 0.945 : g.land ? 0.915 : 0.93, w: 0.5 - g.M, align: 'right' });
+        return { bg: PAGE, layers: [DECO_TR(g), logo, ...layers, web] };
+    }
+
+    D.addTemplates('announce', {
+        libwhead: {
+            label: 'Words: headline', hint: 'A label, a big headline and a line, no photo', flips: [0],
+            make(W, H, s) {
+                const g = shape(W, H), f = wordsTop(g);
+                const words = [
+                    LABEL({ text: s.label }),
+                    HEAD({ text: s.headline, size: pick(g, 78, 86, 94, 108), lh: 1.08 }),
+                    SUB({ text: s.sub, size: pick(g, 34, 38, 40, 46), wf: 0.92, gap: 34 }),
+                ];
+                column(words, f.x, f.w, f.range, { g });
+                return wordsFrame(g, words);
+            },
+        },
+        libwbold: {
+            label: 'Words: centred statement', hint: 'A big centred line, the logo under it, no photo', flips: [0, 1],
+            make(W, H, s) {
+                const g = shape(W, H);
+                const words = [
+                    LABEL({ text: s.label }),
+                    HEAD({ text: s.headline, size: pick(g, 86, 92, 102, 118), lh: 1.06 }),
+                    SUB({ text: s.sub, size: pick(g, 34, 38, 40, 46), wf: 0.86, gap: 36 }),
+                ];
+                const x = g.land ? 0.16 : g.M, w = g.land ? 0.68 : g.CW;
+                column(words, x, w, wordsTop(g).range, { g, center: true });
+                return wordsFrame(g, words);
+            },
+        },
+    });
+
+    D.addTemplates('teach', {
+        libwpanel: {
+            label: 'Words: headline + card', hint: 'A headline, the line under it on a card, no photo', flips: [0],
+            make(W, H, s) {
+                const g = shape(W, H), f = wordsTop(g);
+                const pad = 46;
+                const label = LABEL({ text: s.label });
+                const head = HEAD({ text: s.headline, size: pick(g, 74, 82, 90, 102), lh: 1.08 });
+                const sub = SUB({ text: s.sub, size: pick(g, 34, 38, 42, 46), color: 'k.panelInk', weight: 500, lh: 1.36 });
+                column([label, head, sub], f.x, f.w, f.range, { g });
+                // the line sits inside its card: in by the padding, the card around it
+                sub.x += g.fx(pad);
+                sub.w -= g.fx(pad) * 2;
+                sub.gap = 44 + pad;
+                const card = PANEL({ name: 'Card', x: f.x, w: f.w, wrap: [sub.id], pad });
+                return wordsFrame(g, [label, head, card, sub]);
+            },
+        },
+        libwtips: {
+            label: 'Words: three tips', hint: 'A title and three numbered tips, no photo', flips: [0],
+            make(W, H, s) {
+                const g = shape(W, H), f = wordsTop(g);
+                const words = [
+                    LABEL({ text: s.tipsLabel }),
+                    HEAD({ text: s.tipsHead, size: pick(g, 64, 72, 80, 90) }),
+                    LIST({ name: 'Tips', items: (s.tips || []).slice(0, 3), marker: 'number', style: 'cards', size: pick(g, 32, 38, 41, 46), gap: 44 }),
+                ];
+                column(words, f.x, g.land ? 0.7 : f.w, f.range, { g });
+                return wordsFrame(g, words);
+            },
+        },
+        libwmyth: {
+            label: 'Words: myth vs fact', hint: 'The myth crossed out, the fact, no photo', flips: [0],
+            make(W, H, s) {
+                const g = shape(W, H), f = wordsTop(g);
+                const w = g.land ? 0.7 : f.w;
+                const label = LABEL({ text: s.mythLabel }), head = HEAD({ text: s.mythHead, size: pick(g, 64, 72, 80, 90) });
+                column([label, head], f.x, w, f.range, { g });
+                const size = pick(g, 30, 34, 38, 42);
+                const a = badgeRow(g, f.x, w, '✕', s.myth, head.id, 44, { tone: 'no', role: 'point1', name: 'Myth', size });
+                const b = badgeRow(g, f.x, w, '✓', s.fact, a[0].id, 22, { tone: 'ok', role: 'point2', name: 'Fact', size: size + 2, cardTone: 'hl', text: { font: 'heading', weight: 700 } });
+                return wordsFrame(g, [label, head, ...a, ...b]);
+            },
+        },
+    });
+
+    D.addTemplates('engage', {
+        libwask: {
+            label: 'Words: question', hint: 'A question and two answers to pick, no photo', flips: [0],
+            make(W, H, s) {
+                const g = shape(W, H), f = wordsTop(g);
+                const w = g.land ? 0.7 : f.w;
+                const label = LABEL({ text: s.pollLabel }), head = HEAD({ text: s.question, size: pick(g, 70, 78, 86, 98) });
+                column([label, head], f.x, w, f.range, { g });
+                const size = pick(g, 32, 38, 42, 46);
+                const a = badgeRow(g, f.x, w, 'A', s.optA, head.id, 46, { role: 'point1', name: 'Answer A', size, text: { font: 'heading', weight: 700 } });
+                const b = badgeRow(g, f.x, w, 'B', s.optB, a[0].id, 20, { role: 'point2', name: 'Answer B', size, text: { font: 'heading', weight: 700 } });
+                const foot = SUB({ name: 'Ask', role: 'ask', text: s.libFoot || s.pollFoot, x: f.x, w, size: pick(g, 28, 30, 32, 36), after: b[0].id, gap: 38 });
+                return wordsFrame(g, [label, head, ...a, ...b, foot]);
+            },
+        },
+    });
+
+    D.addTemplates('people', {
+        libwquote: {
+            label: 'Words: quote', hint: 'A big quote and who said it, no photo', flips: [0, 1],
+            make(W, H, s) {
+                const g = shape(W, H);
+                const words = [
+                    T({ name: 'Quote mark', text: '“', size: pick(g, 150, 170, 190, 220), weight: 700, font: 'heading', color: 'k.hl', hl: '', lh: 0.72 }),
+                    HEAD({ role: 'quote', text: s.quote, size: pick(g, 56, 62, 68, 80), weight: 700, italic: true, lh: 1.18, gap: 6 }),
+                    T({ name: 'Name', role: 'name', text: '— ' + s.name, size: pick(g, 30, 32, 34, 40), weight: 600, font: 'body', color: 'k.muted', hl: '', gap: 40 }),
+                ];
+                const x = g.land ? 0.14 : g.M + 0.02, w = g.land ? 0.72 : g.CW - 0.04;
+                column(words, x, w, wordsTop(g).range, { g, center: true });
+                return wordsFrame(g, words);
+            },
+        },
+    });
+
+    /**
      * Takes layers out of a design: a card goes with the row it holds, and a
      * layer that followed a dropped one takes its place (its position, or
      * what it followed).
@@ -278,7 +412,17 @@
 
     /** A post's design at W×H for its company. */
     D.libDoc = function (template, W, H, brandId, words, mediaId) {
-        const doc = D.fromTemplate(D.TEMPLATES[template] ? template : 'libtop', W, H, null, brandId);
+        const key = D.TEMPLATES[template] ? template : 'libtop';
+        const doc = D.fromTemplate(key, W, H, null, brandId);
+        // the words-only ones: the facets corners mirrored by the words, so posts side by side differ
+        const flips = D.TEMPLATES[key].flips;
+        if (flips && flips.length > 1 && doc.bg) {
+            const w = words || {};
+            const str = String(w.headline || w.quote || '');
+            let h = 0;
+            for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+            doc.bg.flip = flips[h % flips.length];
+        }
         return D.libFill(doc, words, mediaId);
     };
 
