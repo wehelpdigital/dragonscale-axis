@@ -108,6 +108,9 @@
  *     may be photos only
  *   (1.17.0, 2026-12-24) profile_post with photos and videos together (task.media of both kinds): each
  *     file downloaded here within its own kind's limit (task.maxBytes is the biggest of them)
+ *   (1.17.1, 2026-12-24) mp_inbox reads only the inbox's own chat rows: never Facebook's notification
+ *     pop-up ("New notification"), a dialog or an alert, and an unread chat's row (Facebook's hidden
+ *     "Unread" first line) is read like any other (see marketplace.js)
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters

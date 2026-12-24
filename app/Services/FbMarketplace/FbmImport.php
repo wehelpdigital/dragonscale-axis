@@ -74,8 +74,73 @@ class FbmImport
         $t = trim((string) preg_replace('/^[^\p{L}\p{N}ⓘ]+/u', '', $title));
 
         return $t === '' || preg_match(self::NOT_TITLE, $t) === 1 || preg_match('#^[\d\s/.,:-]+$#u', $t) === 1
+            // (2026-12-24) or one of Facebook's notifications ("Your ad for ... is scheduled or running")
+            || preg_match(self::NOTICE_TEXT, $t) === 1
             // (2026-12-24) or a line the AI's check of Facebook's pages learned is one of Facebook's own (FbmScan)
             || ($uid !== null && FbmScan::learned($uid, 'notTitle', $t));
+    }
+
+    /**
+     * 2026-12-24 (the user: "marketplace manager captured notification not from marketplace"): the names of Facebook's
+     * own boxes (its "New notification" pop-up, its business tools), never a buyer's (as marketplace.js's NOT_CHAT).
+     */
+    public const NOT_CHAT_NAME = '/^(?:(?:\d+\s+)?(?:new|unread|bagong)\s+)?(?:notifications?|abiso|mga abiso)$|^(?:facebook|meta|messenger|facebook marketplace|marketplace|meta business suite|business suite|meta for business|ads manager|meta ads|facebook ads|meta verified|facebook pay|meta pay|facebook security|security alert)$/iu';
+
+    /** Facebook's own notification sentences ("Your ad for ... is scheduled or running", "... reacted to your post"), never a chat's item or message. */
+    public const NOTICE_TEXT = '/^your (?:ad|ads|boost|boosted (?:post|reel|video)|page|post|reel|story|video|event|fundraiser|profile|account)\b.{0,120}\b(?:is|was|has|have|got|reached|scheduled|running|approved|rejected|ended|completed|live|performing|under review|not approved|paused)\b'
+        . '|\bis scheduled or running\b|\b(?:reacted to|commented on|replied to) your\b|\b(?:mentioned|tagged) you\b|\bsent you a friend request\b|\baccepted your friend request\b|\binvited you to\b'
+        . '|\bhas a birthday\b|\bmemories with\b|\bis live now\b|\bwent live\b|\bnew login\b|\blogged in from\b|\bpeople you may know\b|\bsuggested for you\b/iu';
+
+    /**
+     * A row of the inbox that is not a Marketplace chat: one of Facebook's notifications or other boxes on the page
+     * ("New notification" / "Your ad for Oops, Mine Co. is scheduled or running." / "1m" came in as a chat with the
+     * Sharer extension 1.14.0-1.17.0). The name is one of Facebook's own (NOT_CHAT_NAME, or learned as such: FbmScan
+     * notChat), or the row's item is a notification's sentence (its last line too, when it shows no item of its own),
+     * never when that item is one of your listings ($titles: FbMarketplace::titlesOf). What it was, or null for a chat.
+     */
+    public static function notChat(string $name, string $title, string $snippet, ?int $uid = null, ?array $titles = null): ?string
+    {
+        $one = fn ($x) => trim((string) preg_replace('/\s+/u', ' ', $x));
+        [$name, $title, $snippet] = [$one($name), $one($title), $one($snippet)];
+        if ($name !== '' && (preg_match(self::NOT_CHAT_NAME, $name) === 1 || ($uid !== null && FbmScan::learned($uid, 'notChat', $name)))) {
+            return $name . ($title !== '' ? ': ' . $title : ($snippet !== '' ? ': ' . $snippet : ''));
+        }
+        if ($title !== '' && $titles !== null && FbMarketplace::titleLike($titles, $title)) {
+            return null;
+        }
+        if ($title !== '' && preg_match(self::NOTICE_TEXT, $title) === 1) {
+            return $title;
+        }
+        if (($title === '' || $title === $snippet) && $snippet !== '' && preg_match(self::NOTICE_TEXT, $snippet) === 1) {
+            return $snippet;
+        }
+
+        return null;
+    }
+
+    /**
+     * The "chats" that were one of Facebook's notifications (notChat), out of DS AXIS: the chat and its messages,
+     * out of any flow, each logged. The migration 2026_12_24_600000 runs it once per admin. @return int how many
+     */
+    public static function takeOutNotices(int $uid): int
+    {
+        $titles = FbMarketplace::titlesOf($uid);
+        $out = 0;
+        foreach (FbmThread::where('usersId', $uid)->where('delete_status', 'active')->orderBy('id')->get() as $t) {
+            $open = (array) ((((array) ($t->context ?? []))['open'] ?? null) ?: []);
+            $what = self::notChat((string) ($t->buyerName ?: ($open['name'] ?? '')), (string) $t->listingTitle, (string) $t->snippet, $uid, $titles);
+            // (a chat you or a flow wrote in is a real one, whatever its row said)
+            if ($what === null || FbmMessage::where('threadId', $t->id)->where('delete_status', 'active')->whereIn('author', ['flow', 'admin'])->exists()) {
+                continue;
+            }
+            FbmMessage::where('threadId', $t->id)->where('delete_status', 'active')->update(['delete_status' => 'deleted']);
+            $t->forceFill(['delete_status' => 'deleted', 'runStatus' => in_array($t->runStatus, ['active', 'waiting'], true) ? 'stopped' : $t->runStatus, 'nextAt' => null,
+                'needsRead' => false, 'unread' => false, 'unseen' => false, 'unanswered' => false])->save();
+            FbMarketplace::log($uid, 'inbox', '"' . mb_substr($what, 0, 120) . '" was taken out of the Inbox: it was one of Facebook\'s notifications, not a Marketplace chat.', (int) $t->id);
+            $out++;
+        }
+
+        return $out;
     }
 
     public const MINE_URL = 'https://www.facebook.com/marketplace/you/selling';

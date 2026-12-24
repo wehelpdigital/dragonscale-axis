@@ -1982,4 +1982,57 @@ class FbMarketplaceTest extends StudioTestCase
         $plain = FbmAi::reply($t, $l, [['direction' => 'in', 'body' => 'Pics?']], 'Answer.', FbMarketplace::settings($this->uid()));
         $this->assertFalse($plain['photos']);
     }
+    /**
+     * 2026-12-24 (the user: "marketplace manager captured notification not from marketplace"): Facebook's "New notification"
+     * pop-up on the inbox page came in as a chat (Sharer 1.14.0-1.17.0). Such rows are refused from any extension and from the
+     * AI's read of the page, the ones already in are taken out (the migration), and the Overview asks for Sharer 1.17.1.
+     */
+    public function test_facebooks_notifications_never_come_in_as_chats_and_the_ones_in_are_taken_out(): void
+    {
+        $admin = $this->admin();
+        $pump = $this->listing(['title' => 'DC Solar Pump 1500w', 'status' => 'listed']);
+        $titles = FbMarketplace::titlesOf($this->uid());
+
+        $this->assertNotNull(FbmImport::notChat('New notification', 'Your ad for Oops, Mine Co. is scheduled or running.', 'Your ad for Oops, Mine Co. is scheduled or running.'));
+        $this->assertNotNull(FbmImport::notChat('Meta Business Suite', '', 'Your boosted post is performing better than 80% of posts'));
+        $this->assertNotNull(FbmImport::notChat('Lito Cruz', '', 'Lito Cruz commented on your post.'));
+        $this->assertNotNull(FbmImport::notChat('Ana Reyes', 'Ana Reyes reacted to your photo', ''));
+        // real chats, whatever their last line says
+        $this->assertNull(FbmImport::notChat('Ana Reyes', 'Old bike', 'Your post po ba ito? Available pa?'));
+        $this->assertNull(FbmImport::notChat('Lito Cruz', 'DC Solar Pump 1500w', 'You marked the listing as Sold.', $this->uid(), $titles));
+        $this->assertNull(FbmImport::notChat('Lito Cruz', $pump->title, 'Your ad is running daw po?', $this->uid(), $titles));
+        $this->assertNull(FbmImport::notChat('Lito Cruz', 'Old bike', 'Is this still available?'));
+        $this->assertTrue(FbmImport::notTitle('Your ad for Oops, Mine Co. is scheduled or running.'));
+        $this->assertFalse(FbmImport::notTitle($pump->title));
+
+        // an inbox read with the pop-up among the rows: only the chats come in
+        $got = FbMarketplace::takeChats($this->uid(), [
+            ['key' => 'p-lito', 'url' => '', 'name' => 'Lito Cruz', 'title' => $pump->title, 'snippet' => 'Is this still available?', 'unread' => true, 'role' => 'selling', 'when' => '13:20', 'open' => ['name' => 'Lito Cruz', 'title' => $pump->title]],
+            ['key' => 'p-notice', 'url' => '', 'name' => 'New notification', 'title' => '', 'snippet' => 'Your ad for Oops, Mine Co. is scheduled or running.', 'unread' => false, 'role' => 'selling', 'when' => '1m', 'open' => ['name' => 'New notification', 'title' => '']],
+            ['key' => 'a-suite', 'url' => '', 'name' => 'Meta Business Suite', 'title' => 'Your Page got 3 new followers this week', 'snippet' => 'Your Page got 3 new followers this week', 'unread' => false, 'role' => 'selling', 'when' => '2h', 'open' => ['name' => 'Meta Business Suite', 'title' => '']],
+        ], 'inbox', false, false, $this->now());
+        $this->assertSame([1, 1, 2], [$got['taken'], $got['new'], $got['notices']]);
+        $this->assertSame(['p-lito'], FbmThread::active()->forUser($this->uid())->pluck('threadKey')->all());
+
+        // the ones that came in before: out, with their messages, each logged; a real chat stays, also one you answered
+        $notice = $this->thread(['threadKey' => 'p-old-notice', 'threadUrl' => null, 'buyerName' => 'New notification', 'listingTitle' => 'Your ad for Oops, Mine Co. is scheduled or running.',
+            'snippet' => 'Your ad for Oops, Mine Co. is scheduled or running.', 'context' => ['open' => ['name' => 'New notification', 'title' => 'Your ad for Oops, Mine Co. is scheduled or running.']]]);
+        FbmMessage::create(['usersId' => $this->uid(), 'threadId' => $notice->id, 'direction' => 'in', 'body' => 'Your ad for Oops, Mine Co. is scheduled or running.',
+            'fingerprint' => FbMarketplace::fingerprint('in', 'x'), 'status' => 'read', 'delete_status' => 'active']);
+        $real = $this->thread(['buyerName' => 'Ana Reyes', 'listingTitle' => 'Old bike', 'snippet' => 'Available pa?']);
+        (require base_path('database/migrations/2026_12_24_600000_fb_marketplace_notices_out.php'))->up();
+        $this->assertSame('deleted', $notice->fresh()->delete_status);
+        $this->assertSame(0, FbmMessage::where('threadId', $notice->id)->where('delete_status', 'active')->count());
+        $this->assertSame('active', $real->fresh()->delete_status);
+        $this->assertTrue(FbmLog::where('usersId', $this->uid())->where('threadId', $notice->id)->where('message', 'like', '%one of Facebook\'s notifications%')->exists());
+        $this->assertNotContains($notice->id, $this->threadIds(['show' => 'all']));
+
+        // the Overview asks for the Sharer extension that reads unread chats and leaves the pop-up out
+        $this->paired();
+        StudioShareSetting::for($this->uid())->forceFill(['agentVersion' => '1.15.0'])->save();
+        $ext = $this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk()->json('data.status.extension');
+        $this->assertSame([false, FbMarketplace::INBOX_AGENT], [$ext['inbox'], $ext['inboxVersion']]);
+        StudioShareSetting::for($this->uid())->forceFill(['agentVersion' => FbMarketplace::INBOX_AGENT])->save();
+        $this->assertTrue($this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk()->json('data.status.extension.inbox'));
+    }
 }

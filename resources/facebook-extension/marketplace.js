@@ -96,11 +96,20 @@
  *          many photos Facebook took (`photos`). A chat that does not take photos answers no_photo_box, and
  *          previews that never show photos_not_shown: nothing is sent either way.
  *
+ * 1.17.1 (2026-12-24): only the inbox's own chats. Facebook's "New notification" box (bottom left, "Your ad for
+ *          ... is scheduled or running", "1m") looked like a chat row to 1.14.0-1.17.0 and came into DS AXIS as a
+ *          chat: rows in a notification, a dialog, an alert or a live box are never chats, and when the page's main
+ *          part has chat rows, rows outside it (that box, chat heads, the right column) are not read; a row named
+ *          like one of Facebook's own (`notChat`: "New notification", "Meta Business Suite"...) is not a chat
+ *          either. And an unread chat (the new ones!) starts with Facebook's hidden "Unread" line, which 1.14.0-
+ *          1.17.0 took for a menu's word and left the row out: such lines ("Unread", "Active now") are skipped and
+ *          make the row unread.
+ *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
  */
 (() => {
-  const V = 10;
+  const V = 11;
   if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit) return;
@@ -225,6 +234,14 @@
   const SELLING_TAB = H('sellingTab', /^(selling|nagbebenta|pagbebenta|benta|ibinebenta)(\s*\(?\d+\)?)?$/i);
   /** A menu's or a tab's words (never a chat's row). */
   const MENU_WORD = /^(browse all|notifications|inbox|marketplace access|buying|selling|create new listing|seller dashboard|your listings|your account|marketplace|chats|messages|message requests|requests|archived( chats)?|archive|unread|all|groups|communities|see all|settings|filters|categories|today.s picks|mga chat|mga mensahe|mga kahilingan|lahat|hindi pa nababasa)$/i;
+  /** 1.17.1: a row's lines that are its state, not its words (Facebook's hidden "Unread" comes first on an unread chat's row). */
+  const ROW_NOISE = /^(unread|unread message|unread messages|new message|hindi pa nababasa|hindi pa nabasa|bagong mensahe|active now|aktibo ngayon|marketplace)$/i;
+  const UNREAD_LINE = /^(unread|unread messages?|new message|hindi pa nababasa|hindi pa nabasa|bagong mensahe)$/i;
+  /** 1.17.1: a "row" named like one of Facebook's own boxes (its notifications, its business tools), never a buyer. */
+  const NOT_CHAT = H('notChat', /^((\d+\s+)?(new|unread|bagong)\s+)?(notifications?|abiso|mga abiso)$|^(facebook|meta|messenger|facebook marketplace|marketplace|meta business suite|business suite|meta for business|ads manager|meta ads|facebook ads|meta verified|facebook pay|meta pay|facebook security|security alert)$/i);
+  /** 1.17.1: boxes on the page that are never the chat list (Facebook's notifications pop up in one at the bottom left). */
+  const NOT_LIST = '[role="banner"], [role="navigation"], [role="dialog"], [role="alertdialog"], [role="alert"], [role="status"], [aria-live="polite"], [aria-live="assertive"], '
+    + '[aria-label*="notification" i], [aria-label*="abiso" i]';
   const CLOSE_CHAT = /^(close chat|close conversation|isara ang chat|isara ang usapan)$/i;
   const MP_ENTRY = /^marketplace$/i;
   const NO_CHATS = /(no (messages|chats|conversations)( yet)?|you don.t have any (messages|chats|conversations)|walang (mga )?(mensahe|chat|usapan))/i;
@@ -256,12 +273,14 @@
 
   /** The words of a chat row, line by line, without its time ("2h", "Yesterday"). */
   function rowLines(a) {
-    return String(a.innerText || '').split(/\n+/).map(norm).filter((l) => l && !TIME_LINE.test(l) && l !== '·' && !/^(unread|hindi pa nababasa|active now|marketplace)$/i.test(l));
+    return String(a.innerText || '').split(/\n+/).map(norm).filter((l) => l && !TIME_LINE.test(l) && l !== '·' && !ROW_NOISE.test(l));
   }
 
   /** Is the row's last line in bold (Facebook's unread chats), or does it say "unread"? */
   function rowUnread(a, last) {
     if (/unread|hindi pa nababasa|bagong mensahe/i.test(ariaOf(a) + ' ' + Array.from(a.querySelectorAll('[aria-label]')).map(ariaOf).join(' '))) return true;
+    // (1.17.1) Facebook's hidden "Unread" line on the row
+    if (String(a.innerText || '').split(/\n+/).map(norm).some((l) => UNREAD_LINE.test(l))) return true;
     if (!last) return false;
     const el = deepest(Array.from(a.querySelectorAll('span, div')).filter((x) => norm(x.innerText).startsWith(last.slice(0, 20))));
     return el.some((x) => Number(getComputedStyle(x).fontWeight) >= 600);
@@ -273,7 +292,7 @@
    * 1.14.1: never a time before them: "19m" on the person's picture is when they were last active.
    */
   function rowWhen(a) {
-    const all = String(a.innerText || '').split(/\n+/).map(norm).filter(Boolean);
+    const all = String(a.innerText || '').split(/\n+/).map(norm).filter((l) => l && !ROW_NOISE.test(l));
     for (let i = all.length - 1; i >= 0; i--) {
       const m = all[i].match(/\s+·\s+([^·]{1,16})$/);
       if (m && TIME_LINE.test(norm(m[1]))) return norm(m[1]);
@@ -329,8 +348,9 @@
   function rowShape(el) {
     const raw = String(el.innerText || '');
     if (raw.length < 3 || raw.length > 600) return null;
-    const all = raw.split(/\n+/).map(norm).filter(Boolean);
-    if (all.length < 2 || all.length > 8 || MENU_WORD.test(all[0]) || SELLING_TAB.test(all[0])) return null;
+    // (1.17.1) without its state lines: an unread chat's row starts with Facebook's hidden "Unread"
+    const all = raw.split(/\n+/).map(norm).filter((l) => l && !ROW_NOISE.test(l));
+    if (all.length < 2 || all.length > 8 || MENU_WORD.test(all[0]) || SELLING_TAB.test(all[0]) || NOT_CHAT.test(all[0].split(/\s+·\s+/)[0])) return null;
     const timed = all.some((l) => TIME_LINE.test(l)) || all.some((l) => { const m = l.match(/\s·\s+([^·]{1,16})$/); return m && TIME_LINE.test(norm(m[1])); });
     if (!timed) return null;
     const pic = Array.from(el.querySelectorAll('img, svg image, [style*="background-image"]')).some((p) => { const r = p.getBoundingClientRect(); return r.width >= 20 && r.height >= 20; });
@@ -339,14 +359,24 @@
 
   const ROW_SEL = '[role="row"], [role="listitem"], [role="gridcell"], [role="link"], [role="button"], [role="option"], [role="menuitem"], [role="article"], a[href], li';
 
-  /** The chat rows that look like one (the innermost of rows in rows), outside the top bar, the side menu and any open chat. */
+  /**
+   * The chat rows that look like one (the innermost of rows in rows), outside the top bar, the side menu,
+   * any open chat and (1.17.1) Facebook's notification boxes, dialogs and alerts.
+   */
   function rowCandidates(root) {
     const out = [];
     for (const el of root.querySelectorAll(ROW_SEL)) {
-      if (!visible(el) || el.closest('[role="banner"], [role="navigation"]') || inChat(el)) continue;
+      if (!visible(el) || el.closest(NOT_LIST) || inChat(el)) continue;
       if (rowShape(el)) out.push(el);
     }
     return deepest(out);
+  }
+
+  /** 1.17.1: the chat rows of the inbox: those in the page's main part when it has any (never a box that pops up over the page). */
+  function listCandidates() {
+    const main = document.querySelector('[role="main"]');
+    const inMain = main ? rowCandidates(main) : [];
+    return inMain.length ? inMain : rowCandidates(document.body);
   }
 
   const linkIn = (el) => {
@@ -374,12 +404,16 @@
     }
     const rows = [];
     const used = new Set();
-    for (const el of rowCandidates(document.body)) {
+    const cands = listCandidates();
+    for (const el of cands) {
       const link = linkIn(el);
       if (link) used.add(link);
       rows.push({ el, link });
     }
-    for (const a of threadLinks(document).filter((x) => !x.closest('[role="navigation"], [role="complementary"]'))) {
+    // (1.17.1) links to chats: in the main part when the rows are there, never in a notification box or a dialog
+    const main = document.querySelector('[role="main"]');
+    const inMain = !!main && cands.some((el) => main.contains(el));
+    for (const a of threadLinks(document).filter((x) => !x.closest('[role="navigation"], [role="complementary"]') && !x.closest(NOT_LIST) && (!inMain || main.contains(x)))) {
       if (!used.has(a) && !rows.some((r) => r.el.contains(a) || a.contains(r.el))) rows.push({ el: a, link: a });
     }
     return rows;
@@ -388,7 +422,7 @@
   /** One chat from its row: its address and key, or (no address) a key from its buyer and item and how to find its row again. */
   function readAny(row, role) {
     const p = parseRow(row.el);
-    if (!p) return null;
+    if (!p || NOT_CHAT.test(p.name)) return null;
     if (row.link) {
       const t = threadUrl(row.link);
       return t ? Object.assign(p, { key: t.key, url: t.url, role }) : null;
@@ -462,7 +496,7 @@
       kind,
       path: location.pathname.slice(0, 120),
       links: threadLinks(document).length,
-      rows: kind === 'messenger' ? 0 : rowCandidates(document.body).length,
+      rows: kind === 'messenger' ? 0 : listCandidates().length,
       tabs: Array.from(document.querySelectorAll('[role="tab"]')).filter(visible).map(textOf).filter(Boolean).slice(0, 8).map((t) => t.slice(0, 30)),
       heads: Array.from(document.querySelectorAll('h1, h2, [role="heading"]')).filter((h) => shown(h) && !h.closest('[role="banner"]')).map(textOf).filter(Boolean).slice(0, 6).map((t) => t.slice(0, 60)),
       words: norm(textOf(main || document.body)).slice(0, 300),

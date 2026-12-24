@@ -177,6 +177,7 @@ class FbmAi
             . 'List EVERY chat on it, in the order shown, each once: name exactly as written; title: the item exactly as written ("" when not shown); '
             . 'last: the last message exactly as written, with its "You: " when shown; when: as written ("" when not shown); unread: true only when the words mark it unread. '
             . 'Leave out: the menus and tabs (Selling, Buying, Inbox, Chats, Marketplace, Notifications), headings, buttons, Facebook\'s notices and tips, '
+            . 'Facebook\'s notifications (a "New notification" box, "Your ad for ... is scheduled or running", someone reacted to / commented on / mentioned you), '
             . 'the people in the top bar, and anything that is not a chat. Never invent one: only what the words show. '
             . 'Answer ONLY with JSON: {"chats": [{"name": "...", "title": "...", "last": "...", "when": "...", "unread": false}]}, or {"chats": []} when the words show none.';
         $json = MailFlowAi::object(StudioText::complete($system, "The page's words:\n" . mb_substr($words, 0, 30000), 8000, 0.0, [], 90, 'low'));

@@ -81,6 +81,17 @@ class FbMarketplace
     /** (2026-12-24) the extension that attaches a reply's photos in the chat. */
     public const PHOTO_AGENT = '1.16.0';
 
+    /**
+     * 2026-12-24: the inbox read that takes new unread chats (1.14.0-1.17.0 left out a row starting with Facebook's
+     * hidden "Unread") and never Facebook's "New notification" pop-up; older ones still read, the Overview asks for it.
+     */
+    public const INBOX_AGENT = '1.17.1';
+
+    public static function agentInbox(?StudioShareSetting $ss): bool
+    {
+        return $ss !== null && version_compare((string) ($ss->agentVersion ?: '0'), self::INBOX_AGENT, '>=');
+    }
+
     /** The most photos one reply carries. */
     public const MAX_REPLY_PHOTOS = 10;
 
@@ -911,7 +922,7 @@ class FbMarketplace
     public static function takeChats(int $uid, array $list, string $source, bool $import, bool $first, Carbon $now, ?Carbon $since = null): array
     {
         $enabled = self::settings($uid)['enabled'];
-        $n = ['taken' => 0, 'new' => 0, 'changed' => 0, 'quiet' => 0];
+        $n = ['taken' => 0, 'new' => 0, 'changed' => 0, 'quiet' => 0, 'notices' => 0];
         $done = [];
         // the chats here a row may be without its address (or the other way round), looked through once
         $pool = FbmThread::active()->forUser($uid)->whereNotNull('buyerName')->where('buyerName', '!=', '')->orderByDesc('id')->limit(500)->get();
@@ -939,6 +950,11 @@ class FbMarketplace
             $name = trim((string) ($r['name'] ?? ''));
             $title = trim((string) ($r['title'] ?? ''));
             $snippet = mb_substr(trim((string) ($r['snippet'] ?? '')), 0, 300);
+            // (2026-12-24) one of Facebook's notifications ("New notification" / "Your ad for ... is scheduled or running") or its other boxes: never a chat
+            if (FbmImport::notChat($name !== '' ? $name : $openName, $title, $snippet, $uid, $titles) !== null) {
+                $n['notices']++;
+                continue;
+            }
             if ($name !== '' && self::titleLike($titles, $name) && ($title === '' || ! self::titleLike($titles, $title))) {
                 // (2026-12-24) a row without the buyer's name: its lines are one place up ("DC Solar Pump · Wala pa po · 7 Dec")
                 if ($whenText === '' && $snippet !== '' && mb_strlen($snippet) <= 24 && FbmImport::when($snippet, $now, $order) !== null) {

@@ -161,6 +161,8 @@ class FbMarketplaceController extends Controller
                 'can' => $ss ? FbMarketplace::agentCan($ss) : false,
                 // (2026-12-24) renewing, marking sold / available, buyer profiles and the AI's check of the pages need this one
                 'new' => FbmUpkeep::agentNew($ss), 'newVersion' => FbmUpkeep::NEW_AGENT,
+                // (2026-12-24) new unread chats and no notifications in the inbox need this one
+                'inbox' => FbMarketplace::agentInbox($ss), 'inboxVersion' => FbMarketplace::INBOX_AGENT,
                 'seen' => $ss && $ss->agentSeenAt ? $ss->agentSeenAt->diffForHumans() : null,
                 'seenRecently' => $ss && $ss->agentSeenAt && $ss->agentSeenAt->gt($now->copy()->subMinutes(10)),
                 'state' => $ss ? $ss->agentState : null,

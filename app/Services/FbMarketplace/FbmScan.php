@@ -45,6 +45,7 @@ class FbmScan
         'sendButton' => 'The button that sends a chat message',
         'profileLink' => 'The link in a chat to the buyer\'s profile (e.g. "View buyer\'s profile")',
         'sellingTab' => 'The inbox tab with the chats about what you sell (e.g. "Selling")',
+        'notChat' => 'The name on a box of the inbox page that is not a Marketplace chat, such as Facebook\'s notification pop-up (e.g. "New notification", "Meta Business Suite")',
         'nextButton' => 'The Next button of the new listing form',
         'publishButton' => 'The Publish button of the new listing form',
     ];
