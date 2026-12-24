@@ -160,6 +160,12 @@
 .sc2 .sc2-ai label { font-size: .76rem; font-weight: 600; color: var(--bs-body-color); margin-bottom: .2rem; }
 .sc2 .sc2-ai textarea { font-size: .84rem; }
 .sc2 .sc2-ai .acts { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; align-items: center; }
+.sc2 .sc2-ai .sc2-ai-look label { font-size: .8rem; font-weight: 600; color: var(--bs-emphasis-color); }
+.sc2 .sc2-ai .sc2-ai-look label small { font-weight: 400; font-size: .74rem; }
+.sc2 .sc2-ai-seen { border: 1px solid var(--bs-border-color); border-radius: .6rem; padding: .45rem .65rem; background: var(--bs-body-bg); font-size: .8rem; }
+.sc2 .sc2-ai-seen summary { font-weight: 600; color: var(--bs-emphasis-color); cursor: pointer; }
+.sc2 .sc2-ai-seen #schAiSeenText { margin-top: .35rem; white-space: pre-line; line-height: 1.45; }
+.sc2 .sc2-ai-seen .note { display: block; color: var(--bs-secondary-color); margin-top: .25rem; }
 .sc2 .sc2-pcap { border: 1px solid var(--bs-border-color); border-radius: .8rem; padding: .6rem .75rem; margin-bottom: .55rem; background: var(--bs-body-bg); }
 .sc2 .sc2-pcap-h { display: flex; align-items: center; gap: .55rem; }
 .sc2 .sc2-pcap-h .ic { width: 1.75rem; height: 1.75rem; border-radius: .5rem; display: grid; place-items: center; color: #fff; flex: none; font-size: 1rem; }

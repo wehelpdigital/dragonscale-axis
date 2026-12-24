@@ -62,9 +62,15 @@ class FbmAi
      * The seller's reply to the buyer's newest messages.
      * @return array{text: string, unsure: bool, why: string}
      */
-    public static function reply(FbmThread $t, ?FbmListing $l, array $messages, string $instruction, array $settings): array
+    public static function reply(FbmThread $t, ?FbmListing $l, array $messages, string $instruction, array $settings, int $photos = 0): array
     {
         $about = trim((string) ($settings['about'] ?? ''));
+        // (2026-12-24) the step may send the item's photos with the reply when the buyer asks for pictures
+        $pics = $photos > 0
+            ? 'You can send the item\'s photos with your message (' . $photos . ' photo' . ($photos === 1 ? '' : 's') . '). Set "photos" to true ONLY when the buyer asks to see the item '
+                . 'or for (more, actual or real) pictures, e.g. "pics po?", "actual pic?", "may picture ka?", "send more photos"; then your text says the photos are coming '
+                . '(e.g. "Eto po ang pictures"). Otherwise set it to false. Never promise a video or a photo of something the listing does not show. '
+            : '';
         $system = 'You are the seller on Facebook Marketplace, answering a buyer in the Marketplace chat. You write ONE chat message as the seller. '
             . 'Like a real Filipino seller: friendly, short (1 to 3 sentences, at most 300 characters), no greeting card language, no emojis unless the buyer uses them. '
             . 'Answer in the language the buyer uses (English, Filipino or Taglish). '
@@ -72,7 +78,8 @@ class FbmAi
             . 'If the buyer asks something the facts do not answer, or wants something only the seller can decide (a lower price than the notes allow, a reservation, a time that is not given), '
             . 'do not guess: set "unsure" to true and write a short holding reply (e.g. that you will check and get back to them). '
             . 'Never share a phone number, address or payment account that is not in the facts. '
-            . 'Answer ONLY with JSON: {"text": "...", "unsure": false, "why": "a few words on why unsure, or empty"}.';
+            . $pics
+            . 'Answer ONLY with JSON: {"text": "...", "unsure": false, "why": "a few words on why unsure, or empty"' . ($photos > 0 ? ', "photos": false' : '') . '}.';
         $user = self::facts($l, $t) . "\n\n"
             . ($about !== '' ? "About the seller (meet-ups, payment, delivery, hours):\n" . mb_substr($about, 0, 2500) . "\n\n" : '')
             . 'The buyer: ' . ($t->buyerName ?: 'not known') . "\n\n"
@@ -86,7 +93,8 @@ class FbmAi
             throw new RuntimeException('The AI did not write a reply.');
         }
 
-        return ['text' => mb_substr($text, 0, FbmGraph::MAX_MESSAGE), 'unsure' => ! empty($json['unsure']), 'why' => mb_substr(trim((string) ($json['why'] ?? '')), 0, 200)];
+        return ['text' => mb_substr($text, 0, FbmGraph::MAX_MESSAGE), 'unsure' => ! empty($json['unsure']), 'why' => mb_substr(trim((string) ($json['why'] ?? '')), 0, 200),
+            'photos' => $photos > 0 && filter_var($json['photos'] ?? false, FILTER_VALIDATE_BOOLEAN)];
     }
 
     /**

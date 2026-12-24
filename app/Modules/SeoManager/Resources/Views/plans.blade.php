@@ -56,6 +56,7 @@
     .ap-group-body { padding: 14px 14px 2px; }
     @media (prefers-reduced-motion: reduce) { .ap-group-arrow { transition: none; } }
     .ap-item { border: 1px solid rgba(11, 11, 11, .08); border-left: 4px solid #ced4da; border-radius: 8px; background: #fff; padding: 14px 16px; margin-bottom: 12px; }
+    .ap-item.ap-flash { box-shadow: 0 0 0 3px rgba(85, 110, 230, .35); transition: box-shadow .3s; }
     .ap-item[data-impact="high"] { border-left-color: #257de0; }
     .ap-item[data-impact="medium"] { border-left-color: #84b9f3; }
     .ap-item.is-done { background: #fbfdfb; }
@@ -665,9 +666,11 @@
         const note = a && state !== 'not_mine' && a.note ? a.note.split('\n').filter((l) => l && !ch.some((c) => c.label === l)).join('\n') : '';
         const found = a && (a.found || []).length && state !== 'not_mine' ? '<div class="ap-acct-found"><strong>What DS AXIS found</strong><ul>' + a.found.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '';
         const steps = a && a.steps.length ? '<ol class="ap-acct-steps">' + a.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>' : '';
+        // 2026-12-24: the work on the website it found went to the desktop app, as things of their own in this batch
+        const site = a && (a.website || []).length && state !== 'not_mine' ? '<div class="ap-acct-found"><strong>For the desktop app (work on the website)</strong><ul>' + a.website.map((w) => '<li><a href="#" class="text-primary" data-goto-item="' + (+w.id) + '">' + esc(w.title) + '</a></li>').join('') + '</ul></div>' : '';
         const open = a && a.open.length ? '<div class="ap-acct-open">' + a.open.map((o) => '<a class="btn btn-sm btn-light" href="' + esc(o.url) + '" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external me-1" aria-hidden="true"></i>' + esc(o.label) + '<span class="visually-hidden"> (opens in a new tab)</span></a>').join('') + '</div>' : '';
         const can = again && i.status === 'todo';
-        return '<div class="ap-agent ' + cls + '"><i class="bx ' + icon + '" aria-hidden="true"></i><div class="ap-agent-text"><strong>' + esc(title) + '</strong>' + list + (note ? '<p>' + esc(note) + '</p>' : '') + found + steps + open +
+        return '<div class="ap-agent ' + cls + '"><i class="bx ' + icon + '" aria-hidden="true"></i><div class="ap-agent-text"><strong>' + esc(title) + '</strong>' + list + (note ? '<p>' + esc(note) + '</p>' : '') + found + site + steps + open +
             (a && a.at && state !== 'not_mine' ? '<small>' + esc(day(a.at)) + '</small>' : '') + '</div>' +
             (can ? '<button type="button" class="btn btn-sm btn-light" data-act="acct-do"><i class="bx bx-revision me-1" aria-hidden="true"></i>' + again + '<span class="visually-hidden"> in ' + esc(acctWhere(i)) + '</span></button>' : '') + '</div>';
     }
@@ -704,6 +707,7 @@
             '<div class="ap-meta"><span class="text-secondary">' + n + '</span><span class="badge ' + imp[0] + '"><i class="bx ' + imp[1] + ' me-1" aria-hidden="true"></i>' + imp[2] + '</span><span class="badge bg-light text-dark">' + esc(EFFORT[i.effort] || EFFORT.medium) + '</span><span class="badge bg-light text-dark">' + esc(AREA[i.area] || i.area) + '</span>' +
             (auto ? '<span class="badge bg-success-subtle text-success"><i class="bx bx-check-shield me-1" aria-hidden="true"></i>DS AXIS can change it</span>' : '') +
             (i.own ? '<span class="badge bg-info text-white"><i class="bx bx-user me-1" aria-hidden="true"></i>Yours</span>' : '') +
+            (i.fromAxis ? '<span class="badge bg-light text-dark" title="DS AXIS found this work on the website while doing a setting in your accounts, for the desktop app"><i class="bx bx-code-alt me-1" aria-hidden="true"></i>Found by DS AXIS</span>' : '') +
             (i.growth ? '<span class="badge bg-light text-dark"><i class="bx bx-trending-up me-1" aria-hidden="true"></i>New article' + (i.growth.score !== null && i.growth.score !== undefined ? ', ' + esc(i.growth.score) + '/100' : '') + (i.growth.status === 'published' || i.growth.status === 'placed' ? ', on the website' : i.growth.status === 'undone' ? ', taken down' : i.growth.status === 'writing' ? ', DS AXIS is writing it' : i.growth.status === 'written' ? ', written' : i.growth.status === 'failed' ? ', could not be written' : '') + '</span>' : '') +
             (i.addedAt && !i.own && b && b.analysis ? '<span class="badge bg-light text-dark" title="Found after the analysis"><i class="bx bx-plus me-1" aria-hidden="true"></i>Added ' + esc(day(i.addedAt)) + '</span>' : '') +
             (many && i.site ? '<span class="badge bg-light text-dark"><i class="bx bx-globe me-1" aria-hidden="true"></i>' + esc(i.site) + '</span>' : '') +
@@ -1182,6 +1186,15 @@
             $b.prop('disabled', true);
             Seo.post(R.page, { id }).then((res) => { toastr.success(res.message); return load(); }, () => {}).finally(() => $b.prop('disabled', false));
         });
+    });
+    // 2026-12-24: the website work DS AXIS gave the desktop app, a thing of its own in the batch
+    $('#apBatches').on('click', '[data-goto-item]', function (e) {
+        e.preventDefault();
+        const el = document.querySelector('.ap-item[data-id="' + (+$(this).data('goto-item')) + '"]');
+        if (!el) { toastr.info('It is in this batch\'s list (the "Show" choice may hide it).'); return; }
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('ap-flash');
+        setTimeout(() => el.classList.remove('ap-flash'), 1800);
     });
     $('#apBatches').on('click', '[data-acct-undo]', function () {
         const $b = $(this), id = $b.data('acct-undo'), what = $b.closest('li').children('span').first().text();

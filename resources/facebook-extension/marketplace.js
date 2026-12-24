@@ -88,11 +88,19 @@
  *  inside, by whole words, as DS AXIS's FbmScan::matches). A card says whether Facebook says it
  *  expired or offers its Renew (`expired`), and a chat read gives the buyer's profile (`profile`).
  *
+ * 1.16.0 (2026-12-24): mp_send with photos (task.media, downloaded by the worker as mp_list's and handed over
+ *          in pieces): they are put into the chat's own photo input (the one beside its message box, never
+ *          another on the page), Facebook's previews are waited for (a picture in the box or its "Remove"
+ *          button per photo), then the words (when there are any) and Send; it went once the box is empty and
+ *          the previews left it (and the words show in the chat). A reply may be photos only. The step says how
+ *          many photos Facebook took (`photos`). A chat that does not take photos answers no_photo_box, and
+ *          previews that never show photos_not_shown: nothing is sent either way.
+ *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
  */
 (() => {
-  const V = 9;
+  const V = 10;
   if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit) return;
@@ -871,9 +879,99 @@
     return x === y || (x.length >= 12 && y.length >= 12 && (x.startsWith(y.slice(0, 40)) || y.startsWith(x.slice(0, 40))));
   };
 
+  // ---- 1.16.0: a reply's photos ----
+
+  /**
+   * The part of the page around the chat's message box that holds its own photo input (the box's toolbar): the
+   * nearest one up from the box, never outside the chat (its small box, or the page's main part), or null.
+   */
+  function composerArea(box) {
+    const root = chatRoot();
+    for (let el = box && box.parentElement, i = 0; el && el !== document.body && root.contains(el) && i < 12; el = el.parentElement, i++) {
+      if (photoInputIn(el)) return el;
+    }
+    return null;
+  }
+
+  /** A file input that takes photos: one for images (Facebook's photo / video one), else one for any file. */
+  function photoInputIn(scope) {
+    const all = Array.from(scope.querySelectorAll('input[type="file"]')).filter((el) => !el.disabled);
+    return all.find((el) => /image/i.test(el.getAttribute('accept') || '')) || all.find((el) => /^\s*(\*|\*\/\*)?\s*$/.test(el.getAttribute('accept') || '')) || null;
+  }
+
+  /** The chat's photo input: the file input beside its message box. */
+  function chatPhotoInput(box) {
+    const area = composerArea(box);
+    return area ? photoInputIn(area) : null;
+  }
+
+  /**
+   * Where the photos' previews show: the message box's whole bottom part, up from its toolbar to just below the
+   * messages (the previews sit in a row of their own above the toolbar), never outside the chat.
+   */
+  function photoArea(box) {
+    const area = composerArea(box);
+    if (!area) return null;
+    const root = chatRoot();
+    let best = area;
+    for (let el = area.parentElement, i = 0; el && el !== document.body && root.contains(el) && i < 8; el = el.parentElement, i++) {
+      if (el.matches(MSG_BOX) || el.querySelector(MSG_BOX)) break;
+      best = el;
+    }
+    return best;
+  }
+
+  const REMOVE_ATTACHMENT = H('removeAttachment', /^(remove|delete|alisin|tanggalin)( (the )?(attachment|photo|image|file|picture|larawan|ang (larawan|attachment|file)))?s?$/i);
+  /** The photos in the message box now: their previews (blob: pictures) and their "Remove" buttons. */
+  function attachState(area) {
+    if (!area || !area.isConnected) return { blobs: 0, ctl: 0 };
+    const blobs = area.querySelectorAll('img[src^="blob:"], img[src^="data:image"], [style*="blob:"]').length;
+    const ctl = clickables(area).filter((el) => REMOVE_ATTACHMENT.test(ariaOf(el))).length;
+    return { blobs, ctl };
+  }
+  const attachedCount = (area, base) => { const n = attachState(area); return Math.max(n.blobs - base.blobs, n.ctl - base.ctl, 0); };
+
+  /** Photos left in the message box (an earlier try that stopped): taken out, so they are never sent with this reply. */
+  async function clearPhotos(box) {
+    const area = photoArea(box);
+    let n = 0;
+    for (let i = 0; area && i < 12; i++) {
+      const b = clickables(area).find((el) => REMOVE_ATTACHMENT.test(ariaOf(el)) && !disabled(el) && visible(el));
+      if (!b) break;
+      await humanPress(b);
+      n++;
+      await pause(300, 700);
+    }
+    return n;
+  }
+
+  /** The photos put into the chat's box, their previews waited for. How many Facebook took. */
+  async function attachPhotos(task, box, steps) {
+    const files = await filesFromWorker(task);
+    const input = chatPhotoInput(box);
+    if (!input) throw new FbError('no_photo_box', 'The chat\'s photo button was not found beside its message box, so the photos could not be added. Nothing was sent.');
+    const area = photoArea(box);
+    const base = attachState(area);
+    setFiles(input, files);
+    steps.push('Added ' + files.length + ' photo(s) to the message box');
+    // every photo's preview; at least one after a while (Facebook may draw them as one)
+    let took = await waitFor(() => { checkLimit(); return attachedCount(photoArea(composer() || box) || area, base) >= files.length || null; }, 20000, 600);
+    if (!took) took = await waitFor(() => attachedCount(photoArea(composer() || box) || area, base) > 0 || null, 15000, 800);
+    if (!took) {
+      await clearPhotos(composer() || box);   // (one that shows late is never sent with a later reply)
+      throw new FbError('photos_not_shown', 'The photos did not show in the chat\'s message box. Nothing was sent.');
+    }
+    const shown = Math.min(files.length, attachedCount(photoArea(composer() || box) || area, base));
+    if (shown < files.length) steps.push('Facebook shows ' + shown + ' of the ' + files.length + ' photos');
+    await pause(1500, 3000);
+    return { count: shown || files.length, base, area };
+  }
+
   async function send(task, steps) {
     const text = String(task.text || '').trim();
-    if (!text) throw new FbError('bad_task', 'There are no words to send.');
+    // 1.16.0: photos with it, or photos only
+    const pics = Array.isArray(task.media) ? task.media.length : 0;
+    if (!text && !pics) throw new FbError('bad_task', 'There are no words or photos to send.');
     const url = task.open ? await openRow(task, steps) : '';
     await chatReady(task);
     checkLimit();
@@ -888,12 +986,12 @@
     }
     // sent already by an earlier try that never reported
     const mine = before.messages.filter((m) => m.from === 'me');
-    if (task.again && mine.length && sameWords(mine[mine.length - 1].text, text)) {
+    if (task.again && text && mine.length && sameWords(mine[mine.length - 1].text, text)) {
       steps.push('It was in the chat already from an earlier try');
       await closeBox();
       return { ok: true, result: Object.assign(before, { state: 'sent', already: true, url, steps }) };
     }
-    const box = composer();
+    let box = composer();
     if (!box) {
       if (BLOCKED.test(textOf(chatRoot()).slice(0, 4000) + ' ' + pageText())) throw new FbError('no_composer_blocked', 'Facebook does not let you write in this chat any more.');
       throw new FbError('no_composer', 'The chat\'s message box did not show.');
@@ -901,9 +999,25 @@
     await humanPress(box);
     await pause(400, 900);
     if (norm(box.innerText)) clearBox(box);
-    caretAtEnd(box);
-    if (!await putWords(box, text, text)) throw new FbError('needs_you', 'The words could not be typed into the chat\'s message box.');
-    steps.push('Typed the reply');
+    // 1.16.0: photos an earlier try left in the box go first, then this reply's photos (Facebook may draw the box
+    // again once they are in)
+    const left = await clearPhotos(box);
+    if (left) {
+      steps.push('Took out ' + left + ' photo(s) an earlier try left in the message box');
+      box = composer() || box;
+    }
+    let att = null;
+    if (pics) {
+      att = await attachPhotos(task, box, steps);
+      box = composer() || box;
+    }
+    if (text) {
+      caretAtEnd(box);
+      if (!await putWords(box, text, text)) throw new FbError('needs_you', 'The words could not be typed into the chat\'s message box.');
+      steps.push('Typed the reply');
+    } else {
+      caretAtEnd(box);
+    }
     await pause(700, 1600);
     const sendBtn = clickables(chatRoot()).filter((el) => !disabled(el)).find((el) => SEND.test(ariaOf(el)) || SEND.test(textOf(el)));
     try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
@@ -921,18 +1035,22 @@
     const went = await waitFor(() => {
       checkLimit();
       if (letters(box.innerText).length > 0 && box.isConnected) return null;
+      // 1.16.0: the photos left the box (they are being sent)
+      if (att && attachedCount(photoArea(composer() || box) || att.area, att.base) > 0) return null;
+      if (!text) return true;
       const now = readChat(task).messages.filter((m) => m.from === 'me');
       return now.length && sameWords(now[now.length - 1].text, text) ? true : null;
-    }, 15000, 700);
+    }, pics ? 45000 : 15000, 700);
     if (!went) {
       if (limitShown()) throw new FbError('fb_limit', 'Facebook showed a limit after Send.');
-      throw new FbError('unsure', 'Send was pressed but the message did not show in the chat. DS AXIS reads the chat again to see.');
+      throw new FbError('unsure', 'Send was pressed but the ' + (text ? 'message' : 'photos') + ' did not show in the chat. DS AXIS reads the chat again to see.');
     }
-    steps.push('The reply is in the chat');
-    await pause(1500, 3000);
+    steps.push(att ? 'The reply and its ' + att.count + ' photo(s) went' : 'The reply is in the chat');
+    // (photos take a moment to upload into the chat)
+    await pause(att ? 4000 : 1500, att ? 7000 : 3000);
     const after = readChat(task);
     await closeBox();
-    return { ok: true, result: Object.assign(after, { state: 'sent', url, steps }) };
+    return { ok: true, result: Object.assign(after, { state: 'sent', url, steps }, att ? { photos: att.count } : {}) };
   }
 
   // ---- a new listing ----
@@ -1916,7 +2034,9 @@
         await chatReady(task);
         const r = readChat(task);
         Object.assign(found, { messages: r.messages.length, fromBuyer: r.messages.filter((m) => m.from === 'them').length, fromYou: r.messages.filter((m) => m.from === 'me').length,
-          withTime: r.messages.filter((m) => m.at).length, item: !!r.item, profile: !!r.profile, messageBox: !!composer(), where: r.seen.where });
+          withTime: r.messages.filter((m) => m.at).length, item: !!r.item, profile: !!r.profile, messageBox: !!composer(), where: r.seen.where,
+          // 1.16.0: the photo input beside the message box (a reply's photos go through it)
+          photoInput: !!(composer() && chatPhotoInput(composer())) });
         ok = r.messages.length > 0;
         if (!ok) why = 'No message was picked out of the chat';
       } else if (kind === 'item') {

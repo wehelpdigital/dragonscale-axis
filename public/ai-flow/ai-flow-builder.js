@@ -22,6 +22,9 @@
  * ("12 sent", "3 replied") and on a path label ("Replied 4") buttons that open what they count
  * (a list of those emails, the replies, ...); clicking one does not open the step's editor.
  *
+ * A field the page draws itself (1.5.0): type 'custom' with render(o) (see FIELD below), e.g. a
+ * picker of photos with uploads; it keeps what it picks in o.data like any other field.
+ *
  * ------------------------------------------------------------------------------------
  * FLOW JSON (version 1) - what getFlow() returns and setFlow() / options.flow take
  * ------------------------------------------------------------------------------------
@@ -149,11 +152,14 @@
  *        'list' (value is an array of objects; fields: [sub fields: text/textarea/select/number],
  *                itemLabel, addLabel, min, max, newItem(), keyField: 'key' -> a stable random key)
  *        'note' (text: string or function (data, ctx); tone: 'info' | 'warning')
+ *        'custom' (1.5.0: render(o) draws it into o.wrap and writes o.data[key]; o has wrap, data, ctx,
+ *                builder, disabled, rerender() (draws the form again), id, label and help (elements
+ *                or null, for the page to put where it wants))
  */
 (function (global) {
     'use strict';
 
-    var VERSION = '1.4.0';
+    var VERSION = '1.5.0';
 
     // Motion timings (ms). Keep in step with ai-flow-builder.css.
     var ENTER_MS = 360;        // .afb-enter
@@ -2425,6 +2431,14 @@
 
                 case 'list':
                     this._list(field, data, wrap, rerender);
+                    return;
+
+                case 'custom':
+                    // (1.5.0) the page draws it
+                    if (typeof field.render === 'function') {
+                        field.render({wrap: wrap, data: data, ctx: this.ctx, builder: this, disabled: disabled, rerender: rerender, id: id,
+                            label: this._label(field, id), help: this._help(field)});
+                    }
                     return;
             }
         },

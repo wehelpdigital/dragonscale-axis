@@ -9,8 +9,10 @@ use App\Support\Flows\FlowTree;
  *
  *   start       a buyer writes about the flow's listing (2026-12-24: a flow is one listing's own, fbm_flows.listingId)
  *   reply       the AI answers the buyer's newest messages (from the listing, the seller's notes
- *               and what it is told); on its own, or for the admin to approve first
- *   send        a message the admin wrote ({buyer_first_name}, {title}, {price}, ...)
+ *               and what it is told); on its own, or for the admin to approve first; (2026-12-24) with photos:
+ *               the listing's and the step's own (images) when the buyer asks for pictures (photos on)
+ *   send        a message the admin wrote ({buyer_first_name}, {title}, {price}, ...); (2026-12-24) with photos: the listing's
+ *               it ticks (listingPhotos, by place) and photos added to the step (images), or photos only
  *   decide      the AI reads the chat and picks a path (Interested, Haggling, ...; "Anything else")
  *   wait_reply  wait up to a time for the buyer to answer: Replied / No reply
  *   wait        wait a while
@@ -121,9 +123,13 @@ class FbmGraph extends FlowTree
                     'approval' => self::oneOf($data, 'approval', ['auto', 'approve'], 'auto'),
                     // when the AI cannot answer from what it knows: hand the chat over instead of guessing
                     'handoffUnsure' => self::flag($data, 'handoffUnsure', true),
+                    // (2026-12-24) when the buyer asks for pictures: the listing's photos and the step's own go with the reply
+                    'photos' => self::flag($data, 'photos', false),
+                    'images' => self::images($data),
                 ];
             case 'send':
-                return ['text' => self::str($data, 'text', self::MAX_MESSAGE)];
+                // (2026-12-24) with photos: the listing's it ticks (by place) and photos added to the step
+                return ['text' => self::str($data, 'text', self::MAX_MESSAGE), 'listingPhotos' => self::places($data), 'images' => self::images($data)];
             case 'decide':
                 return ['instruction' => self::str($data, 'instruction', 1500), 'branches' => self::choices($data)];
             case 'wait_reply':
@@ -141,6 +147,39 @@ class FbmGraph extends FlowTree
         return [];
     }
 
+    /** (2026-12-24) The listing's photos a step ticks: their places (0 is the first), each once, at most MAX_REPLY_PHOTOS. */
+    protected static function places(array $data): array
+    {
+        $out = [];
+        foreach (array_slice((array) ($data['listingPhotos'] ?? []), 0, 50) as $i) {
+            if (is_numeric($i) && (int) $i >= 0 && (int) $i < 50 && ! in_array((int) $i, $out, true)) {
+                $out[] = (int) $i;
+            }
+        }
+        sort($out);
+
+        return array_slice($out, 0, FbMarketplace::MAX_REPLY_PHOTOS);
+    }
+
+    /** (2026-12-24) Photos added to a step (stored by the flow page's upload): only paths DS AXIS keeps such photos at. */
+    protected static function images(array $data): array
+    {
+        $out = [];
+        foreach ((array) ($data['images'] ?? []) as $p) {
+            if (! is_array($p) || ! FbMarketplace::isPhotoPath((string) ($p['path'] ?? ''))) {
+                continue;
+            }
+            $mime = in_array((string) ($p['mime'] ?? ''), ['image/jpeg', 'image/png', 'image/webp'], true) ? (string) $p['mime'] : 'image/jpeg';
+            $out[] = ['path' => (string) $p['path'], 'mime' => $mime, 'name' => mb_substr(trim((string) ($p['name'] ?? '')) ?: 'photo.jpg', 0, 120),
+                'sizeBytes' => max(0, min(20971520, (int) ($p['sizeBytes'] ?? 0)))];
+            if (count($out) >= FbMarketplace::MAX_REPLY_PHOTOS) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
     protected function check(string $id, array $node, array $context): void
     {
         $d = (array) $node['data'];
@@ -151,8 +190,8 @@ class FbmGraph extends FlowTree
                 }
                 break;
             case 'send':
-                if (trim($d['text']) === '') {
-                    $this->error($id, 'Write the message.');
+                if (trim($d['text']) === '' && ($d['listingPhotos'] ?? []) === [] && ($d['images'] ?? []) === []) {
+                    $this->error($id, 'Write the message or add photos.');
                 }
                 break;
             case 'decide':

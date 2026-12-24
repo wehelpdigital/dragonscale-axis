@@ -6,6 +6,7 @@ use App\Modules\SeoManager\Models\SeoAccountChange;
 use App\Modules\SeoManager\Models\SeoKeyword;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
+use App\Modules\SeoManager\Models\SeoResearch;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Accounts\AccountWork;
@@ -612,6 +613,133 @@ class AccountWorkTest extends SeoTestCase
         $this->assertSame('person', $k->acctState);
         $this->assertSame(['Define internal traffic in Admin > Data streams.'], $k->acctSteps['steps']);
         $this->assertStringContainsString('DS AXIS looked at Direct visits, but could not write up what it found', $k->acctSteps['found'][0]);
+    }
+
+    public function test_website_work_it_finds_goes_to_the_desktop_app_and_the_changes_the_looks_need_are_made(): void
+    {
+        // 2026-12-24, the user: "why can't ds axis do it if ds axis can code locally using our .exe? ... we want as much as possible less friction"
+        $this->gaEnhanced['pageChangesEnabled'] = false;
+        $i = $this->thing(['title' => "Find out where the 14 '(not set)' visits in GA4 come from", 'area' => 'analytics', 'impact' => 'high',
+            'what' => "In GA4, look at the '(not set)' landing page visits and find out why they have no page."]);
+        $this->assertSame(['ga'], AccountWork::about($i));
+        $this->lookRows = ['landingPage,hostName' => [['(not set)', 'anee.io', 14, 0]]];
+        $this->pages = [
+            'https://anee.io/' => '<html><head><script async src="https://www.googletagmanager.com/gtag/js?id=G-TEST123"></script></head><body>Home</body></html>',
+            'https://anee.io/dashboard' => '<html><head><title>Dashboard</title></head><body>No tag</body></html>',
+        ];
+        $look = fn (array $o) => self::op($o['op'] ?? 'ga_look', $o);
+        $internal = ['In Google Analytics, open Admin > Data streams > anee.io > Configure tag settings > Show more > Define internal traffic > Create: Rule name Owner, IP address equals OWNER_IP.'];
+        $website = [
+            ['title' => 'Add the Google tag G-TEST123 to the /dashboard page', 'what' => 'Put the same Google tag (G-TEST123) as on the home page into /dashboard, without send_page_view: false.', 'page' => '/dashboard'],
+            ['title' => 'Make /planner open again, or redirect it (301)', 'what' => '/planner gives page not found. Send it to the new planner address with a 301 redirect.', 'page' => 'https://anee.io/planner'],
+            ['title' => 'Somewhere else', 'what' => 'Not this site.', 'page' => 'https://evil.example/x'],
+        ];
+        $this->claude = function ($in) use ($look, $internal, $website) {
+            if (isset($in['looks'])) {   // the second pass: what the looks show, with the changes it needs and the website work
+                return ['found' => ['All 14 visits had no page view.', 'The home page has the Google tag; /dashboard has none.', '/planner gives page not found.'],
+                    'ops' => [self::op('ga_enhanced_on', ['features' => ['page_changes']]), $look(['label' => 'again', 'dimensions' => ['country'], 'metrics' => ['sessions']])],
+                    'website' => $website, 'forYou' => $internal, 'leaveOut' => []];
+            }
+
+            return ['handles' => 'part', 'summary' => 'DS AXIS looks.', 'why' => '', 'forYou' => [], 'website' => [], 'ops' => [
+                $look(['label' => 'where (not set) visits come from', 'dimensions' => ['landingPage', 'hostName'], 'metrics' => ['sessions', 'screenPageViews']]),
+                $look(['op' => 'site_tag_check', 'label' => 'the tag on home, planner and dashboard', 'urls' => ['/', '/planner', '/dashboard']]),
+            ]];
+        };
+
+        $this->assertSame(1, AccountWork::work());
+        $i->refresh();
+
+        // the change the looks showed was needed: made, read back, with Undo (never a step for the owner)
+        $this->assertSame(['PATCH', 'v1alpha/' . self::STREAM . '/enhancedMeasurementSettings?updateMask=pageChangesEnabled'], array_slice($this->writes()[0], 0, 2));
+        $this->assertTrue($this->gaEnhanced['pageChangesEnabled']);
+        $this->assertSame(1, SeoAccountChange::count());
+        $this->assertCount(1, $this->gaReports, 'the look in the second pass is never asked');
+
+        // the website work: two things of their own for the desktop app, the other site's left out
+        $made = SeoPlanItem::where('writtenBy', AccountWork::BY)->orderBy('id')->get();
+        $this->assertSame(['Add the Google tag G-TEST123 to the /dashboard page', 'Make /planner open again, or redirect it (301)'], $made->pluck('title')->all());
+        $this->assertSame(['https://anee.io/dashboard', 'https://anee.io/planner'], $made->pluck('url')->all());
+        $this->assertSame([[$this->b->id, 'technical', 'high', SeoPlanItem::TODO]], $made->map(fn ($m) => [$m->batchId, $m->taskGroup, $m->impact, $m->status])->unique()->values()->all());
+        $this->assertStringContainsString("DS AXIS found this while doing \"Find out where the 14 '(not set)' visits in GA4 come from\": All 14 visits had no page view.", $made[0]->why);
+        $this->assertSame([], AccountWork::about($made[0]), 'never account work itself');
+
+        // only Google's own screen is left for the owner, with their address put in
+        $this->assertSame('person', $i->acctState);
+        $this->assertCount(1, $i->acctSteps['steps']);
+        $this->assertStringNotContainsString('OWNER_IP', $i->acctSteps['steps'][0]);
+        $this->assertSame($made->map(fn ($m) => ['id' => $m->id, 'title' => $m->title])->all(), $i->acctSteps['website']);
+        $this->assertStringContainsString('The desktop app does the work on the website, as things of its own in this batch', $i->acctNote);
+
+        // what the second pass was told and asked
+        [$system, $in, $schema] = end($this->asked);
+        $this->assertStringContainsString('ga_enhanced_on (features)', $system);
+        $this->assertStringContainsString('never tell the owner to ask a developer', $system);
+        $this->assertFalse($in['accounts']['ga']['enhancedMeasurement']['pageChangesEnabled']);
+        $this->assertNotContains('ga_look', $schema['properties']['ops']['items']['properties']['op']['enum']);
+        $this->assertSame(['title', 'what', 'page'], $schema['properties']['website']['items']['required']);
+
+        // the desktop app gets the two, as DS AXIS's instruction, and leaves the one that waits for the owner
+        $app = collect(DesktopApp::work($this->site->usersId))->flatMap(fn ($x) => $x['code'])->keyBy('itemId');
+        $this->assertSame($made->pluck('id')->sort()->values()->all(), $app->keys()->sort()->values()->all());
+        $this->assertStringStartsWith('DS AXIS found this work on the website and gives it to you to do in the code: Add the Google tag', $app[$made[0]->id]['ownerNote']);
+
+        // the page shows them
+        $data = $this->data();
+        $this->assertSame([true, false], [$data[$made[0]->id]['fromAxis'], $data[$i->id]['fromAxis']]);
+        $this->assertCount(2, $data[$i->id]['acct']['website']);
+
+        // Try again: the same website work is not made twice
+        AccountWork::ask($i);
+        AccountWork::work();
+        $this->assertSame(2, SeoPlanItem::where('writtenBy', AccountWork::BY)->count());
+        $this->assertSame($made->pluck('id')->all(), array_column($i->fresh()->acctSteps['website'], 'id'));
+
+        // nothing left for the owner: the thing is done, and says where the website work went
+        $j = $this->thing(['title' => 'Check that the Google Analytics tag is on the palay drawing page']);
+        $this->claude = fn ($in) => isset($in['looks'])
+            ? ['found' => ['/blog/palay-drawing has no Google tag.'], 'ops' => [], 'website' => [['title' => 'Add the Google tag to /blog/palay-drawing', 'what' => 'G-TEST123', 'page' => '/blog/palay-drawing']], 'forYou' => [], 'leaveOut' => []]
+            : ['handles' => 'all', 'summary' => '', 'why' => '', 'forYou' => [], 'website' => [], 'ops' => [$look(['op' => 'site_tag_check', 'urls' => ['/blog/palay-drawing']])]];
+        AccountWork::ask($j);
+        AccountWork::work();
+        $j->refresh();
+        $this->assertSame(['done', SeoPlanItem::DONE], [$j->acctState, $j->status]);
+        $this->assertStringContainsString('The desktop app does the work on the website: Add the Google tag to /blog/palay-drawing.', $j->note);
+        $this->assertSame(3, SeoPlanItem::where('writtenBy', AccountWork::BY)->count());
+
+        // a thing that is only website work is still the desktop app's own (no new thing, no question to the owner)
+        $k = $this->thing(['title' => 'Put the Google Analytics tag on every page', 'area' => 'technical', 'taskGroup' => 'technical']);
+        $this->claude = fn () => ['handles' => 'none', 'ops' => [], 'forYou' => [], 'website' => [['title' => 'Add the tag to the layout', 'what' => 'x', 'page' => '']], 'summary' => '', 'why' => 'Website work.'];
+        AccountWork::ask($k);
+        AccountWork::work();
+        $this->assertSame('not_mine', $k->fresh()->acctState);
+        $this->assertSame(3, SeoPlanItem::where('writtenBy', AccountWork::BY)->count());
+        $this->assertContains($k->id, $this->appItems());
+    }
+
+    public function test_the_things_left_to_the_admin_before_are_asked_again_by_the_new_rules(): void
+    {
+        $left = $this->thing(['title' => 'Find the (not set) visits']);
+        $left->update(['acctState' => 'person', 'acctTries' => 2, 'acctSteps' => ['steps' => ['Ask your developer to add the tag.'], 'open' => [], 'found' => []]]);
+        $done = $this->thing(['title' => 'Count form_submit']);
+        $done->update(['acctState' => 'person', 'status' => SeoPlanItem::DONE]);
+        (require base_path('app/Modules/SeoManager/Database/Migrations/2026_12_24_500000_seo_manager_website_work_to_the_app.php'))->up();
+        $this->assertSame(['asked', 0], [$left->fresh()->acctState, (int) $left->fresh()->acctTries]);
+        $this->assertSame('person', $done->fresh()->acctState, 'what is done stays as it is');
+    }
+
+    public function test_keywords_a_thing_asks_to_add_are_read_from_ds_axis_own_research(): void
+    {
+        SeoResearch::create(['usersId' => $this->site->usersId, 'siteId' => $this->site->id, 'trigger' => 'auto', 'status' => SeoResearch::DONE, 'plan' => [], 'summary' => 'Farm searches grow.',
+            'report' => ['keywordGaps' => [['keyword' => 'palay planting distance', 'volume' => 320, 'difficulty' => 12]], 'contentPlan' => []], 'delete_status' => 'active']);
+        $t = $this->thing(['title' => 'Track the easier keywords from the research', 'what' => 'Add the easy keywords the Ubersuggest research found to the tracked keywords.']);
+        $this->assertSame(['keywords'], AccountWork::about($t));
+        $this->answer([self::op('kw_track_add', ['keywords' => ['palay planting distance']])]);
+        AccountWork::work();
+        [$system, $in] = $this->asked[0];
+        $this->assertSame('palay planting distance', $in['accounts']['keywords']['research']['keywordGaps'][0]['keyword']);
+        $this->assertStringContainsString('Never send the owner to copy keywords from their research', $system);
+        $this->assertSame(1, SeoKeyword::where('siteId', $this->site->id)->where('keyword', 'palay planting distance')->count());
     }
 
     public function test_website_work_goes_back_to_the_desktop_app_and_other_things_cost_no_question(): void

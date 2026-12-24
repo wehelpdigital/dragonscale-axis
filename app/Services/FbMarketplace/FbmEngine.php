@@ -336,8 +336,9 @@ class FbmEngine
     /** The chat's messages for the AI (oldest first), what was sent and read only. */
     private function messages(FbmThread $t): array
     {
-        return FbmMessage::active()->where('threadId', $t->id)->whereIn('status', ['read', 'sent'])->orderByDesc('id')->limit(30)->get(['direction', 'body'])
-            ->reverse()->map(fn ($m) => ['direction' => $m->direction, 'body' => $m->body])->values()->all();
+        // (2026-12-24) a reply of ours with photos says so ("(+ 2 photos)"), so the AI knows they were sent
+        return FbmMessage::active()->where('threadId', $t->id)->whereIn('status', ['read', 'sent'])->orderByDesc('id')->limit(30)->get(['direction', 'body', 'photos'])
+            ->reverse()->map(fn ($m) => ['direction' => $m->direction, 'body' => $m->shown()])->values()->all();
     }
 
     /** A reply or message queued for the extension. 'sent' (queued), 'wait' (nextAt set) or 'handoff'. */
@@ -345,8 +346,11 @@ class FbmEngine
     {
         $d = (array) $node['data'];
         $review = false;
+        $photos = [];
         if ($node['kind'] === 'send') {
             $text = self::fill((string) $d['text'], $t, $l, $c);
+            // (2026-12-24) the listing's photos it ticks and the step's own
+            $photos = self::stepPhotos($d, $l, (int) $t->usersId);
         } else {
             if (! FbmAi::available()) {
                 $t->nextAt = $now->copy()->addHours(1);
@@ -355,8 +359,10 @@ class FbmEngine
 
                 return 'wait';
             }
+            // (2026-12-24) the photos it may send when the buyer asks for pictures: every one of the listing's, then the step's own
+            $can = ! empty($d['photos']) ? self::stepPhotos($d, $l, (int) $t->usersId, true) : [];
             try {
-                $r = FbmAi::reply($t, $l, $this->messages($t), (string) $d['instruction'], $c);
+                $r = FbmAi::reply($t, $l, $this->messages($t), (string) $d['instruction'], $c, count($can));
             } catch (\Throwable $e) {
                 $t->tries = min(255, $t->tries + 1);
                 if ($t->tries < 3) {
@@ -379,14 +385,15 @@ class FbmEngine
             }
             $text = $r['text'];
             $review = ($d['approval'] ?? 'auto') === 'approve';
+            $photos = ! empty($r['photos']) ? $can : [];
         }
-        if (trim($text) === '') {
+        if (trim($text) === '' && ! $photos) {
             $t->note('Nothing to send (the message is empty).', $node['id']);
 
             return 'sent';
         }
-        $this->queue($t, $text, $node['id'], $review ? 'review' : 'queued', $c, $now);
-        $t->note(($review ? 'Waiting for your approval: "' : 'Queued: "') . mb_substr($text, 0, 120) . '"', $node['id']);
+        $m = $this->queue($t, $text, $node['id'], $review ? 'review' : 'queued', $c, $now, $photos);
+        $t->note(($review ? 'Waiting for your approval: "' : 'Queued: "') . $m->shown(120) . '"', $node['id']);
         if ($review) {
             $t->shownAt = $t->shownAt ?? $now;   // (2026-12-24) it waits for you: in the Inbox
             FbMarketplace::forgetCount((int) $t->usersId);
@@ -395,17 +402,28 @@ class FbmEngine
         return 'sent';
     }
 
-    private function queue(FbmThread $t, string $text, string $stepId, string $status, array $c, Carbon $now): FbmMessage
+    private function queue(FbmThread $t, string $text, string $stepId, string $status, array $c, Carbon $now, array $photos = []): FbmMessage
     {
         $delay = random_int((int) $c['replyMin'] * 60, max((int) $c['replyMin'] * 60, (int) $c['replyMax'] * 60));
 
-        $body = mb_substr($text, 0, FbmGraph::MAX_MESSAGE);
+        $body = mb_substr(trim($text), 0, FbmGraph::MAX_MESSAGE);
 
         return FbmMessage::create([
             'usersId' => $t->usersId, 'threadId' => $t->id, 'direction' => 'out', 'body' => $body,
             'fingerprint' => FbMarketplace::fingerprint('out', $body), 'status' => $status, 'author' => 'flow', 'stepId' => $stepId,
-            'dueAt' => $now->copy()->addSeconds($delay), 'delete_status' => 'active',
+            'dueAt' => $now->copy()->addSeconds($delay), 'delete_status' => 'active', 'photos' => $photos ?: null,
         ]);
+    }
+
+    /**
+     * (2026-12-24) The photos a step sends: a "Send a message" step's ticked listing photos and its own; an AI reply's
+     * (every one of the listing's, $all) and its own. A step copied to another listing sends that listing's photos.
+     */
+    public static function stepPhotos(array $d, ?FbmListing $l, int $uid, bool $all = false): array
+    {
+        $picks = $all ? ($l ? array_keys(array_values((array) $l->photos)) : []) : (array) ($d['listingPhotos'] ?? []);
+
+        return FbMarketplace::replyPhotos($l, $picks, (array) ($d['images'] ?? []), $uid);
     }
 
     /** Does an "If ..." step's condition hold for the listing now? (No listing: no.) */

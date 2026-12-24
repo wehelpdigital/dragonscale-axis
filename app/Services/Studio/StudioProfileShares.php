@@ -20,7 +20,9 @@ use Illuminate\Support\Facades\Schema;
  *   plan()          a Page post that went live gets a share, due a random
  *                   20-90 minutes later (inside the sharing hours)
  *   writeCaptions() the AI writes the words in the admin's voice; with
- *                   "review first" they wait for the admin's OK
+ *                   "review first" they wait for the admin's OK. 2026-12-24:
+ *                   the composer may give the words instead (ownWords: the
+ *                   admin's own, or the post's caption), or a note for the AI
  *   next()          the extension asks for work: the next share that is due,
  *                   one at a time, at most dailyMax a day
  *   report()        how it went. A share is never tried again once Post may
@@ -122,13 +124,16 @@ class StudioProfileShares
                     break;
                 }
                 $planned++;
+                // 2026-12-24: the words the composer gave (theirs, or the post's caption) go as they are
+                $own = self::ownWords($t);
                 StudioProfileShare::create([
                     'usersId' => $s->usersId,
                     'postId' => $post->id,
                     'targetId' => $t->id,
                     'brandId' => $post->brandId,
                     'postUrl' => mb_substr((string) $t->externalUrl, 0, 500),
-                    'status' => 'writing',
+                    'caption' => $own,
+                    'status' => $own !== null ? 'ready' : 'writing',
                     'dueAt' => self::dueAt($s, $t->publishedAt ?: self::now()),
                     'delete_status' => 'active',
                 ]);
@@ -151,6 +156,33 @@ class StudioProfileShares
         $v = data_get((array) $t->options, 'shareProfile');
 
         return $v === null ? null : filter_var($v, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * The words the composer gave for the share to the profile (2026-12-24, target options profileWords /
+     * profileCaption): the admin's own, or the post's caption (this Facebook target's, else the post's).
+     * Null = the AI writes them (with profileNote, when given).
+     */
+    public static function ownWords(StudioPostTarget $t): ?string
+    {
+        $o = (array) $t->options;
+        $mode = (string) ($o['profileWords'] ?? 'ai');
+        $text = match ($mode) {
+            'mine' => (string) ($o['profileCaption'] ?? ''),
+            'post' => (string) ($t->caption ?: ($t->post ? $t->post->caption : '')),
+            default => '',
+        };
+        $text = trim(str_replace(["\r\n", "\r"], "\n", $text));
+
+        return $text === '' ? null : mb_substr($text, 0, 2000);
+    }
+
+    /** The admin's note for the AI that writes the share's words (target option profileNote), or null. */
+    public static function aiNote(?StudioPostTarget $t): ?string
+    {
+        $note = $t ? trim((string) data_get((array) $t->options, 'profileNote', '')) : '';
+
+        return $note === '' ? null : mb_substr($note, 0, 500);
     }
 
     /** A random 20-90 minutes (the admin's range) after $from, moved into the sharing hours. */
@@ -210,7 +242,7 @@ class StudioProfileShares
         $earlier = StudioProfileShare::active()->forUser($share->usersId)->where('id', '!=', $share->id)->whereNotNull('caption')
             ->orderByDesc('id')->limit(5)->pluck('caption')->all();
         try {
-            $text = StudioText::profileShare($post, $post->brand, $s->voice, $earlier);
+            $text = StudioText::profileShare($post, $post->brand, $s->voice, $earlier, self::aiNote($share->target));
         } catch (\Throwable $e) {
             $tries = (int) $share->aiAttempts + 1;
             $share->update([

@@ -359,6 +359,10 @@ final class DesktopApp
     {
         // what the admin wrote themselves is an instruction, like their note (the app treats everything else as information)
         $note = PlanOwn::isOwn($i) ? trim('The owner wrote this thing to do: ' . $i->title . ($i->what !== $i->title ? "\n" . $i->what : '') . ($i->aiNote ? "\n" . $i->aiNote : '')) : $i->aiNote;
+        // 2026-12-24: website work DS AXIS found while doing a setting in the owner's accounts (AccountWork::handOver)
+        if ($i->writtenBy === AccountWork::BY) {
+            $note = trim('DS AXIS found this work on the website and gives it to you to do in the code: ' . $i->title . ($i->what !== $i->title ? "\n" . $i->what : '') . ($i->aiNote ? "\n" . $i->aiNote : ''));
+        }
 
         return array_filter([
             'itemId' => $i->id, 'batch' => $b->name(), 'group' => $i->group(), 'title' => $i->title, 'what' => $i->what, 'why' => $i->why,

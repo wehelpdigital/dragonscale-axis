@@ -10,6 +10,8 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Google;
+use App\Modules\SeoManager\Services\Growth\GrowthContext;
+use App\Modules\SeoManager\Services\Plans\PlanOwn;
 use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\SeoAi;
 use App\Modules\SeoManager\Services\UbConnect;
@@ -45,10 +47,24 @@ use RuntimeException;
  * to be work on the website (not_mine) goes back to it, and when the desktop app then says it is a
  * setting in the accounts after all (not_possible, later), DS AXIS takes it once more with what the app
  * said, so it never stops between the two (2026-12-22: "purchase" as the key event).
+ *
+ * Nothing for "your developer" (2026-12-24, the user: "why can't ds axis do it if ds axis can code locally using
+ * our .exe? or manage using our extensions? we want as much as possible less friction and ai managing and
+ * upgrading the website SEO continuously"): a part of a thing that is work on the website itself (a page that
+ * gives an error, a redirect, the Google tag missing on a page or set up wrong) is never a step for the admin:
+ * both Claude passes give it as "website", and it becomes a thing of its own in the same batch for the desktop
+ * app (handOver, writtenBy 'axis'), which changes the site's code. The second pass (REPORT) can also make the
+ * changes the looks show are needed (its own ops, e.g. enhanced measurement's page changes) instead of writing
+ * them as steps, and the tracked keywords see DS AXIS's own Ubersuggest research (never "copy the keywords from
+ * your research"). What is left for the admin is only what Google keeps to its own screens and what only a
+ * person can do.
  */
 final class AccountWork
 {
     const WHO = 'DS AXIS';
+    /** seo_plan_items.writtenBy of the website work DS AXIS gives the desktop app (handOver). */
+    const BY = 'axis';
+    const MAX_WEBSITE = 4;
     const MAX_TRIES = 3;
     const RETRY_MINUTES = 30;
     const STUCK_MINUTES = 15;
@@ -87,6 +103,9 @@ final class AccountWork
     {
         if (in_array($i->checkRule['type'] ?? '', DesktopApp::PERSON_CHECKS, true)) {
             return [];   // connecting a service (giving DS AXIS access) is the admin's
+        }
+        if ($i->writtenBy === self::BY) {
+            return [];   // website work DS AXIS gave the desktop app (handOver)
         }
         $text = implode(' ', array_filter([$i->title, $i->what, $i->why, $i->aiNote, $i->agentState === 'not_possible' ? $i->agentNote : null]));
         $out = [];
@@ -233,11 +252,19 @@ final class AccountWork
         }
         $r = self::apply($i, $site, $state, $plan['ops']);
         $forYou = $plan['forYou'];
+        $website = $plan['website'];
         $found = [];
         if ($r['looks']) {   // what DS AXIS read: written up, and the steps without the looking it did
             try {
-                $rep = self::report($ai, $i, $site, $plan, $r);
+                $rep = self::report($ai, $i, $site, $plan, $r, $state);
                 [$found, $forYou] = [$rep['found'], $rep['forYou']];
+                $website = array_merge($website, $rep['website']);
+                if ($rep['ops']) {   // what the looks show is needed, made at once (never a step for the admin)
+                    if (array_filter($rep['ops'], fn ($o) => str_starts_with($o['op'], 'kw_')) && !isset($state['keywords'])) {
+                        $state['keywords'] = self::kwState($site);
+                    }
+                    self::merge($r, self::apply($i, $site, $state, $rep['ops']));
+                }
                 if ($rep['leaveOut']) {
                     self::leaveOut($i, $site, $rep['leaveOut'], $r);
                 }
@@ -245,8 +272,11 @@ final class AccountWork
                 $found = ['DS AXIS looked at ' . implode('; ', array_column($r['looks'], 'label')) . ', but could not write up what it found: ' . mb_substr($e->getMessage(), 0, 200)];
             }
         }
+        // the website work: things of their own for the desktop app (never "ask your developer")
+        $handed = $website ? self::handOver($i, $site, $website, $found) : [];
         $steps = OwnerIp::fill(self::needed(array_values(array_unique(array_merge($r['left'], $forYou)))), (int) $i->usersId);
-        $lines = array_merge($r['done'], $r['skipped'] ? ['Already so: ' . implode('; ', $r['skipped'])] : [], $r['notes'], $r['failed']);
+        $lines = array_merge($r['done'], $r['skipped'] ? ['Already so: ' . implode('; ', $r['skipped'])] : [], $r['notes'], $r['failed'],
+            $handed ? ['The desktop app does the work on the website, as ' . (count($handed) === 1 ? 'a thing' : 'things') . ' of its own in this batch: ' . implode('; ', array_column($handed, 'title'))] : []);
         $note = mb_substr(implode("\n", $lines) ?: ($r['looks'] ? 'DS AXIS looked at ' . implode('; ', array_column($r['looks'], 'label')) . '.' : $plan['summary']), 0, 4000);
         $open = self::links($about, $state, $r, $steps);
         $now = Carbon::now();
@@ -254,14 +284,15 @@ final class AccountWork
             SeoPlanBatch::where('id', $i->batchId)->whereNull('startedAt')->update(['startedAt' => $now, 'updated_at' => $now]);   // an analysis does not replace it now
         }
         if ($r['failed']) {
-            $i->update(['acctState' => 'failed', 'acctNote' => $note, 'acctSteps' => $steps || $open || $found ? ['steps' => $steps, 'open' => $open, 'found' => $found] : null, 'acctAt' => $now, 'acctTries' => (int) $i->acctTries + 1]);
+            $i->update(['acctState' => 'failed', 'acctNote' => $note, 'acctSteps' => $steps || $open || $found || $handed ? ['steps' => $steps, 'open' => $open, 'found' => $found, 'website' => $handed] : null, 'acctAt' => $now, 'acctTries' => (int) $i->acctTries + 1]);
             $out = 'failed';
         } elseif ($steps) {
-            $i->update(['acctState' => 'person', 'acctNote' => $note, 'acctSteps' => ['steps' => $steps, 'open' => $open, 'found' => $found], 'acctAt' => $now]);
+            $i->update(['acctState' => 'person', 'acctNote' => $note, 'acctSteps' => ['steps' => $steps, 'open' => $open, 'found' => $found, 'website' => $handed], 'acctAt' => $now]);
             $out = 'person';
         } else {
-            Plans::done($i, self::WHO, null, mb_substr('Done by DS AXIS in your accounts. ' . implode(' ', $r['done'] ?: ($r['skipped'] ?: $found)), 0, 1000));
-            $i->update(['acctState' => 'done', 'acctNote' => $note, 'acctSteps' => $found ? ['steps' => [], 'open' => [], 'found' => $found] : null, 'acctAt' => $now]);
+            $gave = $handed ? ' The desktop app does the work on the website: ' . implode('; ', array_column($handed, 'title')) . '.' : '';
+            Plans::done($i, self::WHO, null, mb_substr('Done by DS AXIS in your accounts. ' . implode(' ', $r['done'] ?: ($r['skipped'] ?: $found)) . $gave, 0, 1000));
+            $i->update(['acctState' => 'done', 'acctNote' => $note, 'acctSteps' => $found || $handed ? ['steps' => [], 'open' => [], 'found' => $found, 'website' => $handed] : null, 'acctAt' => $now]);
             $out = 'done';
         }
         Plans::forget((int) $i->usersId);
@@ -338,6 +369,14 @@ final class AccountWork
             'count' => SeoKeyword::active()->where('siteId', $site->id)->count(),
             'keywords' => $rows->map(fn ($k) => ['keyword' => $k->keyword, 'position' => $k->position !== null ? round((float) $k->position, 1) : null, 'impressions' => (int) $k->impressions])->all(),
         ]];
+        // DS AXIS's own last Ubersuggest research: the keywords a thing asks to add are taken from it, never copied by the admin
+        try {
+            if ($research = GrowthContext::research($site)) {
+                $out['research'] = ['keywordGaps' => $research['keywordGaps'], 'contentPlan' => $research['contentPlan']];
+            }
+        } catch (\Throwable) {
+            // the keywords are still there without it
+        }
         $ub = UbConnect::for((int) $site->usersId);
         if (!$ub->connected()) {
             $out['ubersuggest'] = ['connected' => false, 'why' => 'Ubersuggest is not connected in SEO Manager > Settings.'];
@@ -378,8 +417,7 @@ final class AccountWork
 
     // ------------------------------------------------------------------ Claude
 
-    const SYSTEM = <<<'TXT'
-You help the owner of a small Philippine company with one thing to do from their website's SEO action plan. DS AXIS can change some settings in the owner's accounts itself, through the official connections, with exactly these operations and no others:
+    const OPS_HELP = <<<'TXT'
 - ga_key_event_add (event, counting): count an event as a key event (a goal) in Google Analytics.
 - ga_key_event_remove (event): stop counting an event as a key event.
 - ga_retention_14_months: keep Google Analytics' event data 14 months instead of 2.
@@ -388,6 +426,11 @@ You help the owner of a small Philippine company with one thing to do from their
 - ga_custom_dimension_add (param, name, scope): report an event parameter as a custom dimension.
 - kw_track_add (keywords): track search phrases for the site, in DS AXIS's list and, when it is connected, in the site's Ubersuggest project.
 - kw_track_remove (keywords): stop tracking search phrases, in both.
+TXT;
+
+    const SYSTEM = <<<'TXT'
+You help the owner of a small Philippine company with one thing to do from their website's SEO action plan. DS AXIS can change some settings in the owner's accounts itself, through the official connections, with exactly these operations and no others:
+TXT . "\n" . self::OPS_HELP . "\n" . <<<'TXT'
 It can also look, read only (nothing changes), at most 5 looks:
 - ga_look (label, dimensions, metrics, filter, days): a Google Analytics report of the last 7, 28 or 90 days, up to 3 dimensions and 5 metrics from the lists the schema allows, the 25 biggest rows, optionally only rows whose filter field equals / contains / starts with a value (e.g. sessionDefaultChannelGroup equals Direct). '(not set)' is a value like any other. label: what it is for, in a few words.
 - site_tag_check (label, urls): opens up to 5 pages of this website (full addresses or paths like /blog/x) and says whether the Google tag with the stream's measurement id is in them.
@@ -395,11 +438,13 @@ It can also look, read only (nothing changes), at most 5 looks:
 Decide what to do for this one thing:
 - Do only what the thing asks. The owner's note for the AI, when there is one, comes first and wins over the thing's text.
 - Use the accounts as they are now (given below): exact event names (topEventsLast28Days, keyEvents), keywords exactly as tracked. Leave out an operation that would change nothing.
+- Keywords a thing asks to add from the research (easier keywords, gaps, near-wins) are in accounts.keywords.research: take them from there with kw_track_add. Never send the owner to copy keywords from their research.
 - When the thing asks to look at reports or pages (find odd or robot visits, check a page, check that the tag loads, compare sources, countries or devices), do that looking yourself with ga_look and site_tag_check instead of steps for the owner; after the looks you write up what they show. Never give the owner a step that only opens a report or a page to look at it.
-- What the thing asks that none of the operations can do goes into forYou: short steps the owner follows, with the exact values to type and where to click. Google keeps these to its own screens: internal traffic (Admin > Data streams > the stream > Configure tag settings > Show more > Define internal traffic, then Admin > Data filters), data filters, unwanted referrals, cross-domain measurement, the Search Console link (Admin > Product links > Search Console links). In Ubersuggest only the tracked keywords can be changed.
+- website: the parts of the thing that are work on the website itself, when the thing also has work in the accounts: a page that gives an error or should redirect, the Google tag missing on pages or set up wrong (for example send_page_view false), code that sends an event, a setting in the site's code. Each becomes a thing of its own for the desktop app, which changes the website's code and puts it live: title (what to do, starting with a verb, under 90 characters), what (the exact change with its values: page addresses, the measurement id, event names), page (the page's full address or path, else empty). Never put website work into forYou, and never tell the owner to ask a developer.
+- What the thing asks that none of the operations and no website work can do goes into forYou: short steps the owner follows, with the exact values to type and where to click. Only what a person has to do themselves belongs there. Google keeps these to its own screens: internal traffic (Admin > Data streams > the stream > Configure tag settings > Show more > Define internal traffic, then Admin > Data filters), data filters, unwanted referrals, cross-domain measurement, the Search Console link (Admin > Product links > Search Console links). In Ubersuggest only the tracked keywords can be changed.
 - Robot, spam or broken visits: look for them with ga_look (for example country, browser, deviceCategory or operatingSystem with sessions, engagedSessions and averageSessionDuration, or the Direct visits only). After the looks DS AXIS leaves the robot groups out of its own numbers and writes the owner the steps for Google's own filter itself, so plan no steps for them.
 - Internal traffic (the owner's own team's visits) only when the thing or the owner's note asks for it. Where the owner's internet address goes, write OWNER_IP exactly: DS AXIS puts in the address the owner uses DS AXIS from. Never send the owner to look their address up.
-- When the thing is about the website itself (its code, its pages, putting the Google tag on pages), with nothing to change in the accounts: handles none, no ops, no forYou, and why says so; the desktop app does it.
+- When the thing is only about the website itself (its code, its pages, putting the Google tag on pages), with nothing to change or look at in the accounts: handles none, no ops, no forYou, no website, and why says so; the desktop app does the whole thing.
 - desktopAppSaid, when given: the desktop app (it changes the website's code) tried this thing and could not, saying why. Do the part in the accounts it names with the operations (e.g. ga_key_event_add when it says an event has to be a key event), and put what is left for a person (e.g. a setting on the website's server) into forYou; do not answer handles none then.
 - When an account cannot be read (connected false), still list the operations the thing needs: DS AXIS tells the owner why they could not be done.
 - Fields an operation does not use: empty string or empty list; counting once_per_event; scope event; days 28; filter field empty.
@@ -447,9 +492,33 @@ TXT;
                 'urls' => $list($str),
             ])),
             'forYou' => $list($str),
+            'website' => $list(self::websiteSchema()),
             'summary' => $str,
             'why' => $str,
         ]);
+    }
+
+    /** One piece of website work for the desktop app. */
+    private static function websiteSchema(): array
+    {
+        $str = ['type' => 'string'];
+
+        return ['type' => 'object', 'additionalProperties' => false, 'required' => ['title', 'what', 'page'], 'properties' => ['title' => $str, 'what' => $str, 'page' => $str]];
+    }
+
+    /** @return array<int, array{title: string, what: string, page: string}> */
+    private static function cleanWebsite($list): array
+    {
+        $out = [];
+        foreach (array_filter((array) $list, 'is_array') as $w) {
+            $title = trim(preg_replace('/\s+/', ' ', (string) ($w['title'] ?? '')));
+            if ($title === '') {
+                continue;
+            }
+            $out[] = ['title' => mb_substr($title, 0, 160), 'what' => mb_substr(trim((string) ($w['what'] ?? '')), 0, 3000), 'page' => mb_substr(trim((string) ($w['page'] ?? '')), 0, 500)];
+        }
+
+        return array_slice($out, 0, self::MAX_WEBSITE);
     }
 
     private static function normalize(array $a): array
@@ -465,6 +534,7 @@ TXT;
             'handles' => in_array($a['handles'] ?? '', ['all', 'part', 'none'], true) ? $a['handles'] : 'none',
             'ops' => $ops,
             'forYou' => array_slice(array_values(array_filter(array_map(fn ($x) => mb_substr(trim((string) $x), 0, 600), (array) ($a['forYou'] ?? [])))), 0, 12),
+            'website' => self::cleanWebsite($a['website'] ?? []),
             'summary' => mb_substr(trim((string) ($a['summary'] ?? '')), 0, 600),
             'why' => mb_substr(trim((string) ($a['why'] ?? '')), 0, 600),
         ];
@@ -473,7 +543,7 @@ TXT;
     // ------------------------------------------------------------------ doing it
 
     /** @return array{done: string[], skipped: string[], failed: string[], notes: string[], left: string[], changed: int} */
-    private static function apply(SeoPlanItem $i, SeoSite $site, array $state, array $ops): array
+    private static function apply(SeoPlanItem $i, SeoSite $site, array &$state, array $ops): array
     {
         $r = ['done' => [], 'skipped' => [], 'failed' => [], 'notes' => [], 'left' => [], 'changed' => 0, 'looks' => []];
         $log = function (string $service, string $op, ?string $target, string $label, $before, $after) use ($i, $site, &$r) {
@@ -512,9 +582,73 @@ TXT;
         }
         if ($kwAdd || $kwRemove) {
             self::kwOps($site, $state['keywords'] ?? self::kwState($site), Tracked::clean($kwAdd), Tracked::clean($kwRemove), $r, $log);
+            unset($state['keywords']);   // read again by a second pass that changes them too
+        }
+        if ($ga !== null) {
+            $state['ga'] = $ga;   // the accounts as they are now (a second pass starts from them)
         }
 
         return $r;
+    }
+
+    /** A second pass's result added to the first one's. */
+    private static function merge(array &$r, array $more): void
+    {
+        foreach (['done', 'skipped', 'failed', 'notes', 'left'] as $k) {
+            array_push($r[$k], ...$more[$k]);
+        }
+        $r['changed'] += $more['changed'];
+    }
+
+    /**
+     * The website work Claude found: each a thing of its own in the same batch, for the desktop app (it changes
+     * the site's code). One with the same title in the batch is not made twice (Try again).
+     *
+     * @return array<int, array{id: int, title: string}>
+     */
+    private static function handOver(SeoPlanItem $i, SeoSite $site, array $parts, array $found): array
+    {
+        $batch = SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->find($i->batchId);
+        if (!$batch || !PlanOwn::ready()) {
+            return [];
+        }
+        $out = [];
+        foreach ($parts as $p) {
+            $url = self::pageOf($site, $p['page']);
+            if ($p['page'] !== '' && $url === null) {
+                continue;   // a page of another website: not this site's work
+            }
+            $title = mb_substr($p['title'], 0, 255);
+            $have = SeoPlanItem::active()->where('batchId', $batch->id)->where('siteId', $site->id)->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])->first();
+            if ($have) {
+                $out[] = ['id' => (int) $have->id, 'title' => (string) $have->title];
+                continue;
+            }
+            try {
+                $n = PlanOwn::add($site, $batch, ['title' => $title, 'what' => $p['what'] ?: $title, 'url' => $url, 'keyword' => null,
+                    'group' => 'technical', 'impact' => isset(SeoPlanItem::IMPACT[$i->impact]) ? $i->impact : 'medium'], self::WHO);
+            } catch (\Throwable $e) {
+                Log::warning('SEO website work not added', ['item' => $i->id, 'error' => $e->getMessage()]);
+                continue;
+            }
+            $why = 'DS AXIS found this while doing "' . $i->title . '"' . ($found ? ': ' . implode(' ', array_slice($found, 0, 3)) : '.');
+            $n->update(['writtenBy' => self::BY, 'why' => mb_substr($why, 0, 2000)]);
+            $out[] = ['id' => (int) $n->id, 'title' => (string) $n->title];
+        }
+
+        return $out;
+    }
+
+    /** A page of this website as a full address (a path is put on the site's own address), else null. */
+    private static function pageOf(SeoSite $site, string $page): ?string
+    {
+        $page = trim($page);
+        if ($page === '') {
+            return null;
+        }
+        $url = str_starts_with($page, '/') ? rtrim((string) $site->url, '/') . $page : $page;
+
+        return preg_match('#^https?://#i', $url) && SeoSite::hostOf($url) === SeoSite::hostOf((string) $site->url) ? mb_substr($url, 0, 500) : null;
     }
 
     // ------------------------------------------------------------------ looking (read only)
@@ -592,14 +726,18 @@ TXT;
     const REPORT = <<<'TXT'
 You planned one thing from a website's SEO action plan for the owner of a small Philippine company, and DS AXIS has done it: the changes below are made, and the looks below are what DS AXIS read in Google Analytics (reports) and on the website's pages. Write for the owner, who is not an SEO expert:
 - found: up to 6 short sentences on what the looks show, with the numbers that matter and what they mean (for example which visits look like robots and why, or whether the Google tag is on the pages). Only what the data shows; say plainly when it shows nothing unusual, and when a look could not be read.
-- forYou: only the steps still left for the owner, with the exact values to type and where to click (Google keeps some settings to its own screens, such as internal traffic). Leave out the looking DS AXIS did already. Empty when nothing is left.
+- ops: the changes in the owner's accounts that the looks show this thing needs, from this list only (accounts below is how they are now; leave out what is so already). DS AXIS makes them at once, so never write them as steps:
+TXT . "\n" . self::OPS_HELP . "\n" . <<<'TXT'
+  For example: page views missing on a site whose pages change without loading a new page: ga_enhanced_on with page_changes.
+- website: the work on the website itself the looks show is needed (a page that gives an error or should redirect, the Google tag missing on a page or set up wrong, such as send_page_view false). Each becomes a thing of its own for the desktop app, which changes the website's code and puts it live: title (what to do, starting with a verb, under 90 characters), what (the exact change with its values: page addresses, the measurement id), page (the page's full address or path, else empty). Never put website work into forYou, and never tell the owner to ask a developer.
+- forYou: only the steps still left for the owner that only a person can do, with the exact values to type and where to click (Google keeps some settings to its own screens, such as internal traffic and data filters). Leave out the looking DS AXIS did already, what ops makes and the website work. Empty when nothing is left.
 - Never a step that only checks something the looks show already. Google Analytics counting visits that land on a page means its tag runs on that page (also when it comes through Google Tag Manager), so no Tag Manager Preview or Tag Assistant step for that.
-- Internal traffic (the owner's own team's visits) only when the thing or the owner's note asks for it, or the looks show the team's visits. Where the owner's internet address goes, write OWNER_IP exactly: DS AXIS puts in the address the owner uses DS AXIS from. Never send the owner to look their address up.
+- Internal traffic (the owner's own team's visits) only when the thing or the owner's note asks for it, or the looks show the team's own visits are a real part of the numbers (not one or two visits). Where the owner's internet address goes, write OWNER_IP exactly: DS AXIS puts in the address the owner uses DS AXIS from. Never send the owner to look their address up.
 - leaveOut: the groups of visits the looks show are robots or not real people, for DS AXIS to leave out of its own numbers. A clear case only: many visits with no engaged visits and about 0 seconds, from a country, browser, device or operating system where real visitors would engage. Each group is 1 to 3 conditions that must all match, each an exact value as it appears in the looks, on country, region, city, browser, operatingSystem, deviceCategory, screenResolution, sessionSource or sessionMedium. Never a group with real engaged visitors or goal completions in it, never the Philippines, never a browser, device, operating system or medium alone (pair it with a country). why: the numbers that show it, in a few words. DS AXIS writes the owner the steps for Google's own filter with the same conditions, so do not put those steps in forYou. Empty when the looks show no clear robots, and for groups in robotVisitsDsAxisLeavesOutAlready.
 Write simply. The owner's note for the AI, when there is one, comes first.
 TXT;
 
-    private static function report(SeoAi $ai, SeoPlanItem $i, SeoSite $site, array $plan, array $r): array
+    private static function report(SeoAi $ai, SeoPlanItem $i, SeoSite $site, array $plan, array $r, array $state = []): array
     {
         $in = [
             'website' => ['name' => $site->name, 'url' => $site->url],
@@ -607,7 +745,9 @@ TXT;
             'ownerNoteForTheAi' => $i->aiNote ?: null,
             'changed' => $r['done'], 'alreadySo' => $r['skipped'], 'couldNotDo' => $r['failed'],
             'looks' => $r['looks'],
+            'accounts' => self::shown($state),
             'stepsYouPlannedForTheOwner' => $plan['forYou'],
+            'websiteWorkYouPlanned' => $plan['website'],
             'robotVisitsDsAxisLeavesOutAlready' => array_map([LeaveOut::class, 'label'], LeaveOut::groups($site)),
         ];
         $str = ['type' => 'string'];
@@ -616,13 +756,19 @@ TXT;
                 'properties' => ['dim' => ['type' => 'string', 'enum' => array_keys(LeaveOut::DIMS)], 'value' => $str]]],
             'why' => $str,
         ]];
+        // the same changes as the first pass, without the looks (nothing more is written up after this pass)
+        $op = self::schema()['properties']['ops']['items'];
+        $op['properties']['op']['enum'] = array_values(array_diff(self::OPS, self::LOOKS));
         $a = $ai->json(self::REPORT, json_encode($in, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), [
-            'type' => 'object', 'additionalProperties' => false, 'required' => ['found', 'forYou', 'leaveOut'],
-            'properties' => ['found' => ['type' => 'array', 'items' => $str], 'forYou' => ['type' => 'array', 'items' => $str], 'leaveOut' => ['type' => 'array', 'items' => $group]],
+            'type' => 'object', 'additionalProperties' => false, 'required' => ['found', 'ops', 'website', 'forYou', 'leaveOut'],
+            'properties' => ['found' => ['type' => 'array', 'items' => $str], 'ops' => ['type' => 'array', 'items' => $op], 'website' => ['type' => 'array', 'items' => self::websiteSchema()],
+                'forYou' => ['type' => 'array', 'items' => $str], 'leaveOut' => ['type' => 'array', 'items' => $group]],
         ], 3000, 'medium', 90);
         $clean = fn ($l, int $n) => array_slice(array_values(array_filter(array_map(fn ($x) => mb_substr(trim((string) $x), 0, 600), (array) $l))), 0, $n);
+        $ops = array_values(array_filter(self::normalize(['ops' => $a['ops'] ?? []])['ops'], fn ($o) => !in_array($o['op'], self::LOOKS, true)));
 
-        return ['found' => $clean($a['found'] ?? [], 6), 'forYou' => $clean($a['forYou'] ?? [], 12), 'leaveOut' => LeaveOut::clean(array_filter((array) ($a['leaveOut'] ?? []), 'is_array'))];
+        return ['found' => $clean($a['found'] ?? [], 6), 'ops' => $ops, 'website' => self::cleanWebsite($a['website'] ?? []), 'forYou' => $clean($a['forYou'] ?? [], 12),
+            'leaveOut' => LeaveOut::clean(array_filter((array) ($a['leaveOut'] ?? []), 'is_array'))];
     }
 
     /**

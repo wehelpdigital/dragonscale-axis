@@ -204,5 +204,31 @@
     .fbm-pick { max-height: 280px; overflow: auto; border: 1px solid var(--fbm-line); border-radius: 8px; padding: 4px 10px; }
     .fbm-pick .form-check { padding: 6px 0 6px 1.8em; border-bottom: 1px solid #f3f4f6; margin: 0; }
     .fbm-pick .form-check:last-child { border-bottom: 0; }
+    /* (2026-12-24, the user: "when replying add option to reply images as well"): photos in a reply, the Inbox's and a flow step's */
+    .fbm-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+    .fbm-tile { position: relative; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; border: 2px solid transparent; padding: 0; background: #f3f5f8; flex: none; }
+    button.fbm-tile { cursor: pointer; }
+    button.fbm-tile:focus-visible { outline: 2px solid var(--fbm-blue); outline-offset: 2px; }
+    .fbm-tile.is-on { border-color: var(--fbm-blue); }
+    .fbm-tile .chk { z-index: 2; position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgb(255 255 255 / .9); border: 1px solid #c4ccd8; display: grid; place-items: center; font-size: 14px; color: transparent; }
+    .fbm-tile.is-on .chk { background: var(--fbm-blue); border-color: var(--fbm-blue); color: #fff; }
+    .fbm-tile .del { z-index: 2; position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgb(0 0 0 / .65); color: #fff; display: grid; place-items: center; padding: 0; font-size: 14px; }
+    .fbm-tile.is-busy { display: grid; place-items: center; color: var(--fbm-blue); font-size: 20px; border: 1px dashed #c4ccd8; }
+    .fbm-tile-add { width: 64px; height: 64px; border-radius: 8px; border: 2px dashed #c4ccd8; display: grid; place-items: center; color: var(--fbm-ink2); cursor: pointer; text-align: center; font-size: 11px; line-height: 1.15; margin: 0; flex: none; background: #fff; }
+    .fbm-tile-add:hover, .fbm-tile-add:focus-within { border-color: var(--fbm-blue); color: var(--fbm-blue); }
+    .fbm-tile-add i { display: block; font-size: 18px; }
+    .fbm-step-photos .sec { font-size: 12.5px; color: var(--fbm-ink2); margin: 8px 0 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fbm-step-photos .sec .btn-link { font-size: 12px; padding: 0; }
+    .fbm-attach { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .fbm-attach:empty { display: none; }
+    .fbm-reply-tools { display: flex; flex-direction: column; gap: 4px; }
+    .fbm-reply-tools .btn { padding: 4px 8px; }
+    .fbm-lpick { border: 1px solid var(--fbm-line); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; background: #fbfcfe; }
+    .fbm-msg-pics { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+    .fbm-msg-pics a { width: 96px; height: 96px; border-radius: 10px; overflow: hidden; display: block; flex: none; }
+    .fbm-msg-pics.only { margin-bottom: 0; }
+    .fbm-msg.has-pics { padding: 4px; }
+    .fbm-msg.has-pics .words { padding: 4px 8px 4px; display: block; }
+    @media (max-width: 575.98px) { .fbm-msg-pics a { width: 72px; height: 72px; } }
     @media (prefers-reduced-motion: reduce) { .fbm-dot.is-on i { animation: none; } .fbm-ph::before { animation: none; } }
 </style>

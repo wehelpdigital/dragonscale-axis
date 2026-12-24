@@ -1179,6 +1179,9 @@ Route::post('/studio-ai-start', [App\Http\Controllers\Studio\StudioAiController:
 Route::post('/studio-ai-run', [App\Http\Controllers\Studio\StudioAiController::class, 'run'])->name('studio-ai.run')->middleware('auth');
 Route::get('/studio-ai-status', [App\Http\Controllers\Studio\StudioAiController::class, 'status'])->name('studio-ai.status')->middleware('auth');
 Route::post('/studio-ai-text', [App\Http\Controllers\Studio\StudioAiController::class, 'text'])->name('studio-ai.text')->middleware('auth');
+// 2026-12-24: the Scheduler's "Look at the photo or video first" (a video's sound written down in pieces, then the AI looks)
+Route::post('/studio-ai-hear', [App\Http\Controllers\Studio\StudioAiController::class, 'hear'])->name('studio-ai.hear')->middleware('auth');
+Route::post('/studio-ai-look', [App\Http\Controllers\Studio\StudioAiController::class, 'look'])->name('studio-ai.look')->middleware('auth');
 Route::get('/studio-music-search', [App\Http\Controllers\Studio\StudioMusicController::class, 'search'])->name('studio-music.search')->middleware('auth');
 Route::post('/studio-music-import', [App\Http\Controllers\Studio\StudioMusicController::class, 'import'])->name('studio-music.import')->middleware('auth');
 Route::get('/studio-scheduler', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'index'])->name('studio-scheduler.index')->middleware('auth');

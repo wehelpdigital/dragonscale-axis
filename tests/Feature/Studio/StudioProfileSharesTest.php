@@ -108,6 +108,51 @@ class StudioProfileSharesTest extends StudioTestCase
         $this->assertSame('ok', $s->fresh()->agentState);
     }
 
+    /**
+     * 2026-12-24, the user: "when a post is shared to my profile ... add an option to specify the caption as
+     * well to my profile, right now it generates caption that it just things but i don't like it."
+     * The composer's profileWords: 'mine' (their own words), 'post' (the post's caption) or 'ai' (with a note).
+     */
+    public function test_the_words_on_the_profile_are_the_admins_own_the_posts_caption_or_the_ais_with_their_note(): void
+    {
+        $s = $this->paired(['brandIds' => []]);
+        $this->claude('Ang saya ng webinar natin! Sali kayo, friends.');
+        $mine = $this->livePost(5);
+        $mine->update(['options' => ['shareProfile' => true, 'profileWords' => 'mine', 'profileCaption' => "  Proud of the team!\r\nTake a look, friends 👇  "]]);
+        $post = $this->livePost(5);
+        $post->update(['caption' => 'Facebook only: Webinar on Monday, 7 PM.', 'options' => ['shareProfile' => true, 'profileWords' => 'post']]);
+        $ai = $this->livePost(5);
+        $ai->update(['options' => ['shareProfile' => true, 'profileWords' => 'ai', 'profileNote' => 'Invite my friends to the webinar']]);
+        $empty = $this->livePost(5);
+        $empty->update(['options' => ['shareProfile' => true, 'profileWords' => 'mine', 'profileCaption' => '   ']]);
+
+        StudioProfileShares::plan();
+        $by = StudioProfileShare::get()->keyBy('targetId');
+        $this->assertSame(["Proud of the team!\nTake a look, friends 👇", 'ready'], [$by[$mine->id]->caption, $by[$mine->id]->status], 'their own words go as they wrote them, without waiting for the review');
+        $this->assertSame(['Facebook only: Webinar on Monday, 7 PM.', 'ready'], [$by[$post->id]->caption, $by[$post->id]->status], "the Facebook target's own caption");
+        $this->assertSame([null, 'writing'], [$by[$ai->id]->caption, $by[$ai->id]->status]);
+        $this->assertSame([null, 'writing'], [$by[$empty->id]->caption, $by[$empty->id]->status], 'own words left empty: the AI writes them');
+
+        $post->update(['caption' => null]);
+        $this->assertSame('New: AI tips for farmers every Monday!', StudioProfileShares::ownWords($post->fresh()), "no caption of its own: the post's");
+
+        StudioProfileShares::write($by[$ai->id], $s->fresh());
+        $this->assertSame('Ang saya ng webinar natin! Sali kayo, friends.', $by[$ai->id]->fresh()->caption);
+        Http::assertSent(fn (Request $r) => str_contains((string) $r['messages'][0]['content'], 'What they want these words to say (follow it')
+            && str_contains((string) $r['messages'][0]['content'], 'Invite my friends to the webinar'));
+        Http::assertSentCount(1);
+
+        // the composer keeps the choice on the target, its words cut to size, an unknown choice dropped
+        $fb = $this->account('facebook', ['externalId' => 'fb-composer']);
+        $id = $this->actingAs($this->admin())->postJson(route('studio-scheduler.save'), ['group' => true, 'caption' => 'Bagong tips!', 'when' => 'later', 'scheduledAt' => '2026-11-26 19:00', 'mediaIds' => [],
+            'targets' => [['accountId' => $fb->id, 'options' => ['shareProfile' => true, 'profileWords' => 'mine', 'profileCaption' => str_repeat('a', 2100), 'profileNote' => 'Say hi']]]])->assertOk()->json('data.id');
+        $o = StudioPost::findOrFail($id)->targets->first()->options;
+        $this->assertSame(['mine', 2000, 'Say hi'], [$o['profileWords'], mb_strlen($o['profileCaption']), $o['profileNote']]);
+        $id = $this->actingAs($this->admin())->postJson(route('studio-scheduler.save'), ['group' => true, 'caption' => 'Bagong tips!', 'when' => 'later', 'scheduledAt' => '2026-11-26 19:00', 'mediaIds' => [],
+            'targets' => [['accountId' => $fb->id, 'options' => ['shareProfile' => true, 'profileWords' => 'whatever']]]])->assertOk()->json('data.id');
+        $this->assertArrayNotHasKey('profileWords', (array) StudioPost::findOrFail($id)->targets->first()->options);
+    }
+
     public function test_without_review_it_shares_on_its_own_inside_the_hours_and_the_daily_limit(): void
     {
         $this->paired(['reviewFirst' => false, 'dailyMax' => 1]);

@@ -10,6 +10,9 @@
  *   2 Where it gets shared: per Facebook Page post, the admin's own Facebook
  *     profile yes / no and which Facebook groups (the system picks, these
  *     ones, none). Saved on the target as options.shareProfile / shareGroups.
+ *     2026-12-24: the words of the share to the profile: the AI's (with an optional
+ *     note for it), the post's own caption, or the admin's own (options.profileWords,
+ *     profileCaption, profileNote).
  *   3 Files: none (words only), one video, or several photos in order.
  *   4 Finish for each platform: the photos in each platform's shape (fit /
  *     fill, drag to move, zoom to crop), drawn here and saved as that
@@ -991,7 +994,8 @@ $(function () {
                 + '<div class="btn-group btn-group-sm" role="radiogroup" aria-label="Share to your profile">'
                 + '<input type="radio" class="btn-check" name="' + id + 'p" id="' + id + 'py" value="1" data-sp' + (prof ? ' checked' : '') + '><label class="btn btn-outline-primary" for="' + id + 'py">Share it there</label>'
                 + '<input type="radio" class="btn-check" name="' + id + 'p" id="' + id + 'pn" value="0" data-sp' + (prof ? '' : ' checked') + '><label class="btn btn-outline-primary" for="' + id + 'pn">Don\'t</label></div>'
-                + '<small class="text-secondary d-block mt-1">' + (o.shareProfile === undefined ? 'As set in Settings for ' + esc(acc.brandName) + '. ' : '') + 'Shared ' + dmin + ' to ' + dmax + ' minutes after the Page post, between ' + esc(h1) + ' and ' + esc(h2) + '.</small></div></div>'
+                + '<small class="text-secondary d-block mt-1">' + (o.shareProfile === undefined ? 'As set in Settings for ' + esc(acc.brandName) + '. ' : '') + 'Shared ' + dmin + ' to ' + dmax + ' minutes after the Page post, between ' + esc(h1) + ' and ' + esc(h2) + '.</small>'
+                + (prof ? profileWords(o, id) : '') + '</div></div>'
                 + '<div class="sc2-share-row"><div><b>Facebook groups</b><small>' + esc(acc.brandName) + '\'s groups you have joined</small></div><div>'
                 + '<div class="btn-group btn-group-sm flex-wrap" role="radiogroup" aria-label="Share to groups">'
                 + [['auto', 'Let the system pick'], ['pick', 'Pick the groups'], ['none', 'No groups']].map(([v, l]) => '<input type="radio" class="btn-check" name="' + id + 'g" id="' + id + 'g' + v + '" value="' + v + '" data-sg' + (mode === v ? ' checked' : '') + '><label class="btn btn-outline-primary" for="' + id + 'g' + v + '">' + l + '</label>').join('')
@@ -1005,11 +1009,39 @@ $(function () {
         }).join('');
         $('#schShares').html(html);
     }
-    $('#schShares').on('change', '[data-sp], [data-sg], [data-gid]', function () {
+    /** 2026-12-24 (the user: "add an option to specify the caption as well to my profile"): the words of the share to the profile. */
+    function profileWords(o, id) {
+        const mode = ['ai', 'post', 'mine'].includes(o.profileWords) ? o.profileWords : 'ai';
+        return '<div class="sc2-pw mt-2"><small class="text-dark d-block mb-1">The words you add when it is shared there</small>'
+            + '<div class="btn-group btn-group-sm flex-wrap" role="radiogroup" aria-label="The words on your profile">'
+            + [['ai', 'The AI writes them'], ['post', 'The post\'s own caption'], ['mine', 'My own words']].map(([v, l]) => '<input type="radio" class="btn-check" name="' + id + 'w" id="' + id + 'w' + v + '" value="' + v + '" data-pw' + (mode === v ? ' checked' : '') + '><label class="btn btn-outline-primary" for="' + id + 'w' + v + '">' + l + '</label>').join('')
+            + '</div>'
+            + (mode === 'mine'
+                ? '<textarea class="form-control form-control-sm mt-2" rows="3" maxlength="2000" data-pc aria-label="Your words for your profile" placeholder="What you want to say on your profile, e.g. Proud of our team! Take a look, friends 👇">' + esc(o.profileCaption || '') + '</textarea>'
+                    + '<small class="text-secondary d-block mt-1">Shared just as you write them. Left empty, the AI writes them.</small>'
+                : mode === 'post'
+                    ? '<small class="text-secondary d-block mt-1">The same words as the Page post\'s caption.</small>'
+                    : '<input type="text" class="form-control form-control-sm mt-2" maxlength="500" data-pn aria-label="What the AI should say" placeholder="Tell the AI what to say (optional), e.g. I am proud of the team; invite friends to the webinar" value="' + esc(o.profileNote || '') + '">'
+                        + '<small class="text-secondary d-block mt-1">Short, in the first person, in your voice (Studio &gt; Settings). You can still change them in Flows before they go.</small>')
+            + '</div>';
+    }
+    $('#schShares').on('input', '[data-pc], [data-pn]', function () {
+        const o = slot(String($(this).closest('[data-key]').data('key'))).options;
+        if (this.hasAttribute('data-pc')) {
+            o.profileCaption = this.value;
+        } else {
+            o.profileNote = this.value;
+        }
+    });
+    $('#schShares').on('change', '[data-sp], [data-sg], [data-gid], [data-pw]', function () {
         const key = String($(this).closest('[data-key]').data('key'));
         const o = slot(key).options;
-        if (this.hasAttribute('data-sp')) {
+        if (this.hasAttribute('data-pw')) {
+            o.profileWords = this.value;
+            renderShares();
+        } else if (this.hasAttribute('data-sp')) {
             o.shareProfile = this.value === '1';
+            renderShares();
         } else if (this.hasAttribute('data-sg')) {
             o.shareGroups = this.value === 'pick' ? (Array.isArray(o.shareGroups) ? o.shareGroups : []) : this.value;
             renderShares();
@@ -1871,7 +1903,203 @@ $(function () {
         const keepB = Number($('#schAiBrand').val());
         $('#schAiBrand').html(brands.map((id) => '<option value="' + id + '">In ' + esc((brandOf(id) || {}).name || '') + '\'s voice</option>').join('')).prop('hidden', brands.length < 2);
         if (keepB && brands.includes(keepB)) $('#schAiBrand').val(keepB);
+        // the "Look at it first" choice, when the post carries a photo or video
+        const lf = lookFiles();
+        const vid = lf.some((m) => m.kind === 'video');
+        $('#schAiLookWrap').prop('hidden', !lf.length);
+        $('#schAiLookWhat').text(vid ? 'Look at the video first: what it shows and what is said' : 'Look at the ' + (lf.length > 1 ? 'photos' : 'photo') + ' first');
+        $('#schAiLookHint').text(vid ? 'The AI watches it and listens to it, then writes from that, with your words above as the instructions. Takes a little longer.' : 'The AI writes from what ' + (lf.length > 1 ? 'they show' : 'it shows') + ', with your words above as the instructions.');
     }
+
+    // ------------------------------------------------------------------
+    // Look at the photo or video first (2026-12-24, the user: "have a checkbox to analyze the content
+    // (image or video) + the prompt to create a better writeup output"). The browser takes out a few
+    // frames of the video and the photos (small JPEGs) and the video's sound (16 kHz mono WAV in pieces
+    // of 90 s, its first 6 minutes); the server writes the sound down and the AI looks (StudioLook).
+    // What it saw is kept per set of files, so Write again does not look again.
+    // ------------------------------------------------------------------
+    const LOOK = { frames: 6, photoPx: 1024, framePx: 768, piece: 90, maxSound: 360, rate: 16000, maxBytes: 250 * 1024 * 1024 };
+    const seenCache = new Map();
+
+    /** The files the AI looks at: the account's being written for, else the post's; one video and a few photos. */
+    function lookFiles() {
+        const forKey = $('#schAiFor').val();
+        let ids = forKey ? filesOf(forKey) : (st.view === 'files' ? st.files : []);
+        if (!ids.length && !forKey) {
+            for (const k of picked()) {
+                if (filesOf(k).length) { ids = filesOf(k); break; }
+            }
+        }
+        const list = mediaOf(ids).filter((m) => m.kind === 'image' || m.kind === 'video');
+        const video = list.find((m) => m.kind === 'video');
+        return (video ? [video] : []).concat(list.filter((m) => m.kind === 'image').slice(0, video ? 2 : 4));
+    }
+    const fileUrl = (m) => C.routes.mediaFile + '?id=' + Number(m.id);
+    function toJpeg(src, w, h, max) {
+        const k = Math.min(1, max / Math.max(w || 1, h || 1));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round((w || 1) * k));
+        c.height = Math.max(1, Math.round((h || 1) * k));
+        c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', 0.8);
+    }
+    function photoFrame(url) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+                try { resolve(toJpeg(img, img.naturalWidth, img.naturalHeight, LOOK.photoPx)); } catch (e) { resolve(null); }
+            };
+            img.onerror = () => resolve(null);
+            img.src = url;
+        });
+    }
+    /** `count` frames spread over the video (its own length, else the one the server knows). */
+    function videoFrames(url, known) {
+        return new Promise((resolve) => {
+            const v = document.createElement('video');
+            v.muted = true;
+            v.preload = 'auto';
+            v.playsInline = true;
+            const out = [];
+            let times = [];
+            let i = 0;
+            let over = false;
+            const done = () => {
+                if (over) return;
+                over = true;
+                clearTimeout(timer);
+                v.removeAttribute('src');
+                v.load();
+                resolve(out);
+            };
+            const timer = setTimeout(done, 60000);
+            const next = () => {
+                if (i >= times.length) { done(); return; }
+                v.currentTime = times[i];
+            };
+            v.addEventListener('loadedmetadata', () => {
+                const d = isFinite(v.duration) && v.duration > 0 ? v.duration : Number(known) || 0;
+                times = d > 0 ? Array.from({ length: LOOK.frames }, (_, k) => Math.max(0.05, Math.min(d - 0.1, (k + 0.5) * d / LOOK.frames))) : [0.05];
+                next();
+            });
+            v.addEventListener('seeked', () => {
+                try { out.push({ at: v.currentTime, data: toJpeg(v, v.videoWidth, v.videoHeight, LOOK.framePx) }); } catch (e) { /* not drawable */ }
+                i++;
+                next();
+            });
+            v.addEventListener('error', done);
+            v.src = url;
+        });
+    }
+    /** The video's sound as one channel at 16 kHz: {data, rate, total}. Read in pieces (Studio.fetchBlob): one long answer from the bucket can be cut off. */
+    async function videoSound(url, say) {
+        const blob = await Studio.fetchBlob(url, (f) => { if (f < 1) say('Reading the video… ' + Math.round(f * 100) + '%'); });
+        const buf = await new OfflineAudioContext(1, 1, LOOK.rate).decodeAudioData(await blob.arrayBuffer());
+        const n = Math.min(buf.length, Math.round(LOOK.maxSound * buf.sampleRate));
+        const mono = new Float32Array(n);
+        for (let c = 0; c < buf.numberOfChannels; c++) {
+            const d = buf.getChannelData(c);
+            for (let j = 0; j < n; j++) mono[j] += d[j] / buf.numberOfChannels;
+        }
+        return { data: mono, rate: buf.sampleRate, total: buf.duration };
+    }
+    function wavOf(samples, rate) {
+        const b = new ArrayBuffer(44 + samples.length * 2);
+        const v = new DataView(b);
+        const put = (o, t) => { for (let j = 0; j < t.length; j++) v.setUint8(o + j, t.charCodeAt(j)); };
+        put(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); put(8, 'WAVE'); put(12, 'fmt ');
+        v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+        v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, 'data'); v.setUint32(40, samples.length * 2, true);
+        for (let j = 0; j < samples.length; j++) {
+            const x = Math.max(-1, Math.min(1, samples[j]));
+            v.setInt16(44 + j * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+        }
+        return new Blob([b], { type: 'audio/wav' });
+    }
+    const loudness = (a) => {
+        let sum = 0;
+        let n = 0;
+        for (let j = 0; j < a.length; j += 4) { sum += a[j] * a[j]; n++; }
+        return Math.sqrt(sum / Math.max(1, n));
+    };
+    /** What is said in the video (null: not heard), written down piece by piece on the server. */
+    async function hearVideo(m, say, notes) {
+        if (Number(m.size) > LOOK.maxBytes) {
+            notes.push('The video is too big to listen to here, so the AI looked at its pictures only.');
+            return null;
+        }
+        say('Listening to the video…');
+        let sound;
+        try {
+            sound = await videoSound(fileUrl(m), say);
+        } catch (e) {
+            notes.push('Its sound could not be read (a video with no sound?), so the AI looked at its pictures only.');
+            return null;
+        }
+        if (sound.total > LOOK.maxSound + 1) notes.push('Only its first ' + (LOOK.maxSound / 60) + ' minutes were listened to.');
+        const size = LOOK.piece * sound.rate;
+        const count = Math.ceil(sound.data.length / size);
+        const parts = [];
+        let tried = 0;
+        let failed = 0;
+        for (let j = 0; j < count; j++) {
+            const piece = sound.data.subarray(j * size, (j + 1) * size);
+            if (loudness(piece) < 0.004) continue; // silence
+            tried++;
+            say(count > 1 ? 'Listening… ' + (j + 1) + ' of ' + count : 'Listening to the video…');
+            try {
+                const res = await Studio.api('POST', C.routes.aiHear + '?mediaId=' + Number(m.id), wavOf(piece, sound.rate));
+                if (res.data && res.data.said) parts.push(res.data.said);
+            } catch (e) {
+                if (e.data && e.data.code === 'no_hearer') {
+                    notes.push(e.message);
+                    return null;
+                }
+                failed++;
+                if (failed === 1) notes.push('Some of its sound could not be written down: ' + e.message);
+            }
+        }
+        return tried && failed === tried ? null : parts.join(' ');
+    }
+    /** {seen, notes}: what the AI saw (and heard) in these files. */
+    async function seeFiles(files, about, say) {
+        const key = files.map((m) => m.id).join(',');
+        if (seenCache.has(key)) return seenCache.get(key);
+        const frames = [];
+        const notes = [];
+        let heard = null;
+        for (const m of files) {
+            if (m.kind === 'image') {
+                say('Looking at the photos…');
+                const data = await photoFrame(fileUrl(m));
+                if (data) frames.push({ mediaId: m.id, at: null, data });
+            } else {
+                say('Watching the video…');
+                (await videoFrames(fileUrl(m), m.duration)).forEach((f) => frames.push({ mediaId: m.id, at: Math.round(f.at * 10) / 10, data: f.data }));
+                heard = await hearVideo(m, say, notes);
+            }
+        }
+        say('The AI is looking at it…');
+        const res = await Studio.api('POST', C.routes.aiLook, { mediaIds: files.map((m) => m.id), frames, heard, about: about.slice(0, 1500) });
+        const out = { seen: String(res.data.seen || ''), notes };
+        seenCache.set(key, out);
+        return out;
+    }
+    function showSeen(out) {
+        $('#schAiSeen').prop('hidden', !out);
+        if (!out) return;
+        $('#schAiSeenText').html(esc(out.seen) + out.notes.map((n) => '<small class="note"><i class="bx bx-info-circle me-1"></i>' + esc(n) + '</small>').join(''));
+    }
+    try {
+        $('#schAiLook').prop('checked', localStorage.getItem('studio.ai.look') === '1');
+    } catch (e) { /* private mode */ }
+    $('#schAiLook').on('change', function () {
+        try {
+            localStorage.setItem('studio.ai.look', this.checked ? '1' : '0');
+        } catch (e) { /* private mode */ }
+    });
+    $('#schAiFor').on('change', renderAiFor);
+
     // the emoji choice stays from one post to the next
     try {
         const e = localStorage.getItem('studio.ai.emoji');
@@ -1892,7 +2120,8 @@ $(function () {
             const what = 'Shared link: ' + String(l.title || l.url).slice(0, 200) + (l.description ? ' (' + String(l.description).slice(0, 300) + ')' : '') + (l.kind === 'youtube' ? ' [a YouTube video]' : '') + '. The link is attached to the post and shows its own preview card, so do not write the address.';
             about = about ? what + '\n\n' + about : 'Write a post that shares this link and makes people want to open it. ' + what;
         }
-        if (!about && !first) {
+        const look = $('#schAiLook').prop('checked') && !$('#schAiLookWrap').prop('hidden') ? lookFiles() : [];
+        if (!about && !first && !look.length) {
             Studio.toast('warning', 'Say in a few words what the post is about.');
             $('#schAiPrompt').trigger('focus');
             return;
@@ -1905,14 +2134,29 @@ $(function () {
         // Those get their own shorter caption when the long one is used (shortCaptions below).
         const roomy = all.filter((p) => (plat(p).captionMax || 2200) >= 1000);
         const platforms = forKey ? [slotAcc(forKey).platform] : (roomy.length ? roomy : all);
-        lastAi = { about: about.slice(0, 1500), mediaId: first ? first.id : null, brandId, emoji: $('#schAiEmoji').val() || 'some' };
-        const btns = $('#schAiGo, #schAiAgain').prop('disabled', true);
+        const btns = $('#schAiGo, #schAiAgain, #schAiLookAgain').prop('disabled', true);
         const goHtml = $('#schAiGo').html();
-        $('#schAiGo').html('<i class="bx bx-loader-alt bx-spin me-1"></i>Writing…');
+        const say = (t) => $('#schAiGo').html('<i class="bx bx-loader-alt bx-spin me-1"></i>' + esc(t));
+        let seen = null;
+        if (look.length) {
+            try {
+                seen = await seeFiles(look, String($('#schAiPrompt').val() || '').trim(), say);
+            } catch (e) {
+                Studio.toast('warning', 'The AI could not look at the file (' + e.message + '). It writes from your words.', 'Not looked at');
+            }
+        }
+        if (!about && !first && !seen) {
+            btns.prop('disabled', false);
+            $('#schAiGo').html(goHtml);
+            return;
+        }
+        lastAi = { about: about.slice(0, 1500), mediaId: first ? first.id : null, brandId, emoji: $('#schAiEmoji').val() || 'some', seen: seen ? seen.seen : null };
+        say('Writing…');
         try {
             const res = await Studio.api('POST', C.routes.aiText, Object.assign({ kind: 'caption', platforms }, lastAi));
             $('#schAiResult').val(res.data.caption || '');
             $('#schAiOut').prop('hidden', false);
+            showSeen(seen);
             renderAiFor();
         } catch (e) {
             Studio.toast('error', e.message, 'Error!');
@@ -1922,6 +2166,11 @@ $(function () {
         }
     }
     $('#schAiGo, #schAiAgain').on('click', writeAi);
+    $('#schAiLookAgain').on('click', () => {
+        seenCache.delete(lookFiles().map((m) => m.id).join(','));
+        $('#schAiLook').prop('checked', true);
+        writeAi();
+    });
     $('#schAiUse').on('click', () => {
         const text = String($('#schAiResult').val() || '').trim();
         if (!text) return;

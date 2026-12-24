@@ -7,13 +7,17 @@ use App\Models\StudioBrand;
 use App\Models\StudioMedia;
 use App\Services\Studio\StudioAi;
 use App\Services\Studio\StudioErrors;
+use App\Services\Studio\StudioLook;
 use App\Services\Studio\StudioText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 /**
  * AI pictures/videos (a job, run once, its status) and AI words (trivia
- * ideas, captions).
+ * ideas, captions). 2026-12-24: the Scheduler's "Look at the photo or video
+ * first": hear() writes down a piece of a video's sound, look() has the AI
+ * look at the pictures with it (StudioLook), and text() writes the caption
+ * from that account ("seen") with the admin's own words.
  */
 class StudioAiController extends StudioBaseController
 {
@@ -86,6 +90,7 @@ class StudioAiController extends StudioBaseController
             'brandId' => 'nullable|integer',
             'platforms' => 'nullable|array',
             'platforms.*' => 'string|max:20',
+            'seen' => 'nullable|string|max:' . StudioLook::SEEN_MAX,
         ]);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
@@ -109,7 +114,12 @@ class StudioAiController extends StudioBaseController
                 return $this->ok(['words' => StudioText::post($topic, $brand, (string) $request->input('template'))]);
             }
             $about = trim((string) $request->input('about'));
-            if ($about === '' && ($m = $this->ownMedia($request->input('mediaId')))) {
+            $seen = trim((string) $request->input('seen'));
+            if ($seen !== '') {
+                // 2026-12-24: the AI looked at the photo or video (look()); the admin's words lead, the account gives the facts
+                $about = ($about !== '' ? "The person's instructions (follow them):\n" . $about : 'Write the caption about what the photo or video shows and says.')
+                    . "\n\nWhat the post's photo or video shows and says (the AI looked at it and listened to it; take the facts from here, and use the words people say in it where they fit):\n" . $seen;
+            } elseif ($about === '' && ($m = $this->ownMedia($request->input('mediaId')))) {
                 $about = $this->describe($m);
             }
             if ($about === '') {
@@ -123,6 +133,85 @@ class StudioAiController extends StudioBaseController
             return $this->ok(['caption' => StudioText::caption($about, $brand, $platforms ?: ['instagram'], $emoji)]);
         } catch (\Throwable $e) {
             return $this->fail(StudioErrors::say($e, 'The AI could not be reached (the error is in the server log). Try again.'), 502);
+        }
+    }
+
+    /**
+     * One piece of a video's sound, written down (2026-12-24). The body is a 16 kHz mono WAV the browser made
+     * from the video (at most 90 s); ?mediaId= the video it comes from. 409 {code: no_hearer} when there is no
+     * OpenAI or Gemini key: the page then looks at the pictures only.
+     */
+    public function hear(Request $request)
+    {
+        $m = $this->ownMedia($request->query('mediaId'));
+        if (! $m || $m->kind !== 'video') {
+            return $this->fail('Video not found.', 404);
+        }
+        $wav = (string) $request->getContent();
+        if (! StudioLook::isWav($wav)) {
+            return $this->fail('The sound could not be read.');
+        }
+        if (! StudioLook::hearer()) {
+            return response()->json(['success' => false, 'code' => 'no_hearer', 'message' => 'To hear what is said, add an OpenAI or Gemini key in Studio > Settings > AI. The AI looks at the pictures only.'], 409);
+        }
+        @set_time_limit(180);
+        try {
+            return $this->ok(['said' => StudioLook::hear($wav)]);
+        } catch (\Throwable $e) {
+            return $this->fail(StudioErrors::say($e, 'The sound could not be written down (the error is in the server log).'), 502);
+        }
+    }
+
+    /**
+     * The AI looks at the post's photos or a video's frames with what is said in it (2026-12-24).
+     * {mediaIds[], frames[{mediaId, at, data}], heard: null|string, about}: {seen}.
+     */
+    public function look(Request $request)
+    {
+        $v = Validator::make($request->all(), [
+            'mediaIds' => 'required|array|min:1|max:5',
+            'mediaIds.*' => 'integer',
+            'frames' => 'nullable|array|max:' . StudioLook::FRAMES_MAX,
+            'frames.*.mediaId' => 'required|integer',
+            'frames.*.at' => 'nullable|numeric|min:0',
+            'frames.*.data' => 'required|string|max:' . (int) ceil(StudioLook::FRAME_BYTES * 4 / 3 + 40),
+            'heard' => 'nullable|string|max:' . StudioLook::SAID_MAX,
+            'about' => 'nullable|string|max:1500',
+        ], ['mediaIds.required' => 'Add a photo or video to the post first.']);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $files = [];
+        foreach ((array) $request->input('mediaIds') as $id) {
+            $m = $this->ownMedia($id);
+            if ($m && in_array($m->kind, ['image', 'video'], true)) {
+                $files[$m->id] = $m;
+            }
+        }
+        if (! $files) {
+            return $this->fail('The post\'s files were not found.', 404);
+        }
+        $frames = [];
+        foreach ((array) $request->input('frames', []) as $f) {
+            $m = $files[(int) ($f['mediaId'] ?? 0)] ?? null;
+            $img = $m ? StudioLook::frame($f['data'] ?? null) : null;
+            if (! $img) {
+                continue;
+            }
+            $img['label'] = $m->kind === 'video'
+                ? 'a frame of the video at ' . StudioLook::clock((int) round((float) ($f['at'] ?? 0)))
+                : 'the photo "' . $m->name . '"';
+            $frames[] = $img;
+        }
+        $heard = $request->has('heard') && $request->input('heard') !== null ? (string) $request->input('heard') : null;
+        if (! StudioText::available()) {
+            return $this->fail('Add an AI key (Claude, OpenAI or Gemini) in Studio > Settings first.');
+        }
+        @set_time_limit(180);
+        try {
+            return $this->ok(['seen' => StudioLook::look($frames, array_values($files), $heard, (string) $request->input('about', ''))]);
+        } catch (\Throwable $e) {
+            return $this->fail(StudioErrors::say($e, 'The AI could not look at the file (the error is in the server log). Try again.'), 502);
         }
     }
 

@@ -105,6 +105,7 @@ class SeoPlanItem extends BaseModel
             'sources' => $this->sources ?: [],
             'writtenBy' => $this->writtenBy,
             'own' => $this->writtenBy === 'you',   // the admin's own thing (PlanOwn): it can be edited and removed
+            'fromAxis' => $this->writtenBy === AccountWork::BY,   // website work DS AXIS found doing a setting in the accounts (AccountWork::handOver)
             'addedAt' => $this->planId ? null : $fmt($this->created_at),   // found after the analysis (PlanIntake)
             'asks' => $this->asks(),
             'status' => $this->status,
@@ -118,7 +119,7 @@ class SeoPlanItem extends BaseModel
             ] : null,
             'acct' => $this->acctState ? [   // what DS AXIS did in the admin's accounts (Services\Accounts\AccountWork)
                 'state' => $this->acctState, 'note' => $this->acctNote, 'steps' => (array) ($this->acctSteps['steps'] ?? []), 'open' => (array) ($this->acctSteps['open'] ?? []),
-                'found' => (array) ($this->acctSteps['found'] ?? []), 'at' => $fmt($this->acctAt), 'tries' => (int) $this->acctTries,
+                'found' => (array) ($this->acctSteps['found'] ?? []), 'website' => (array) ($this->acctSteps['website'] ?? []), 'at' => $fmt($this->acctAt), 'tries' => (int) $this->acctTries,
             ] : null,
             'acctAbout' => AccountWork::ready() && $this->status === self::TODO ? AccountWork::about($this) : [],
             'check' => [

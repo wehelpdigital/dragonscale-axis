@@ -11,6 +11,7 @@ use App\Models\FbmThread;
 use App\Models\StudioSetting;
 use App\Models\StudioShareSetting;
 use App\Services\FbMarketplace\FbMarketplace;
+use App\Services\FbMarketplace\FbmAi;
 use App\Services\FbMarketplace\FbmChatLines;
 use App\Services\FbMarketplace\FbmEngine;
 use App\Services\FbMarketplace\FbmGraph;
@@ -43,6 +44,7 @@ class FbMarketplaceTest extends StudioTestCase
         (require base_path('database/migrations/2026_12_23_900000_fb_marketplace_import.php'))->up();
         (require base_path('database/migrations/2026_12_24_100000_fb_marketplace_chats_sorted.php'))->up();
         (require base_path('database/migrations/2026_12_24_300000_fb_marketplace_per_listing.php'))->up();
+        (require base_path('database/migrations/2026_12_24_400000_fb_marketplace_reply_photos.php'))->up();
         FbMarketplace::forget();
     }
 
@@ -1849,5 +1851,135 @@ class FbMarketplaceTest extends StudioTestCase
         $c = FbMarketplace::settings($uid);
         $this->assertSame([true, 5, false, true, 14], [$c['renew'], $c['renewDays'], $c['buyerProfiles'], $c['scan'], $c['scanDays']]);
         $this->actingAs($admin)->postJson(route('fb-marketplace.settings-save'), $base + ['scan' => 1, 'scanDays' => 2])->assertStatus(422);
+    }
+
+    // ---- (2026-12-24) a reply's photos: the Inbox's, a "Send a message" step's, an AI reply's (Sharer 1.16.0) ----
+
+    /** A photo stored as storePhoto() keeps them (Studio storage, folder marketplace). */
+    private function stored(string $name = 'p.jpg'): array
+    {
+        return FbMarketplace::storePhoto($this->uid(), UploadedFile::fake()->image($name, 640, 480));
+    }
+
+    public function test_the_admin_replies_with_photos_from_the_inbox_and_the_extension_attaches_them(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        FbMarketplace::row($this->uid())->forceFill(['inboxReadAt' => $this->now()])->save();
+        $l = $this->listing(['status' => 'listed', 'photos' => [$this->stored('a.jpg'), $this->stored('b.jpg')]]);
+        $t = $this->thread(['listingId' => $l->id]);
+        $act = fn (array $body) => $this->actingAs($admin)->post(route('fb-marketplace.thread-action'), ['id' => $t->id, 'action' => 'reply'] + $body, ['Accept' => 'application/json']);
+
+        // nothing to send, a file that is no photo, too many: refused
+        $act(['text' => ''])->assertStatus(422);
+        $act(['photos' => [UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')]])->assertStatus(422);
+        $act(['listingPhotos' => range(0, 10)])->assertStatus(422);
+        $this->assertSame(0, FbmMessage::where('threadId', $t->id)->count());
+
+        // photos only: the listing's second (a place it has no photo at is left out) and one of the admin's own
+        $res = $act(['text' => '', 'listingPhotos' => [1, 7], 'photos' => [UploadedFile::fake()->image('c.jpg', 640, 480)]])->assertOk();
+        $this->assertStringContainsString(FbMarketplace::PHOTO_AGENT, $res->json('message'));   // this extension is older
+        $m = FbmMessage::where('threadId', $t->id)->first();
+        $this->assertSame(['', 'queued', 'admin', 2], [$m->body, $m->status, $m->author, $m->photoCount()]);
+        $this->assertSame($l->photos[1]['path'], $m->photos[0]['path']);
+        $this->assertTrue(FbMarketplace::isPhotoPath($m->photos[1]['path'], $this->uid()));
+        $this->assertSame('(2 photos)', $m->shown());
+        $trail = fn () => implode("\n", array_column((array) $t->fresh()->trail, 'text'));
+        $this->assertStringContainsString('You wrote: "(2 photos)"', $trail());
+        // the chat shows its photos, the listing's to pick from, and that the extension is too old for them
+        $d = $this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $t->id]))->assertOk()->json('data');
+        $this->assertSame([2, 2, false], [count($d['messages'][0]['photos']), count($d['listing']['photos']), $d['photosOk']]);
+        $this->get($d['messages'][0]['photos'][1])->assertOk();
+        $this->get(route('fb-marketplace.photo', ['m' => $m->id, 'i' => 0]))->assertStatus(403);   // signed links only
+
+        // an extension older than 1.16.0 sends no reply with photos (it holds them)
+        $task = $this->next()['task'];
+        $this->assertTrue($task === null || $task['type'] !== 'mp_send', json_encode($task));
+        $this->assertSame('queued', $m->fresh()->status);
+
+        // 1.16.0: the reply goes with its photos to download, and they are reported as taken
+        $this->version = FbMarketplace::PHOTO_AGENT;
+        $task = $this->nextLater(2)['task'];
+        $this->assertSame(['ms-' . $m->id, 'mp_send', '', 2], [$task['id'], $task['type'], $task['text'], count($task['media'])]);
+        $this->assertSame(['image', 'image/jpeg'], [$task['media'][0]['mediaKind'], $task['media'][0]['mime']]);
+        $this->get($task['media'][0]['mediaUrl'])->assertOk();
+        $this->report($task['id'], true, ['state' => 'sent', 'photos' => 2, 'messages' => []])->assertOk();
+        $this->assertSame('sent', $m->fresh()->status);
+        $this->assertStringContainsString('Sent: "(2 photos)"', $trail());
+        // its words and a photo together
+        $act(['text' => 'Eto po ang actual.', 'listingPhotos' => [0]])->assertOk();
+        $two = FbmMessage::where('threadId', $t->id)->orderByDesc('id')->first();
+        $this->assertSame(['Eto po ang actual.', 1, 'Eto po ang actual. (+ 1 photo)'], [$two->body, $two->photoCount(), $two->shown()]);
+        $this->travel(2)->minutes();
+        $task = $this->next()['task'];
+        $this->assertSame(['ms-' . $two->id, 'Eto po ang actual.', 1], [$task['id'], $task['text'], count($task['media'])]);
+        // a chat that does not take photos: tried again, then handed over (and the AI's page check looks sooner)
+        $this->report($task['id'], false, [], ['code' => 'no_photo_box', 'message' => 'The chat\'s photo button was not found.'])->assertOk();
+        $this->assertSame(['queued', 1], [$two->fresh()->status, $two->fresh()->tries]);
+        $this->assertNotEmpty(FbMarketplace::row($this->uid())->values['scanIssues'] ?? []);
+    }
+
+    public function test_a_flow_sends_photos_from_a_send_step_and_from_the_ai_when_the_buyer_asks(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $this->claude();
+        $l = $this->listing(['status' => 'listed', 'photos' => [$this->stored('a.jpg'), $this->stored('b.jpg'), $this->stored('c.jpg')]]);
+
+        // the flow page adds a photo to a step: stored, with a link to show it (signed: a changed path is refused)
+        $up = $this->actingAs($admin)->post(route('fb-marketplace.flow-photo'), ['photo' => UploadedFile::fake()->image('extra.png', 300, 300)], ['Accept' => 'application/json'])->assertOk()->json('data');
+        $this->assertTrue(FbMarketplace::isPhotoPath($up['path'], $this->uid()));
+        $this->get($up['url'])->assertOk();
+        $this->get(str_replace(rawurlencode($up['path']), rawurlencode('studio/1/marketplace/2026/12/' . str_repeat('a', 32) . '.png'), $up['url']))->assertStatus(403);
+        $this->actingAs($admin)->post(route('fb-marketplace.flow-photo'), ['photo' => UploadedFile::fake()->create('x.gif', 5, 'image/gif')], ['Accept' => 'application/json'])->assertStatus(422);
+        $own = ['path' => $up['path'], 'name' => 'extra.png', 'mime' => 'image/png', 'sizeBytes' => 100];
+
+        // a "Send a message" step of photos only: the listing's it ticks, by place, and its own; never a path DS AXIS did not store
+        $graph = ['version' => 1, 'steps' => [['id' => 's', 'kind' => 'start', 'data' => []],
+            ['id' => 'a', 'kind' => 'send', 'data' => ['text' => '', 'listingPhotos' => [2, 0, 0, 9, -1, 'x'], 'images' => [$own, ['path' => '../../.env'], ['path' => 'studio/1/studio/2026/12/' . str_repeat('b', 32) . '.jpg']]]],
+            ['id' => 'w', 'kind' => 'wait_reply', 'data' => ['amount' => 1, 'unit' => 'days'], 'branches' => [
+                ['key' => 'replied', 'label' => 'Replied', 'steps' => [['id' => 'r', 'kind' => 'reply', 'data' => ['instruction' => 'Answer them.', 'photos' => true, 'images' => [$own]]]]],
+                ['key' => 'no_reply', 'label' => 'No reply', 'steps' => [['id' => 'e', 'kind' => 'end', 'data' => []]]],
+            ]],
+        ]];
+        $g = FbmGraph::from($graph)->validate();
+        $this->assertTrue($g->isValid(), (string) $g->firstError());
+        $this->assertSame([[0, 2, 9], 1], [$g->node('a')['data']['listingPhotos'], count($g->node('a')['data']['images'])]);
+        $this->assertSame([true, 1], [$g->node('r')['data']['photos'], count($g->node('r')['data']['images'])]);
+        $empty = FbmGraph::from(['version' => 1, 'steps' => [['id' => 's', 'kind' => 'start', 'data' => []], ['id' => 'a', 'kind' => 'send', 'data' => ['text' => ' ']]]])->validate();
+        $this->assertStringContainsString('Write the message or add photos.', (string) $empty->firstError());
+        $flow = FbmFlow::create(['usersId' => $this->uid(), 'name' => 'With photos', 'graph' => $g->toJson(), 'isOn' => true, 'isDefault' => false, 'listingId' => $l->id, 'delete_status' => 'active']);
+        // the flow page: the listing's photos to tick, and links for the photos added to its steps
+        $ctx = $this->actingAs($admin)->getJson(route('fb-marketplace.flow-get', ['id' => $flow->id]))->assertOk()->json('data.context');
+        $this->assertSame([3, [$up['path']]], [count($ctx['listing']['photos']), array_keys($ctx['photoUrls'])]);
+
+        $t = $this->thread(['listingId' => $l->id]);
+        FbmEngine::start($t, $this->now());
+        $m = FbmMessage::where('threadId', $t->id)->first();
+        // the listing's first and third (it has no tenth), then the step's own
+        $this->assertSame(['', 3], [$m->body, $m->photoCount()]);
+        $this->assertSame([$l->photos[0]['path'], $l->photos[2]['path'], $up['path']], array_column($m->photos, 'path'));
+        $this->assertStringContainsString('Queued: "(3 photos)"', implode("\n", array_column((array) $t->fresh()->trail, 'text')));
+
+        // the buyer asks for pictures: the AI answers and its photos go along (every one of the listing's, then the step's own)
+        Http::fake(['api.anthropic.com/*' => Http::sequence()
+            ->push($this->answer(['text' => 'Eto po ang pictures.', 'unsure' => false, 'why' => '', 'photos' => true]))
+            ->push($this->answer(['text' => 'Opo, available pa.', 'unsure' => false, 'why' => '', 'photos' => false]))
+            ->push($this->answer(['text' => 'Eto po.', 'unsure' => false, 'why' => '', 'photos' => true]))]);
+        $m->forceFill(['status' => 'sent', 'sentAt' => $this->now()])->save();
+        FbMarketplace::ingest($this->uid(), $t->fresh(), [['from' => 'them', 'text' => 'Actual pics po?']], $this->now());
+        $ai = FbmMessage::where('threadId', $t->id)->where('id', '>', $m->id)->where('direction', 'out')->first();
+        $this->assertSame(['Eto po ang pictures.', 4], [$ai->body, $ai->photoCount()]);
+        $asked = json_encode(Http::recorded()[0][0]->data());
+        $this->assertStringContainsString('4 photos', $asked);
+        $this->assertStringContainsString('(3 photos)', $asked);   // what was sent before, as the AI reads the chat
+        // "Try it" on the step says the photos would go
+        $try = $this->actingAs($admin)->postJson(route('fb-marketplace.flow-try'), ['kind' => 'reply', 'step' => json_encode($g->node('r')['data']), 'text' => 'Available pa?', 'flowId' => $flow->id])->assertOk();
+        $this->assertSame(0, $try->json('data.photos'));
+        // a step without "photos" never sends them, whatever the AI says
+        $plain = FbmAi::reply($t, $l, [['direction' => 'in', 'body' => 'Pics?']], 'Answer.', FbMarketplace::settings($this->uid()));
+        $this->assertFalse($plain['photos']);
     }
 }

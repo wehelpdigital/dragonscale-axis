@@ -58,7 +58,10 @@ class StudioSchedulerController extends StudioBaseController
     public const OPTIONS = [
         // shareProfile / shareGroups (2026-12-14): where a company Page post is shared after it goes out
         // (StudioProfileShares / StudioGroupShares honour them; missing = the settings decide, as before)
-        'facebook' => ['as' => ['reel', 'video'], 'title' => null, 'shareProfile' => 'bool', 'shareGroups' => 'groups'],
+        // profileWords / profileCaption / profileNote (2026-12-24, the user: "add an option to specify the caption as well to my profile"):
+        // the words of the share to the profile: the AI's (with an optional note), the post's own caption, or the admin's own
+        'facebook' => ['as' => ['reel', 'video'], 'title' => null, 'shareProfile' => 'bool', 'shareGroups' => 'groups',
+            'profileWords' => ['ai', 'post', 'mine'], 'profileCaption' => null, 'profileNote' => null],
         'instagram' => ['shareToFeed' => 'bool'],
         'youtube' => ['title' => null, 'privacy' => ['public', 'unlisted', 'private'], 'madeForKids' => 'bool', 'aiGenerated' => 'bool', 'categoryId' => null],
         'tiktok' => ['mode' => ['direct', 'inbox'], 'privacy' => ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'],
@@ -95,7 +98,7 @@ class StudioSchedulerController extends StudioBaseController
     public const AUTO_LEAD_MINUTES = 10;
 
     /** The longest a free-text option may be (others: 150). */
-    private const OPTION_MAX = ['title' => 300, 'link' => 500, 'alt' => 500];
+    private const OPTION_MAX = ['title' => 300, 'link' => 500, 'alt' => 500, 'profileCaption' => 2000, 'profileNote' => 500];
 
     /** Instagram takes videos of up to this (as MetaPlatform / InstagramLoginPlatform check). */
     public const INSTAGRAM_MAX_VIDEO_BYTES = 300 * 1024 * 1024;

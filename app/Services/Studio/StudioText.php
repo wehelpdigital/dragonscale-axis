@@ -255,7 +255,7 @@ class StudioText
      * the Page's caption again. $earlier: their last shares' words (so the
      * openings vary).
      */
-    public static function profileShare(\App\Models\StudioPost $post, ?StudioBrand $brand, ?string $voice, array $earlier = []): string
+    public static function profileShare(\App\Models\StudioPost $post, ?StudioBrand $brand, ?string $voice, array $earlier = [], ?string $note = null): string
     {
         $about = trim((string) $voice);
         $system = 'You write the few words a person adds when they share their own company\'s Facebook Page post to their PERSONAL Facebook profile.'
@@ -284,6 +284,10 @@ class StudioText
         $earlier = array_values(array_filter(array_map(fn ($t) => trim((string) $t), $earlier)));
         if ($earlier) {
             $user .= "\n\nTheir last shares (start differently from these):\n- " . implode("\n- ", array_map(fn ($t) => mb_substr($t, 0, 160), array_slice($earlier, 0, 5)));
+        }
+        // 2026-12-24: what the admin asked for these words (it comes before the rules above, never against the facts)
+        if ($note !== null && trim($note) !== '') {
+            $user .= "\n\nWhat they want these words to say (follow it, over the rules above where they differ, adding no facts the post does not give): " . trim($note);
         }
         $text = trim(self::complete($system, $user, 400, 0.9));
         $text = trim((string) preg_replace('/^"(.*)"$/su', '$1', $text));

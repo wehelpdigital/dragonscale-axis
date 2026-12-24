@@ -45,6 +45,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/fb-marketplace-flow-attach', [$c, 'flowAttach'])->name('fb-marketplace.flow-attach');
     Route::post('/fb-marketplace-flow-delete', [$c, 'flowDelete'])->name('fb-marketplace.flow-delete');
     Route::post('/fb-marketplace-flow-try', [$c, 'flowTry'])->middleware('throttle:30,1')->name('fb-marketplace.flow-try');
+    // (2026-12-24) a photo added to a flow's "Send a message" or "AI reply" step
+    Route::post('/fb-marketplace-flow-photo', [$c, 'flowPhoto'])->middleware('throttle:60,1')->name('fb-marketplace.flow-photo');
 
     Route::get('/fb-marketplace-settings', [$c, 'settings'])->name('fb-marketplace.settings');
     Route::post('/fb-marketplace-settings-save', [$c, 'settingsSave'])->name('fb-marketplace.settings-save');
@@ -52,5 +54,5 @@ Route::middleware('auth')->group(function () {
     Route::post('/fb-marketplace-upkeep', [$c, 'upkeep'])->middleware('throttle:30,1')->name('fb-marketplace.upkeep');
 });
 
-// A listing's photo, for the extension (it downloads them with no Facebook or DS AXIS cookies) and the pages: signed, some hours.
+// A listing's photo, a reply's or a flow step's (2026-12-24), for the extension (it downloads them with no Facebook or DS AXIS cookies) and the pages: signed, some hours.
 Route::get('/fb-marketplace-photo', [FbMarketplaceController::class, 'photo'])->middleware(['signed', 'throttle:240,1'])->name('fb-marketplace.photo');

@@ -64,7 +64,7 @@ class FbMarketplaceController extends Controller
         $out = [];
         foreach (['index', 'data', 'switch', 'import', 'listings', 'listings-data', 'listing-save', 'listing-action', 'listing-write', 'inbox', 'inbox-data',
             'thread', 'thread-action', 'threads-start', 'flows', 'flows-data', 'flow-create', 'flow', 'flow-get', 'flow-check', 'flow-save', 'flow-switch',
-            'flow-copy', 'flow-attach', 'flow-delete', 'flow-try', 'settings', 'settings-save', 'upkeep'] as $r) {
+            'flow-copy', 'flow-attach', 'flow-delete', 'flow-try', 'flow-photo', 'settings', 'settings-save', 'upkeep'] as $r) {
             $out[lcfirst(str_replace(' ', '', ucwords(str_replace('-', ' ', $r))))] = route('fb-marketplace.' . $r);
         }
         $out['studioSettings'] = route('studio-settings.index');
@@ -648,15 +648,58 @@ class FbMarketplaceController extends Controller
         return $this->ok($w, 'Written. Read it over before you list it.');
     }
 
-    /** A listing's photo, for the extension and this admin's pages (a signed address, no sign-in). */
+    /**
+     * A listing's photo, a reply's (2026-12-24: m) or one added to a flow's step (p, a path DS AXIS stored), for the
+     * extension and this admin's pages (a signed address, no sign-in).
+     */
     public function photo(Request $request)
     {
         abort_unless(FbMarketplace::installed(), 404);
+        if ($request->filled('p')) {
+            $path = (string) $request->query('p');
+            abort_unless(FbMarketplace::isPhotoPath($path), 404);
+            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+            return StudioStorage::serve($request, $path, $ext === 'png' ? 'image/png' : ($ext === 'webp' ? 'image/webp' : 'image/jpeg'));
+        }
+        if ($request->filled('m')) {
+            $m = FbmMessage::active()->find((int) $request->query('m'));
+            $p = $m ? (array_values((array) ($m->photos ?? []))[(int) $request->query('i')] ?? null) : null;
+            // (a listing's photo is the same file: it is the owner's, as every photo of the reply)
+            abort_unless(is_array($p) && ! empty($p['path']) && str_starts_with((string) $p['path'], 'studio/' . $m->usersId . '/'), 404);
+
+            return StudioStorage::serve($request, (string) $p['path'], (string) ($p['mime'] ?? 'image/jpeg'));
+        }
         $l = FbmListing::active()->find((int) $request->query('l'));
         $p = $l ? (array_values((array) $l->photos)[(int) $request->query('i')] ?? null) : null;
         abort_unless($p && ! empty($p['path']), 404);
 
         return StudioStorage::serve($request, (string) $p['path'], (string) ($p['mime'] ?? 'image/jpeg'));
+    }
+
+    /** (2026-12-24) A photo added to a flow's "Send a message" or "AI reply" step: stored, its path and a link to show it. */
+    public function flowPhoto(Request $request)
+    {
+        if (! FbMarketplace::installed()) {
+            return $this->fail('The Marketplace manager is not installed on this server yet.', 503);
+        }
+        $v = Validator::make($request->all(), ['photo' => 'required|file|mimes:jpg,jpeg,png,webp|max:10240'], [
+            'photo.required' => 'Pick a photo.',
+            'photo.mimes' => 'Photos must be JPG, PNG or WEBP.',
+            'photo.max' => 'A photo may be at most 10 MB.',
+        ]);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        try {
+            $p = FbMarketplace::storePhoto($this->uid(), $request->file('photo'));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->fail('The photo could not be saved: ' . $e->getMessage(), 500);
+        }
+
+        return $this->ok($p + ['url' => FbMarketplace::pathPhotoUrl($p['path'])], 'Photo added. Save the flow to keep it.');
     }
 
     // ==================== inbox ====================
@@ -710,7 +753,7 @@ class FbMarketplaceController extends Controller
         $ids = $rows->pluck('id')->all();
         // each chat's last message (what the row shows, rather than Facebook's own lines)
         $last = FbmMessage::active()->whereIn('id', FbmMessage::active()->whereIn('threadId', $ids)->whereIn('status', ['read', 'sent'])->selectRaw('MAX(id)')->groupBy('threadId'))
-            ->get(['id', 'threadId', 'direction', 'body'])->keyBy('threadId');
+            ->get(['id', 'threadId', 'direction', 'body', 'photos'])->keyBy('threadId');
         $review = FbmMessage::active()->whereIn('threadId', $ids)->where('status', 'review')->selectRaw('threadId, COUNT(*) n')->groupBy('threadId')->pluck('n', 'threadId');
         $queued = FbmMessage::active()->whereIn('threadId', $ids)->whereIn('status', ['queued', 'sending'])->selectRaw('threadId, COUNT(*) n')->groupBy('threadId')->pluck('n', 'threadId');
         $flows = FbmFlow::active()->forUser($uid)->get(['id', 'name', 'graph'])->keyBy('id');
@@ -753,7 +796,7 @@ class FbMarketplaceController extends Controller
                     'at' => self::shortWhen($t->lastMessageAt), 'atFull' => $t->lastMessageAt ? $t->lastMessageAt->copy()->timezone('Asia/Manila')->format('M j, Y g:i A') : null, 'url' => $t->threadUrl,
                     'imported' => $t->importedAt !== null, 'unanswered' => (bool) $t->unanswered && $t->status === 'open', 'reading' => (bool) $t->importRead && (bool) $t->needsRead,
                     // (2026-12-24) the last message read from the chat (yours with "You: "), else the inbox's line unless it is one of Facebook's own
-                    'last' => ($m = $last[$t->id] ?? null) ? ($m->direction === 'out' ? 'You: ' : '') . $m->body : null,
+                    'last' => ($m = $last[$t->id] ?? null) ? ($m->direction === 'out' ? 'You: ' : '') . $m->shown() : null,
                     'fbLine' => ! isset($last[$t->id]) && $t->snippet && preg_match(FbmChatLines::SYSTEM, (string) $t->snippet) ? true : false,
                     'unseen' => (bool) $t->unseen, 'lastFrom' => $t->lastFrom,
                     // (2026-12-24) the buyer's Marketplace profile, and what it shows
@@ -808,7 +851,12 @@ class FbMarketplaceController extends Controller
             'statusText' => FbmThread::STATUSES[$t->status] ?? $t->status, 'why' => $t->handoffReason, 'label' => $t->label, 'role' => $t->role,
             'listing' => $l ? ['id' => $l->id, 'title' => $l->title, 'price' => $l->priceText(), 'status' => FbmListing::STATUSES[$l->status] ?? $l->status, 'url' => $l->listingUrl,
                 'photo' => count((array) $l->photos) ? FbMarketplace::photoUrl($l, 0) : (array_values((array) $l->photoUrls)[0] ?? null), 'edit' => route('fb-marketplace.listings', ['q' => mb_substr($l->title, 0, 80)]),
-                'left' => $l->left(), 'stock' => $l->stock, 'held' => (bool) $l->inboxAfterFlow] : null,
+                'left' => $l->left(), 'stock' => $l->stock, 'held' => (bool) $l->inboxAfterFlow,
+                // (2026-12-24) its photos, to send in a reply
+                'photos' => array_map(fn ($i) => FbMarketplace::photoUrl($l, $i), array_keys(array_values((array) $l->photos)))] : null,
+            // (2026-12-24) a reply's photos go with Sharer 1.16.0
+            'photosOk' => FbMarketplace::agentPhotos(StudioShareSetting::active()->forUser($t->usersId)->first()), 'photoAgent' => FbMarketplace::PHOTO_AGENT,
+            'maxPhotos' => FbMarketplace::MAX_REPLY_PHOTOS,
             // (2026-12-24) its listing's own flow (made or not), whether its flow keeps it out of the Inbox for now, the buyer's profile
             'ownFlow' => $own ? ['id' => $own->id, 'name' => $own->name, 'on' => (bool) $own->isOn, 'url' => route('fb-marketplace.flow', ['id' => $own->id])] : null,
             'makeFlow' => $l && ! $own ? route('fb-marketplace.flows', ['listing' => $l->id]) : null,
@@ -834,6 +882,7 @@ class FbMarketplaceController extends Controller
             'imported' => $t->importedAt !== null, 'importedAt' => optional($t->importedAt)->format('M j, Y'), 'unanswered' => (bool) $t->unanswered && $t->status === 'open',
             'messages' => FbmMessage::active()->where('threadId', $t->id)->orderBy('id')->limit(200)->get()->map(fn ($m) => [
                 'id' => $m->id, 'dir' => $m->direction, 'text' => $m->body, 'status' => $m->status, 'author' => $m->author,
+                'photos' => array_map(fn ($i) => FbMarketplace::messagePhotoUrl($m, $i), array_keys(array_values(array_filter((array) ($m->photos ?? []), 'is_array')))),
                 'due' => $m->status === 'queued' && $m->dueAt ? $m->dueAt->format('g:i A') : null, 'error' => in_array($m->status, ['failed', 'unsure', 'cancelled'], true) ? $m->error : null,
                 // (2026-12-24) when Facebook says it was sent; else (read from a chat that was there before) not known
                 'imported' => (bool) $m->imported, 'at' => $m->facebookAt ? self::msgWhen($m->facebookAt) : ($m->imported ? null : self::msgWhen($m->sentAt ?? $m->created_at)),
@@ -895,22 +944,59 @@ class FbMarketplaceController extends Controller
         switch ($action) {
             case 'reply':
                 $text = trim((string) $request->input('text', ''));
-                if ($text === '') {
-                    return $this->fail('Type the message.');
+                // (2026-12-24, the user: "when replying add option to reply images as well"): photos you add, and the chat's listing's
+                $v = Validator::make($request->all(), [
+                    'photos' => 'nullable|array|max:' . FbMarketplace::MAX_REPLY_PHOTOS,
+                    'photos.*' => 'file|mimes:jpg,jpeg,png,webp|max:10240',
+                    'listingPhotos' => 'nullable|array|max:' . FbMarketplace::MAX_REPLY_PHOTOS,
+                    'listingPhotos.*' => 'integer|min:0|max:50',
+                ], [
+                    'photos.max' => 'A reply carries at most ' . FbMarketplace::MAX_REPLY_PHOTOS . ' photos.',
+                    'photos.*.mimes' => 'Photos must be JPG, PNG or WEBP.',
+                    'photos.*.max' => 'A photo may be at most 10 MB.',
+                ]);
+                if ($v->fails()) {
+                    return $this->fail($v->errors()->first());
+                }
+                $files = (array) $request->file('photos', []);
+                $picks = array_map('intval', (array) $request->input('listingPhotos', []));
+                if ($text === '' && ! $files && ! $picks) {
+                    return $this->fail('Type the message or add a photo.');
                 }
                 if (mb_strlen($text) > FbmGraph::MAX_MESSAGE) {
                     return $this->fail('Keep it under ' . FbmGraph::MAX_MESSAGE . ' letters.');
                 }
+                if (count($files) + count($picks) > FbMarketplace::MAX_REPLY_PHOTOS) {
+                    return $this->fail('A reply carries at most ' . FbMarketplace::MAX_REPLY_PHOTOS . ' photos.');
+                }
                 if (! FbMarketplace::canOpen($t)) {
                     return $this->fail('DS AXIS cannot open this chat yet: it is found again at the next inbox read.');
                 }
+                $l = $picks && $t->listingId ? FbmListing::active()->forUser($uid)->find($t->listingId) : null;
+                $own = [];
+                foreach ($files as $file) {
+                    try {
+                        $own[] = FbMarketplace::storePhoto($uid, $file);
+                    } catch (\Throwable $e) {
+                        report($e);
+
+                        return $this->fail('A photo could not be saved: ' . $e->getMessage(), 500);
+                    }
+                }
+                $photos = FbMarketplace::replyPhotos($l, $picks, $own, $uid);
+                if ($text === '' && ! $photos) {
+                    return $this->fail('Those photos are not on the listing any more. Pick them again.');
+                }
                 $this->stopFlow($t, 'You answered');
                 $t->unanswered = false;
-                FbmMessage::create(['usersId' => $uid, 'threadId' => $t->id, 'direction' => 'out', 'body' => $text, 'fingerprint' => FbMarketplace::fingerprint('out', $text),
-                    'status' => 'queued', 'author' => 'admin', 'dueAt' => $now, 'delete_status' => 'active']);
-                $t->note('You wrote: "' . mb_substr($text, 0, 120) . '"');
+                $m = FbmMessage::create(['usersId' => $uid, 'threadId' => $t->id, 'direction' => 'out', 'body' => $text, 'fingerprint' => FbMarketplace::fingerprint('out', $text),
+                    'status' => 'queued', 'author' => 'admin', 'dueAt' => $now, 'delete_status' => 'active', 'photos' => $photos ?: null]);
+                $t->note('You wrote: "' . $m->shown(120) . '"');
                 $t->save();
                 $msg = 'It goes at the extension\'s next step (within a few minutes). The flow leaves this chat to you; "Back to the flow" gives it back.';
+                if ($photos && ! FbMarketplace::agentPhotos(StudioShareSetting::active()->forUser($uid)->first())) {
+                    $msg = 'Saved. It waits for the Sharer extension ' . FbMarketplace::PHOTO_AGENT . ', which sends photos: download it again (Studio > Settings) and reload it.';
+                }
                 break;
             case 'approve':
                 $m = $message();
@@ -918,7 +1004,7 @@ class FbMarketplaceController extends Controller
                     return $this->fail('That message is not waiting for you any more.');
                 }
                 $text = trim((string) $request->input('text', $m->body));
-                if ($text === '') {
+                if ($text === '' && $m->photoCount() === 0) {
                     return $this->fail('The message is empty.');
                 }
                 $m->forceFill(['body' => mb_substr($text, 0, FbmGraph::MAX_MESSAGE), 'fingerprint' => FbMarketplace::fingerprint('out', $text), 'status' => 'queued', 'dueAt' => $now])->save();
@@ -1216,9 +1302,27 @@ class FbMarketplaceController extends Controller
         return $this->ok([
             'flow' => ['id' => $flow->id, 'name' => $flow->name, 'on' => (bool) $flow->isOn, 'listingId' => $flow->listingId],
             'graph' => $g->toArray(), 'errors' => $g->errors(), 'warnings' => $g->warnings(),
-            'stats' => $this->stats($flow, $g), 'context' => $this->context($this->uid()) + ['listing' => $l ? ['id' => $l->id, 'title' => $l->title, 'left' => $l->left(), 'stock' => $l->stock] : null],
+            'stats' => $this->stats($flow, $g), 'context' => $this->context($this->uid()) + ['listing' => $l ? ['id' => $l->id, 'title' => $l->title, 'left' => $l->left(), 'stock' => $l->stock,
+                // (2026-12-24) its photos, to send in a step; links for the photos added to its steps
+                'photos' => array_map(fn ($i) => FbMarketplace::photoUrl($l, $i), array_keys(array_values((array) $l->photos)))] : null,
+                'photoUrls' => $this->stepPhotoUrls($g), 'maxPhotos' => FbMarketplace::MAX_REPLY_PHOTOS],
             'setup' => $this->flowSetup($l, $g),
         ]);
+    }
+
+    /** (2026-12-24) path => a link to show it, for each photo added to the flow's steps. */
+    private function stepPhotoUrls(FbmGraph $g): array
+    {
+        $out = [];
+        foreach ($g->nodes() as $n) {
+            foreach ((array) (($n['data'] ?? [])['images'] ?? []) as $p) {
+                if (is_array($p) && FbMarketplace::isPhotoPath((string) ($p['path'] ?? ''), $this->uid())) {
+                    $out[$p['path']] = FbMarketplace::pathPhotoUrl((string) $p['path']);
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** What the flow page warns about: no AI key, the manager off, its listing (none, not needed, its chats held without a step that shows them). */
@@ -1410,10 +1514,13 @@ class FbMarketplaceController extends Controller
         $messages = [['direction' => 'in', 'body' => $said]];
         try {
             if ($kind === 'reply') {
-                $r = FbmAi::reply($t, $l, $messages, (string) $node['data']['instruction'], FbMarketplace::settings($uid));
+                // (2026-12-24) with its photos when the buyer asks for pictures, when the step says so
+                $photos = ! empty($node['data']['photos']) ? count(FbmEngine::stepPhotos($node['data'], $l, $uid, true)) : 0;
+                $r = FbmAi::reply($t, $l, $messages, (string) $node['data']['instruction'], FbMarketplace::settings($uid), $photos);
 
-                return $this->ok(['text' => $r['text'], 'unsure' => $r['unsure'], 'why' => $r['why'], 'listing' => $l ? $l->title : null],
+                return $this->ok(['text' => $r['text'], 'unsure' => $r['unsure'], 'why' => $r['why'], 'photos' => $r['photos'] ? $photos : 0, 'listing' => $l ? $l->title : null],
                     ($r['unsure'] ? 'The AI was not sure (the chat would be handed to you, with this holding reply for you to approve): ' : 'The AI would answer: ') . $r['text']
+                    . ($r['photos'] ? ' (+ ' . $photos . ' photo' . ($photos === 1 ? '' : 's') . ')' : '')
                     . ($l ? ' (about "' . $l->title . '")' : ''));
             }
             $pick = FbmAi::decide($t, $l, $messages, (array) $node['data']['branches'], (string) $node['data']['instruction']);

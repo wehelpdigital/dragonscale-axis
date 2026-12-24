@@ -293,8 +293,18 @@
                                         <h6><i class="bx bx-bot text-primary"></i>Write with AI</h6>
                                         <label for="schAiPrompt">What is the post about?</label>
                                         <textarea class="form-control" id="schAiPrompt" rows="4" maxlength="1500" placeholder="e.g. Our free webinar on Saturday about saving money with AI tools. Friendly, short."></textarea>
+                                        {{-- 2026-12-24: the AI looks at the post's photo or video (and hears what is said) before it writes --}}
+                                        <div class="form-check sc2-ai-look mt-2" id="schAiLookWrap" hidden>
+                                            <input class="form-check-input" type="checkbox" id="schAiLook">
+                                            <label class="form-check-label" for="schAiLook"><span id="schAiLookWhat">Look at the photo or video first</span><small class="text-secondary d-block" id="schAiLookHint">The AI writes from what it shows and says, with your words above as the instructions.</small></label>
+                                        </div>
                                         <div class="acts"><select class="form-select form-select-sm w-auto" id="schAiBrand" aria-label="In the voice of" hidden></select><select class="form-select form-select-sm w-auto" id="schAiEmoji" aria-label="Emojis"><option value="some">A few emojis</option><option value="many">Lots of emojis</option><option value="none">No emojis (text only)</option></select><button type="button" class="btn btn-sm btn-primary" id="schAiGo"><i class="bx bx-bot me-1"></i>Write it</button><small class="text-secondary">Your words stay here, so you can change them and write again.</small></div>
                                         <div id="schAiOut" hidden>
+                                            <details class="sc2-ai-seen mt-3" id="schAiSeen" hidden>
+                                                <summary><i class="bx bx-show me-1"></i>What the AI saw and heard</summary>
+                                                <div class="text-dark" id="schAiSeenText"></div>
+                                                <button type="button" class="btn btn-link btn-sm p-0 mt-1" id="schAiLookAgain"><i class="bx bx-refresh me-1"></i>Look again and write</button>
+                                            </details>
                                             <label for="schAiResult" class="mt-3">What the AI wrote (you can change it)</label>
                                             <textarea class="form-control" id="schAiResult" rows="8" data-textstyle></textarea>
                                             <div class="acts">

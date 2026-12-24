@@ -76,6 +76,16 @@ $(document).ready(function () {
     let chat = null;
     const RUN = { active: 'In the flow', waiting: 'Waiting for the buyer', done: 'The flow ended', stopped: 'Out of the flow' };
     const STATUS_BADGE = { open: 'bg-primary', needs_you: 'bg-danger', closed: 'bg-secondary', ignored: 'bg-light text-dark' };
+    // (2026-12-24, the user: "when replying add option to reply images as well"): the photos picked for the reply to the open chat,
+    // kept while the chat is drawn again: your own files (with their previews) and the listing's photos, by place
+    let pick = { chat: null, files: [], urls: [], lp: [] };
+    let lpOpen = false;
+    const photoWord = (n) => n + ' photo' + (n === 1 ? '' : 's');
+    function resetPick(id) {
+        pick.urls.forEach((u) => URL.revokeObjectURL(u));
+        pick = { chat: id, files: [], urls: [], lp: [] };
+        lpOpen = false;
+    }
 
     function row(t) {
         const badges = [];
@@ -162,8 +172,46 @@ $(document).ready(function () {
         }
         if (['queued', 'review'].includes(m.status)) { acts.push('<button type="button" class="btn btn-sm btn-light" data-msg="cancel" data-mid="' + m.id + '">Do not send</button>'); }
         if (m.status === 'failed') { acts.push('<button type="button" class="btn btn-sm btn-light" data-msg="retry" data-mid="' + m.id + '"><i class="bx bx-revision me-1"></i>Try again</button>'); }
-        return '<div class="fbm-msg ' + cls + '">' + esc(m.text) + '</div><div class="fbm-msg-meta ' + (m.dir === 'in' ? 'in' : 'out') + '">' + meta
+        // (2026-12-24) its photos, and a reply with photos waiting for the extension that sends them
+        const photos = m.photos || [];
+        if (m.status === 'queued' && photos.length && !chat.photosOk) {
+            meta += ' · <span class="text-danger">waits for the Sharer extension ' + esc(chat.photoAgent) + ', which sends photos (download it again in Studio &gt; Settings)</span>';
+        }
+        const pics = photos.length ? '<div class="fbm-msg-pics' + (m.text ? '' : ' only') + '">' + photos.map((u, i) => '<a href="' + esc(u) + '" target="_blank" rel="noopener" title="Photo ' + (i + 1) + '">'
+            + fbmImg(u, 'Photo ' + (i + 1)) + '</a>').join('') + '</div>' : '';
+        return '<div class="fbm-msg ' + cls + (pics ? ' has-pics' : '') + '">' + pics + (pics ? (m.text ? '<span class="words">' + esc(m.text) + '</span>' : '') : esc(m.text)) + '</div><div class="fbm-msg-meta ' + (m.dir === 'in' ? 'in' : 'out') + '">' + meta
             + (acts.length ? '<div class="d-flex flex-wrap gap-1 justify-content-end mt-1">' + acts.join('') + '</div>' : '') + '</div>';
+    }
+
+    /** (2026-12-24) The reply's photos: what is picked (each with a ×), the listing's photos to tick, and a note when the extension is too old. */
+    function drawAttach() {
+        if (!chat || pick.chat !== chat.id) { return; }
+        const lp = (chat.listing && chat.listing.photos) || [];
+        const n = pick.files.length + pick.lp.length;
+        $('#fbmAttach').html(pick.lp.map((i) => '<span class="fbm-tile" title="The listing\'s photo ' + (i + 1) + '">' + fbmImg(lp[i], 'The listing\'s photo ' + (i + 1))
+                + '<button type="button" class="del" data-unlp="' + i + '" aria-label="Take this photo off"><i class="bx bx-x"></i></button></span>').join('')
+            + pick.files.map((f, i) => '<span class="fbm-tile" title="' + esc(f.name) + '">' + fbmImg(pick.urls[i], f.name)
+                + '<button type="button" class="del" data-unfile="' + i + '" aria-label="Take this photo off"><i class="bx bx-x"></i></button></span>').join('')
+            + (n ? '<small class="text-secondary">' + photoWord(n) + ' go with the reply' + (chat.photosOk ? '' : '. <span class="text-danger">Photos are sent by the Sharer extension ' + esc(chat.photoAgent) + ': download it again (Studio &gt; Settings).</span>') + '</small>' : ''));
+        $('#fbmLpick').html(lpOpen && lp.length ? '<div class="fbm-lpick"><div class="d-flex justify-content-between align-items-center mb-1"><small class="text-dark fw-semibold">The listing\'s photos: tap the ones to send</small>'
+            + '<button type="button" class="btn-close" id="fbmLpClose" aria-label="Close"></button></div><div class="fbm-tiles">'
+            + lp.map((u, i) => '<button type="button" class="fbm-tile' + (pick.lp.includes(i) ? ' is-on' : '') + '" data-lp="' + i + '" aria-pressed="' + (pick.lp.includes(i) ? 'true' : 'false') + '" title="Photo ' + (i + 1) + '">'
+                + fbmImg(u, 'Photo ' + (i + 1)) + '<span class="chk"><i class="bx bx-check"></i></span></button>').join('') + '</div></div>' : '');
+        $('#fbmLpBtn').toggleClass('active', lpOpen).attr('aria-pressed', lpOpen ? 'true' : 'false');
+    }
+
+    /** Your own photos for the reply (picked, dropped or pasted): JPG, PNG or WEBP, up to 10 MB, the reply's most in all. */
+    function addFiles(list) {
+        const max = (chat && chat.maxPhotos) || 10;
+        let skipped = 0;
+        Array.from(list || []).forEach(function (f) {
+            if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 10 * 1024 * 1024) { skipped++; return; }
+            if (pick.files.length + pick.lp.length >= max) { skipped++; return; }
+            pick.files.push(f);
+            pick.urls.push(URL.createObjectURL(f));
+        });
+        if (skipped) { toastr.warning(photoWord(skipped) + ' left out: photos must be JPG, PNG or WEBP of up to 10 MB, ' + max + ' in a reply at most.'); }
+        drawAttach();
     }
 
     /** The item the chat is about: one of your listings (its photo, price and status), else what Facebook named, else not known yet. */
@@ -272,8 +320,13 @@ $(document).ready(function () {
             + '<div class="small text-secondary mb-2">' + flowLine + (d.readAt ? ' · read ' + esc(d.readAt) : '') + (d.needsRead ? ' · <span class="text-primary">read again at the next step</span>' : '') + '</div>'
             + '<div class="fbm-msgs" id="fbmMsgs">' + (d.messages.length ? d.messages.map(bubble).join('')
                 + (d.readState && d.readState.byAi ? '<div class="fbm-msg-meta in"><i class="bx bx-bot me-1"></i>Read by the AI from the chat\'s words.</div>' : '') : noMessages(d)) + '</div>'
-            + '<form class="mt-2" id="fbmReplyForm"><label for="fbmReply" class="visually-hidden">Your reply</label><div class="d-flex gap-2 align-items-end">'
-            + '<textarea class="form-control" id="fbmReply" rows="2" maxlength="1000" placeholder="Write a reply: the extension sends it in this chat (the flow then leaves the chat to you)"></textarea>'
+            + '<form class="mt-2" id="fbmReplyForm"><div id="fbmLpick"></div><div class="fbm-attach" id="fbmAttach"></div><label for="fbmReply" class="visually-hidden">Your reply</label><div class="d-flex gap-2 align-items-end">'
+            // (2026-12-24) photos: from your computer (or pasted), and the listing's
+            + '<div class="fbm-reply-tools"><input type="file" id="fbmFiles" class="d-none" accept="image/jpeg,image/png,image/webp" multiple>'
+            + '<button type="button" class="btn btn-light btn-sm" id="fbmAddPhotos" title="Add photos"><i class="bx bx-image-add"></i><span class="visually-hidden">Add photos</span></button>'
+            + (d.listing && (d.listing.photos || []).length ? '<button type="button" class="btn btn-light btn-sm" id="fbmLpBtn" aria-pressed="false" title="The listing\'s photos"><i class="bx bx-images"></i><span class="visually-hidden">The listing\'s photos</span></button>' : '')
+            + '</div>'
+            + '<textarea class="form-control" id="fbmReply" rows="2" maxlength="1000" placeholder="Write a reply, add photos, or both: the extension sends it in this chat (the flow then leaves the chat to you)"></textarea>'
             + '<button type="submit" class="btn btn-primary" id="fbmSend"><i class="bx bx-send"></i><span class="visually-hidden">Send</span></button></div></form>'
             + '<div class="row g-2 mt-2 align-items-end"><div class="col-md-7"><label for="fbmListing" class="form-label small text-dark mb-1">This chat is about</label><select class="form-select form-select-sm" id="fbmListing">' + listingOpts + '</select></div></div>'
             + '<details class="mt-3"><summary class="text-dark small fw-semibold">What the flow did (' + d.trail.length + ')</summary><div class="fbm-trail mt-2">'
@@ -281,6 +334,8 @@ $(document).ready(function () {
         );
         const box = document.getElementById('fbmMsgs');
         if (box) { box.scrollTop = box.scrollHeight; }
+        if (pick.chat !== d.id) { resetPick(d.id); }
+        drawAttach();
     }
 
     function openChat(id, quiet) {
@@ -344,8 +399,49 @@ $(document).ready(function () {
     $('#fbmChat').on('submit', '#fbmReplyForm', function (e) {
         e.preventDefault();
         const text = $('#fbmReply').val().trim();
-        if (!text) { toastr.warning('Type the message first.'); return; }
-        act('reply', { text: text }, $('#fbmSend'));
+        const n = pick.files.length + pick.lp.length;
+        if (!text && !n) { toastr.warning('Type the message or add a photo first.'); return; }
+        if (!n) { act('reply', { text: text }, $('#fbmSend')); return; }
+        // (2026-12-24) with photos: sent as a form with the files
+        const fd = new FormData();
+        fd.append('id', chat.id);
+        fd.append('action', 'reply');
+        fd.append('text', text);
+        pick.files.forEach((f) => fd.append('photos[]', f, f.name));
+        pick.lp.forEach((i) => fd.append('listingPhotos[]', i));
+        const $btn = $('#fbmSend');
+        busy($btn, true, '');
+        $.ajax({ url: U.threadAction, type: 'POST', data: fd, processData: false, contentType: false }).done(function (res) {
+            toastr.success(res.message, '', { timeOut: 8000 });
+            resetPick(chat.id);
+            renderChat(res.data);
+            loadList();
+        }).fail((xhr) => fail(xhr, 'Could not send it.')).always(() => { if ($btn.closest('body').length) { busy($btn, false); } });
+    }).on('click', '#fbmAddPhotos', function () { $('#fbmFiles').trigger('click'); })
+    .on('change', '#fbmFiles', function () { addFiles(this.files); this.value = ''; })
+    .on('paste', '#fbmReply', function (e) {
+        const files = Array.from(((e.originalEvent || e).clipboardData || {}).files || []).filter((f) => /^image\//.test(f.type));
+        if (files.length) { e.preventDefault(); addFiles(files); }
+    }).on('dragover', '#fbmReplyForm', function (e) { e.preventDefault(); })
+    .on('drop', '#fbmReplyForm', function (e) {
+        const files = Array.from(((e.originalEvent || e).dataTransfer || {}).files || []);
+        if (files.length) { e.preventDefault(); addFiles(files); }
+    }).on('click', '#fbmLpBtn', function () { lpOpen = !lpOpen; drawAttach(); })
+    .on('click', '#fbmLpClose', function () { lpOpen = false; drawAttach(); })
+    .on('click', '[data-lp]', function () {
+        const i = parseInt($(this).data('lp'), 10);
+        const at = pick.lp.indexOf(i);
+        if (at >= 0) { pick.lp.splice(at, 1); } else if (pick.files.length + pick.lp.length < ((chat && chat.maxPhotos) || 10)) { pick.lp.push(i); } else { toastr.warning('A reply carries at most ' + ((chat && chat.maxPhotos) || 10) + ' photos.'); }
+        drawAttach();
+    }).on('click', '[data-unlp]', function () {
+        pick.lp = pick.lp.filter((x) => x !== parseInt($(this).data('unlp'), 10));
+        drawAttach();
+    }).on('click', '[data-unfile]', function () {
+        const i = parseInt($(this).data('unfile'), 10);
+        URL.revokeObjectURL(pick.urls[i]);
+        pick.files.splice(i, 1);
+        pick.urls.splice(i, 1);
+        drawAttach();
     }).on('click', '[data-msg]', function () {
         const what = $(this).data('msg');
         const mid = $(this).data('mid');

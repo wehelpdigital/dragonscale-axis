@@ -68,10 +68,21 @@ use Illuminate\Support\Facades\URL;
  *   mk-<userId>    mp_scan    the AI's check of how Facebook draws its pages (FbmScan), now and then and when reads go wrong
  *
  * Every step carries the words the AI's check learned (task.hints, FbmScan::hints()).
+ *
+ * 2026-12-24 (the user: "in the flow and inbox, when replying add option to reply images as well"): a reply may carry
+ * photos (fbm_messages.photos): yours from the Inbox, a "Send a message" step's and an AI reply's when the buyer asks
+ * for pictures. mp_send then has task.media (signed links, like mp_list's); Sharer 1.16.0 attaches them in the chat.
+ * An older extension sends the replies without photos and holds the ones with photos.
  */
 class FbMarketplace
 {
     public const MIN_AGENT = '1.14.1';
+
+    /** (2026-12-24) the extension that attaches a reply's photos in the chat. */
+    public const PHOTO_AGENT = '1.16.0';
+
+    /** The most photos one reply carries. */
+    public const MAX_REPLY_PHOTOS = 10;
 
     /** A step handed out and never reported is given back after this. */
     public const STEP_MINUTES = 12;
@@ -321,6 +332,55 @@ class FbMarketplace
         return URL::temporarySignedRoute('fb-marketplace.photo', now()->addHours($hours), ['l' => $l->id, 'i' => $i]);
     }
 
+    /** (2026-12-24) a reply's photo, for the extension and the Inbox (signed, for some hours). */
+    public static function messagePhotoUrl(FbmMessage $m, int $i, int $hours = 6): string
+    {
+        return URL::temporarySignedRoute('fb-marketplace.photo', now()->addHours($hours), ['m' => $m->id, 'i' => $i]);
+    }
+
+    /** (2026-12-24) a photo added to a flow's step, for the flow page (signed: only a path DS AXIS stored is ever served). */
+    public static function pathPhotoUrl(string $path, int $hours = 6): string
+    {
+        return URL::temporarySignedRoute('fb-marketplace.photo', now()->addHours($hours), ['p' => $path]);
+    }
+
+    /** Is this a photo storePhoto() kept (Studio storage, folder marketplace), of this user when given? */
+    public static function isPhotoPath(string $path, ?int $uid = null): bool
+    {
+        return (bool) preg_match('#^studio/(\d+)/marketplace/\d{4}/\d{2}/[A-Za-z0-9]{32}\.(jpe?g|png|webp)$#', $path, $m) && ($uid === null || (int) $m[1] === $uid);
+    }
+
+    /**
+     * (2026-12-24) The photos a reply carries: the listing's (by their place, ones it no longer has skipped) then photos
+     * added to the step or the reply, at most MAX_REPLY_PHOTOS. Each {path, mime, name, sizeBytes}.
+     * @param list<int> $picks the listing's photos, by place (0 is its first)
+     * @param list<array> $own photos stored for the step or the reply
+     */
+    public static function replyPhotos(?FbmListing $l, array $picks, array $own, int $uid): array
+    {
+        $out = [];
+        $mine = $l ? array_values((array) $l->photos) : [];
+        foreach (array_values(array_unique(array_map('intval', $picks))) as $i) {
+            $p = $mine[$i] ?? null;
+            if (is_array($p) && ! empty($p['path'])) {
+                $out[] = ['path' => (string) $p['path'], 'mime' => (string) ($p['mime'] ?? 'image/jpeg'), 'name' => mb_substr((string) ($p['name'] ?? 'photo.jpg'), 0, 120), 'sizeBytes' => (int) ($p['sizeBytes'] ?? 0)];
+            }
+        }
+        foreach ($own as $p) {
+            if (is_array($p) && self::isPhotoPath((string) ($p['path'] ?? ''), $uid)) {
+                $out[] = ['path' => (string) $p['path'], 'mime' => (string) ($p['mime'] ?? 'image/jpeg'), 'name' => mb_substr((string) ($p['name'] ?? 'photo.jpg'), 0, 120), 'sizeBytes' => (int) ($p['sizeBytes'] ?? 0)];
+            }
+        }
+
+        return array_slice($out, 0, self::MAX_REPLY_PHOTOS);
+    }
+
+    /** (2026-12-24) Does the extension attach a reply's photos (Sharer 1.16.0)? */
+    public static function agentPhotos(?StudioShareSetting $ss): bool
+    {
+        return $ss !== null && version_compare((string) ($ss->agentVersion ?: '0'), self::PHOTO_AGENT, '>=');
+    }
+
     public static function agentCan(StudioShareSetting $ss): bool
     {
         return version_compare((string) ($ss->agentVersion ?: '0'), self::MIN_AGENT, '>=');
@@ -466,6 +526,7 @@ class FbMarketplace
                 'cardTask' => FbmUpkeep::cardTask($ss, $uid, $c, $row, $now),
                 'scanTask' => $c['enabled'] ? FbmScan::task($ss, $uid, $c, $row, $now) : self::none(),
                 'buyerTask' => $c['enabled'] ? FbmUpkeep::buyerTask($ss, $uid, $c, $row, $now) : self::none(),
+                'sendTask' => self::sendTask($uid, $c, $row, $now, $ss),
                 default => self::$step($uid, $c, $row, $now),
             };
             if ($r['task']) {
@@ -495,8 +556,11 @@ class FbMarketplace
         return $best ?? self::none();
     }
 
-    private static function sendTask(int $uid, array $c, FbmSetting $row, Carbon $now): array
+    private static function sendTask(int $uid, array $c, FbmSetting $row, Carbon $now, ?StudioShareSetting $ss = null): array
     {
+        // (2026-12-24) a reply with photos waits for the extension that attaches them (the others still go)
+        $photosOk = self::agentPhotos($ss);
+        $oldAgent = false;
         $sentToday = FbmMessage::active()->forUser($uid)->where('direction', 'out')->where('status', 'sent')->whereIn('author', ['flow', 'admin'])
             ->where('sentAt', '>=', $now->copy()->timezone('Asia/Manila')->startOfDay())->count();
         $due = FbmMessage::active()->forUser($uid)->where('status', 'queued')->where('dueAt', '<=', $now)->orderBy('dueAt')->orderBy('id')->limit(20)->get();
@@ -506,6 +570,10 @@ class FbMarketplace
             }
             // a chat's messages go in order: never past an earlier one waiting for approval or going
             if (FbmMessage::active()->where('threadId', $m->threadId)->where('id', '<', $m->id)->whereIn('status', ['review', 'queued', 'sending'])->exists()) {
+                continue;
+            }
+            if ($m->photoCount() > 0 && ! $photosOk) {
+                $oldAgent = true;
                 continue;
             }
             $t = FbmThread::active()->forUser($uid)->find($m->threadId);
@@ -519,11 +587,30 @@ class FbMarketplace
             $stale = FbmMessage::active()->where('threadId', $t->id)->where('status', 'cancelled')->where('error', self::STALE)
                 ->where('updated_at', '>=', $now->copy()->subHours(2))->count();
             $m->forceFill(['status' => 'sending', 'stepAt' => $now])->save();
-
-            return ['task' => self::chatTask($t, 'ms-' . $m->id, 'mp_send', [
-                'text' => $m->body, 'lastIn' => $lastIn !== null ? mb_substr((string) $lastIn, 0, 600) : '',
+            $extra = [
+                'text' => (string) $m->body, 'lastIn' => $lastIn !== null ? mb_substr((string) $lastIn, 0, 600) : '',
                 'force' => $m->author === 'admin' || $stale >= 2, 'again' => $m->tries > 0,
-            ]), 'wait' => 60, 'message' => 'Answering ' . ($t->buyerName ?: 'a buyer') . ' on Marketplace'];
+            ];
+            // (2026-12-24) its photos, downloaded by the extension's worker (as a new listing's), attached in the chat
+            $media = [];
+            foreach (array_values((array) ($m->photos ?? [])) as $i => $p) {
+                if (is_array($p) && ! empty($p['path'])) {
+                    $media[] = ['mediaUrl' => self::messagePhotoUrl($m, $i), 'mediaKind' => 'image', 'mime' => (string) ($p['mime'] ?? 'image/jpeg'),
+                        'fileName' => (string) ($p['name'] ?? 'photo.jpg'), 'sizeBytes' => (int) ($p['sizeBytes'] ?? 0)];
+                }
+            }
+            if ($media) {
+                $extra['media'] = $media;
+            }
+
+            return ['task' => self::chatTask($t, 'ms-' . $m->id, 'mp_send', $extra), 'wait' => 60,
+                'message' => 'Answering ' . ($t->buyerName ?: 'a buyer') . ' on Marketplace' . ($media ? ' (with ' . count($media) . ' photo' . (count($media) === 1 ? '' : 's') . ')' : '')];
+        }
+        if ($oldAgent) {
+            $other = FbmMessage::active()->forUser($uid)->where('status', 'queued')->where('dueAt', '>', $now)->min('dueAt');
+
+            return self::held($other ? (int) $now->diffInSeconds(Carbon::parse($other), false) : 900,
+                'A reply with photos waits: download the Sharer extension again (Studio > Settings) and reload it. Version ' . self::PHOTO_AGENT . ' attaches photos in the chat.');
         }
         $next = FbmMessage::active()->forUser($uid)->where('status', 'queued')->min('dueAt');
         if ($next) {
@@ -1428,7 +1515,8 @@ class FbMarketplace
             if ($t) {
                 $t->lastMessageAt = $now;
                 $t->unread = false;
-                $t->note('Sent: "' . mb_substr($m->body, 0, 120) . '"', $m->stepId);
+                $took = isset($result['photos']) ? (int) $result['photos'] : null;
+                $t->note('Sent: "' . $m->shown(120) . '"' . ($took !== null && $m->photoCount() > $took ? ' (Facebook took ' . $took . ' of the ' . $m->photoCount() . ' photos)' : ''), $m->stepId);
                 $t->save();
                 if (! empty($result['messages'])) {
                     self::ingest($uid, $t, (array) $result['messages'], $now);
@@ -1449,6 +1537,10 @@ class FbMarketplace
         $why = mb_substr($said ?: $code ?: 'It did not go.', 0, 500);
         if (in_array($code, ['no_composer', 'no_composer_blocked'], true)) {
             FbmScan::issue($uid, 'send', 'the message box was not found', $now);
+        }
+        // (1.16.0) the chat took no photos: the AI's check of the pages looks at the chat sooner
+        if (in_array($code, ['no_photo_box', 'photos_not_shown'], true)) {
+            FbmScan::issue($uid, 'send', 'the chat\'s photo button was not found', $now);
         }
         if ($m->tries >= self::MAX_TRIES || in_array($code, ['not_found', 'no_composer_blocked'], true)) {
             $m->forceFill(['status' => 'failed', 'error' => $why])->save();

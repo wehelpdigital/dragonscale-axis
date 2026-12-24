@@ -93,7 +93,7 @@
 
 @section('script')
 <script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
-<script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.4.0"></script>
+<script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.5.0"></script>
 <script>
 $(document).ready(function () {
 @include('facebook.marketplace._helpers')
@@ -113,6 +113,77 @@ $(document).ready(function () {
     ];
     const condText = (d) => { const c = CONDS.find((x) => x.value === d.cond) || CONDS[0]; return c.n ? c.label.replace('N', String(parseInt(d.n, 10) || 0)) : c.label; };
     const dur = (amount, unit) => { amount = parseInt(amount, 10) || 0; const w = unit === 'minutes' ? 'minute' : unit === 'hours' ? 'hour' : 'day'; return amount + ' ' + w + (amount === 1 ? '' : 's'); };
+
+    /*
+     * (2026-12-24, the user: "in the flow and inbox, when replying add option to reply images as well"): the photos a
+     * step sends. listing: the listing's photos to tick (a "Send a message" step; an AI reply sends every one of them).
+     * Photos added here are uploaded at once (U.flowPhoto) and kept in the step as {path, name, mime, sizeBytes}.
+     */
+    const photoWord = (n) => n + ' photo' + (n === 1 ? '' : 's');
+    const stepPhotoCount = (d) => (Array.isArray(d.listingPhotos) ? d.listingPhotos.length : 0) + (Array.isArray(d.images) ? d.images.length : 0);
+    function photoField(o) {
+        return {
+            key: 'images', type: 'custom', label: o.label, help: o.help, showIf: o.showIf,
+            render: function (f) {
+                const d = f.data;
+                const max = CTX.maxPhotos || 10;
+                d.images = Array.isArray(d.images) ? d.images : [];
+                if (o.listing) { d.listingPhotos = Array.isArray(d.listingPhotos) ? d.listingPhotos : []; }
+                const lp = (CTX.listing && CTX.listing.photos) || [];
+                const used = () => (o.listing ? d.listingPhotos.length : 0) + d.images.length;
+                if (f.label) { f.wrap.appendChild(f.label); }
+                const box = document.createElement('div');
+                box.className = 'fbm-step-photos';
+                let html = '';
+                if (o.listing) {
+                    html += '<div class="sec"><span>The listing\'s photos: tap the ones to send</span>'
+                        + (lp.length && !f.disabled ? '<button type="button" class="btn btn-link" data-all="1">All</button><button type="button" class="btn btn-link" data-all="0">None</button>' : '') + '</div>'
+                        + (lp.length ? '<div class="fbm-tiles">' + lp.map((u, i) => '<button type="button" class="fbm-tile' + (d.listingPhotos.includes(i) ? ' is-on' : '') + '" data-lp="' + i + '" aria-pressed="' + (d.listingPhotos.includes(i) ? 'true' : 'false') + '" title="Photo ' + (i + 1) + '"' + (f.disabled ? ' disabled' : '') + '>'
+                            + fbmImg(u, 'Photo ' + (i + 1)) + '<span class="chk"><i class="bx bx-check"></i></span></button>').join('') + '</div>'
+                            : '<div class="small text-secondary">' + (CTX.listing ? 'Its listing has no photos in DS AXIS yet (they come with its next read, or add them in Listings).' : 'This flow is on no listing.') + '</div>');
+                }
+                html += '<div class="sec"><span>' + (o.listing ? 'Your own photos (optional)' : 'More photos to send with them (optional)') + '</span></div><div class="fbm-tiles" data-own="1">'
+                    + d.images.map((p, i) => '<span class="fbm-tile" title="' + esc(p.name || '') + '">' + fbmImg((CTX.photoUrls || {})[p.path], p.name || '')
+                        + (f.disabled ? '' : '<button type="button" class="del" data-del="' + i + '" aria-label="Take this photo off"><i class="bx bx-x"></i></button>') + '</span>').join('')
+                    + (f.disabled ? '' : '<label class="fbm-tile-add"><input type="file" class="d-none" accept="image/jpeg,image/png,image/webp" multiple><span><i class="bx bx-image-add"></i>Add photos</span></label>')
+                    + '</div><div class="small text-secondary mt-1">' + photoWord(used()) + ' of ' + max + ' at most</div>';
+                box.innerHTML = html;
+                f.wrap.appendChild(box);
+                if (f.help) { f.wrap.appendChild(f.help); }
+                if (f.disabled) { return; }
+                $(box).on('click', '[data-lp]', function () {
+                    const i = parseInt(this.getAttribute('data-lp'), 10);
+                    const at = d.listingPhotos.indexOf(i);
+                    if (at >= 0) { d.listingPhotos.splice(at, 1); } else if (used() < max) { d.listingPhotos.push(i); d.listingPhotos.sort((a, b) => a - b); } else { toastr.warning('A reply carries at most ' + max + ' photos.'); return; }
+                    f.rerender();
+                }).on('click', '[data-all]', function () {
+                    d.listingPhotos = this.getAttribute('data-all') === '1' ? lp.map((u, i) => i).slice(0, Math.max(0, max - d.images.length)) : [];
+                    f.rerender();
+                }).on('click', '[data-del]', function () {
+                    d.images.splice(parseInt(this.getAttribute('data-del'), 10), 1);
+                    f.rerender();
+                }).on('change', 'input[type=file]', function () {
+                    const files = Array.from(this.files || []);
+                    this.value = '';
+                    const room = max - used();
+                    if (files.length > room) { toastr.warning(room > 0 ? 'Only ' + photoWord(room) + ' more fit (' + max + ' at most).' : 'A reply carries at most ' + max + ' photos.'); }
+                    const $tiles = $(box).find('[data-own]');
+                    files.slice(0, Math.max(0, room)).forEach(function (file) {
+                        const $busy = $('<span class="fbm-tile is-busy" aria-label="Uploading"><i class="bx bx-loader-alt bx-spin"></i></span>').insertBefore($tiles.find('.fbm-tile-add'));
+                        const fd = new FormData();
+                        fd.append('photo', file);
+                        $.ajax({ url: U.flowPhoto, type: 'POST', data: fd, processData: false, contentType: false }).done(function (res) {
+                            if (d.images.length + (o.listing ? d.listingPhotos.length : 0) >= max) { return; }
+                            CTX.photoUrls = CTX.photoUrls || {};
+                            CTX.photoUrls[res.data.path] = res.data.url;
+                            d.images.push({ path: res.data.path, name: res.data.name, mime: res.data.mime, sizeBytes: res.data.sizeBytes });
+                            f.rerender();
+                        }).fail((xhr) => { $busy.remove(); fail(xhr, 'Could not add the photo.'); });
+                    });
+                });
+            }
+        };
+    }
 
     /* An AI step tried on a sample buyer message (the reply it writes, or the path it picks). */
     function tryStep(kind) {
@@ -141,28 +212,42 @@ $(document).ready(function () {
         },
         reply: {
             label: 'AI reply', icon: 'bx bx-bot', color: '#e83e8c', group: 'Answer', hint: 'The AI answers the buyer\'s newest messages.',
-            defaults: { instruction: 'Answer their message from the listing and my notes. Keep it short and friendly.', approval: 'auto', handoffUnsure: true },
+            defaults: { instruction: 'Answer their message from the listing and my notes. Keep it short and friendly.', approval: 'auto', handoffUnsure: true, photos: false, images: [] },
             title: function (d) { return d.approval === 'approve' ? 'The AI answers (I approve first)' : 'The AI answers'; },
-            summary: function (d) { return clip(d.instruction, 100) + (d.handoffUnsure ? '\nNot sure: a holding reply, and the chat goes to me' : ''); },
+            summary: function (d) {
+                const more = Array.isArray(d.images) ? d.images.length : 0;
+                return clip(d.instruction, 100) + (d.handoffUnsure ? '\nNot sure: a holding reply, and the chat goes to me' : '')
+                    + (d.photos ? '\nAsked for pictures: sends the listing\'s photos' + (more ? ' and ' + photoWord(more) + ' more' : '') : '');
+            },
             fields: [
                 { key: 'instruction', type: 'textarea', rows: 4, label: 'How should the AI answer?', max: 2000,
                   placeholder: 'e.g. If they ask whether it is available, say yes and ask when they can meet up.' },
                 { key: 'approval', type: 'radio', label: 'Before it goes', options: [
                     { value: 'auto', label: 'Send on its own', help: 'A few minutes after they wrote (Settings), like a person.' },
-                    { value: 'approve', label: 'Let me approve it first', help: 'It waits in the Inbox (To approve), where you can edit it.' }
+                    { value: 'approve', label: 'Let me approve it first', help: 'It waits in its chat in the Inbox, marked "to approve", where you approve, edit or cancel it.' }
                 ] },
                 { key: 'handoffUnsure', type: 'checkbox', label: 'When the AI cannot answer from what it knows, hand the chat to me',
-                  help: 'It writes a short holding reply ("I\'ll check and get back to you") for you to approve, and the chat goes to Needs you. Off: it answers as best it can.' }
+                  help: 'It writes a short holding reply ("I\'ll check and get back to you") for you to approve, and the chat comes to you in the Inbox, marked "Needs you". Off: it answers as best it can.' },
+                // (2026-12-24) photos when the buyer asks for pictures
+                { key: 'photos', type: 'checkbox', label: 'When the buyer asks for pictures, send the listing\'s photos with the reply',
+                  help: 'e.g. "Pics po?", "Actual pic?". The AI decides from their words; the photos go with its reply. Needs the Sharer extension 1.16.0.' },
+                photoField({ listing: false, showIf: (d) => !!d.photos })
             ],
             actions: [tryStep('reply')]
         },
         send: {
-            label: 'Send a message', icon: 'bx bx-message-rounded-dots', color: '#556ee6', group: 'Answer', hint: 'A message you write.',
-            defaults: { text: '' },
-            title: function (d) { return d.text ? '"' + clip(d.text, 60) + '"' : 'Send a message (write it)'; },
+            label: 'Send a message', icon: 'bx bx-message-rounded-dots', color: '#556ee6', group: 'Answer', hint: 'A message you write, with photos if you like.',
+            defaults: { text: '', listingPhotos: [], images: [] },
+            title: function (d) {
+                const n = stepPhotoCount(d);
+                if (d.text) { return '"' + clip(d.text, 60) + '"' + (n ? ' + ' + photoWord(n) : ''); }
+                return n ? 'Send ' + photoWord(n) : 'Send a message (write it)';
+            },
             fields: function (d, n, ctx) {
                 return [{ key: 'text', type: 'textarea', rows: 4, label: 'The message', max: 1000, insertTokens: (ctx.tokens || []).map((t) => ({ label: t.label, value: t.token })),
-                    placeholder: 'e.g. Hi {buyer_first_name|po}! Available pa po ang {title|item}.' }];
+                    placeholder: 'e.g. Hi {buyer_first_name|po}! Available pa po ang {title|item}.', help: 'It may be empty when the step sends photos.' },
+                    // (2026-12-24) photos with it: the listing's and your own
+                    photoField({ listing: true, label: 'Photos (optional)', help: 'They go with the message, in the chat. Needs the Sharer extension 1.16.0. A copy of this flow on another listing sends that listing\'s photos in the same places.' })];
             }
         },
         decide: {
@@ -249,7 +334,7 @@ $(document).ready(function () {
             fields: [{ key: 'label', type: 'text', label: 'Label', max: 60, placeholder: 'e.g. Ready to buy' }]
         },
         handoff: {
-            label: 'Hand over to me', icon: 'bx bx-user-voice', color: '#f46a6a', group: 'Other', terminal: true, hint: 'The chat goes to Inbox > Needs you and the flow stops.',
+            label: 'Hand over to me', icon: 'bx bx-user-voice', color: '#f46a6a', group: 'Other', terminal: true, hint: 'The chat comes to you in the Inbox, marked "Needs you", and the flow stops.',
             defaults: { reason: '' },
             title: function (d) { return d.reason ? 'To me: ' + clip(d.reason, 50) : 'Hand over to me'; },
             fields: [{ key: 'reason', type: 'text', label: 'Why (shown in the Inbox)', max: 200, placeholder: 'e.g. Ready to buy: confirm the meet-up.' }]

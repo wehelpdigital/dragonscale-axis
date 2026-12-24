@@ -103,6 +103,9 @@
  *     mp_scan opens Your listings, the inbox, a chat, a listing and the new listing form in turn, only
  *     looking, for the AI on DS AXIS to check the readers still read Facebook right; every Marketplace
  *     step carries the words that AI learned (task.hints)
+ *   (1.16.0, 2026-12-24) mp_send with photos (task.media, as mp_list's: downloaded here, handed over by
+ *     index): attached through the chat's own photo input, then the words (if any), then Send; a reply
+ *     may be photos only
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -554,7 +557,12 @@ function badTask(task) {
   }
   if (MARKET_STEPS.includes(type)) {
     if (!FACEBOOK_URL.test(url)) return { code: 'bad_task', message: 'The Marketplace address is not a Facebook one.' };
-    if (type === 'mp_send' && !String(task.text || '').trim()) return { code: 'bad_task', message: 'There are no words to send.' };
+    // (1.16.0) a reply may be photos only (task.media: 1 to 10 links)
+    if (type === 'mp_send') {
+      const pics = mediaList(task);
+      if (!String(task.text || '').trim() && !pics.length) return { code: 'bad_task', message: 'There are no words or photos to send.' };
+      if (pics.length > 10 || !pics.every((m) => /^https?:\/\//i.test(String(m.mediaUrl || '')))) return { code: 'bad_task', message: 'The reply\'s photos are not 1 to 10 links to download.' };
+    }
     // (1.15.0)
     if (type === 'mp_card' && !(Array.isArray(task.items) && task.items.length && task.items.every((x) => x && x.id && ['renew', 'sold', 'available'].includes(String(x.action))))) {
       return { code: 'bad_task', message: 'There is no listing to press, or a press this extension does not know.' };
@@ -1021,6 +1029,8 @@ async function runTask(task) {
       }
       // a Marketplace listing's photos (1.12.0); DS AXIS itself knows a listing that was left half-way
       if (type === 'mp_list') await download(task);
+      // a reply's photos (1.16.0)
+      if (type === 'mp_send' && mediaList(task).length) await download(task);
       // a group share from the Page post itself (Share > Group) starts on the post
       const first = type === 'group_share' && task.mode === 'share' ? task.postUrl : task.url;
       await openTab(first, (t) => { tabId = t; rememberTab(t, task); }, reddit ? REDDIT : FACEBOOK);
@@ -1143,7 +1153,8 @@ function doneText(task, outcome, label) {
     case 'mp_thread':
       return label + ' — ' + ((r.messages || []).length) + ' message(s) read';
     case 'mp_send':
-      return label + ' — ' + (r.state === 'stale' ? 'not sent: the buyer wrote again (DS AXIS answers the newer words)' : r.already ? 'it was in the chat already from an earlier try' : 'sent');
+      return label + ' — ' + (r.state === 'stale' ? 'not sent: the buyer wrote again (DS AXIS answers the newer words)' : r.already ? 'it was in the chat already from an earlier try'
+        : 'sent' + (r.photos ? ' with ' + r.photos + ' photo' + (r.photos === 1 ? '' : 's') : ''));
     case 'mp_list':
       return label + ' — ' + (r.state === 'review' ? 'filled in; the tab waits for you to press Publish' : 'listed');
     case 'mp_mine':
