@@ -632,10 +632,12 @@ final class Analyzer
             $this->setCodes($u, $codes);
             $t = trim((string) $p['title']);
             if (!$broken && $t !== '') {
-                $titles[mb_strtolower($t)][] = $u;
+                // keyed by the page, so "https://x.ph" and "https://x.ph/" count once (they are one page)
+                $titles[mb_strtolower($t)][rtrim($u, '/')] = $u;
             }
         }
         foreach ($titles as $t => $urls) {
+            $urls = array_values($urls);
             if (count($urls) < 2) {
                 continue;
             }

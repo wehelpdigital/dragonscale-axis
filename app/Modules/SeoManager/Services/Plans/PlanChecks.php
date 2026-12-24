@@ -446,7 +446,8 @@ final class PlanChecks
         $mine = mb_strtolower(trim((string) $p['title']));
         $same = [];
         foreach (array_slice((array) ($i->evidence['pages'] ?? []), 0, 10) as $u) {
-            if ($u === $i->url) {
+            // the page itself, also under its other spelling ("https://x.ph" is "https://x.ph/")
+            if (rtrim(preg_replace('/#.*$/', '', $u), '/') === rtrim(preg_replace('/#.*$/', '', (string) $i->url), '/')) {
                 continue;
             }
             $q = $this->page($u);

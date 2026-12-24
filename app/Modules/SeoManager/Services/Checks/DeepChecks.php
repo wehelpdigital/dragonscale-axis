@@ -227,11 +227,13 @@ final class DeepChecks
         foreach ($indexable as $u => $p) {
             $d = mb_strtolower(trim((string) ($p['metaDescription'] ?? '')));
             if ($d !== '') {
-                $descs[$d][] = $u;
+                // one page under two spellings ("https://x.ph" and "https://x.ph/") shares nothing with itself
+                $descs[$d][self::norm($u)] ??= $u;
             }
         }
         $dup = [];
         foreach ($descs as $d => $urls) {
+            $urls = array_values($urls);
             if (count($urls) > 1) {
                 foreach ($urls as $u) {
                     $dup[] = ['url' => $u, 'note' => 'same as ' . (count($urls) - 1) . ' other page(s)'];
@@ -593,7 +595,8 @@ final class DeepChecks
     {
         $have = array_flip(self::tokens($text));
         foreach ($tokens as $t) {
-            $alts = [$t, $t . 's', $t . 'es', preg_replace('/(es|s)$/u', '', $t)];
+            // "variety" and "varieties" too (2026-12-24: a page titled "Rice Varieties" did not say "rice variety")
+            $alts = [$t, $t . 's', $t . 'es', preg_replace('/(es|s)$/u', '', $t), preg_replace('/(?<=[^aeiou])y$/u', 'ies', $t), preg_replace('/ies$/u', 'y', $t)];
             if (!array_filter($alts, fn ($a) => isset($have[$a]))) {
                 return false;
             }

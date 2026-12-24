@@ -51,6 +51,12 @@ final class Crawler
                 return;
             }
             $u = preg_replace('/#.*$/', '', $u);
+            // "https://x.ph" is the home page "https://x.ph/" (a browser always asks for "/"): one page, not two
+            // (2026-12-24: anee.io's sitemap named the bare host and Search Console the slash, so the home page was
+            // read twice and "shared" its own title and description).
+            if (preg_match('#^https?://[^/?]+$#i', $u)) {
+                $u .= '/';
+            }
             $seen[$u] = true;
         };
 
