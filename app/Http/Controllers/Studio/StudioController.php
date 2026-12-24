@@ -22,7 +22,7 @@ class StudioController extends StudioBaseController
             return view('studio.not-installed');
         }
         $uid = $this->uid();
-        $projects = StudioProject::active()->forUser($uid)->orderByDesc('updated_at')->limit(24)->get();
+        $projects = StudioProject::active()->forUser($uid)->orderByDesc('updated_at')->limit(24)->with('lastExport')->get();
         $counts = StudioMedia::active()->forUser($uid)->where('status', 'ready')->selectRaw('kind, count(*) as n')->groupBy('kind')->pluck('n', 'kind');
         $upcoming = StudioPost::active()->forUser($uid)->whereIn('status', ['scheduled', 'publishing'])->orderBy('scheduledAt')->with(['brand', 'targets', 'media'])->limit(6)->get();
 

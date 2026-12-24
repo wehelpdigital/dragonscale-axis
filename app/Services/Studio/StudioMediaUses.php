@@ -38,13 +38,29 @@ class StudioMediaUses
         };
 
         // projects and designs: every "mediaId" in their timeline / design document
-        foreach (StudioProject::active()->forUser($uid)->select(['id', 'kind', 'name', 'timeline', 'lastExportId'])->cursor() as $p) {
+        $severalPages = [];
+        foreach (StudioProject::active()->forUser($uid)->select(['id', 'usersId', 'kind', 'name', 'timeline', 'lastExportId'])->cursor() as $p) {
             $what = ($p->kind === 'design' ? 'the design' : 'the project') . ' "' . $p->name . '"';
             foreach (self::idsIn((string) $p->timeline) as $id) {
                 $add($id, 'project', 'In ' . $what, $p->openUrl(), true);
             }
             if ($p->lastExportId) {
                 $add((int) $p->lastExportId, 'export', 'The latest export of ' . $what, $p->openUrl(), false);
+                if ($p->kind === 'design') {
+                    $severalPages[(int) $p->lastExportId] = [$p, $what];
+                }
+            }
+        }
+        // a design of several pages: its other pages are part of the same export (2026-12-24)
+        if ($severalPages) {
+            $multi = StudioMedia::whereIn('id', array_keys($severalPages))->get(['id', 'meta'])->filter(fn ($m) => (int) (((array) $m->meta)['pages'] ?? 0) > 1);
+            foreach ($multi as $m) {
+                [$p, $what] = $severalPages[(int) $m->id];
+                foreach ($p->lastExportIds() as $id) {
+                    if ($id !== (int) $m->id) {
+                        $add($id, 'export', 'The latest export of ' . $what, $p->openUrl(), false);
+                    }
+                }
             }
         }
 

@@ -14,6 +14,9 @@ class StudioProject extends BaseModel
     /** A timeline bigger than this is refused (it is clips and numbers, never media). */
     public const MAX_TIMELINE_BYTES = 2 * 1024 * 1024;
 
+    /** A design's pages at most (studio-design-ui.js MAX_PAGES): the most photos a post takes (StudioSchedulerController::MAX_FILES). */
+    public const MAX_PAGES = 20;
+
     protected $fillable = [
         'usersId', 'kind', 'brandId', 'themeId', 'name', 'presetKey', 'width', 'height', 'fps', 'maxSeconds',
         'timeline', 'durationMs', 'thumbPath', 'lastExportId', 'lastOpenedAt', 'delete_status',
@@ -49,6 +52,33 @@ class StudioProject extends BaseModel
     public function lastExport()
     {
         return $this->belongsTo(StudioMedia::class, 'lastExportId');
+    }
+
+    /**
+     * The files of the last export, in page order: the one file of a video or a design of one page, or one a page
+     * of a design of several pages (2026-12-24: exported together with the same meta.exportKey, meta.page their
+     * place, saved from the last page to the first, so lastExportId is page 1).
+     *
+     * @return list<int>
+     */
+    public function lastExportIds(): array
+    {
+        if (! $this->lastExportId) {
+            return [];
+        }
+        $last = $this->relationLoaded('lastExport') ? $this->lastExport : $this->lastExport()->first();
+        $meta = $last ? (array) $last->meta : [];
+        $key = (string) ($meta['exportKey'] ?? '');
+        if ($key === '' || (int) ($meta['pages'] ?? 0) < 2) {
+            return [(int) $this->lastExportId];
+        }
+        $ids = StudioMedia::active()->where('usersId', $this->usersId)->where('projectId', $this->id)->where('source', 'export')
+            ->where('status', 'ready')->where('id', '<=', $this->lastExportId)->orderByDesc('id')->limit(self::MAX_PAGES * 3)->get(['id', 'meta'])
+            ->filter(fn ($m) => (((array) $m->meta)['exportKey'] ?? null) === $key)
+            ->sortBy(fn ($m) => (int) (((array) $m->meta)['page'] ?? 0))
+            ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+
+        return $ids ?: [(int) $this->lastExportId];
     }
 
     public function isDesign(): bool

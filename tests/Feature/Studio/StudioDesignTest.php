@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Studio;
 
+use App\Models\StudioMedia;
 use App\Models\StudioProject;
 use App\Models\StudioSetting;
 use Illuminate\Support\Facades\Http;
@@ -75,6 +76,90 @@ class StudioDesignTest extends StudioTestCase
         $ui = file_get_contents(public_path('studio-app/js/studio-design-ui.js'));
         $this->assertStringContainsString('id="sdBlank"', $ui);
         $this->assertStringContainsString("create(e, 'empty')", $ui);
+    }
+
+    public function test_every_colour_row_offers_any_colour_a_hex_field_and_the_colours_used(): void
+    {
+        // 2026-12-24 (the user: "in the background the only selection of colors is the company's colors, no have options
+        // for color picker as well as hex selecto"): swatchRow() draws every colour row of the inspector
+        $ui = file_get_contents(public_path('studio-app/js/studio-design-ui.js'));
+        $row = substr($ui, strpos($ui, 'function swatchRow('), 3000);
+        $this->assertStringContainsString('<input type="color"', $row);
+        $this->assertStringContainsString('class="form-control form-control-sm sd-hex"', $row);
+        $this->assertStringContainsString('Any colour', $row);
+        $this->assertStringContainsString('window.EyeDropper', $row, 'the dropper only where the browser has one');
+        $this->assertStringContainsString('sd-used', $row, 'the colours you used');
+        $this->assertStringContainsString("const COLORS_KEY = 'studio-design-colors-v1';", $ui);
+        // hex written three ways, a shape keeps its see-through amount with a hex colour, one undo step per pick
+        $this->assertStringContainsString("/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i", $ui);
+        $this->assertStringContainsString("set(L, path, path === 'fill' ? withAlpha(v, alphaOf(L.fill)) : v);", $ui);
+        $this->assertStringContainsString("pick.addEventListener('change', () => choose(pick.value.toLowerCase()));", $ui);
+        $this->assertSame(9, substr_count($ui, "swatchRow('"), 'background, gradient, text, highlight, outline, box, shape, gradient and border colours');
+        $css = file_get_contents(public_path('studio-app/css/studio.css'));
+        foreach (['#se .sd-pick ', '#se .sd-hex ', '#se .sd-drop ', '#se .sd-colors .sd-used '] as $rule) {
+            $this->assertStringContainsString($rule, $css);
+        }
+    }
+
+    public function test_a_design_of_several_pages_is_saved_and_exported_as_one_post(): void
+    {
+        // 2026-12-24 (the user: "in the editor have an option to create more pages since the studio only allows 1 media
+        // to be posted whereas posts can be multiple right?"): doc.pages keeps every page, page 1 on top
+        $admin = $this->admin();
+        $page = fn (string $fill, string $text) => ['bg' => ['fill' => $fill], 'template' => null,
+            'layers' => [['id' => 'l' . md5($text), 'type' => 'text', 'role' => 'headline', 'text' => $text, 'x' => 0.1, 'y' => 0.2, 'w' => 0.8, 'size' => 90]]];
+        $pages = [$page('#112233', 'Page one'), $page('#445566', 'Page two'), $page('white', 'Page three')];
+        $doc = json_encode(array_merge($pages[0], ['version' => 1, 'width' => 1080, 'height' => 1080, 'pages' => $pages, 'page' => 0]));
+        $id = $this->actingAs($admin)->postJson(route('studio-design.create'), ['sizeKey' => 'ig_square', 'doc' => $doc])->assertOk()->json('data.id');
+        $this->actingAs($admin)->postJson(route('studio-design.save'), ['id' => $id, 'name' => 'Rice tips', 'sizeKey' => 'ig_square', 'doc' => $doc])->assertOk();
+        $saved = StudioProject::findOrFail($id)->timelineArray();
+        $this->assertCount(3, $saved['pages']);
+        $this->assertSame('Page one', $saved['layers'][0]['text'], 'page 1 on top, for whatever reads a design');
+        $this->assertSame('Page three', $saved['pages'][2]['layers'][0]['text']);
+        $this->actingAs($admin)->get(route('studio-design.index', ['id' => $id]))->assertOk()->assertSee('Page two')->assertSee('Page three');
+
+        // an upload keeps which page of which export it is (and nothing else that was sent)
+        $start = fn (array $meta, string $kind = 'image') => $this->actingAs($admin)->postJson(route('studio-upload.start'), ['kind' => $kind, 'name' => 'p.' . ($kind === 'image' ? 'jpg' : 'mp4'),
+            'mime' => $kind === 'image' ? 'image/jpeg' : 'video/mp4', 'size' => 1000, 'source' => 'export', 'projectId' => $id, 'meta' => $meta])->assertOk()->json('data.media.id');
+        $meta = fn ($mediaId) => (array) StudioMedia::findOrFail($mediaId)->meta;
+        $ok = $meta($start(['presetKey' => 'ig_square', 'pages' => 3, 'page' => 2, 'exportKey' => 'xk2abc9def']));
+        $this->assertSame([3, 2, 'xk2abc9def', 'ig_square'], [$ok['pages'], $ok['page'], $ok['exportKey'], $ok['presetKey']]);
+        foreach ([['pages' => 30, 'page' => 2, 'exportKey' => 'xk2abc9def'], ['pages' => 3, 'page' => 4, 'exportKey' => 'xk2abc9def'], ['pages' => 3, 'page' => 1, 'exportKey' => '<b>x</b>'], ['pages' => 1, 'page' => 1, 'exportKey' => 'xk2abc9def']] as $bad) {
+            $this->assertArrayNotHasKey('exportKey', $meta($start($bad)), json_encode($bad));
+        }
+        $this->assertArrayNotHasKey('exportKey', $meta($start(['pages' => 3, 'page' => 1, 'exportKey' => 'xk2abc9def'], 'video')), 'pages are photos');
+
+        // saved from the last page to the first: page 1 is the last export, and every page goes to the Scheduler in order
+        $files = [];
+        foreach ([3, 2, 1] as $n) {
+            $files[$n] = $this->media('image', 600, ['projectId' => $id, 'meta' => ['presetKey' => 'ig_square', 'pages' => 3, 'page' => $n, 'exportKey' => 'xpages001']]);
+        }
+        $project = StudioProject::findOrFail($id);
+        $project->forceFill(['lastExportId' => $files[1]->id])->save();
+        $this->assertSame([$files[1]->id, $files[2]->id, $files[3]->id], $project->fresh()->lastExportIds());
+        $this->actingAs($admin)->get(route('studio.index'))->assertOk()->assertSee('Schedule last export (3 pages)')
+            ->assertSee(route('studio-scheduler.index', ['media' => implode(',', [$files[1]->id, $files[2]->id, $files[3]->id]), 'brand' => $project->brandId]));
+        $uses = \App\Services\Studio\StudioMediaUses::forUser($admin->id);
+        foreach ($files as $f) {
+            $this->assertSame('The latest export of the design "Rice tips"', $uses[$f->id][0]['label'] ?? null, 'page ' . $f->meta['page']);
+        }
+        // a later export of one page is the last export on its own
+        $one = $this->media('image', 600, ['projectId' => $id, 'meta' => ['presetKey' => 'ig_square']]);
+        $project->forceFill(['lastExportId' => $one->id])->save();
+        $this->assertSame([$one->id], $project->fresh()->lastExportIds());
+        $this->actingAs($admin)->get(route('studio.index'))->assertOk()->assertDontSee('(3 pages)');
+
+        // the page strip, the pages' order and the export of every page (studio-design-ui.js)
+        $ui = file_get_contents(public_path('studio-app/js/studio-design-ui.js'));
+        $this->assertStringContainsString('const MAX_PAGES = ' . StudioProject::MAX_PAGES . ';', $ui);
+        $this->assertSame(StudioProject::MAX_PAGES, \App\Http\Controllers\Studio\StudioSchedulerController::MAX_FILES, 'a page for each photo a post takes');
+        foreach (["'<div class=\"sd-pages\" id=\"sdPages\"></div>'", 'data-addpage="same"', 'data-addpage="empty"', 'data-addpage="copy"', 'data-pmove="-1"', 'data-pdel',
+            "return Object.assign({}, doc, clone(pages[0]), { pages, page: 0 });", "const json = JSON.stringify(savedDoc(st.doc));",
+            'for (let k = files.length - 1, done = 0; k >= 0; k--, done++)', "'?media=' + ids.join(',')", "e.key === 'PageUp' || e.key === 'PageDown'"] as $needle) {
+            $this->assertStringContainsString($needle, $ui);
+        }
+        $css = file_get_contents(public_path('studio-app/css/studio.css'));
+        $this->assertStringContainsString('#se .se-center.sd-has-pages { grid-template-rows: minmax(0, 1fr) auto 44px; }', $css);
     }
 
     public function test_ai_writes_the_words_of_an_image_post(): void

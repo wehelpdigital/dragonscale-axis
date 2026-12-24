@@ -78,6 +78,14 @@ class StudioMediaController extends StudioBaseController
         if (array_key_exists('coverMs', $meta)) {
             $meta['coverMs'] = max(0, min(600000, (int) $meta['coverMs'])) ?: null;
         }
+        // one page of a design of several pages, exported together (2026-12-24): its place and the export it is part of
+        $sent = (array) $request->input('meta', []);
+        $pages = (int) ($sent['pages'] ?? 0);
+        $page = (int) ($sent['page'] ?? 0);
+        $exportKey = (string) ($sent['exportKey'] ?? '');
+        if ($kind === 'image' && $pages >= 2 && $pages <= StudioProject::MAX_PAGES && $page >= 1 && $page <= $pages && preg_match('/^[A-Za-z0-9_-]{6,40}$/', $exportKey)) {
+            $meta += ['pages' => $pages, 'page' => $page, 'exportKey' => $exportKey];
+        }
         $meta['originalName'] = mb_substr((string) $request->input('name'), 0, 190);
 
         $media = StudioMedia::create([

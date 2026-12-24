@@ -64,6 +64,7 @@
      * Rulers, grid and guides (2026-12-14, the user: "add a ruler and grid
      * feature to align things better"). Kept in the browser for next time.
      */
+    const MAX_PAGES = 20; // a design's pages: the most photos a post takes (StudioSchedulerController::MAX_FILES)
     const VIEW_KEY = 'studio-design-view-v1';
     const GRID_SIZES = [20, 40, 60, 90, 120];
     const RULER = 20; // px: the rulers' thickness
@@ -296,6 +297,19 @@
         doc.sizeKey = p.sizeKey;
         doc.brandId = doc.brandId || p.brandId || (brandList[0] && brandList[0].id);
         doc.themeId = doc.themeId || p.themeId || null;
+        if (!EMBED && Array.isArray(doc.pages) && doc.pages.length > 1) {
+            // a design of several pages opens on page 1 (the one it keeps on top)
+            doc.pages = doc.pages.slice(0, MAX_PAGES).map((p) => (p && typeof p === 'object' ? p : {}));
+            for (const p of doc.pages) {
+                p.layers = Array.isArray(p.layers) ? p.layers : [];
+                for (const L of p.layers) L.id = L.id || Studio.uid('l');
+            }
+            doc.page = 0;
+            Object.assign(doc, clone(doc.pages[0]));
+        } else {
+            delete doc.pages;
+            delete doc.page;
+        }
         doc.bg = doc.bg || { fill: 'primary' };
         for (const L of doc.layers) L.id = L.id || Studio.uid('l');
         st.doc = doc;
@@ -361,9 +375,10 @@
             + [['templates', 'bx-grid-alt', 'Templates'], ['text', 'bx-text', 'Text'], ['elements', 'bx-shape-square', 'Elements'], ['photos', 'bx-image', 'Photos'], ['brand', 'bx-palette', 'Brand'], ['ai', 'bx-bot', 'AI']]
                 .map(([k, i, l]) => '<button type="button" data-tab="' + k + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('')
             + '</nav><div class="se-panel" id="sdPanel"></div></aside>'
-            + '<section class="se-center"><div class="se-stage" id="sdStage">'
+            + '<section class="se-center' + (EMBED ? '' : ' sd-has-pages') + '"><div class="se-stage" id="sdStage">'
             + '<canvas class="sd-ruler sd-ruler-h" id="sdRulerH" aria-hidden="true"></canvas><canvas class="sd-ruler sd-ruler-v" id="sdRulerV" aria-hidden="true"></canvas><span class="sd-ruler-corner" title="Rulers in the design\'s pixels"></span>'
             + '<div class="se-canvas-box" id="sdBox"><canvas id="sdCanvas"></canvas><canvas class="sd-overlay" id="sdOverlay" aria-hidden="true"></canvas><div class="se-handles" id="sdHandles"></div></div></div>'
+            + (EMBED ? '' : '<div class="sd-pages" id="sdPages"></div>')
             + '<div class="se-transport"><span class="se-timecode" id="sdInfo"></span><div class="se-grow"></div><span class="sd-keys text-white-50 small me-2">Drag to move · <kbd>Alt</kbd> no snapping · double-click a photo to crop · <kbd>Del</kbd> delete · <kbd>Ctrl D</kbd> copy · <kbd>Shift R</kbd> rulers · <kbd>Shift G</kbd> grid</span></div></section>'
             + '<aside class="se-right" id="sdInspector"></aside>'
             + '</div>';
@@ -407,6 +422,7 @@
         new ResizeObserver(fit).observe(document.getElementById('sdStage'));
         D.onImage = () => (needRender = true);
         D.fontsFor(st.doc).then(() => (needRender = true));
+        renderPages();
         requestAnimationFrame(loop);
     }
 
@@ -647,6 +663,7 @@
         if (opts.inspector !== false) renderInspector();
         renderLayers();
         renderUndo();
+        renderPagesSoon();
     }
     function change(fn, opts) {
         begin();
@@ -677,6 +694,7 @@
         renderInspector();
         renderLayers();
         renderUndo();
+        renderPages();
     }
     function renderUndo() {
         document.getElementById('sdUndo').disabled = !st.undo.length;
@@ -708,12 +726,12 @@
     function thumbData() {
         try {
             let c = canvas;
-            if (st.crop) {
-                // not with the faint cut-off part of crop mode
+            if (st.crop || (pageCount() > 1 && st.doc.page !== 0)) {
+                // not with the faint cut-off part of crop mode; page 1 when another page is open
                 c = document.createElement('canvas');
                 c.width = canvas.width;
                 c.height = canvas.height;
-                D.render(c.getContext('2d'), st.doc, { editing: true });
+                D.render(c.getContext('2d'), pageDocs()[0], { editing: true });
             }
             return Studio.snapshot(c, c.width, c.height, 480);
         } catch (e) {
@@ -736,7 +754,7 @@
         if (!st.dirty && !force) return;
         st.saving = true;
         saveState('saving');
-        const json = JSON.stringify(st.doc);
+        const json = JSON.stringify(savedDoc(st.doc));
         try {
             const withThumb = force || Date.now() - st.savedAt > 30000;
             await Studio.api('POST', C.routes.designSave, {
@@ -744,8 +762,9 @@
                 doc: json, thumb: withThumb ? thumbData() : null,
             });
             st.savedAt = Date.now();
-            if (withThumb && JSON.stringify(st.doc) === json) st.thumbStale = false;
-            if (JSON.stringify(st.doc) === json) st.dirty = false;
+            const now = JSON.stringify(savedDoc(st.doc));
+            if (withThumb && now === json) st.thumbStale = false;
+            if (now === json) st.dirty = false;
             saveState(st.dirty ? 'unsaved' : 'saved');
             if (st.dirty) saveTimer = setTimeout(save, 1500);
         } catch (e) {
@@ -862,10 +881,171 @@
             fresh.brandId = st.doc.brandId;
             fresh.themeId = st.doc.themeId;
             fresh.sizeKey = st.doc.sizeKey;
+            if (pageCount() > 1) {
+                fresh.pages = st.doc.pages;
+                fresh.page = st.doc.page;
+            }
             st.doc = fresh;
             st.sel = null;
         });
         D.fontsFor(st.doc).then(render);
+    }
+
+    // ------------------------------------------------------------------
+    // Pages (2026-12-24, the user: "in the editor have an option to create more pages since the studio only allows
+    // 1 media to be posted whereas posts can be multiple right?"). A design can have up to MAX_PAGES pages, one photo
+    // each of a post with several photos (a carousel), in one size and one company. The page being edited lives in
+    // doc.bg / doc.layers / doc.template as before (everything else here works on those); doc.pages keeps every page
+    // and doc.page says which one is open (its entry there is brought up to date when another page opens or the
+    // design is saved). Saved with page 1 on top (savedDoc), so whatever else reads a design sees page 1.
+    // ------------------------------------------------------------------
+
+    const clone = (o) => JSON.parse(JSON.stringify(o));
+    /** One page of a design: what differs from page to page. */
+    const pageOf = (doc) => ({ bg: clone(doc.bg || { fill: 'white' }), layers: clone(doc.layers || []), template: doc.template || null });
+    const pageCount = () => (Array.isArray(st.doc.pages) && st.doc.pages.length > 1 ? st.doc.pages.length : 1);
+    /** Every page as a design of its own (to draw or export): the design with that page's background and layers. */
+    function pageDocs(doc) {
+        doc = doc || st.doc;
+        if (!Array.isArray(doc.pages) || doc.pages.length < 2) return [doc];
+        return doc.pages.map((p, i) => (i === doc.page ? doc : Object.assign({}, doc, { pages: null, page: null }, p)));
+    }
+    /** The design as it is saved: every page, and page 1 on top. */
+    function savedDoc(doc) {
+        if (!Array.isArray(doc.pages) || doc.pages.length < 2) {
+            if (doc.pages === undefined && doc.page === undefined) return doc;
+            const one = Object.assign({}, doc);
+            delete one.pages;
+            delete one.page;
+            return one;
+        }
+        const pages = doc.pages.map((p, i) => (i === doc.page ? pageOf(doc) : p));
+        return Object.assign({}, doc, clone(pages[0]), { pages, page: 0 });
+    }
+    /** Shows page i: its background, layers and template in place of the page open. */
+    function showPage(i) {
+        const p = st.doc.pages[i] || {};
+        st.doc.bg = clone(p.bg || { fill: 'white' });
+        st.doc.layers = clone(Array.isArray(p.layers) ? p.layers : []);
+        if (p.template) st.doc.template = p.template;
+        else delete st.doc.template;
+        for (const L of st.doc.layers) L.id = L.id || Studio.uid('l');
+        st.doc.page = i;
+        st.sel = null;
+    }
+    function afterPages() {
+        render();
+        renderInspector();
+        renderLayers();
+        renderPages();
+        D.fontsFor(st.doc).then(render);
+        if (st.tab === 'templates') showTab('templates');
+    }
+    /** Opens another page (not a change of the design: nothing to undo or save). */
+    function goPage(i) {
+        if (pageCount() < 2 || i < 0 || i >= st.doc.pages.length || i === st.doc.page) return;
+        if (st.crop) endCrop(true);
+        st.doc.pages[st.doc.page] = pageOf(st.doc);
+        showPage(i);
+        afterPages();
+    }
+    /** A new page after the one open: blank with the same background, an empty white page, or a copy of this page. */
+    function addPage(kind) {
+        if (pageCount() >= MAX_PAGES) {
+            Studio.toast('warning', 'A post takes up to ' + MAX_PAGES + ' photos, so a design has up to ' + MAX_PAGES + ' pages.');
+            return;
+        }
+        if (st.crop) endCrop(true);
+        change(() => {
+            if (pageCount() < 2) {
+                st.doc.pages = [pageOf(st.doc)];
+                st.doc.page = 0;
+            } else {
+                st.doc.pages[st.doc.page] = pageOf(st.doc);
+            }
+            const page = kind === 'copy' ? pageOf(st.doc)
+                : { bg: kind === 'same' ? clone(st.doc.bg || { fill: 'white' }) : { fill: 'white' }, layers: [], template: kind === 'same' ? null : 'empty' };
+            if (kind === 'copy') for (const L of page.layers) L.id = Studio.uid('l');
+            st.doc.pages.splice(st.doc.page + 1, 0, page);
+            showPage(st.doc.page + 1);
+        });
+        afterPages();
+        Studio.toast('success', 'Page ' + (st.doc.page + 1) + ' of ' + pageCount() + (kind === 'copy' ? ': a copy of the page before.' : ' added: pick a template or add text, elements and photos.'));
+    }
+    function deletePage() {
+        if (pageCount() < 2) return;
+        if (st.crop) endCrop(true);
+        const gone = st.doc.page;
+        change(() => {
+            st.doc.pages.splice(gone, 1);
+            showPage(Math.min(gone, st.doc.pages.length - 1));
+            if (st.doc.pages.length < 2) {
+                delete st.doc.pages;
+                delete st.doc.page;
+            }
+        });
+        afterPages();
+        Studio.toast('success', 'Page ' + (gone + 1) + ' deleted. Ctrl+Z brings it back.');
+    }
+    /** Moves the page open one place left (-1) or right (1). */
+    function movePage(dir) {
+        const i = pageCount() > 1 ? st.doc.page : -1, j = i + dir;
+        if (i < 0 || j < 0 || j >= st.doc.pages.length) return;
+        change(() => {
+            const pages = st.doc.pages;
+            pages[i] = pageOf(st.doc);
+            [pages[i], pages[j]] = [pages[j], pages[i]];
+            st.doc.page = j;
+        });
+        renderPages();
+    }
+    /** The page strip under the picture: a small picture of each page, Add page, and the open page's move / delete. */
+    function renderPages() {
+        const box = document.getElementById('sdPages');
+        if (!box) return;
+        const docs = pageDocs();
+        const n = docs.length, cur = n > 1 ? st.doc.page : 0;
+        const th = 46, tw = Math.max(26, Math.min(92, Math.round(th * st.doc.width / st.doc.height)));
+        box.innerHTML = '<div class="sd-pages-list">'
+            + docs.map((d, i) => '<button type="button" class="sd-page' + (i === cur ? ' is-on' : '') + '" data-page="' + i + '" title="Page ' + (i + 1) + (n > 1 ? ' (Page Up / Page Down)' : '') + '"><canvas width="' + tw + '" height="' + th + '"></canvas><b>' + (i + 1) + '</b></button>').join('')
+            + '</div>'
+            // outside the list that scrolls, so its menu is not cut off
+            + '<div class="dropup"><button type="button" class="sd-page-add" data-bs-toggle="dropdown" aria-expanded="false"' + (n >= MAX_PAGES ? ' disabled title="Up to ' + MAX_PAGES + ' pages: the most photos a post takes"' : ' title="Another page: one more photo of the post"') + '><i class="bx bx-plus"></i><span>Add page</span></button>'
+            + '<ul class="dropdown-menu"><li><a class="dropdown-item" href="#" data-addpage="same"><i class="bx bx-square me-2"></i>Blank, same background</a></li>'
+            + '<li><a class="dropdown-item" href="#" data-addpage="empty"><i class="bx bx-file-blank me-2"></i>Empty white page</a></li>'
+            + '<li><a class="dropdown-item" href="#" data-addpage="copy"><i class="bx bx-copy me-2"></i>Copy of this page</a></li></ul></div>'
+            + (n > 1
+                ? '<div class="sd-pages-acts"><span>Page ' + (cur + 1) + ' of ' + n + '</span>'
+                    + '<button type="button" class="se-icon" data-pmove="-1" title="Move this page left"' + (cur === 0 ? ' disabled' : '') + '><i class="bx bx-chevron-left"></i></button>'
+                    + '<button type="button" class="se-icon" data-pmove="1" title="Move this page right"' + (cur === n - 1 ? ' disabled' : '') + '><i class="bx bx-chevron-right"></i></button>'
+                    + '<button type="button" class="se-icon" data-pdel title="Delete this page (Ctrl+Z brings it back)" aria-label="Delete this page"><i class="bx bx-trash"></i></button></div>'
+                : '<div class="sd-pages-acts"><span class="sd-pages-hint">A post with several photos (a carousel)? Add a page for each.</span></div>');
+        docs.forEach((d, i) => {
+            const c = box.querySelector('[data-page="' + i + '"] canvas');
+            if (c) thumb(c, d, tw);
+        });
+        box.querySelectorAll('[data-page]').forEach((b) => (b.onclick = () => goPage(Number(b.getAttribute('data-page')))));
+        box.querySelectorAll('[data-addpage]').forEach((a) => a.addEventListener('click', (e) => {
+            e.preventDefault();
+            addPage(a.getAttribute('data-addpage'));
+        }));
+        box.querySelectorAll('[data-pmove]').forEach((b) => (b.onclick = () => movePage(Number(b.getAttribute('data-pmove')))));
+        const del = box.querySelector('[data-pdel]');
+        if (del) del.onclick = deletePage;
+    }
+    /** After a change: the open page's small picture drawn again (all of them when the pages changed). */
+    let pagesTimer = null;
+    function renderPagesSoon() {
+        clearTimeout(pagesTimer);
+        pagesTimer = setTimeout(() => {
+            const box = document.getElementById('sdPages');
+            if (!box) return;
+            const n = pageCount(), cur = n > 1 ? st.doc.page : 0;
+            const btns = box.querySelectorAll('[data-page]');
+            if (btns.length !== n || !btns[cur] || !btns[cur].classList.contains('is-on')) return renderPages();
+            const c = btns[cur].querySelector('canvas');
+            if (c) thumb(c, st.doc, c.width);
+        }, 350);
     }
 
     // ------------------------------------------------------------------
@@ -1333,11 +1513,72 @@
     // Inspector and layers
     // ------------------------------------------------------------------
 
+    /*
+     * Any colour (2026-12-24, the user: "in the background the only selection of colors is the company's colors,
+     * no have options for color picker as well as hex selecto"). Every colour row (the background, text, highlight,
+     * outline, box, shape, border) has after the company's colours: the colours you used (this design's own and the
+     * last ones picked here, kept in this browser), "Any colour" (the colour picker, drawn live while it is open), a
+     * hex field (#1a73e8, 1a73e8 or #17e; Enter or leaving the field uses it) and, in Chrome / Edge, a dropper that
+     * takes a colour off the screen (a photo on the page, another website).
+     */
+    const COLORS_KEY = 'studio-design-colors-v1';
+    const COLORS_MAX = 10;
+    /** '#abc' / 'abc' / '#aabbcc' / 'rgb(170, 187, 204)' as '#aabbcc', else null. */
+    function hexOf(v) {
+        const s = String(v || '').trim();
+        const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+        if (m) return '#' + (m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1]).toLowerCase();
+        const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i.exec(s);
+        return rgb ? '#' + rgb.slice(1, 4).map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('') : null;
+    }
+    function recentColors() {
+        try {
+            const list = JSON.parse(localStorage.getItem(COLORS_KEY) || '[]');
+            return Array.isArray(list) ? list.map(hexOf).filter(Boolean) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+    function rememberColor(hex) {
+        try {
+            localStorage.setItem(COLORS_KEY, JSON.stringify([hex].concat(recentColors().filter((c) => c !== hex)).slice(0, COLORS_MAX)));
+        } catch (e) { /* private mode: the colour is used, just not remembered */ }
+    }
+    /** The colours you used: the ones this design has (not the company's), then the last ones picked. */
+    function usedColors() {
+        const out = [];
+        const add = (v) => {
+            const hex = typeof v === 'string' && v.charAt(0) === '#' ? hexOf(v.split('@')[0]) : null;
+            if (hex && out.indexOf(hex) === -1) out.push(hex);
+        };
+        const bg = st.doc.bg || {};
+        [bg.fill, bg.fill2, bg.tint].forEach(add);
+        (st.doc.layers || []).forEach((L) => [L.color, L.hl, L.fill, L.fill2, L.bg, L.stroke && L.stroke.color, L.border && L.border.color].forEach(add));
+        recentColors().forEach(add);
+        return out.slice(0, COLORS_MAX);
+    }
+    /** What a colour is in hex as drawn now (a company colour as this company has it). */
+    function hexNow(v) {
+        const base = String(v || '').split('@')[0];
+        return hexOf(base) || hexOf(D.color(st.doc, base)) || '#ffffff';
+    }
     function swatchRow(path, current, allowNone) {
-        return '<div class="sd-swatches small" data-swpath="' + path + '">'
+        const cur = String(current || '');
+        const mine = cur.charAt(0) === '#' ? hexOf(cur.split('@')[0]) : null;
+        const hex = cur ? hexNow(cur) : '';
+        const used = usedColors();
+        return '<div class="sd-colors" data-swpath="' + path + '">'
+            + '<div class="sd-swatches small">'
             + (allowNone ? '<button type="button" data-v="" title="None" class="none' + (!current ? ' is-on' : '') + '"><i class="bx bx-block"></i></button>' : '')
-            + TOKENS.map(([k, l]) => '<button type="button" data-v="' + k + '" title="' + esc(l) + '" class="' + (String(current || '').split('@')[0] === k ? 'is-on' : '') + '" style="background:' + esc(D.color(st.doc, k)) + '"></button>').join('')
-            + '<input type="color" title="Any colour" value="' + esc(/^#[0-9a-f]{6}$/i.test(String(current)) ? current : '#ffffff') + '"></div>';
+            + TOKENS.map(([k, l]) => '<button type="button" data-v="' + k + '" title="' + esc(l) + '" class="' + (cur.split('@')[0] === k ? 'is-on' : '') + '" style="background:' + esc(D.color(st.doc, k)) + '"></button>').join('')
+            + '</div>'
+            + (used.length ? '<div class="sd-swatches small sd-used"><span class="sd-used-lab" title="Colours in this design and the last ones you picked">Yours</span>'
+                + used.map((h) => '<button type="button" data-v="' + h + '" title="' + h + '" class="' + (mine === h ? 'is-on' : '') + '" style="background:' + h + '"></button>').join('') + '</div>' : '')
+            + '<div class="sd-anycolor">'
+            + '<label class="sd-pick" title="Pick any colour"><input type="color" value="' + (hex || '#ffffff') + '" aria-label="Any colour"><span class="sd-pick-ring"><span class="sd-pick-chip" style="background:' + (hex || 'transparent') + '"></span></span>Any colour</label>'
+            + '<input type="text" class="form-control form-control-sm sd-hex" value="' + hex + '" maxlength="7" spellcheck="false" autocomplete="off" placeholder="#rrggbb" aria-label="Hex colour" title="A hex colour, e.g. #1a73e8. Enter to use it.">'
+            + (window.EyeDropper ? '<button type="button" class="sd-drop" title="Take a colour from the screen"><i class="mdi mdi-eyedropper"></i></button>' : '')
+            + '</div></div>';
     }
     function rng(label, path, min, max, step, value, fmt) {
         return '<div class="se-field"><label>' + label + '<output>' + (fmt ? fmt(value) : value) + '</output></label><input type="range" data-path="' + path + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '"' + (fmt ? ' data-fmt="1"' : '') + '></div>';
@@ -1615,20 +1856,75 @@
         })));
         box.querySelectorAll('[data-swpath]').forEach((row) => {
             const path = row.getAttribute('data-swpath');
-            const setColor = (v) => change(() => {
+            const put = (v) => {
                 if (L && path === 'bg') {
                     if (v) L.bg = v;
                     else delete L.bg;
                 } else if (L) {
-                    const keepAlpha = path === 'fill' ? alphaOf(L.fill) : 1;
-                    set(L, path, path === 'fill' && v.charAt(0) !== '#' ? withAlpha(v, keepAlpha) : v);
+                    // a shape keeps its see-through amount whichever colour it gets (a hex one too, since 2026-12-24)
+                    set(L, path, path === 'fill' ? withAlpha(v, alphaOf(L.fill)) : v);
                 } else {
                     set(st.doc, path, v);
                 }
-            });
-            row.querySelectorAll('button').forEach((b) => (b.onclick = () => setColor(b.getAttribute('data-v'))));
+            };
+            row.querySelectorAll('button[data-v]').forEach((b) => (b.onclick = () => change(() => put(b.getAttribute('data-v')))));
+            // any colour: drawn as it changes, one undo step when it is chosen
             const pick = row.querySelector('input[type=color]');
-            if (pick) pick.addEventListener('change', () => setColor(pick.value));
+            const hexIn = row.querySelector('.sd-hex');
+            const chip = row.querySelector('.sd-pick-chip');
+            const preview = (hex) => {
+                begin();
+                put(hex);
+                render();
+                if (chip) chip.style.background = hex;
+            };
+            const choose = (hex) => {
+                rememberColor(hex);
+                begin();
+                put(hex);
+                commit();
+            };
+            if (pick) {
+                pick.addEventListener('input', () => {
+                    preview(pick.value.toLowerCase());
+                    if (hexIn) {
+                        hexIn.value = pick.value.toLowerCase();
+                        hexIn.classList.remove('is-invalid');
+                    }
+                });
+                pick.addEventListener('change', () => choose(pick.value.toLowerCase()));
+            }
+            if (hexIn) {
+                hexIn.addEventListener('input', () => {
+                    const typed = hexIn.value.trim();
+                    const hex = hexOf(typed);
+                    hexIn.classList.toggle('is-invalid', typed !== '' && !hex && !/^#?[0-9a-f]{0,5}$/i.test(typed));
+                    if (hex && /^#?[0-9a-f]{6}$/i.test(typed)) preview(hex); // six digits: drawn at once (three wait for Enter)
+                });
+                hexIn.addEventListener('change', () => {
+                    const hex = hexOf(hexIn.value);
+                    if (hex) return choose(hex);
+                    if (hexIn.value.trim() !== '') Studio.toast('warning', 'Write the colour as # and six letters or numbers, e.g. #1a73e8.');
+                    commit(); // back to the colour it has
+                });
+                hexIn.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        hexIn.blur();
+                    }
+                });
+            }
+            const drop = row.querySelector('.sd-drop');
+            if (drop) drop.onclick = async () => {
+                let got = null;
+                try {
+                    got = await new window.EyeDropper().open();
+                } catch (e) {
+                    return; // closed with Esc
+                }
+                const hex = hexOf(got && got.sRGBHex);
+                if (hex) choose(hex);
+            };
         });
         box.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => action(b.getAttribute('data-act'))));
         const ta = box.querySelector('textarea[data-path]');
@@ -2178,6 +2474,12 @@
                 Studio.toast('info', (k === 'rulers' ? 'Rulers ' : 'Grid ') + (view[k] ? 'on' : 'off') + ' (Shift+' + (k === 'rulers' ? 'R' : 'G') + ').');
                 return;
             }
+            // Page Up / Page Down: the page before / after (a design of several pages)
+            if (!mod && !e.altKey && (e.key === 'PageUp' || e.key === 'PageDown') && pageCount() > 1) {
+                e.preventDefault();
+                goPage(st.doc.page + (e.key === 'PageDown' ? 1 : -1));
+                return;
+            }
             if (mod && (e.key === 'z' || e.key === 'Z')) {
                 e.preventDefault();
                 e.shiftKey ? redo() : undo();
@@ -2222,49 +2524,81 @@
         return document.getElementById('sdExportModal');
     }
 
-    /** thenSchedule: opened from the Scheduler's "Export & schedule": go back there with the file picked. */
+    /**
+     * thenSchedule: opened from the Scheduler's "Export & schedule": go back there with the file(s) picked.
+     * A design of several pages makes one image a page, all for one post (the Scheduler's ?media=1,2,3), saved to
+     * the library from the last page to the first, so page 1 is the newest file (what the Scheduler's "Finish for
+     * each platform" and the Exports page take first).
+     */
     async function exportImage(kind, thenSchedule) {
         const m = modal();
         const body = m.querySelector('#sdExportBody');
-        body.innerHTML = '<div class="text-center text-dark py-4"><i class="bx bx-loader-alt bx-spin fs-2"></i><p class="mb-0 mt-2">Making the image…</p></div>';
+        const count = pageCount();
+        body.innerHTML = '<div class="text-center text-dark py-4"><i class="bx bx-loader-alt bx-spin fs-2"></i><p class="mb-0 mt-2">' + (count > 1 ? 'Making the ' + count + ' images…' : 'Making the image…') + '</p></div>';
         bootstrap.Modal.getOrCreateInstance(m).show();
-        const empty = st.doc.layers.filter((L) => L.type === 'image' && !L.hidden && !L.mediaId).length;
         await save(true);
-        await Promise.all([D.fontsFor(st.doc), D.loadAll(st.doc)]);
-        const c = document.createElement('canvas');
-        c.width = st.doc.width;
-        c.height = st.doc.height;
-        D.render(c.getContext('2d'), st.doc, { editing: false });
+        const docs = pageDocs();
+        const empty = docs.reduce((n, d) => n + d.layers.filter((L) => L.type === 'image' && !L.hidden && !L.mediaId).length, 0);
+        await Promise.all(docs.map((d) => Promise.all([D.fontsFor(d), D.loadAll(d)])));
         const mime = kind === 'png' ? 'image/png' : 'image/jpeg';
-        const blob = await new Promise((r) => c.toBlob(r, mime, 0.93));
         const brand = brandList.find((b) => Number(b.id) === Number(st.doc.brandId));
-        const fileName = ((brand ? brand.name + '-' : '') + (st.project.name || 'design')).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 80) + '.' + kind;
-        const url = URL.createObjectURL(blob);
-        body.innerHTML = '<div class="row g-3"><div class="col-md-5"><div class="se-exp-prev"><img src="' + url + '" alt=""></div></div>'
-            + '<div class="col-md-7"><h5 class="text-dark mb-1"><i class="bx bx-check-circle text-success me-1"></i>Your image is ready</h5>'
-            + '<p class="text-secondary mb-2">' + esc(fileName) + ' · ' + st.doc.width + '×' + st.doc.height + ' · ' + Studio.bytes(blob.size) + '</p>'
+        const base = ((brand ? brand.name + '-' : '') + (st.project.name || 'design')).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 76);
+        const files = [];
+        for (let i = 0; i < docs.length; i++) {
+            const c = document.createElement('canvas');
+            c.width = st.doc.width;
+            c.height = st.doc.height;
+            D.render(c.getContext('2d'), docs[i], { editing: false });
+            const blob = await new Promise((r) => c.toBlob(r, mime, 0.93));
+            files.push({ c, blob, url: URL.createObjectURL(blob), name: base + (docs.length > 1 ? '-' + (i + 1) : '') + '.' + kind });
+        }
+        const many = files.length > 1;
+        const bytes = files.reduce((n, f) => n + f.blob.size, 0);
+        body.innerHTML = '<div class="row g-3"><div class="col-md-5">'
+            + (many
+                ? '<div class="se-exp-pages">' + files.map((f, i) => '<button type="button" class="se-exp-page" data-dl="' + i + '" title="Download page ' + (i + 1) + ' only"><img src="' + f.url + '" alt="Page ' + (i + 1) + '"><b>' + (i + 1) + '</b></button>').join('') + '</div>'
+                : '<div class="se-exp-prev"><img src="' + files[0].url + '" alt=""></div>')
+            + '</div><div class="col-md-7"><h5 class="text-dark mb-1"><i class="bx bx-check-circle text-success me-1"></i>' + (many ? 'Your ' + files.length + ' images are ready' : 'Your image is ready') + '</h5>'
+            + '<p class="text-secondary mb-2">' + (many ? files.length + ' pages' : esc(files[0].name)) + ' · ' + st.doc.width + '×' + st.doc.height + ' · ' + Studio.bytes(bytes) + '</p>'
+            + (many ? '<p class="text-secondary small mb-2">One post with ' + files.length + ' photos, in this order (a carousel on Instagram and Facebook). Click a page to download only that one.</p>' : '')
             + (empty ? '<div class="alert alert-warning py-2 small">' + empty + ' photo box' + (empty > 1 ? 'es are' : ' is') + ' empty and left out. Choose a photo for ' + (empty > 1 ? 'them' : 'it') + ' to fill ' + (empty > 1 ? 'them' : 'it') + '.</div>' : '')
             + '<div id="sdExpSave" class="text-dark mb-3"><i class="bx bx-loader-alt bx-spin"></i> Saving to your library… <span>0%</span></div>'
-            + '<div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-outline-primary" id="sdExpDl"><i class="bx bx-download me-1"></i>Download</button>'
+            + '<div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-outline-primary" id="sdExpDl"><i class="bx bx-download me-1"></i>' + (many ? 'Download all ' + files.length : 'Download') + '</button>'
             + '<a class="btn btn-success disabled" id="sdExpSched" href="#"><i class="bx bx-calendar-plus me-1"></i>Schedule this post</a></div></div></div>';
-        body.querySelector('#sdExpDl').onclick = () => Studio.download(blob, fileName);
+        body.querySelector('#sdExpDl').onclick = async () => {
+            for (const f of files) {
+                Studio.download(f.blob, f.name);
+                if (many) await Studio.sleep(400);
+            }
+        };
+        body.querySelectorAll('[data-dl]').forEach((b) => (b.onclick = () => {
+            const f = files[Number(b.getAttribute('data-dl'))];
+            Studio.download(f.blob, f.name);
+        }));
         const saveRow = body.querySelector('#sdExpSave');
+        const ids = new Array(files.length);
+        const exportKey = Studio.uid('x'); // the pages of this export, together (the hub's "Schedule last export")
         try {
-            const media = await Studio.upload(blob, {
-                kind: 'image', name: fileName, source: 'export', projectId: st.project.id, width: st.doc.width, height: st.doc.height, duration: null,
-                thumb: Studio.snapshot(c, c.width, c.height, 480), meta: { presetKey: st.doc.sizeKey },
-            }, (f) => (saveRow.querySelector('span').textContent = Math.round(f * 100) + '%'));
-            saveRow.innerHTML = '<i class="bx bx-check text-success"></i> Saved to your Studio library.'
+            for (let k = files.length - 1, done = 0; k >= 0; k--, done++) {
+                const f = files[k];
+                const media = await Studio.upload(f.blob, {
+                    kind: 'image', name: f.name, source: 'export', projectId: st.project.id, width: st.doc.width, height: st.doc.height, duration: null,
+                    thumb: Studio.snapshot(f.c, f.c.width, f.c.height, 480), meta: many ? { presetKey: st.doc.sizeKey, pages: files.length, page: k + 1, exportKey } : { presetKey: st.doc.sizeKey },
+                }, (x) => (saveRow.querySelector('span').textContent = (many ? (done + 1) + ' of ' + files.length + ' · ' : '') + Math.round(x * 100) + '%'));
+                ids[k] = media.id;
+            }
+            saveRow.innerHTML = '<i class="bx bx-check text-success"></i> Saved to your Studio library' + (many ? ' (' + files.length + ' files).' : '.')
                 + (C.routes.exports ? ' <a href="' + esc(C.routes.exports + '?project=' + st.project.id) + '">See it in Exports <i class="bx bx-right-arrow-alt"></i></a>' : '');
             const sched = body.querySelector('#sdExpSched');
             sched.classList.remove('disabled');
-            sched.href = C.routes.scheduler + '?media=' + media.id + (st.doc.brandId ? '&brand=' + st.doc.brandId : '');
+            sched.href = C.routes.scheduler + '?media=' + ids.join(',') + (st.doc.brandId ? '&brand=' + st.doc.brandId : '');
             if (thenSchedule) {
                 saveRow.innerHTML = '<i class="bx bx-check text-success"></i> Saved to your Studio library. Opening the Scheduler…';
                 setTimeout(() => (location.href = sched.href), 700);
             }
         } catch (e) {
-            saveRow.innerHTML = '<span class="text-danger"><i class="bx bx-error-circle"></i> Not saved to the library: ' + esc(e.message) + ' (Download still works.)</span>';
+            const saved = ids.filter(Boolean).length;
+            saveRow.innerHTML = '<span class="text-danger"><i class="bx bx-error-circle"></i> Not saved to the library: ' + esc(e.message) + (saved ? ' (' + saved + ' of ' + files.length + ' pages were saved.)' : '') + ' (Download still works.)</span>';
         }
     }
 
@@ -2353,7 +2687,7 @@
         setTimeout(() => exportImage(kind, thenSchedule), 400);
     }
 
-    D.debug = { st, select, change, applyTemplate, setBrand, setSize, exportImage, bounds, placed, startCrop, endCrop, view, setView, snapLines, leave, useMakerLayout };
+    D.debug = { st, select, change, applyTemplate, setBrand, setSize, exportImage, bounds, placed, startCrop, endCrop, view, setView, snapLines, leave, useMakerLayout, goPage, addPage, deletePage, movePage, pageDocs, savedDoc };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();

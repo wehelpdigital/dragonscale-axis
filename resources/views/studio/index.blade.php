@@ -87,7 +87,8 @@
                                                 <button type="button" class="btn btn-sm btn-light" data-bs-toggle="dropdown"><i class="bx bx-dots-horizontal-rounded"></i></button>
                                                 <ul class="dropdown-menu">
                                                     @if ($p->lastExportId)
-                                                        <li><a class="dropdown-item" href="{{ route('studio-scheduler.index', ['media' => $p->lastExportId, 'brand' => $p->brandId]) }}"><i class="bx bx-calendar-plus me-2"></i>Schedule last export</a></li>
+                                                        @php $exported = $p->lastExportIds(); @endphp
+                                                        <li><a class="dropdown-item" href="{{ route('studio-scheduler.index', ['media' => implode(',', $exported), 'brand' => $p->brandId]) }}"><i class="bx bx-calendar-plus me-2"></i>Schedule last export{{ count($exported) > 1 ? ' (' . count($exported) . ' pages)' : '' }}</a></li>
                                                         <li><a class="dropdown-item" href="{{ route('studio-exports.index', ['project' => $p->id]) }}"><i class="bx bx-folder-open me-2"></i>All its exports</a></li>
                                                     @else
                                                         <li><a class="dropdown-item" href="{{ $p->openUrl() }}&export={{ $p->isDesign() ? 'jpg' : 'video' }}&schedule=1"><i class="bx bx-calendar-plus me-2"></i>Export &amp; schedule</a></li>
