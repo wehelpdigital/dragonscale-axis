@@ -180,17 +180,53 @@ class StudioExtensionWordsAndPhotosTest extends StudioTestCase
         $this->assertSame('rp-' . $t->id, $task['id']);
     }
 
+    /** 2026-12-24: photos and videos together on the profile: one task with every file in order, for Sharer 1.17.0. */
+    public function test_photos_and_videos_together_on_the_profile_wait_for_1_17_0(): void
+    {
+        $this->paired('1.16.0');
+        [$a, $b] = $this->photos(2);
+        $clip = $this->media('video', 900, ['name' => 'tour.mp4']);
+        $t = $this->due($this->profile(), [$a, $clip, $b]);
+        StudioPublisher::publishDue();
+
+        $this->assertSame(['processing', 'mixed', StudioExtensionPosts::MIXED_AGENT], [$t->fresh()->status, StudioExtensionPosts::shape($t->fresh()), StudioExtensionPosts::agentFor($t->fresh())], (string) $t->fresh()->lastError);
+        $this->api('POST', '/next')->assertOk()->assertJsonPath('data.task', null)
+            ->assertJsonPath('data.message', 'Download the extension again (Studio > Settings) and reload it: version 1.17.0 is needed to post photos and videos together in one post on your Facebook profile.');
+
+        $this->version = StudioExtensionPosts::MIXED_AGENT;
+        $task = $this->api('POST', '/next')->assertOk()->json('data.task');
+        $this->assertSame('pp-' . $t->id, $task['id']);
+        $this->assertSame(['image', 'video', 'image'], array_column($task['media'], 'mediaKind'));
+        $this->assertSame(['photo-1.jpg', 'tour.mp4', 'photo-2.jpg'], array_column($task['media'], 'fileName'));
+        $this->assertSame(StudioExtensionPosts::$maxVideoBytes, $task['maxBytes']);
+
+        // several photos alone still go with an older extension, capped at a photo's size
+        $photos = $this->due($this->profile(), $this->photos(2));
+        $this->assertSame('photos', StudioExtensionPosts::shape($photos));
+        $this->assertSame(StudioExtensionPosts::NEW_KINDS_AGENT, StudioExtensionPosts::agentFor($photos));
+    }
+
+    /** A Reddit gallery takes pictures only: a video among them is refused before it is queued. */
+    public function test_a_video_in_a_reddit_gallery_is_refused(): void
+    {
+        $this->paired(StudioExtensionPosts::REDDIT_AGENT);
+        $mixed = $this->due($this->subreddit(), [$this->photos(1)[0], $this->media('video', 900)]);
+
+        StudioPublisher::publishDue();
+
+        $this->assertSame('failed', $mixed->fresh()->status);
+        $this->assertSame('Reddit takes photos only, and this post has photos and videos together. Edit the post and pick what goes to Reddit in step 4 (Finish for each), then retry.', (string) $mixed->fresh()->lastError);
+    }
+
     public function test_what_the_extension_cannot_post_fails_before_it_is_queued(): void
     {
         $this->paired();
         $profile = $this->profile();
-        $mixed = $this->due($profile, [$this->photos(1)[0], $this->media('video', 900)]);
         $tooMany = $this->due($profile, $this->photos(11));
         $nothing = $this->due($profile, [], '  ');
 
         StudioPublisher::publishDue();
 
-        $this->assertStringStartsWith('A post with several files can only have photos', (string) $mixed->fresh()->lastError);
         $this->assertStringContainsString('at most 10 photos', (string) $tooMany->fresh()->lastError);
         $this->assertStringStartsWith('This post has no photo, no video and no words.', (string) $nothing->fresh()->lastError);
         $this->assertNull($this->api('POST', '/next')->json('data.task'));

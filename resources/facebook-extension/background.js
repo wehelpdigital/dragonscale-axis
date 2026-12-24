@@ -106,6 +106,8 @@
  *   (1.16.0, 2026-12-24) mp_send with photos (task.media, as mp_list's: downloaded here, handed over by
  *     index): attached through the chat's own photo input, then the words (if any), then Send; a reply
  *     may be photos only
+ *   (1.17.0, 2026-12-24) profile_post with photos and videos together (task.media of both kinds): each
+ *     file downloaded here within its own kind's limit (task.maxBytes is the biggest of them)
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -632,7 +634,7 @@ async function download(task) {
   for (const m of list) {
     const one = await downloadOne(Object.assign({}, m, { maxBytes: task.maxBytes }));
     total += one.buf.byteLength;
-    if (total > MAX_TOTAL) throw fail('media_too_big', 'The photos are ' + mb(total) + ' together; the extension posts up to ' + mb(MAX_TOTAL) + ' at once. Use fewer or smaller photos, then press Retry.');
+    if (total > MAX_TOTAL) throw fail('media_too_big', 'The files are ' + mb(total) + ' together; the extension posts up to ' + mb(MAX_TOTAL) + ' at once. Use fewer or smaller photos or videos, then press Retry.');
     out.push(one);
   }
   files[String(task.id)] = out;

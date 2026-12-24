@@ -51,6 +51,11 @@ use Illuminate\Support\Str;
  * 2026-12-18: a link post (`link`: its address; the preview is read here, StudioLinkPreview)
  * has no files and shows the link's card on each platform; `custom` (the admin wrote it)
  * keeps its captions for the AI writer to learn from (StudioVoice).
+ * 2026-12-24 (the user: "allow combination of image and video when creating a post"): a post's
+ * files may be photos and videos together. A platform that takes them together (config
+ * studio.platforms.*.mixed: Instagram's carousel, the Facebook profile) posts them as one post;
+ * any other gets its own files of them (the composer's step 4 picks: photos, or one video),
+ * and check() says so when it would get both.
  */
 class StudioSchedulerController extends StudioBaseController
 {
@@ -916,7 +921,8 @@ class StudioSchedulerController extends StudioBaseController
 
     /**
      * The files of a post (or of one platform), in order: [Collection of StudioMedia, error or null].
-     * A video goes alone; photos may be several (each platform says how many it takes).
+     * Photos and videos may be together since 2026-12-24: what each platform takes of them
+     * (photos, one video, or both together, and how many) is check()'s, per account.
      */
     protected function files(array $ids): array
     {
@@ -932,9 +938,6 @@ class StudioSchedulerController extends StudioBaseController
                 return [collect(), 'Pick finished videos or photos from your library (one of them is not ready or was deleted).'];
             }
             $out->push($m);
-        }
-        if ($out->contains('kind', 'video') && $out->count() > 1) {
-            return [collect(), 'A video goes alone: pick one video, or photos only.'];
         }
 
         return [$out, null];
@@ -994,7 +997,10 @@ class StudioSchedulerController extends StudioBaseController
         $errors = [];
         $info = $account->platformInfo();
         $video = $files->firstWhere('kind', 'video');
+        $videos = $files->where('kind', 'video')->values();
         $photos = $files->where('kind', 'image')->values();
+        // 2026-12-24: photos and videos together (or several videos): only a platform that takes them together (config mixed)
+        $mixed = $video && $files->count() > 1;
         // a link post with no words takes its title from the link's page
         $firstLine = mb_substr(trim((string) strtok($text !== '' ? $text : ($title !== '' ? $title : (string) ($link['title'] ?? '')), "\n")), 0, 300);
 
@@ -1013,6 +1019,18 @@ class StudioSchedulerController extends StudioBaseController
                 $errors[] = $label . ' needs a photo or video: it does not take a post with words only.';
             } elseif ($text === '') {
                 $errors[] = $label . ': a post with no photo or video needs words. Write the caption.';
+            }
+        } elseif ($mixed) {
+            $max = (int) ($info['images'] ?? 0);
+            $pick = ' Pick what goes to it in step 4 (Finish for each).';
+            if (! ($info['video'] ?? false)) {
+                $errors[] = $label . ' takes photos only, not videos.' . $pick;
+            } elseif (! ($info['image'] ?? false) || $max < 1) {
+                $errors[] = $label . ($photos->isEmpty() ? ' takes one video per post.' : ' takes one video per post, not photos.') . $pick;
+            } elseif (empty($info['mixed'])) {
+                $errors[] = $label . ($photos->isEmpty() ? ' takes one video per post.' : ' takes photos or one video in a post, not both together.') . $pick;
+            } elseif ($files->count() > $max) {
+                $errors[] = $label . ' takes up to ' . $max . ' photos and videos in one post; this one has ' . $files->count() . '.';
             }
         } elseif ($video) {
             if (! ($info['video'] ?? false)) {
@@ -1060,15 +1078,25 @@ class StudioSchedulerController extends StudioBaseController
         if (mb_strlen($text) > (int) ($info['captionMax'] ?? 2200)) {
             $errors[] = $label . ': the caption is ' . mb_strlen($text) . ' characters; the most it takes is ' . $info['captionMax'] . '. Write a shorter one for it.';
         }
-        if ($video) {
-            $seconds = $video->durationMs ? $video->durationMs / 1000 : 0;
+        foreach ($videos as $v) {
+            $seconds = $v->durationMs ? $v->durationMs / 1000 : 0;
             $max = (int) ($info['maxSeconds'] ?? 0);
-            if ($account->platform === 'facebook' && ($options['as'] ?? 'reel') === 'reel') {
+            if (! $mixed && $account->platform === 'facebook' && ($options['as'] ?? 'reel') === 'reel') {
                 $max = 90;
             }
+            // a video among photos (an Instagram carousel): its own limit, and at least 3 seconds there
+            $mixMax = $mixed ? (int) ($info['mixVideoSeconds'] ?? 0) : 0;
+            if ($mixMax) {
+                $max = $max ? min($max, $mixMax) : $mixMax;
+                if ($seconds && $seconds < 3) {
+                    $errors[] = $label . ' takes videos of at least 3 seconds in a post with several files; one is ' . round($seconds, 1) . ' s.';
+                    break;
+                }
+            }
             if ($max && $seconds > $max + 0.5) {
-                $errors[] = $label . ' takes videos up to ' . gmdate($max >= 3600 ? 'G:i:s' : 'i:s', $max) . '; this one is ' . gmdate('i:s', (int) $seconds) . '.'
-                    . ($account->platform === 'facebook' ? ' Post it as a regular video instead of a Reel.' : '');
+                $errors[] = $label . ' takes videos up to ' . gmdate($max >= 3600 ? 'G:i:s' : 'i:s', $max) . ($mixMax ? ' in a post with several files' : '') . '; ' . ($videos->count() > 1 ? 'one' : 'this one') . ' is ' . gmdate('i:s', (int) $seconds) . '.'
+                    . (! $mixed && $account->platform === 'facebook' && $max === 90 ? ' Post it as a regular video instead of a Reel.' : ($mixMax ? ' Trim it in the editor, or leave it off ' . $info['label'] . ' in step 4.' : ''));
+                break;
             }
         }
         if ($account->platform === 'instagram') {

@@ -63,6 +63,10 @@
  *                card did not show, and says so (result.linkCard).
  *                (1.9.1, 2026-12-18) A video: after Post, waits up to 5 minutes while Facebook
  *                says it is posting (before: 40 seconds), and keeps the tab while it uploads.
+ *                (1.17.0, 2026-12-24) Photos and videos together in one post (task.media of both
+ *                kinds): all of them through the box's file input at once, as several photos are;
+ *                longer waits while Facebook draws and uploads the videos (Post may stay off for
+ *                up to 4 minutes), and the tab kept while it goes on uploading after Post.
  *
  * It acts like a person: looks around (scrolls down with pauses, sometimes back up),
  * waits a little before every press, types the words a few letters at a time
@@ -2726,11 +2730,17 @@
     const step = (t) => steps.push(t);
     const caption = String(task.caption || '').trim();
     const want = matchKeyOf(caption);
-    const video = task.mediaKind === 'video';
     // 1.6.0: words only, or several photos in one post
     const wordsOnly = !!task.textOnly || mediaCount(task) === 0;
-    const many = !wordsOnly && !video && mediaCount(task) > 1;
-    const what = video ? 'video' : many ? mediaCount(task) + ' photos' : 'photo';
+    const many = !wordsOnly && mediaCount(task) > 1;
+    // 1.17.0 (2026-12-24): several files may be photos and videos together (task.media of both kinds)
+    const kinds = Array.isArray(task.media) && task.media.length ? task.media.map((m) => (m && m.mediaKind === 'video' ? 'video' : 'image')) : [task.mediaKind === 'video' ? 'video' : 'image'];
+    const nVideos = many ? kinds.filter((k) => k === 'video').length : 0;
+    const mixed = nVideos > 0;
+    const video = !wordsOnly && !many && task.mediaKind === 'video';
+    const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+    const what = video ? 'video' : mixed ? (mediaCount(task) > nVideos ? count(mediaCount(task) - nVideos, 'photo') + ' and ' : '') + count(nVideos, 'video')
+      : many ? mediaCount(task) + ' photos' : 'photo';
     // 1.9.0: a link post may have no words (the link's card is the post)
     if (wordsOnly && !caption && !String(task.link || '').trim()) throw new FbError('bad_task', 'The post has no words and no photo.');
     gate();
@@ -2796,8 +2806,9 @@
     step('Added the ' + what);
     if (many) {
       // every photo in one go; Facebook draws them one after another (a grid, "+N" past a few)
-      await waitFor(() => !dialog.isConnected || mediaShown(dialog, base), 45000, 500);
-      await pause(1500 + 400 * mediaCount(task), 2500 + 600 * mediaCount(task));
+      // 1.17.0: with videos among them it keeps the post box (no reel editor) and needs longer to draw them
+      await waitFor(() => !dialog.isConnected || mediaShown(dialog, base), mixed ? 120000 : 45000, 500);
+      await pause(1500 + 400 * mediaCount(task) + 3000 * nVideos, 2500 + 600 * mediaCount(task) + 5000 * nVideos);
     }
     if (video) {
       // the post box, or the reel editor Facebook opens for a video (a big one takes a while to show)
@@ -2843,19 +2854,19 @@
       step('Typed the caption');
     }
 
-    // Post (some boxes ask "Next" first); a video can keep it off while it uploads
+    // Post (some boxes ask "Next" first); a video can keep it off while it uploads (1.17.0: videos among photos too)
     let box = dialog;
-    let post = await waitFor(() => buttonIn(box, POST_WORD) || buttonIn(box, NEXT_WORD), video ? 120000 : 45000, 1000);
+    let post = await waitFor(() => buttonIn(box, POST_WORD) || buttonIn(box, NEXT_WORD), mixed ? 240000 : 45000, 1000);
     if (post && NEXT_WORD.test(said(post))) {
       step('Pressed "' + said(post).slice(0, 20) + '"');
       await humanPress(post);
       post = await waitFor(() => {
         box = dialogs().pop() || box;
         return buttonIn(box, POST_WORD);
-      }, video ? 60000 : 15000, 1000);
+      }, mixed ? 120000 : 15000, 1000);
     }
     if (!post) {
-      throw new FbError('needs_you', 'Facebook’s Post button did not turn on' + (video ? ' (the video may still be uploading)' : '') + '. The post box is left open in Chrome: press Post there once it turns on.');
+      throw new FbError('needs_you', 'Facebook’s Post button did not turn on' + (mixed ? ' (the ' + (nVideos === 1 ? 'video' : 'videos') + ' may still be uploading)' : '') + '. The post box is left open in Chrome: press Post there once it turns on.');
     }
     step('Found the "' + said(post).slice(0, 30) + '" button');
     if (task.dryRun) {
@@ -2863,8 +2874,10 @@
       return { ok: true, result: { posted: false, dryRun: true, permalink: null, steps } };
     }
 
-    const outcome = await postAndWatch(task, c, box, post, caption, step, 'your profile');
+    const outcome = await postAndWatch(task, c, box, post, caption, step, 'your profile', mixed ? 300000 : 0);
     step(outcome.took ? 'Facebook took the post: ' + outcome.took : 'Facebook closed the post box');
+    // 1.17.0: the tab stays while Facebook goes on uploading the videos (closing it would stop them)
+    if (mixed) await uploadDone(step);
 
     // the new post's own address, when it shows on the profile (or in Facebook's note)
     const mine = want.length >= 8 ? await waitFor(() => findPost(want, []), 10000, 700) : null;

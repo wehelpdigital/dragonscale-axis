@@ -18,34 +18,58 @@ use RuntimeException;
  *   3. once that is FINISHED, media_publish with its id (the class's own ig_container step).
  *
  * The guide does not say the items must be FINISHED before step 2; waiting for
- * them costs one check and spares a refusal. Photos only (JPEG), 2 to
- * config('studio.platforms.instagram.images') of them; every photo is cropped to
+ * them costs one check and spares a refusal. 2 to
+ * config('studio.platforms.instagram.images') items; every item is cropped to
  * the first one's shape by Instagram.
  *
- * The class gives graph(), isJpeg() and carouselError().
+ * 2026-12-24 (the user: "allow combination of image and video when creating a post"):
+ * the items may be photos (JPEG) and videos together, as the guide allows: a video
+ * item is media_type=VIDEO with video_url (Meta pulls it from the signed link, as it
+ * does the photos), is_carousel_item=true; 3 seconds to
+ * config('studio.platforms.instagram.mixVideoSeconds') long, at most IG_MAX_BYTES.
+ * Videos take Instagram a while: the ig_items step waits until every item is FINISHED.
+ *
+ * The class gives graph(), isJpeg(), carouselError(), IG_MAX_BYTES and IG_MIN_SECONDS.
  */
 trait InstagramCarousel
 {
     /** Step 1: the item containers; the target then waits in "ig_items". */
     protected function startCarousel(StudioPostTarget $t, array $files, string $igUser, string $token): PublishResult
     {
-        self::photosOnly($files, (int) config('studio.platforms.instagram.images', 20), 'Instagram');
+        $max = (int) config('studio.platforms.instagram.images', 20);
+        if (count($files) > $max) {
+            throw new RuntimeException('Instagram takes at most ' . $max . ' photos and videos in one post; this one has ' . count($files) . '. Take some off and retry.');
+        }
+        $longest = (int) config('studio.platforms.instagram.mixVideoSeconds', 60);
         foreach ($files as $i => $f) {
-            if (! $this->isJpeg($f)) {
+            if ($f->kind === 'video') {
+                $size = $this->fileSize($f);
+                if ($size > self::IG_MAX_BYTES) {
+                    throw new RuntimeException('Instagram takes videos of up to ' . round(self::IG_MAX_BYTES / 1048576) . ' MB; video ' . ($i + 1) . ' of this carousel is ' . round($size / 1048576) . ' MB. Export it at a lower quality and retry.');
+                }
+                $seconds = self::seconds($f);
+                if ($seconds !== null && ($seconds < self::IG_MIN_SECONDS || ($longest > 0 && $seconds > $longest + 0.5))) {
+                    throw new RuntimeException('Instagram takes videos of ' . self::IG_MIN_SECONDS . ' to ' . $longest . ' seconds in a carousel, and item ' . ($i + 1) . ' is ' . round($seconds, 1)
+                        . ' s. Trim it in the editor (or give Instagram its own files without it) and retry.');
+                }
+            } elseif ($f->kind !== 'image') {
+                throw new RuntimeException('Only photos and videos can go in an Instagram carousel (item ' . ($i + 1) . ' is ' . $f->kind . ').');
+            } elseif (! $this->isJpeg($f)) {
                 throw new RuntimeException('Instagram only takes JPEG photos through its API, and photo ' . ($i + 1) . ' of this carousel is ' . ($f->mime ?: 'not a JPEG')
                     . '. Export the photos as JPEG (.jpg) and schedule it again.');
             }
         }
         $children = [];
         foreach ($files as $i => $f) {
-            $res = $this->http()->asForm()->post($this->graph() . '/' . $igUser . '/media', [
-                'image_url' => $f->publicUrl(),
+            $res = $this->http()->asForm()->post($this->graph() . '/' . $igUser . '/media', ($f->kind === 'video'
+                ? ['media_type' => 'VIDEO', 'video_url' => $f->publicUrl()]
+                : ['image_url' => $f->publicUrl()]) + [
                 'is_carousel_item' => 'true',
                 'access_token' => $token,
             ]);
             $id = (string) $res->json('id');
             if (! $res->successful() || $id === '') {
-                throw $this->carouselError($res, 'Instagram would not take photo ' . ($i + 1) . ' of ' . count($files) . ' of the carousel');
+                throw $this->carouselError($res, 'Instagram would not take ' . ($f->kind === 'video' ? 'video' : 'photo') . ' ' . ($i + 1) . ' of ' . count($files) . ' of the carousel');
             }
             $children[] = $id;
             $this->stillWorking($t);
@@ -65,14 +89,14 @@ trait InstagramCarousel
         foreach ($children as $i => $id) {
             $res = $this->http()->get($this->graph() . '/' . $id, ['fields' => 'status_code,status', 'access_token' => $token]);
             if (! $res->successful()) {
-                throw $this->carouselError($res, 'Instagram did not say how the carousel\'s photos are doing');
+                throw $this->carouselError($res, 'Instagram did not say how the carousel\'s photos and videos are doing');
             }
             $code = strtoupper((string) $res->json('status_code'));
             if ($code === 'ERROR' || $code === 'EXPIRED') {
                 $why = (string) $res->json('status', '');
 
-                throw new RuntimeException('Instagram could not use photo ' . ($i + 1) . ' of the carousel (' . $code . ($why !== '' ? ': ' . $why : '')
-                    . '). Photos must be JPEG, at most 8 MB, between 4:5 and 1.91:1; fix it and retry.');
+                throw new RuntimeException('Instagram could not use item ' . ($i + 1) . ' of the carousel (' . $code . ($why !== '' ? ': ' . $why : '')
+                    . '). Photos must be JPEG, at most 8 MB, between 4:5 and 1.91:1; videos MP4 (H.264 + AAC), 3 to 60 seconds; fix it and retry.');
             }
             if ($code !== '' && $code !== 'FINISHED') {
                 return PublishResult::processing($state, 15);

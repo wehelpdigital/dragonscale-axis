@@ -13,7 +13,8 @@
  *     2026-12-24: the words of the share to the profile: the AI's (with an optional
  *     note for it), the post's own caption, or the admin's own (options.profileWords,
  *     profileCaption, profileNote).
- *   3 Files: none (words only), one video, or several photos in order.
+ *   3 Files: none (words only), one video, several photos, or (2026-12-24) photos and
+ *     videos together, in order.
  *   4 Finish for each platform: the photos in each platform's shape (fit /
  *     fill, drag to move, zoom to crop), drawn here and saved as that
  *     platform's own files; or opened in the Post designer at that size.
@@ -30,6 +31,14 @@
  * has Custom (st.custom: its words go to Studio > My writing for the AI writer to learn
  * from) and an emoji choice for Write with AI. Captions get the styled-letters / emoji bar
  * (studio-textstyle.js, textarea[data-textstyle]).
+ *
+ * 2026-12-24 (the user: "allow combination of image and video when creating a post ... after
+ * the next step in the creation of post itself"): step 3 takes photos and videos together, in
+ * one order. A platform that takes them together (config mixed: Instagram's carousel, the
+ * Facebook profile) gets them all; any other gets what it takes of them (photos, or one video),
+ * picked by itself from the post's first file (pickOf) and changeable in step 4, where each
+ * platform's tab shows the post's files with a tick on the ones that go to it (slot.pick).
+ * A platform's pick that is not all the files is saved as its own files (target mediaIds).
  */
 $(function () {
     'use strict';
@@ -501,7 +510,8 @@ $(function () {
     // ==================================================================
 
     function newSlot() {
-        return { caption: '', own: false, options: {}, fixed: null, files: null, mode: 'same', shape: null, crops: {}, out: null, libApplied: false };
+        // pick (2026-12-24): of a post with photos and videos together, the ids this account gets (null = pickOf's)
+        return { caption: '', own: false, options: {}, fixed: null, files: null, mode: 'same', shape: null, crops: {}, out: null, libApplied: false, pick: null };
     }
     function slot(key) {
         return st.slots[key] || (st.slots[key] = newSlot());
@@ -542,16 +552,52 @@ $(function () {
         }
     }
 
-    /** The files an account's post carries: the Post library's, its own saved ones, or the post's. */
+    /** The files an account's post carries: the Post library's, its own saved ones, or the post's (of a mix, its pick). */
     function filesOf(key) {
         const s = slot(key);
         if (s.fixed) return s.fixed;
         if (st.view !== 'files') return []; // a link post or text only carries no files
         if (s.mode === 'saved' && s.files) return s.files;
-        return st.files;
+        return chosenOf(key);
     }
     const mediaOf = (ids) => ids.map((id) => media.get(Number(id))).filter(Boolean);
     const hasVideo = (ids) => mediaOf(ids).some((m) => m.kind === 'video');
+    const hasPhoto = (ids) => mediaOf(ids).some((m) => m.kind === 'image');
+    /** One video alone (a reel / video post: its own options). */
+    const oneVideo = (ids) => { const l = mediaOf(ids); return l.length === 1 && l[0].kind === 'video'; };
+    /** 2026-12-24: photos and videos together, or several videos: only a platform with config mixed posts it as it is. */
+    const isMix = (ids) => { const l = mediaOf(ids); return l.length > 1 && l.some((m) => m.kind === 'video'); };
+    const sameIds = (a, b) => a.length === b.length && a.every((id, i) => Number(id) === Number(b[i]));
+    /** "3 photos", "1 video", "2 photos and 1 video" */
+    function filesWords(ids) {
+        const l = mediaOf(ids);
+        const v = l.filter((m) => m.kind === 'video').length;
+        return [l.length - v ? plural(l.length - v, 'photo') : '', v ? plural(v, 'video') : ''].filter(Boolean).join(' and ') || 'no file';
+    }
+
+    /**
+     * What an account gets of a post with photos and videos together until it is picked in step 4:
+     * all of them where the platform takes both together; else what it takes, by the post's first
+     * file: its photos (at most as many as it takes), or its first video.
+     */
+    function pickOf(key) {
+        const p = plat(slotAcc(key).platform);
+        const list = mediaOf(st.files);
+        if (p.mixed) return st.files.slice();
+        const max = Number(p.images || (p.image ? 1 : 0));
+        const video = list.find((m) => m.kind === 'video');
+        const photos = () => list.filter((m) => m.kind === 'image').slice(0, Math.max(1, max)).map((m) => m.id);
+        if (!video || !p.video) return photos();
+        if (!p.image || max < 1 || !hasPhoto(st.files)) return [video.id];
+        return list[0].kind === 'video' ? [video.id] : photos();
+    }
+    /** The post's files this account gets: all of them, or of a mix its pick (in the post's order). */
+    function chosenOf(key) {
+        if (!isMix(st.files)) return st.files;
+        const s = slot(key);
+        const ids = Array.isArray(s.pick) ? s.pick : pickOf(key);
+        return st.files.filter((id) => ids.includes(id));
+    }
 
     /** Whether an account takes what it would get, and in a few words why not. */
     function fitOf(key) {
@@ -559,6 +605,9 @@ $(function () {
         const p = plat(acc.platform);
         const s = slot(key);
         const list = mediaOf(filesOf(key));
+        // 2026-12-24: of a mix, it may be left with nothing ticked (step 4)
+        const picking = st.view === 'files' && !s.fixed && !(s.mode === 'saved' && s.files) && isMix(st.files);
+        if (!list.length && picking) return { ok: false, text: 'has none of the files ticked: tick what goes to it in step 4', fix: true, pick: true };
         if (!list.length && st.view === 'link' && !s.fixed) {
             // a link post: the platform shows the link's preview card (config studio.platforms.*.link)
             if (!p.link) {
@@ -570,23 +619,38 @@ $(function () {
         if (!list.length) {
             return p.text ? { ok: true, text: 'text only' } : { ok: false, text: 'needs a photo or video', soft: !s.fixed && st.view === 'files' };
         }
+        // "only 2 photos" where it gets some of a mix
+        const some = (t) => (picking && list.length < st.files.length ? 'only ' : '') + t;
         const video = list.find((m) => m.kind === 'video');
+        const max = Number(p.images || (p.image ? 1 : 0));
+        const igPhotos = () => {
+            if (acc.platform !== 'instagram' || s.fixed || s.mode === 'finish') return null;
+            const bad = list.find((m) => m.kind === 'image' && (m.mime !== 'image/jpeg' || (m.width && m.height && (m.width / m.height < 0.79 || m.width / m.height > 1.92))));
+            return bad ? { ok: false, text: 'needs its photos finished (4:5 or square, JPEG) in step 4', fix: true } : null;
+        };
+        if (video && list.length > 1) {
+            // photos and videos together (or several videos)
+            const fix = picking;
+            if (!p.video) return { ok: false, text: 'takes photos only, not videos: untick the videos in step 4', fix, pick: fix };
+            if (!p.image || max < 1) return { ok: false, text: 'takes one video, not photos: tick only one video in step 4', fix, pick: fix };
+            if (!p.mixed) return { ok: false, text: 'takes photos or one video in a post, not both: pick in step 4', fix, pick: fix };
+            if (list.length > max) return { ok: false, text: 'takes up to ' + max + ' photos and videos in one post', fix, pick: fix };
+            const longest = Number(p.mixVideoSeconds || p.maxSeconds || 0);
+            const bad = list.find((m) => m.kind === 'video' && m.duration && (m.duration > longest + 0.5 || (p.mixVideoSeconds && m.duration < 3)));
+            if (longest && bad) return { ok: false, text: 'takes videos of ' + (p.mixVideoSeconds ? '3 seconds to ' : 'up to ') + Studio.time(longest) + ' in a post with several files', fix, pick: fix };
+            return igPhotos() || { ok: true, text: some(filesWords(list.map((m) => m.id))) };
+        }
         if (video) {
             if (!p.video) return { ok: false, text: 'does not take videos from the Studio' };
-            const max = acc.platform === 'facebook' && (s.options.as || 'reel') === 'reel' ? 90 : Number(p.maxSeconds || 0);
-            if (max && video.duration && video.duration > max + 0.5) {
-                return { ok: false, text: 'takes videos up to ' + Studio.time(max) + (acc.platform === 'facebook' ? ' as a Reel: post it as a regular video (step 5)' : ''), fix: acc.platform === 'facebook' };
+            const longest = acc.platform === 'facebook' && (s.options.as || 'reel') === 'reel' ? 90 : Number(p.maxSeconds || 0);
+            if (longest && video.duration && video.duration > longest + 0.5) {
+                return { ok: false, text: 'takes videos up to ' + Studio.time(longest) + (acc.platform === 'facebook' ? ' as a Reel: post it as a regular video (step 5)' : ''), fix: acc.platform === 'facebook' };
             }
-            return { ok: true, text: 'the video' };
+            return { ok: true, text: some('the video') };
         }
-        const max = Number(p.images || (p.image ? 1 : 0));
         if (!p.image || max < 1) return { ok: false, text: 'does not take photos from the Studio' };
         if (list.length > max) return { ok: false, text: 'takes up to ' + plural(max, 'photo') + ' in one post' };
-        if (acc.platform === 'instagram' && !s.fixed && s.mode !== 'finish') {
-            const bad = list.find((m) => m.mime !== 'image/jpeg' || (m.width && m.height && (m.width / m.height < 0.79 || m.width / m.height > 1.92)));
-            if (bad) return { ok: false, text: 'needs its photos finished (4:5 or square, JPEG) in step 4', fix: true };
-        }
-        return { ok: true, text: plural(list.length, 'photo') };
+        return igPhotos() || { ok: true, text: some(plural(list.length, 'photo')) };
     }
 
     function accLabel(key) {
@@ -722,8 +786,14 @@ $(function () {
                 s.own = !!t.caption;
                 s.options = Object.assign({}, t.options || {});
                 if (t.mediaIds && t.mediaIds.length) {
-                    s.files = t.mediaIds.map(Number);
-                    s.mode = 'saved';
+                    const own = t.mediaIds.map(Number);
+                    // 2026-12-24: some of the post's photos and videos (its pick), else files finished for it
+                    if (isMix(st.files) && own.every((id) => st.files.includes(id))) {
+                        s.pick = own;
+                    } else {
+                        s.files = own;
+                        s.mode = 'saved';
+                    }
                 }
                 if (t.autoTime && t.scheduledAt && !first.priority) { // a priority post's times come from the server (it keeps them)
                     const acc = slotAcc(key);
@@ -782,7 +852,7 @@ $(function () {
         if (n === 3) {
             const bad = keys.some((k) => !fitOf(k).ok && !fitOf(k).fix);
             const list = mediaOf(st.files);
-            const note = st.view === 'link' ? (st.link ? 'Link: ' + (st.link.site || hostOf(st.link.url)) : 'Link (paste it)') : !list.length ? 'Text only' : list[0].kind === 'video' ? '1 video' : plural(list.length, 'photo');
+            const note = st.view === 'link' ? (st.link ? 'Link: ' + (st.link.site || hostOf(st.link.url)) : 'Link (paste it)') : !list.length ? 'Text only' : filesWords(st.files);
             const noLink = st.view === 'link' && !st.link;
             return { note, ok: !bad && !noLink, warn: bad || noLink };
         }
@@ -790,7 +860,9 @@ $(function () {
             const withPhotos = keys.filter((k) => mediaOf(filesOf(k)).some((m) => m.kind === 'image') && !slot(k).fixed);
             const fin = withPhotos.filter((k) => slot(k).mode !== 'same').length;
             const needs = keys.some((k) => fitOf(k).fix && !fitOf(k).ok);
-            return { note: !withPhotos.length ? 'Nothing to finish' : fin ? fin + ' finished' : 'As they are', ok: !needs, warn: needs, skip: !withPhotos.length };
+            // 2026-12-24: photos and videos together: what goes to each platform is picked here
+            const picks = st.view === 'files' && isMix(st.files) && keys.some((k) => !slot(k).fixed);
+            return { note: !withPhotos.length ? (picks ? 'What goes where' : 'Nothing to finish') : fin ? fin + ' finished' : picks ? 'What goes where' : 'As they are', ok: !needs, warn: needs, skip: !withPhotos.length && !picks };
         }
         if (n === 5) {
             const cap = String($('#schCaption').val() || '').trim();
@@ -849,6 +921,8 @@ $(function () {
                 notes.push([p.label + ' ' + f.text + '.', true]);
             } else if (!f.ok && f.soft) {
                 notes.push(['Needs a photo or video (step 3).', false]);
+            } else if (!f.ok && f.pick) {
+                notes.push(['Pick what goes to it in step 4.', false]);
             } else if (!f.ok && f.fix) {
                 notes.push(['Its photos get finished for it in step 4.', false]);
             }
@@ -1117,7 +1191,7 @@ $(function () {
     async function setView(view) {
         if (view === st.view) return;
         if (view !== 'files' && st.files.length) {
-            const what = hasVideo(st.files) ? 'the video' : plural(st.files.length, 'photo');
+            const what = oneVideo(st.files) ? 'the video' : filesWords(st.files);
             if (!(await Studio.confirm(view === 'link' ? 'A link post shows the link\'s own picture.' : 'A text-only post has no photo or video.', { title: 'Take off ' + what + '?', ok: 'Take ' + (st.files.length > 1 ? 'them' : 'it') + ' off' }))) return;
             st.files = [];
         }
@@ -1210,7 +1284,7 @@ $(function () {
         }
         tray.html(list.map((m, i) => '<div class="sc2-tf" draggable="' + (list.length > 1 ? 'true' : 'false') + '" data-i="' + i + '" title="' + esc(m.name) + '">'
             + '<div class="fr">' + (m.thumb || m.kind === 'image' ? '<img src="' + esc(m.thumb || m.url) + '" alt="">' : '<i class="bx bx-movie-play"></i>')
-            + '<span class="no">' + (m.kind === 'video' ? '<i class="bx bx-play"></i>' : i + 1) + '</span>'
+            + '<span class="no">' + (m.kind === 'video' ? '<i class="bx bx-play"></i>' + (list.length > 1 ? ' ' + (i + 1) : '') : i + 1) + '</span>'
             + '<button type="button" class="x" data-rm="' + m.id + '" aria-label="Take it out"><i class="bx bx-x"></i></button></div>'
             + (list.length > 1 ? '<div class="mv"><button type="button" data-mv="-1" aria-label="Move left"' + (i === 0 ? ' disabled' : '') + '><i class="bx bx-chevron-left"></i></button><button type="button" data-mv="1" aria-label="Move right"' + (i === list.length - 1 ? ' disabled' : '') + '><i class="bx bx-chevron-right"></i></button></div>' : '')
             + '<small>' + esc(ratioOf(m.width, m.height) || (m.kind === 'video' ? 'Video' : 'Photo')) + (m.duration ? ' · ' + esc(Studio.time(m.duration)) : '') + '</small></div>').join(''));
@@ -1225,7 +1299,7 @@ $(function () {
         let html = list.map((m) => {
             const at = st.files.indexOf(m.id);
             const badge = m.kind === 'video'
-                ? '<span class="kind"><i class="bx bx-play"></i>' + (m.duration ? ' ' + esc(Studio.time(m.duration)) : '') + '</span>'
+                ? '<span class="kind"><i class="bx bx-play"></i>' + (at !== -1 && st.files.length > 1 ? ' ' + (at + 1) + ' ·' : '') + (m.duration ? ' ' + esc(Studio.time(m.duration)) : '') + '</span>'
                 : '<span class="kind"><i class="bx bx-image"></i>' + (at !== -1 ? ' ' + (at + 1) : '') + '</span>';
             const ratio = ratioOf(m.width, m.height);
             return '<button type="button" class="sc-tile' + (at !== -1 ? ' is-on' : '') + '" data-m="' + m.id + '" title="' + esc(m.name) + '" aria-pressed="' + (at !== -1) + '">'
@@ -1253,7 +1327,7 @@ $(function () {
             const cls = f.ok ? 'ok' : f.fix || f.soft ? '' : 'no';
             return '<span class="sc2-fit ' + cls + '" title="' + esc(accTitle(k)) + '"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i>'
                 + esc((pickedBrands().length > 1 && k !== 'li' ? acc.brandName + ' ' : '') + accLabel(k)) + ': ' + esc(slot(k).fixed ? 'its own ' + (hasVideo(slot(k).fixed) ? 'reel' : slot(k).fixed.length ? 'picture' : 'words') : slot(k).mode === 'saved' && slot(k).files ? 'its own ' + plural(slot(k).files.length, 'file') + ' (finished earlier)' : f.text)
-                + (f.ok ? ' <i class="bx bx-check"></i>' : f.fix ? ' <i class="bx bx-crop"></i>' : ' <i class="bx bx-error-circle"></i>') + '</span>';
+                + (f.ok ? ' <i class="bx bx-check"></i>' : f.pick ? ' <i class="bx bx-select-multiple"></i>' : f.fix ? ' <i class="bx bx-crop"></i>' : ' <i class="bx bx-error-circle"></i>') + '</span>';
         }).join('')
             // 2026-12-18: a link or text only can leave some ticked accounts out
             + (st.view !== 'files' && keys.some((k) => { const f = fitOf(k); return !f.ok && !f.soft && !f.fix; }) ? '<button type="button" class="btn btn-sm btn-light" data-untick><i class="bx bx-x-circle me-1"></i>Untick the ones that cannot take it</button>' : ''));
@@ -1265,7 +1339,9 @@ $(function () {
         Object.keys(st.slots).forEach((k) => {
             const s = st.slots[k];
             Object.keys(s.crops).forEach((id) => { if (!st.files.includes(Number(id))) delete s.crops[id]; });
-            if (hasVideo(st.files) && s.mode === 'finish') s.mode = 'same';
+            if (Array.isArray(s.pick)) s.pick = s.pick.filter((id) => st.files.includes(id));
+            // nothing to finish once its files have no photo (one video, or the videos of a mix)
+            if (s.mode === 'finish' && slotAcc(k) && !hasPhoto(chosenOf(k))) s.mode = 'same';
         });
         renderTray();
         renderPick();
@@ -1288,21 +1364,28 @@ $(function () {
             st.files.splice(i, 1);
             return filesChanged();
         }
-        const video = hasVideo(st.files);
-        if (m.kind === 'video' && st.files.length) {
-            if (ask && !(await Studio.confirm('A video goes alone in a post.', { title: 'Use this video instead of the ' + (video ? 'video' : 'photos') + ' picked?', ok: 'Use the video' }))) return;
-            st.files = [id];
-        } else if (m.kind === 'image' && video) {
-            if (ask && !(await Studio.confirm('A video goes alone in a post.', { title: 'Use photos instead of the video?', ok: 'Use photos' }))) return;
-            st.files = [id];
-        } else {
-            if (st.files.length >= MAX_FILES) {
-                Studio.toast('warning', 'A post can have ' + MAX_FILES + ' photos at most.');
-                return;
-            }
-            st.files.push(id);
+        // 2026-12-24 (the user: "allow combination of image and video when creating a post"): photos and
+        // videos go together; a platform that does not take both gets its own pick of them (step 4)
+        if (st.files.length >= MAX_FILES) {
+            Studio.toast('warning', 'A post can have ' + MAX_FILES + ' photos and videos at most.');
+            return;
         }
+        const wasMix = isMix(st.files);
+        st.files.push(id);
+        // a pick made in step 4 takes the new file where it would go with the others
+        Object.keys(st.slots).forEach((k) => {
+            const s = st.slots[k];
+            const acc = slotAcc(k);
+            if (!Array.isArray(s.pick) || !acc) return;
+            const p = plat(acc.platform);
+            const kinds = mediaOf(s.pick).map((x) => x.kind);
+            if (p.mixed || (m.kind === 'image' && p.image && kinds.every((x) => x === 'image'))) s.pick.push(id);
+        });
         filesChanged();
+        if (!wasMix && isMix(st.files) && ask) {
+            const some = picked().filter((k) => !slot(k).fixed && !plat(slotAcc(k).platform).mixed);
+            if (some.length) Studio.toast('info', 'Photos and videos together: ' + some.map(accTitle).join(', ') + (some.length > 1 ? ' take' : ' takes') + ' only some of them. See what goes where in step 4.');
+        }
     }
 
     $('#schKind').on('click', '[data-kind]', function () {
@@ -1412,7 +1495,9 @@ $(function () {
     }
 
     function renderFinish() {
-        const keys = picked().filter((k) => filesOf(k).length);
+        // a platform left with nothing of a mix keeps its tab (to tick something there)
+        const mix = st.view === 'files' && isMix(st.files);
+        const keys = picked().filter((k) => filesOf(k).length || (mix && !slot(k).fixed));
         if (!keys.length) {
             $('#schFinTabs').html('');
             $('#schFin').html('<div class="sc2-banner"><i class="bx bx-text"></i><div>Nothing to finish: this post has no photos or video' + (picked().length ? '' : ' and no account ticked') + '.</div></div>');
@@ -1437,6 +1522,66 @@ $(function () {
             + '</div><small>' + (i + 1) + ' · ' + esc(ratioOf(m.width, m.height) || '') + (m.kind === 'image' && m.mime && m.mime !== 'image/jpeg' ? ' · ' + esc(String(m.mime).replace('image/', '').toUpperCase()) : '') + '</small></div>').join('') + '</div>';
     }
 
+    /**
+     * 2026-12-24: of a post with photos and videos together, the files that go to this platform:
+     * each with a tick; what the platform takes is said above them.
+     */
+    function pickHtml(key) {
+        const acc = slotAcc(key);
+        const p = plat(acc.platform);
+        const s = slot(key);
+        const mine = chosenOf(key);
+        const max = Number(p.images || (p.image ? 1 : 0));
+        const says = p.mixed ? 'takes photos and videos together (up to ' + max + '). Untick what should not go to it.'
+            : !p.video ? 'takes photos only: the videos stay off it.'
+                : !p.image || max < 1 ? 'takes one video: tick the one it gets.'
+                    : 'takes photos or one video in a post, not both: tick the photos, or one video.';
+        return '<div class="sc2-pickf"><div class="text-dark small mb-1"><b>What goes to ' + esc(accLabel(key)) + '</b> · ' + esc(p.label + ' ' + says)
+            + (s.mode === 'saved' && s.files ? ' <span class="text-secondary">(Now: its files finished earlier. Ticking here uses these again.)</span>' : '')
+            + (!p.mixed && !Array.isArray(s.pick) ? ' <span class="text-secondary">Picked by itself; tick to change it.</span>' : '') + '</div>'
+            + '<div class="sc2-pickf-row" role="group" aria-label="Files for ' + esc(accLabel(key)) + '">' + mediaOf(st.files).map((m, i) => {
+                const on = !(s.mode === 'saved' && s.files) && mine.includes(m.id);
+                const off = (m.kind === 'video' && !p.video) || (m.kind === 'image' && (!p.image || max < 1));
+                const thumb = m.thumb || (m.kind === 'image' ? m.url : null);
+                return '<button type="button" class="sc2-pf' + (on ? ' is-on' : '') + '" data-pf="' + m.id + '" aria-pressed="' + on + '"' + (off ? ' disabled title="' + esc(p.label) + ' does not take ' + (m.kind === 'video' ? 'videos' : 'photos') + '"' : ' title="' + esc(m.name) + '"') + '>'
+                    + '<span class="pic">' + (thumb ? '<img src="' + esc(thumb) + '" alt="" loading="lazy">' : '<i class="bx bx-movie-play"></i>') + '<span class="tick"><i class="bx bx-check"></i></span></span>'
+                    + '<small>' + (m.kind === 'video' ? '<i class="bx bx-play"></i> ' : '') + (i + 1) + ' · ' + (m.kind === 'video' ? 'Video' + (m.duration ? ' ' + esc(Studio.time(m.duration)) : '') : 'Photo') + '</small></button>';
+            }).join('') + '</div></div>';
+    }
+
+    /** A tick in pickHtml: where the platform takes one kind only, the other kind's ticks go. */
+    $('#schFin').on('click', '[data-pf]', function () {
+        const key = finTab;
+        const s = slot(key);
+        const p = plat(slotAcc(key).platform);
+        const id = Number(this.dataset.pf);
+        const m = media.get(id);
+        if (!m) return;
+        const fromSaved = s.mode === 'saved' && s.files;
+        let next = fromSaved ? [] : chosenOf(key).slice();
+        if (next.includes(id)) {
+            next = next.filter((x) => x !== id);
+        } else if (p.mixed) {
+            next.push(id);
+        } else if (m.kind === 'video') {
+            next = [id]; // a video goes alone here
+        } else {
+            next = next.filter((x) => (media.get(x) || {}).kind === 'image').concat(id);
+        }
+        const max = Number(p.images || (p.image ? 1 : 0));
+        if (max > 0 && next.length > max) {
+            Studio.toast('warning', p.label + ' takes up to ' + max + (p.mixed ? ' photos and videos' : ' photos') + ' in one post.');
+            return;
+        }
+        s.pick = st.files.filter((x) => next.includes(x));
+        if (fromSaved) s.mode = 'same';
+        if (s.mode === 'finish' && !hasPhoto(s.pick)) s.mode = 'same';
+        renderFinish();
+        renderFits();
+        renderSteps();
+        renderSummary();
+    });
+
     function finHtml(key) {
         const acc = slotAcc(key);
         const p = plat(acc.platform);
@@ -1448,12 +1593,20 @@ $(function () {
         if (s.fixed) {
             return html + '<p class="text-dark small">Made in the Post library for ' + esc(p.label) + ': posted as it is.</p>' + asIsHtml(s.fixed);
         }
-        const video = list.find((m) => m.kind === 'video');
-        if (video) {
+        // 2026-12-24: photos and videos together: the ones that go to this platform, ticked
+        if (st.view === 'files' && isMix(st.files)) html += pickHtml(key);
+        if (!list.length) return html;
+        const chosen = list.map((m) => m.id);
+        if (list.length === 1 && list[0].kind === 'video') {
+            const video = list[0];
             const [w, h] = videoRatio(key, video);
             return html + '<div class="sc2-vid"><div class="fr" style="aspect-ratio:' + w + '/' + h + '"><video src="' + esc(video.url) + '"' + (video.thumb ? ' poster="' + esc(video.thumb) + '"' : '') + ' controls playsinline preload="metadata"></video></div>'
                 + '<div><p class="text-dark mb-2">Videos are posted as they are; this is how ' + esc(accLabel(key)) + ' shows it (' + w + ':' + h + ').</p>'
                 + '<small class="text-secondary d-block">To change its size, open it in the video editor (Create &amp; edit), pick the platform\'s size, and export it.</small></div></div>';
+        }
+        if (!hasPhoto(chosen) && s.mode !== 'saved') {
+            // videos only (an Instagram carousel of videos): nothing to crop
+            return html + '<p class="text-dark small mb-2">' + esc(accLabel(key)) + ' gets the videos as they are, in this order.</p>' + asIsHtml(chosen);
         }
         const shapes = SHAPES[acc.platform] || ['ig_portrait', 'ig_square'];
         html += '<div class="sc2-modes"><div class="sc-seg" role="group" aria-label="How the photos go">'
@@ -1470,17 +1623,23 @@ $(function () {
                 const sh = r >= 1 ? 1.1 / r : 1.1;
                 return '<button type="button" data-shape="' + esc(k) + '" class="' + (k === shape ? 'is-on' : '') + '"><span class="sw" style="width:' + sw.toFixed(2) + 'em;height:' + sh.toFixed(2) + 'em"></span>' + esc(ratioOf(z.width, z.height)) + '</button>';
             }).join('') + '</div>'
-                + (picked().filter((k) => k !== key && !slot(k).fixed && !hasVideo(filesOf(k)) && st.files.length).length ? '<button type="button" class="btn btn-sm btn-light" data-copy><i class="bx bx-copy me-1"></i>Same for every platform</button>' : '');
+                + (picked().filter((k) => k !== key && !slot(k).fixed && hasPhoto(chosenOf(k)) && st.view === 'files').length ? '<button type="button" class="btn btn-sm btn-light" data-copy><i class="bx bx-copy me-1"></i>Same for every platform</button>' : '');
         }
         html += '</div>';
+        const mine = chosenOf(key);
         if (s.mode === 'same') {
-            html += '<p class="text-dark small mb-2">' + esc(accLabel(key)) + ' gets the photos as they are' + (st.files.length > 1 ? ', in this order' : '') + '.</p>' + asIsHtml(st.files);
+            html += '<p class="text-dark small mb-2">' + esc(accLabel(key)) + ' gets the ' + (hasVideo(mine) ? 'photos and videos' : 'photos') + ' as they are' + (mine.length > 1 ? ', in this order' : '') + '.</p>' + asIsHtml(mine);
         } else if (s.mode === 'saved') {
             html += '<p class="text-dark small mb-2">Finished for ' + esc(accLabel(key)) + ' when this post was saved. Press "Finish for ' + esc(p.label) + '" to do it again.</p>' + asIsHtml(s.files);
         } else {
             const z = SIZES[s.shape] || { width: 1080, height: 1350 };
-            html += '<p class="text-dark small mb-2">Drag a photo to move it in the frame; zoom to crop. Saved at ' + z.width + '×' + z.height + ' as JPEG when you save the post.</p>'
-                + '<div class="sc2-crops">' + mediaOf(st.files).map((m, i) => {
+            html += '<p class="text-dark small mb-2">Drag a photo to move it in the frame; zoom to crop. Saved at ' + z.width + '×' + z.height + ' as JPEG when you save the post.' + (hasVideo(mine) ? ' The videos go as they are.' : '') + '</p>'
+                + '<div class="sc2-crops">' + mediaOf(mine).map((m, i) => {
+                    if (m.kind === 'video') {
+                        // a video among the photos: posted as it is, in its place
+                        return '<div class="sc2-crop is-video"><div class="sc2-crop-stage" style="aspect-ratio:' + z.width + '/' + z.height + '"><video src="' + esc(m.url) + '"' + (m.thumb ? ' poster="' + esc(m.thumb) + '"' : '') + ' controls playsinline preload="none"></video><span class="no"><i class="bx bx-play"></i> ' + (i + 1) + '</span></div>'
+                            + '<div class="sc2-crop-bar"><small class="text-secondary">Video' + (m.duration ? ' · ' + esc(Studio.time(m.duration)) : '') + ': posted as it is</small></div></div>';
+                    }
                     const c = cropOf(s, m.id);
                     const design = m.projectId && designs.has(Number(m.projectId));
                     return '<div class="sc2-crop" data-mid="' + m.id + '"><div class="sc2-crop-stage" style="aspect-ratio:' + z.width + '/' + z.height + '"><canvas data-crop="' + m.id + '" aria-label="Photo ' + (i + 1) + ' in its frame: drag to move"></canvas><span class="no">' + (i + 1) + '</span></div>'
@@ -1581,7 +1740,7 @@ $(function () {
         const s = slot(finTab);
         let n = 0;
         picked().forEach((k) => {
-            if (k === finTab || slot(k).fixed || hasVideo(filesOf(k))) return;
+            if (k === finTab || slot(k).fixed || !hasPhoto(chosenOf(k))) return;
             const o = slot(k);
             const shapes = SHAPES[slotAcc(k).platform] || [];
             o.mode = 'finish';
@@ -1673,7 +1832,7 @@ $(function () {
             (res.data || []).forEach((m) => { if (m.status === 'ready' && !media.has(m.id)) media.set(m.id, m); });
             if (!fresh || !st || st.designWait !== w) return;
             const s = slot(w.key);
-            const base = (s.mode === 'saved' && s.files ? s.files : st.files).slice();
+            const base = (s.mode === 'saved' && s.files ? s.files : chosenOf(w.key)).slice();
             const i = base.indexOf(w.mediaId);
             if (i !== -1) base[i] = fresh.id;
             else base.unshift(fresh.id);
@@ -1686,15 +1845,24 @@ $(function () {
         } catch (e) { /* offline for a moment */ }
     });
 
-    /** Draws and saves the photos finished for one account; resolves with their library ids. */
+    /**
+     * Draws and saves the photos finished for one account; resolves with the library ids of its
+     * files in order (2026-12-24: the videos among them as they are, in their places).
+     */
     async function finishSlot(key, say) {
         const s = slot(key);
         const acc = slotAcc(key);
         const z = SIZES[shapeOf(key)];
         const out = [];
-        const photos = mediaOf(st.files).filter((m) => m.kind === 'image');
-        for (let i = 0; i < photos.length; i++) {
-            const m = photos[i];
+        const list = mediaOf(chosenOf(key));
+        const photos = list.filter((m) => m.kind === 'image');
+        let i = -1;
+        for (const m of list) {
+            if (m.kind !== 'image') {
+                out.push(m.id);
+                continue;
+            }
+            i++;
             const c = cropOf(s, m.id);
             const sig = [m.id, s.shape, c.fit, c.zoom.toFixed(3), c.x.toFixed(4), c.y.toFixed(4)].join('|');
             if (finished.has(sig)) {
@@ -1727,7 +1895,8 @@ $(function () {
     function optHtml(key, acc, s) {
         const o = s.options || {};
         const id = 'o' + key;
-        const video = hasVideo(filesOf(key));
+        // a video post's own options (a Reel or a regular video...): one video alone, not one among photos
+        const video = oneVideo(filesOf(key));
         const chk = (k, label, def) => '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" data-opt="' + k + '" id="' + id + k + '"' + ((o[k] === undefined ? def : o[k]) ? ' checked' : '') + '><label class="form-check-label text-dark" for="' + id + k + '">' + label + '</label></div>';
         let h = '';
         if (acc.platform === 'facebook' && video) {
@@ -2420,7 +2589,7 @@ $(function () {
         $('#schReview').html('<div class="sc2-sub mt-0">What happens</div><ul class="mb-0 ps-3">' + Object.keys(byBrand).map((b) => '<li><b class="text-dark">' + esc((brandOf(b) || {}).name || '') + ':</b> '
             + byBrand[b].map((k) => {
                 const list = mediaOf(filesOf(k));
-                const what = !list.length ? (st.view === 'link' && !slot(k).fixed ? 'the link\'s card' : 'text only') : list[0].kind === 'video' ? 'video' : plural(list.length, 'photo');
+                const what = !list.length ? (st.view === 'link' && !slot(k).fixed ? 'the link\'s card' : 'text only') : oneVideo(list.map((m) => m.id)) ? 'video' : filesWords(list.map((m) => m.id));
                 return esc(accLabel(k)) + ' (' + esc(what) + ', ' + esc(whenText(k)) + ')';
             }).join('; ') + '</li>').join('') + '</ul>');
     }
@@ -2435,7 +2604,7 @@ $(function () {
         const when = $('input[name="schWhen"]:checked').val();
         const list = mediaOf(st.files);
         const parts = [];
-        parts.push(list.length ? '<i class="bx ' + (list[0].kind === 'video' ? 'bx-video' : 'bx-image') + '"></i> ' + (list[0].kind === 'video' ? 'Video' : plural(list.length, 'photo')) : st.lib ? '<i class="bx bx-library"></i> Post library files'
+        parts.push(list.length ? '<i class="bx ' + (oneVideo(st.files) ? 'bx-video' : isMix(st.files) ? 'bx-images' : 'bx-image') + '"></i> ' + (oneVideo(st.files) ? 'Video' : esc(filesWords(st.files))) : st.lib ? '<i class="bx bx-library"></i> Post library files'
             : st.view === 'link' ? '<i class="bx bx-link"></i> ' + (st.link ? 'Link: ' + esc(st.link.site || hostOf(st.link.url)) : 'Link (not added yet)') : '<i class="bx bx-text"></i> Text only');
         if (st.custom) parts.push('<i class="bx bx-pen"></i> Custom');
         const nb = pickedBrands().length;
@@ -2498,6 +2667,12 @@ $(function () {
                 $('#schErr').text('Paste the link (step 3), or pick Photos & video or Text only there.');
                 return;
             }
+            // 2026-12-24: of photos and videos together, an account left with nothing ticked
+            const none = keys.find((k) => { const f = fitOf(k); return f.pick && !f.ok && !filesOf(k).length; });
+            if (none) {
+                $('#schErr').text(accTitle(none) + ' has none of the photos and videos ticked: tick what goes to it in step 4.');
+                return;
+            }
         }
         const label = $btn.html();
         $('#schSave, #schDraft').prop('disabled', true);
@@ -2512,7 +2687,7 @@ $(function () {
             for (const k of keys) {
                 const s = slot(k);
                 s.out = null;
-                if (!s.fixed && s.mode === 'finish' && st.files.length && !hasVideo(st.files)) s.out = await finishSlot(k, say);
+                if (!s.fixed && st.view === 'files' && s.mode === 'finish' && hasPhoto(chosenOf(k))) s.out = await finishSlot(k, say);
             }
             say('Saving…');
             const targets = keys.map((k) => {
@@ -2522,7 +2697,10 @@ $(function () {
                 if (acc.platform === 'tiktok') {
                     ['disableComment', 'disableDuet', 'disableStitch'].forEach((x) => { if (options[x] === undefined) options[x] = true; });
                 }
-                const own = s.fixed ? s.fixed : st.view !== 'files' ? null : s.out ? s.out : s.mode === 'saved' && s.files ? s.files : null;
+                // 2026-12-24: of photos and videos together, what it gets (when not all of them) is its own
+                const mine = chosenOf(k);
+                const own = s.fixed ? s.fixed : st.view !== 'files' ? null : s.out ? s.out : s.mode === 'saved' && s.files ? s.files
+                    : !sameIds(mine, st.files) ? mine : null;
                 const pick = mode && mode !== 'priority' ? picksOf(mode)[acc.id] : null; // a priority time is worked out again when it is saved
                 const time = pick ? slotTime(k, mode) : null; // this place's own (an account ticked twice has two)
                 return {

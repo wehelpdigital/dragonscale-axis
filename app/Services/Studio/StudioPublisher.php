@@ -340,6 +340,12 @@ class StudioPublisher
                 throw new RuntimeException('Only a video or a photo can be posted (this file is ' . $m->kind . ').');
             }
             if (empty($info[$m->kind])) {
+                // 2026-12-24: photos and videos together, and this platform takes one of the kinds: its own pick in step 4
+                $other = $m->kind === 'image' ? 'video' : 'image';
+                if (! empty($info[$other]) && $rows->contains(fn (StudioMedia $r) => $r->kind === $other)) {
+                    throw new RuntimeException($label . ' takes ' . ($other === 'image' ? 'photos' : 'videos') . ' only, and this post has photos and videos together. Edit the post and pick what goes to ' . $label . ' in step 4 (Finish for each), then retry.');
+                }
+
                 throw new RuntimeException($label . ' does not take ' . ($m->kind === 'image' ? 'photos' : 'videos') . ' from the Studio. Take ' . $label . ' off this post, or post a ' . ($m->kind === 'image' ? 'video' : 'photo') . ' to it.');
             }
             $files[] = $m;
@@ -372,16 +378,16 @@ class StudioPublisher
             }
         } elseif (count($files) > 1) {
             $most = (int) ($info['images'] ?? 1);
-            foreach ($files as $m) {
-                if ($m->kind !== 'image') {
-                    throw new RuntimeException('A post with several files can only have photos: a video goes out on its own. Take the video off, or post it by itself.');
-                }
+            // 2026-12-24: photos and videos together only where the platform takes them together (config mixed)
+            $video = (bool) array_filter($files, fn (StudioMedia $m) => $m->kind !== 'image');
+            if ($video && empty($info['mixed'])) {
+                throw new RuntimeException($label . ' takes photos or one video in a post, not both together. Edit the post and pick what goes to ' . $label . ' in step 4 (Finish for each), then retry.');
             }
             if ($most < 2) {
                 throw new RuntimeException($label . ' takes one photo per post; this one has ' . count($files) . '. Give ' . $label . ' its own photo, or take it off this post.');
             }
             if (count($files) > $most) {
-                throw new RuntimeException($label . ' takes at most ' . $most . ' photos in one post; this one has ' . count($files) . '. Take some off (or give ' . $label . ' its own set) and retry.');
+                throw new RuntimeException($label . ' takes at most ' . $most . ($video ? ' photos and videos' : ' photos') . ' in one post; this one has ' . count($files) . '. Take some off (or give ' . $label . ' its own set) and retry.');
             }
         }
 
@@ -392,9 +398,14 @@ class StudioPublisher
         }
 
         $maxSeconds = (int) ($info['maxSeconds'] ?? 0);
+        // a video among other files: the platform's own limit for that (Instagram carousels: 60 s)
+        if (count($files) > 1 && ! empty($info['mixVideoSeconds'])) {
+            $maxSeconds = $maxSeconds > 0 ? min($maxSeconds, (int) $info['mixVideoSeconds']) : (int) $info['mixVideoSeconds'];
+        }
         foreach ($files as $m) {
-            if ($m->kind === 'video' && $maxSeconds > 0 && $m->durationMs && $m->durationMs > $maxSeconds * 1000) {
-                throw new RuntimeException('The video is ' . round($m->durationMs / 1000) . ' s long; ' . $label . ' takes at most ' . $maxSeconds . ' s. Trim it in the editor and retry.');
+            if ($m->kind === 'video' && $maxSeconds > 0 && $m->durationMs && $m->durationMs > $maxSeconds * 1000 + 500) {
+                throw new RuntimeException('The video is ' . round($m->durationMs / 1000) . ' s long; ' . $label . ' takes at most ' . $maxSeconds . ' s'
+                    . (count($files) > 1 && ! empty($info['mixVideoSeconds']) ? ' in a post with several files' : '') . '. Trim it in the editor and retry.');
             }
         }
 

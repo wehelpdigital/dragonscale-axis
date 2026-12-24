@@ -100,10 +100,42 @@ class StudioComposerTest extends StudioTestCase
         $this->save(['mediaIds' => [$a->id], 'targets' => [['accountId' => $yt->id]]])->assertStatus(422)
             ->assertJsonPath('message', 'YouTube (anee.io: Youtube Account) does not take photos from the Studio.');
         $this->save(['mediaIds' => [$a->id, $this->media('video')->id], 'targets' => [['accountId' => $fb->id]]])->assertStatus(422)
-            ->assertJsonPath('message', 'A video goes alone: pick one video, or photos only.');
+            ->assertJsonPath('message', 'Facebook Page (anee.io: Facebook Account) takes photos or one video in a post, not both together. Pick what goes to it in step 4 (Finish for each).');
         $other = $this->media('image', 900, ['usersId' => $this->admin('other@example.test')->id]);
         $this->save(['mediaIds' => [$other->id], 'targets' => [['accountId' => $fb->id]]])->assertStatus(422)
             ->assertJsonPath('message', 'Pick finished videos or photos from your library (one of them is not ready or was deleted).');
+    }
+
+    /**
+     * 2026-12-24: photos and videos together: Instagram and the Facebook profile take them all in one post;
+     * every other platform needs its own pick (step 4): photos only, or one video.
+     */
+    public function test_photos_and_videos_together_go_where_they_can_and_each_other_platform_gets_its_own_pick(): void
+    {
+        $fb = $this->account('facebook');
+        $ig = $this->account('instagram');
+        $yt = $this->account('youtube');
+        [$a, $b] = [$this->photo(), $this->photo()];
+        $clip = $this->media('video', 900, ['durationMs' => 20000]);
+        $all = [$a->id, $clip->id, $b->id];
+
+        $this->save(['mediaIds' => $all, 'targets' => [['accountId' => $ig->id], ['accountId' => $yt->id]]])->assertStatus(422)
+            ->assertJsonPath('message', 'YouTube (anee.io: Youtube Account) takes one video per post, not photos. Pick what goes to it in step 4 (Finish for each).');
+        $long = $this->media('video', 900, ['durationMs' => 75000]);
+        $this->save(['mediaIds' => [$a->id, $long->id], 'targets' => [['accountId' => $ig->id]]])->assertStatus(422)
+            ->assertJsonPath('message', fn ($m) => str_contains($m, 'Instagram (anee.io: Instagram Account) takes videos up to 01:00 in a post with several files'));
+
+        $res = $this->save(['mediaIds' => $all, 'targets' => [
+            ['accountId' => $ig->id],
+            ['accountId' => $fb->id, 'mediaIds' => [$a->id, $b->id]],
+            ['accountId' => $yt->id, 'mediaIds' => [$clip->id]],
+        ]])->assertOk();
+        $post = StudioPost::findOrFail($res->json('data.id'));
+        $this->assertSame($all, $post->mediaIdList());
+        $this->assertSame($all, $post->targets->firstWhere('platform', 'instagram')->mediaIdList());
+        $this->assertNull($post->targets->firstWhere('platform', 'instagram')->mediaIds);
+        $this->assertSame([$a->id, $b->id], $post->targets->firstWhere('platform', 'facebook')->mediaIdList());
+        $this->assertSame([$clip->id], $post->targets->firstWhere('platform', 'youtube')->mediaIdList());
     }
 
     public function test_each_platform_can_carry_its_own_finished_photos(): void

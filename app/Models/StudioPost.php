@@ -5,9 +5,11 @@ namespace App\Models;
 use Illuminate\Support\Str;
 
 /**
- * A post scheduled from the Studio: one brand, one video or photo, one
- * caption and one time, going to several accounts (studio_post_targets, each
- * with its own status). The post's status sums its targets up.
+ * A post scheduled from the Studio: one brand, its files (mediaIds: none, one
+ * video or photo, several photos, or since 2026-12-24 photos and videos
+ * together), one caption and one time, going to several accounts
+ * (studio_post_targets, each with its own status and, where a platform takes
+ * only some of the files, its own mediaIds). The post's status sums its targets up.
  */
 class StudioPost extends BaseModel
 {

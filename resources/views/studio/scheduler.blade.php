@@ -228,7 +228,7 @@
                     </section>
                     <section class="sc2-sec" data-sec="3" aria-label="Files" hidden>
                         <h6 class="sc2-h">Photos, video or a link</h6>
-                        <p class="sc2-lead">One video, several photos (drag them into the order they show), a link with its preview, or text only.</p>
+                        <p class="sc2-lead">Photos, videos or both together (drag them into the order they show), a link with its preview, or text only. A platform that cannot take them all together gets its own pick in the next step.</p>
                         <div id="schLibNote"></div>
                         {{-- 2026-12-18 (the user: "share a link or a youtube video ... it does not auto create the preview"): what the post shows --}}
                         <div class="sc-seg sc2-mode" id="schMode" role="group" aria-label="What the post shows">
@@ -261,7 +261,7 @@
                     </section>
                     <section class="sc2-sec" data-sec="4" aria-label="Finish for each platform" hidden>
                         <h6 class="sc2-h">Finish for each platform</h6>
-                        <p class="sc2-lead">Each platform can have its photos in its own shape. Drag a photo to move it in the frame, zoom to crop. What you see is what is posted.</p>
+                        <p class="sc2-lead">Pick what goes to each platform when the post has photos and videos together, and give each its photos in its own shape. Drag a photo to move it in the frame, zoom to crop. What you see is what is posted.</p>
                         <div class="sc2-tabs" id="schFinTabs" role="tablist"></div>
                         <div id="schFin"></div>
                     </section>

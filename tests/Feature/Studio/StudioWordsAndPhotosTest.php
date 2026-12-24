@@ -161,6 +161,59 @@ class StudioWordsAndPhotosTest extends StudioTestCase
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'media_publish') && $r['creation_id'] === 'car-1');
     }
 
+    /** 2026-12-24: photos and videos together in one Instagram carousel; a video item is media_type VIDEO with its video_url. */
+    public function test_photos_and_videos_together_on_instagram_are_one_carousel(): void
+    {
+        [$a, $b] = $this->photos(2);
+        $clip = $this->media('video', 900, ['durationMs' => 20000]);
+        $post = $this->due([$a, $clip, $b], [$this->instagram()]);
+        $items = 0;
+        Http::fake([
+            'graph.facebook.com/v27.0/1789/media_publish' => Http::response(['id' => 'ig-78']),
+            'graph.facebook.com/v27.0/1789/media' => function (Request $r) use (&$items) {
+                if (($r['media_type'] ?? '') === 'CAROUSEL') {
+                    return Http::response(['id' => 'car-2']);
+                }
+                $items++;
+
+                return Http::response(['id' => 'item-' . $items]);
+            },
+            'graph.facebook.com/v27.0/item-*' => Http::response(['status_code' => 'FINISHED']),
+            'graph.facebook.com/v27.0/car-2*' => Http::response(['status_code' => 'FINISHED']),
+            'graph.facebook.com/v27.0/ig-78*' => Http::response(['permalink' => 'https://www.instagram.com/p/Cmix/', 'id' => 'ig-78']),
+        ]);
+
+        StudioPublisher::publishDue();
+
+        $t = $this->target($post, 'instagram');
+        $this->assertSame(['processing', 'ig_items', ['item-1', 'item-2', 'item-3']], [$t->status, $t->processing['step'], $t->processing['children']], (string) $t->lastError);
+        $sent = collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn (Request $r) => str_ends_with($r->url(), '/1789/media'))->values();
+        $this->assertSame([null, 'VIDEO', null], $sent->map(fn (Request $r) => $r['media_type'] ?? null)->all());
+        $this->assertStringContainsString('/studio-public/' . $clip->id . '/', (string) $sent[1]['video_url']);
+        $this->assertArrayNotHasKey('image_url', $sent[1]->data());
+        $this->assertStringContainsString('/studio-public/' . $b->id . '/', (string) $sent[2]['image_url']);
+
+        $this->travel(1)->minutes();
+        StudioPublisher::checkProcessing();
+        Http::assertSent(fn (Request $r) => ($r['media_type'] ?? '') === 'CAROUSEL' && $r['children'] === 'item-1,item-2,item-3');
+        $this->travel(1)->minutes();
+        StudioPublisher::checkProcessing();
+        $this->assertSame(['published', 'https://www.instagram.com/p/Cmix/'], [$t->fresh()->status, $t->fresh()->externalUrl]);
+    }
+
+    /** A carousel's video may be 60 s at most (a single Instagram video: 15 min). */
+    public function test_a_long_video_in_an_instagram_carousel_is_refused(): void
+    {
+        $long = $this->due([$this->photos(1)[0], $this->media('video', 900, ['durationMs' => 75000])], [$this->instagram()]);
+        $alone = $this->due([$this->media('video', 900, ['durationMs' => 75000])], [$this->instagram()]);
+        Http::fake(['*' => Http::response(['id' => 'x-1'])]);
+
+        StudioPublisher::publishDue();
+
+        $this->assertSame('The video is 75 s long; Instagram takes at most 60 s in a post with several files. Trim it in the editor and retry.', $this->target($long, 'instagram')->lastError);
+        $this->assertNotSame('failed', $this->target($alone, 'instagram')->status, (string) $this->target($alone, 'instagram')->lastError);
+    }
+
     public function test_instagram_and_pinterest_refuse_words_only_before_anything_is_sent(): void
     {
         $post = $this->due([], [$this->instagram(), $this->account('pinterest'), $this->account('tiktok'), $this->account('youtube')]);
@@ -202,7 +255,7 @@ class StudioWordsAndPhotosTest extends StudioTestCase
 
         StudioPublisher::publishDue();
 
-        $this->assertStringStartsWith('A post with several files can only have photos', $this->target($mixed, 'facebook')->lastError);
+        $this->assertStringStartsWith('Facebook Page takes photos or one video in a post, not both together. Edit the post and pick what goes to Facebook Page in step 4', $this->target($mixed, 'facebook')->lastError);
         $this->assertSame('Facebook Page takes at most 10 photos in one post; this one has 11. Take some off (or give Facebook Page its own set) and retry.',
             $this->target($tooMany, 'facebook')->lastError);
         $this->assertStringStartsWith('This post has no photo, no video and no words.', $this->target($empty, 'facebook')->lastError);

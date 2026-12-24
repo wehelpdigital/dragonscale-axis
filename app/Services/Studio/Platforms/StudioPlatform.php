@@ -141,12 +141,15 @@ abstract class StudioPlatform
         return $out;
     }
 
-    /** Several files: they must all be photos (video posts stay one video), at most $max. */
+    /**
+     * Several files: they must all be photos (video posts stay one video), at most $max. Since
+     * 2026-12-24 a post may mix photos and videos; a platform that cannot gets its own files of it.
+     */
     protected static function photosOnly(array $files, int $max, string $label): void
     {
         foreach ($files as $f) {
             if ($f->kind !== 'image') {
-                throw new RuntimeException($label . ' posts several files only as photos: a video goes out alone. Take the video off this post, or post it on its own.');
+                throw new RuntimeException($label . ' posts several files only as photos: a video goes out alone. Edit the post and pick what goes to ' . $label . ' in step 4 (Finish for each), or post the video on its own.');
             }
         }
         if ($max > 0 && count($files) > $max) {

@@ -55,7 +55,8 @@ use RuntimeException;
  * photos in one post; on Reddit a text post, or a gallery (several pictures) that
  * falls back to the first picture alone when the gallery form cannot be used
  * (processing.single). Those new kinds go only to extension NEW_KINDS_AGENT
- * (1.6.0) or newer; one photo or one video still goes to MIN_AGENT.
+ * (1.6.0) or newer; one photo or one video still goes to MIN_AGENT. Since 2026-12-24 a profile
+ * post may have photos and videos together (shape "mixed"): only MIXED_AGENT (1.17.0) takes it.
  *
  * Since 2026-12-15 every Reddit post goes on www.reddit.com's submit page
  * (REDDIT_AGENT, 1.7.0): Reddit closed old.reddit.com, where 1.4–1.6 posted (sign-in
@@ -113,6 +114,13 @@ class StudioExtensionPosts
      * Reddit it is a link post (the "Link" tab). Only link posts wait for it.
      */
     public const LINK_AGENT = '1.9.0';
+
+    /**
+     * 2026-12-24 (the user: "allow combination of image and video when creating a post"): the
+     * version that posts photos and videos together on the profile (all of them through the post
+     * box's file input, then waits while the videos upload). Only those posts wait for it.
+     */
+    public const MIXED_AGENT = '1.17.0';
 
     /** Most pictures the extension posts in one post (Facebook's post box, a Reddit gallery). */
     public const MAX_PHOTOS = ['fbprofile' => 10, 'reddit' => 20];
@@ -291,13 +299,18 @@ class StudioExtensionPosts
         $files = StudioPlatform::files($t, $m);
         if (count($files) > 1) {
             $max = self::MAX_PHOTOS[$t->platform] ?? 1;
+            $video = false;
             foreach ($files as $f) {
                 if ($f->kind !== 'image') {
-                    throw new RuntimeException('A post with several files can only have photos: a video goes out on its own.');
+                    $video = true;
+                    // 2026-12-24: photos and videos together on the profile (Facebook's post box takes both); a Reddit gallery takes pictures only
+                    if ($t->platform !== 'fbprofile') {
+                        throw new RuntimeException('A post with several files can only have photos on Reddit: a video goes out on its own. Edit the post and pick its photos for Reddit in step 4 (Finish for each).');
+                    }
                 }
             }
             if (count($files) > $max) {
-                throw new RuntimeException('The Chrome extension posts at most ' . $max . ' photos in one post; this one has ' . count($files) . '. Take some off and press Retry.');
+                throw new RuntimeException('The Chrome extension posts at most ' . $max . ($video ? ' photos and videos' : ' photos') . ' in one post; this one has ' . count($files) . '. Take some off and press Retry.');
             }
         }
         if ($t->platform === 'fbprofile') {
@@ -334,18 +347,24 @@ class StudioExtensionPosts
     }
 
     /**
-     * How the extension posts this target (2026-12-14): fbprofile words|one|photos;
+     * How the extension posts this target (2026-12-14): fbprofile words|one|photos|mixed
+     * (mixed, 2026-12-24: photos and videos together);
      * reddit text|image|gallery (a gallery that already failed goes as one image);
      * link (2026-12-18) on either: a link post, no file.
      */
     public static function shape(StudioPostTarget $t): string
     {
-        $n = count($t->mediaIdList());
+        $ids = $t->mediaIdList();
+        $n = count($ids);
         if ($n === 0 && $t->linkData()) {
             return 'link';
         }
         if ($t->platform === 'fbprofile') {
-            return $n === 0 ? 'words' : ($n === 1 ? 'one' : 'photos');
+            if ($n > 1) {
+                return StudioMedia::query()->whereIn('id', $ids)->where('kind', 'video')->exists() ? 'mixed' : 'photos';
+            }
+
+            return $n === 0 ? 'words' : 'one';
         }
         $a = $t->account;
         if ($n === 0 || ! $a || self::postAs($a) !== 'image') {
@@ -359,22 +378,27 @@ class StudioExtensionPosts
      * The extension version this target needs: LINK_AGENT for a link post (2026-12-18),
      * REDDIT_AGENT for any other Reddit post (2026-12-15),
      * PROFILE_VIDEO_AGENT for a video on the profile (2026-12-17), NEW_KINDS_AGENT for words
-     * only / several photos on the profile, else MIN_AGENT.
+     * only / several photos on the profile, MIXED_AGENT for photos and videos together on the
+     * profile (2026-12-24), else MIN_AGENT.
      */
     public static function agentFor(StudioPostTarget $t): string
     {
+        $shape = self::shape($t);
         // 2026-12-18: a link post, on the profile or on Reddit
-        if (self::shape($t) === 'link') {
+        if ($shape === 'link') {
             return self::LINK_AGENT;
         }
         if ($t->platform === 'reddit') {
             return self::REDDIT_AGENT;
         }
+        if ($shape === 'mixed') {
+            return self::MIXED_AGENT;
+        }
         if (self::profileVideo($t)) {
             return self::PROFILE_VIDEO_AGENT;
         }
 
-        return in_array(self::shape($t), ['words', 'photos', 'gallery'], true) ? self::NEW_KINDS_AGENT : self::MIN_AGENT;
+        return in_array($shape, ['words', 'photos', 'gallery'], true) ? self::NEW_KINDS_AGENT : self::MIN_AGENT;
     }
 
     /** A profile post of one video. */
@@ -731,6 +755,7 @@ class StudioExtensionPosts
             'link' => 'a link post',
             'words' => 'a post with words only',
             'photos' => 'several photos in one post',
+            'mixed' => 'photos and videos together in one post',
             'gallery' => 'a gallery of photos',
             default => self::profileVideo($t) ? 'a video (Facebook\'s newer post box)' : 'this post',
         };
@@ -760,7 +785,10 @@ class StudioExtensionPosts
                 return $task + ['textOnly' => true] + ($link ? ['link' => $link] : []);
             }
 
-            return $task + ['maxBytes' => $files[0]->kind === 'video' ? self::$maxVideoBytes : self::MAX_IMAGE_BYTES] + $media[0];
+            // 2026-12-24: photos and videos together: the biggest a file may be is a video's (the extension caps each photo at its own)
+            $video = (bool) array_filter($files, fn (StudioMedia $m) => $m->kind === 'video');
+
+            return $task + ['maxBytes' => $video ? self::$maxVideoBytes : self::MAX_IMAGE_BYTES] + $media[0];
         }
         $sub = (string) $a->externalId;
         $shape = self::shape($t);
