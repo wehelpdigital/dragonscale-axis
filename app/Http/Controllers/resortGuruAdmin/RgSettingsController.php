@@ -30,7 +30,7 @@ class RgSettingsController extends Controller
         $notes = [];
         foreach ($inputs as $key => $value) {
             $value = is_array($value) ? json_encode($value) : trim((string) $value);
-            [$value, $note] = $this->cleanSiteTag((string) $key, $value);
+            [$value, $note] = self::cleanSiteTag((string) $key, $value);
             if ($note) $notes[] = $note;
             RgDb::table('rg_settings')->where('key', $key)->update([
                 'value' => $value,
@@ -49,10 +49,11 @@ class RgSettingsController extends Controller
      * Verification codes and tracking IDs (tabs "Search verification" and "Analytics"): keep the code
      * when a whole <meta> tag or snippet was pasted, and say so when a value does not look right.
      * The frontend (App\Support\SiteTags) checks the format again and leaves out what does not fit.
+     * SEO Manager > Settings > Analytics and search verification (Services\SiteTags\TouristGuideTags) cleans with it too.
      *
      * @return array{0: string, 1: ?string} the value to store and a note for the operator
      */
-    private function cleanSiteTag(string $key, string $value): array
+    public static function cleanSiteTag(string $key, string $value): array
     {
         if ($value === '') return [$value, null];
         $verify = ['verify_google', 'verify_bing', 'verify_yandex', 'verify_pinterest', 'verify_facebook'];

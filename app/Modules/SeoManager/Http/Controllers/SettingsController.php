@@ -10,6 +10,8 @@ use App\Modules\SeoManager\Services\PageSpeed;
 use App\Modules\SeoManager\Services\Plans\PlanChecks;
 use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\SeoAi;
+use App\Modules\SeoManager\Services\SiteTags\SiteTagError;
+use App\Modules\SeoManager\Services\SiteTags\SiteTags;
 use App\Modules\SeoManager\Services\UbConnect;
 use App\Modules\SeoManager\Services\UbResearch;
 use App\Modules\SeoManager\Support\GoogleAuth;
@@ -22,8 +24,8 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * SEO Manager > Settings: the Google service account (one key for every site's Search
- * Console and GA4), the Ubersuggest connection, the Claude key and model, the checks' options
- * and the SEO Helper extension. Keys are kept encrypted and never sent back to the page.
+ * Console and GA4), the Ubersuggest connection, the Claude key and model, the checks' options,
+ * what each website carries in its pages (analytics tags, pixels, search engines' codes) and the SEO Helper extension. Keys are kept encrypted and never sent back to the page.
  */
 class SettingsController extends SeoController
 {
@@ -34,7 +36,10 @@ class SettingsController extends SeoController
         }
         $s = SeoSetting::for($this->uid());
 
-        return view('seo::settings', ['state' => $this->state($s), 'app' => DesktopApp::ready() ? DesktopAppController::state($s) : null]);
+        $tagSites = SeoSite::active()->forUser($this->uid())->orderBy('id')->get()
+            ->map(fn ($x) => ['id' => $x->id, 'name' => $x->name, 'can' => SiteTags::for($x) !== null])->values();
+
+        return view('seo::settings', ['state' => $this->state($s), 'app' => DesktopApp::ready() ? DesktopAppController::state($s) : null, 'tagSites' => $tagSites]);
     }
 
     private function state(SeoSetting $s): array
@@ -228,6 +233,66 @@ class SettingsController extends SeoController
 
         return $this->ok(($refused && !$test ? 'Google refuses this key, but it works without one, through your Google service account. The key is not saved. ' : '') . $t['message']
             . ' Every check and analysis now tests the home page and the busiest pages of each website.' . ($done ? ' It is marked done in the Action plan.' : ''), $this->state($s) + ['works' => true]);
+    }
+
+    // ------------------------------------------------------------------ analytics and search verification (Services\SiteTags)
+
+    /** One website's boxes, and what reads its Search Console and GA4 here. */
+    public function tags(Request $request)
+    {
+        $site = $this->site((int) $request->query('site'));
+        if (!$site) {
+            return $this->fail('Pick a website.');
+        }
+
+        return $this->ok('', $this->tagState($site));
+    }
+
+    private function tagState(SeoSite $site): array
+    {
+        $state = [
+            'site' => $site->id, 'name' => $site->name, 'url' => $site->url,
+            'reports' => ['ga4' => $site->ga4PropertyId, 'gaStatus' => $site->gaStatus, 'gaError' => $site->gaError,
+                'gsc' => $site->gscProperty, 'gscStatus' => $site->gscStatus, 'gscError' => $site->gscError],
+        ];
+        $store = SiteTags::for($site);
+        if (!$store) {
+            return $state + ['none' => 'SEO Manager cannot set what this website carries yet: only anee.io and TouristGuide.ph.'];
+        }
+        if ($why = $store->unavailable()) {
+            return $state + ['none' => $why];
+        }
+
+        return $state + ['groups' => $store->groups(), 'about' => $store->about()];
+    }
+
+    public function saveTags(Request $request)
+    {
+        $site = $this->site((int) $request->input('site'));
+        $store = $site ? SiteTags::for($site) : null;
+        if (!$store || $store->unavailable()) {
+            return $this->fail($site ? 'This website\'s settings cannot be changed from here.' : 'Pick a website.');
+        }
+        try {
+            $notes = $store->save((array) $request->input('values', []));
+        } catch (SiteTagError $e) {
+            return $this->fail($e->getMessage());
+        }
+
+        return $this->ok(trim('Saved. ' . implode(' ', $notes)), $this->tagState($site));
+    }
+
+    /** Reads the live home page: is what is set here on it? */
+    public function checkTags(Request $request)
+    {
+        $site = $this->site((int) $request->input('site'));
+        $store = $site ? SiteTags::for($site) : null;
+        if (!$store || $store->unavailable()) {
+            return $this->fail($site ? 'This website\'s settings cannot be checked from here.' : 'Pick a website.');
+        }
+        @set_time_limit(60);
+
+        return $this->ok('', SiteTags::check($site, $store));
     }
 
     // ------------------------------------------------------------------ the Ubersuggest connection

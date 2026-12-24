@@ -501,28 +501,16 @@
                     </div>
                 </div></div>
 
-                {{-- ===== Ad tracking ===== --}}
+                {{-- ===== Ad tracking: edited in SEO Manager > Settings since 2026-12-24 ===== --}}
                 <div class="card lp-sec" id="sec-tracking"><div class="card-body">
                     <h4 class="card-title">Ad tracking</h4>
-                    <p class="lp-lead">So the ad networks see who signed up and who bought, and can find more people like them. Leave blank to send them nothing. The Meta Pixel runs on every public page of anee.io, never inside the app. The Google tags run on the landing page, the signup form and the page after it.</p>
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <label class="form-label" for="tkMeta">Meta Pixel id</label>
-                            <input class="form-control" id="tkMeta" name="tracking[metaPixel]" value="{{ old('tracking.metaPixel', $tracking['metaPixel']) }}" placeholder="123456789012345" inputmode="numeric" maxlength="20">
-                            <div class="form-text">Facebook and Instagram ads. Events Manager › Data sources › your dataset › its id. For purchases, the anee.io server also needs the dataset's Conversions API token (META_CAPI_TOKEN in its settings, never here).</div>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label" for="tkGoogle">Google tag id</label>
-                            <input class="form-control" id="tkGoogle" name="tracking[googleTag]" value="{{ old('tracking.googleTag', $tracking['googleTag']) }}" placeholder="G-XXXXXXX or AW-1234567890" maxlength="24">
-                            <div class="form-text">Google Analytics or Google Ads.</div>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label" for="tkSendTo">Google Ads conversion</label>
-                            <input class="form-control" id="tkSendTo" name="tracking[googleAdsSendTo]" value="{{ old('tracking.googleAdsSendTo', $tracking['googleAdsSendTo']) }}" placeholder="AW-1234567890/AbCdEfGh" maxlength="60">
-                            <div class="form-text">Optional: the "send to" of a sign-up conversion action.</div>
-                        </div>
-                    </div>
-                    <div class="form-text mt-2">Meta hears every step: <code>Lead</code> when the account form is sent, <code>InitiateCheckout</code> when an order is opened, <code>AddPaymentInfo</code> when the payment is sent, <code>Purchase</code> with the amount when it is approved, and <code>CompleteRegistration</code> when the account is finished. Google hears <code>sign_up</code> when the form is sent.</div>
+                    <p class="lp-lead">So the ad networks see who signed up and who bought, and can find more people like them. These ids are now set in SEO Manager, together with Google Analytics and the codes for Google Search Console, Bing and the others.</p>
+                    <dl class="row mb-2">
+                        <dt class="col-sm-4 text-dark">Meta Pixel id</dt><dd class="col-sm-8 text-dark">{{ $tracking['metaPixel'] ?: 'Not set' }}</dd>
+                        <dt class="col-sm-4 text-dark">Google Ads conversion</dt><dd class="col-sm-8 text-dark">{{ $tracking['googleAdsSendTo'] ?: 'Not set' }}</dd>
+                        <dt class="col-sm-4 text-dark">Extra Google tag</dt><dd class="col-sm-8 text-dark">{{ $tracking['googleTag'] ?: 'Not set' }}</dd>
+                    </dl>
+                    <a href="{{ route('seo.settings') }}#tags" class="btn btn-light btn-sm"><i class="bx bx-cog"></i> Change them in SEO Manager &gt; Settings</a>
                 </div></div>
 
                 <div class="lp-savebar">

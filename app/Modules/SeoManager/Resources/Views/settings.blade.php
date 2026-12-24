@@ -10,6 +10,11 @@
     #app .seo-app-days .btn { min-width: 46px; }
     #app .seo-app-when :disabled + .btn { opacity: .5; }
     .seo-app-log { white-space: pre-wrap; word-break: break-word; font-size: 12px; color: #191919; background: #f8f9fa; border-radius: 8px; padding: 12px; max-height: 60vh; margin: 0; }
+    #tags .seo-tags-body { transition: opacity .28s cubic-bezier(.22,1,.36,1); }
+    #tags .seo-tags-body.is-loading { opacity: .45; pointer-events: none; }
+    #tags .seo-tags-body > *, #tags #tResult > * { animation: seoTagsIn .28s cubic-bezier(.22,1,.36,1); }
+    @keyframes seoTagsIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { #tags .seo-tags-body { transition: none; } #tags .seo-tags-body > *, #tags #tResult > * { animation: none; } }
 </style>
 @endsection
 
@@ -42,7 +47,7 @@
                 <div class="card">
                     <div class="card-body">
                         <h4 class="card-title text-dark mb-1"><i class="bx bxl-google me-1"></i>Google: Search Console and Analytics</h4>
-                        <p class="small text-secondary">One Google service account reads every site's Search Console and GA4, and changes GA4's settings when a thing in the Action plan asks for it (key events, how long data is kept, what it measures). Its key is kept encrypted and never shown again.</p>
+                        <p class="small text-secondary">One Google service account reads every site's Search Console and GA4, and changes GA4's settings when a thing in the Action plan asks for it (key events, how long data is kept, what it measures). Its key is kept encrypted and never shown again. What each website carries in its pages (the GA4 tag, the Search Console codes) is set in <a href="#tags">Analytics and search verification</a>, below.</p>
                         <div id="gState"></div>
                         <ol class="seo-steps-list small mt-3">
                             <li>In <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud</a>: make a project, turn on the <strong>Google Search Console API</strong>, the <strong>Google Analytics Data API</strong> and the <strong>Google Analytics Admin API</strong> (the last one lets DS AXIS change GA4's settings).</li>
@@ -204,6 +209,16 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        {{-- what each website carries in its pages: analytics tags, pixels, search engines' codes (Services\SiteTags) --}}
+        <div class="card" id="tags">
+            <div class="card-body">
+                <h4 class="card-title text-dark mb-1"><i class="bx bx-line-chart me-1"></i>Analytics and search verification</h4>
+                <p class="small text-secondary mb-3">What each website carries in its pages: the Google Analytics tag, the ad networks' pixels, and the codes that prove to Google Search Console, Bing and the others that the site is yours. Reading Search Console and GA4 here is the Google card above.</p>
+                <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Website" id="tSites"></div>
+                <div id="tBody" class="seo-tags-body" aria-live="polite"><div class="small text-secondary"><i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>Loading…</div></div>
             </div>
         </div>
 
@@ -463,6 +478,78 @@
         } else { go(); }
     });
     $('#eCopy').on('click', () => Seo.copy($('#eKeyText').text()));
+
+    // ------------------------------------------------------------------ analytics and search verification (Services\SiteTags)
+    const T = { get: @json(route('seo.settings.tags')), save: @json(route('seo.settings.tags-save')), check: @json(route('seo.settings.tags-check')), sites: @json(route('seo.sites')) };
+    const TS = @json($tagSites ?? []);
+    const LOOK = { ok: ['bx-check-circle text-success', 'Right'], missing: ['bx-error-circle text-danger', 'Not right'], info: ['bx-info-circle text-secondary', 'Note'] };
+    let tSite = null, tState = null;
+    function tSites() {
+        $('#tSites').html(TS.length ? TS.map((x) => '<button type="button" class="btn btn-sm ' + (x.id === tSite ? 'btn-primary' : 'btn-light') + '" data-tsite="' + x.id + '" aria-pressed="' + (x.id === tSite ? 'true' : 'false') + '">' + esc(x.name) + '</button>').join('')
+            : '<div class="small text-secondary">No websites yet: add them on <a href="' + T.sites + '">Sites</a>.</div>');
+    }
+    function tField(f) {
+        const id = 'tf_' + String(f.key).replace(/[^a-z0-9]/gi, '_'), desc = f.help ? ' aria-describedby="' + id + 'H"' : '';
+        const help = f.help ? '<div class="form-text" id="' + id + 'H">' + esc(f.help) + '</div>' : '';
+        if (f.type === 'switch') {
+            return '<div class="mb-3"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="' + id + '" data-tkey="' + esc(f.key) + '"' + (f.value ? ' checked' : '') + desc + '>' +
+                '<label class="form-check-label text-dark" for="' + id + '">' + esc(f.label) + '</label></div>' + help + '</div>';
+        }
+        const box = f.type === 'code'
+            ? '<textarea class="form-control form-control-sm font-monospace" rows="3" id="' + id + '" data-tkey="' + esc(f.key) + '" placeholder="' + esc(f.placeholder) + '" spellcheck="false"' + desc + '>' + esc(f.value) + '</textarea>'
+            : '<input type="text" class="form-control form-control-sm" id="' + id + '" data-tkey="' + esc(f.key) + '" value="' + esc(f.value) + '" placeholder="' + esc(f.placeholder) + '" autocomplete="off" spellcheck="false"' + desc + '>';
+        return '<div class="mb-3"><label class="form-label text-dark mb-1" for="' + id + '">' + esc(f.label) + '</label>' + box + help + '</div>';
+    }
+    function tReports(r) {
+        const st = (s, err) => s === 'ok' ? '<span class="text-success">reads fine</span>' : (err ? '<span class="text-danger">' + esc(err) + '</span>' : '<span class="text-secondary">not tested</span>');
+        return '<div class="small text-dark mb-2"><i class="bx bx-bar-chart-alt-2 me-1" aria-hidden="true"></i>For its reports SEO Manager reads ' +
+            (r.ga4 ? 'GA4 property <code>' + esc(r.ga4) + '</code> (' + st(r.gaStatus, r.gaError) + ')' : 'no GA4 property') + ' and ' +
+            (r.gsc ? 'Search Console <code>' + esc(r.gsc) + '</code> (' + st(r.gscStatus, r.gscError) + ')' : 'no Search Console property') +
+            '. <a href="' + T.sites + '">Change them on Sites</a>.</div>';
+    }
+    function tRender() {
+        const s = tState;
+        if (!s) { return; }
+        let h = '<div>' + tReports(s.reports);
+        if (s.none) {
+            h += '<div class="alert alert-light text-dark mb-0"><i class="bx bx-info-circle me-1" aria-hidden="true"></i>' + esc(s.none) + '</div>';
+        } else {
+            h += (s.about || []).map((a) => '<div class="small text-dark mb-1"><i class="bx ' + (a.kind === 'ok' ? 'bx-check-circle text-success' : 'bx-info-circle text-secondary') + ' me-1" aria-hidden="true"></i>' + esc(a.text) + '</div>').join('') +
+                '<form id="tForm" class="mt-3" novalidate><div class="row g-4">' +
+                s.groups.map((g) => '<div class="col-lg-' + (s.groups.length === 2 ? 6 : 4) + '"><h5 class="font-size-14 text-dark mb-3"><i class="bx ' + esc(g.icon) + ' me-1" aria-hidden="true"></i>' + esc(g.title) + '</h5>' + g.fields.map(tField).join('') + '</div>').join('') +
+                '</div><div class="d-flex flex-wrap gap-2 align-items-center"><button type="submit" class="btn btn-primary btn-sm" id="tSave"><i class="bx bx-save me-1"></i>Save</button>' +
+                '<button type="button" class="btn btn-light btn-sm" id="tCheck"><i class="bx bx-search-alt me-1"></i>Check the live site</button></div></form><div id="tResult" class="mt-3" aria-live="polite"></div>';
+        }
+        $('#tBody').html(h + '</div>');
+    }
+    function tLoad(id) {
+        tSite = id; tSites();
+        const $b = $('#tBody').addClass('is-loading');
+        Seo.get(T.get, { site: id }).then((res) => { if (id === tSite) { tState = res.data; tRender(); } }, () => {}).finally(() => $b.removeClass('is-loading'));
+    }
+    function tValues() {
+        const v = {};
+        $('#tForm [data-tkey]').each(function () { v[$(this).data('tkey')] = this.type === 'checkbox' ? (this.checked ? 1 : 0) : this.value; });
+        return v;
+    }
+    $('#tSites').on('click', '[data-tsite]', function () { const id = Number($(this).data('tsite')); if (id !== tSite) { tLoad(id); } });
+    $('#tBody').on('submit', '#tForm', function (e) {
+        e.preventDefault();
+        $('#tSave').prop('disabled', true);
+        Seo.post(T.save, { site: tSite, values: tValues() }).then((res) => { toastr.success(res.message, '', { timeOut: 9000 }); tState = res.data; tRender(); }, () => {}).finally(() => $('#tSave').prop('disabled', false));
+    });
+    $('#tBody').on('click', '#tCheck', function () {
+        const $b = $(this).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>Reading the live site…');
+        Seo.post(T.check, { site: tSite }).then((res) => {
+            const r = res.data;
+            $('#tResult').html('<div><div class="alert ' + (r.ok ? 'alert-success' : 'alert-warning') + ' text-dark mb-2 small">' + esc(r.message) + ' <span class="text-secondary text-break">(' + esc(r.url) + ')</span></div>' +
+                (r.lines.length ? '<ul class="list-unstyled small mb-0">' + r.lines.map((l) => { const k = LOOK[l.state] || LOOK.info; return '<li class="d-flex gap-2 py-1 border-bottom"><i class="bx ' + k[0] + ' mt-1" aria-hidden="true"></i>' +
+                    '<span class="text-dark"><span class="visually-hidden">' + k[1] + ': </span><strong>' + esc(l.label) + '</strong>. ' + esc(l.detail) + '</span></li>'; }).join('') + '</ul>' : '') + '</div>');
+        }, () => {}).finally(() => $b.prop('disabled', false).html('<i class="bx bx-search-alt me-1"></i>Check the live site'));
+    });
+    tSites();
+    const tFirst = TS.find((x) => x.can) || TS[0];
+    if (tFirst) { tLoad(tFirst.id); } else { $('#tBody').empty(); }
 
     // ------------------------------------------------------------------ the desktop app
     const D = { status: @json(route('seo.app.status')), key: @json(route('seo.app.key')), save: @json(route('seo.app.save')), now: @json(route('seo.app.now')), run: @json(route('seo.app.run')), sitemap: @json(route('seo.app.sitemap')) };

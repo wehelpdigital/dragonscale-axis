@@ -28,7 +28,11 @@ class AnisystemLandingController extends Controller
 
     public const FOLDER = 'anisystem/landing';
 
-    /** The ad networks' ids (anee's App\Support\AdTags reads them). */
+    /**
+     * The ad networks' ids (anee's App\Support\AdTags reads them). Edited in SEO Manager > Settings > Analytics and search
+     * verification since 2026-12-24 (Services\SiteTags\AneeTags), with Google Analytics and the search engines' codes;
+     * this page only shows them.
+     */
     public const TRACKING_KEY = 'landing.tracking';
 
     /** What each id must look like; anee refuses anything else too. */
@@ -129,16 +133,6 @@ class AnisystemLandingController extends Controller
             '*.mimes' => 'Pictures must be JPG, PNG or WebP.',
             '*.max' => 'Pictures must be 6 MB or smaller.',
         ]);
-
-        // The ad networks' ids: each blank or the right shape.
-        $ids = [];
-        foreach (self::TRACKING as $k => [$re, $say]) {
-            $v = trim((string) $request->input("tracking.$k"));
-            if ($v !== '' && ! preg_match($re, $v)) {
-                return redirect()->route('anisenso-landing.index')->withInput()->with('error', $say . ' Nothing was saved.');
-            }
-            $ids[$k] = $v;
-        }
 
         $before = $this->stored();
         $dropped = 0;
@@ -311,11 +305,6 @@ class AnisystemLandingController extends Controller
                 AsSiteSetting::query()->where('key', self::KEY)->delete();
             } else {
                 AsSiteSetting::put(self::KEY, json_encode($diff, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-            }
-            if (array_filter($ids) === []) {
-                AsSiteSetting::query()->where('key', self::TRACKING_KEY)->delete();
-            } else {
-                AsSiteSetting::put(self::TRACKING_KEY, json_encode($ids, JSON_UNESCAPED_SLASHES));
             }
         } catch (\Throwable $e) {
             return redirect()->route('anisenso-landing.index')->with('error', 'The settings shelf could not be written: ' . $e->getMessage());

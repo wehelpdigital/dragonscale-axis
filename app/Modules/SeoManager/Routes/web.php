@@ -103,6 +103,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-settings-ai-test', [SettingsController::class, 'testAi'])->name('seo.settings.ai-test');
     Route::post('/seo-settings-options', [SettingsController::class, 'saveOptions'])->name('seo.settings.options');
     Route::post('/seo-settings-psi', [SettingsController::class, 'savePsi'])->name('seo.settings.psi');
+    Route::get('/seo-settings-tags', [SettingsController::class, 'tags'])->name('seo.settings.tags');
+    Route::post('/seo-settings-tags-save', [SettingsController::class, 'saveTags'])->name('seo.settings.tags-save');
+    Route::post('/seo-settings-tags-check', [SettingsController::class, 'checkTags'])->name('seo.settings.tags-check');
     Route::get('/seo-ubersuggest-connect', [SettingsController::class, 'ubConnect'])->name('seo.ubersuggest.connect');
     Route::get('/seo-ubersuggest-callback', [SettingsController::class, 'ubCallback'])->name('seo.ubersuggest.callback');
     Route::post('/seo-ubersuggest-disconnect', [SettingsController::class, 'ubDisconnect'])->name('seo.ubersuggest.disconnect');
