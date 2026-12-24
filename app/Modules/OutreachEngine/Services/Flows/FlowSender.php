@@ -82,9 +82,10 @@ class FlowSender
      * Send the next flow email that is due.
      *
      * @param  string|null  $mailbox  only emails of flows that send from this mailbox key
+     * @param  bool  $repliesOnly  only replies to people who wrote (Sender health paused the mailbox)
      * @return array{sent: bool, message: string}|null  null when no flow email is due
      */
-    public function sendNext(bool $dryRun = false, ?string $mailbox = null): ?array
+    public function sendNext(bool $dryRun = false, ?string $mailbox = null, bool $repliesOnly = false): ?array
     {
         if ($this->userId <= 0 || !OutreachFlow::tablesExist()) {
             return null;
@@ -105,6 +106,7 @@ class FlowSender
         $drafts = OutreachFlowDraft::query()->active()->forUser($this->userId)
             ->where('status', OutreachFlowDraft::STATUS_READY)
             ->whereIn('flowId', $flowIds)
+            ->when($repliesOnly, fn ($q) => $q->where('purpose', OutreachFlowDraft::PURPOSE_REPLY))
             ->where('sendAfter', '<=', $this->now()->format('Y-m-d H:i:s'))
             ->orderByRaw("CASE purpose WHEN 'reply' THEN 0 WHEN 'followup' THEN 1 ELSE 2 END")
             ->orderBy('sendAfter')->orderBy('id')

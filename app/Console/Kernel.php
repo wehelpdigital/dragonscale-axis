@@ -78,6 +78,10 @@ class Kernel extends ConsoleKernel
         // Lead Finder "Check the email" (shown on Lead Finder > Flows): every address found goes to Reoon (5 at a time),
         // every minute, within 50 s, in the background so a slow mail server never holds up the rest.
         $schedule->command('outreach:verify-emails --limit=100 --seconds=50')->everyMinute()->withoutOverlapping(10)->runInBackground();
+        // Lead Finder > Flows > Sender health (2026-12-24): the inbox tests by themselves, the DMARC
+        // reports read, and each mailbox's score read again once an hour, which slows down or pauses
+        // its flows when it falls. In the background: a slow mail server never holds up the rest.
+        $schedule->command('outreach:sender-health')->everyTenMinutes()->withoutOverlapping(30)->runInBackground();
         // LinkedIn: scheduled posts that are due go out (official API), and the
         // AI comment replies the reply rules asked for get written. The rest of
         // the module's work is done by the Chrome extension.

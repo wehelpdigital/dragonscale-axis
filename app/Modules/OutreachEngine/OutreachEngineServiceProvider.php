@@ -33,6 +33,7 @@ class OutreachEngineServiceProvider extends ServiceProvider
         \App\Modules\OutreachEngine\Console\Commands\FetchRepliesCommand::class,
         \App\Modules\OutreachEngine\Console\Commands\OutreachStatusCommand::class,
         \App\Modules\OutreachEngine\Console\Commands\RunFlowsCommand::class,
+        \App\Modules\OutreachEngine\Console\Commands\SenderHealthCommand::class,
     ];
 
     /**

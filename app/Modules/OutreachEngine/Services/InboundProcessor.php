@@ -13,6 +13,7 @@ use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
 use App\Modules\OutreachEngine\Services\Inbox\Contacts;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
 use App\Modules\OutreachEngine\Services\Inbox\MailboxInbox;
+use App\Modules\OutreachEngine\Services\Health\DmarcReader;
 use App\Modules\OutreachEngine\Services\Inbox\DmarcReports;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -256,6 +257,13 @@ class InboundProcessor
                 DmarcReports::trash($userId, $lead, $this->mailbox->key, $row->companyId, $row->receivedAt ? Carbon::parse($row->receivedAt) : null);
             } catch (\Throwable $e) {
                 Log::error('[OutreachEngine] Could not put a DMARC report in the Trash: ' . $e->getMessage());
+            }
+
+            // what it reports is read for Sender health (2026-12-24)
+            try {
+                DmarcReader::store($userId, $row, $this->mailbox->key, (array) ($message['reports'] ?? []));
+            } catch (\Throwable $e) {
+                Log::warning('[OutreachEngine] Could not read a DMARC report: ' . $e->getMessage());
             }
 
             return $row;   // no flow and no status hears about it

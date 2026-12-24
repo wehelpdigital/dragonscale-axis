@@ -10,6 +10,7 @@ use App\Modules\OutreachEngine\Models\OutreachFlowDraft;
 use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
+use App\Modules\OutreachEngine\Services\Health\SenderHealth;
 use App\Modules\OutreachEngine\Services\Mailbox;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use Carbon\Carbon;
@@ -103,6 +104,7 @@ class NextSend
         $graph = $this->engine->graphFor($flow);
         $mailbox = $this->engine->mailboxes()->forFlow($flow);
         $held = $this->heldBecause($flow, $mailbox);
+        $paused = $held === null ? $this->healthPaused($mailbox) : null;
         $drafts = OutreachFlowDraft::query()->active()->forUser($this->userId)->whereIn('runId', $runs->pluck('id')->all())
             ->whereIn('status', OutreachFlowDraft::OPEN_STATUSES)->orderBy('id')->get()->keyBy('runId');
 
@@ -115,7 +117,7 @@ class NextSend
             $draft = $drafts->get($run->id);
             // only the draft of the step it is at (an older one is cancelled as it moves on)
             $draft = $draft && $draft->nodeId === $run->currentNodeId ? $draft : null;
-            $out[(int) $run->id] = $this->forRun($flow, $graph, $mailbox, $run, $lead, $draft, $held);
+            $out[(int) $run->id] = $this->forRun($flow, $graph, $mailbox, $run, $lead, $draft, $held, $paused);
         }
 
         return $out;
@@ -124,7 +126,7 @@ class NextSend
     // ==================== ONE LEAD ====================
 
     protected function forRun(OutreachFlow $flow, FlowGraph $graph, Mailbox $mailbox, OutreachFlowRun $run, ?OutreachLead $lead,
-        ?OutreachFlowDraft $draft, ?string $held): ?array
+        ?OutreachFlowDraft $draft, ?string $held, ?string $paused = null): ?array
     {
         $node = $graph->node($run->currentNodeId);
         $kind = $node['kind'] ?? '';
@@ -156,6 +158,10 @@ class NextSend
 
             if ($held !== null) {
                 return $this->entry($what, ['held' => true, 'why' => $held]);
+            }
+
+            if ($paused !== null && $draft->purpose !== OutreachFlowDraft::PURPOSE_REPLY) {
+                return $this->entry($what, ['held' => true, 'why' => $paused]);
             }
 
             return $this->queued($flow, $mailbox, $draft, $lead, $what);
@@ -208,8 +214,8 @@ class NextSend
         $purpose = $found['followUp'] ? OutreachFlowDraft::PURPOSE_FOLLOWUP : OutreachFlowDraft::PURPOSE_FIRST;
         $what = $this->what($purpose);
 
-        if ($held !== null) {
-            return $this->entry($what, ['held' => true, 'why' => $held, 'if' => $found['if']]);
+        if ($held !== null || $paused !== null) {
+            return $this->entry($what, ['held' => true, 'why' => $held ?? $paused, 'if' => $found['if']]);
         }
 
         return $this->later($flow, $lead, $found['due'], $what, $found['if']);
@@ -330,7 +336,7 @@ class NextSend
         }
 
         if ($place['capDay'] !== null) {
-            $cap = $mailbox->settings->effectiveDailyCap(Carbon::parse($place['capDay'], 'Asia/Manila'));
+            $cap = (new OutreachDecisionService($mailbox->settings, $mailbox->key))->dailyCap(Carbon::parse($place['capDay'], 'Asia/Manila'));
             $why[] = ($place['capDay'] === $this->now->toDateString() ? 'Today\'s' : Carbon::parse($place['capDay'], 'Asia/Manila')->format('D') . '\'s')
                 . ' limit of ' . $cap . ' ' . ($cap === 1 ? 'email' : 'emails') . ' from this mailbox is used: it goes the next sending day.';
         } elseif ($place['ahead'] > 0) {
@@ -374,8 +380,11 @@ class NextSend
             return;
         }
 
+        // Sender health paused the mailbox: only the replies go (the rest are held, forRun says why)
+        $paused = $this->healthPaused($mailbox) !== null;
         $drafts = OutreachFlowDraft::query()->active()->forUser($this->userId)->where('status', OutreachFlowDraft::STATUS_READY)
             ->whereIn('flowId', $flows->keys()->all())
+            ->when($paused, fn ($q) => $q->where('purpose', OutreachFlowDraft::PURPOSE_REPLY))
             ->orderByRaw("CASE purpose WHEN 'reply' THEN 0 WHEN 'followup' THEN 1 ELSE 2 END")
             ->orderBy('sendAfter')->orderBy('id')->limit(self::MAX_DRAFTS)->get();
 
@@ -400,7 +409,7 @@ class NextSend
                 return Carbon::parse($at, 'Asia/Manila');
             })->all();
 
-        $decision = new OutreachDecisionService($mailbox->settings, $mailbox->key);
+        $decision = (new OutreachDecisionService($mailbox->settings, $mailbox->key))->ignorePause($paused);
         $settings = $mailbox->settings;
         $gapMin = max(0, (int) $settings->minDelayMinutes);
         $gapMax = max($gapMin, (int) $settings->maxDelayMinutes);
@@ -426,7 +435,7 @@ class NextSend
 
         for ($round = 0; $round < self::MAX_ROUNDS && $pending && $t->lessThan($horizon); $round++) {
             $day = $t->toDateString();
-            $capOf[$day] = $capOf[$day] ?? $settings->effectiveDailyCap($t);
+            $capOf[$day] = $capOf[$day] ?? $decision->dailyCap($t);
             $gate = $decision->decide($t, (int) ($sentOn[$day] ?? 0), $throttle, $capOf[$day]);
 
             if (!$gate['allowed']) {
@@ -583,6 +592,19 @@ class NextSend
         }
 
         return null;
+    }
+
+    /** Why Sender health holds this mailbox's first emails and follow-ups (null: it does not). */
+    protected function healthPaused(Mailbox $mailbox): ?string
+    {
+        $limit = SenderHealth::limitFor($this->userId, $mailbox->key);
+
+        if ($limit['action'] !== 'pause') {
+            return null;
+        }
+
+        return 'Sender health paused this mailbox' . ($limit['why'] ? ' (' . rtrim((string) $limit['why'], '.') . ')' : '')
+            . ': first emails and follow-ups wait, replies still go. See Flows > Sender health.';
     }
 
     /** The first minute at or after $from in the sending hours, on a day the flow sends emails. */

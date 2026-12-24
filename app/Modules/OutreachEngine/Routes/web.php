@@ -13,6 +13,7 @@ use App\Modules\OutreachEngine\Http\Controllers\MailboxSettingsController;
 use App\Modules\OutreachEngine\Http\Controllers\OpenController;
 use App\Modules\OutreachEngine\Http\Controllers\ScraperController;
 use App\Modules\OutreachEngine\Http\Controllers\SenderDnsController;
+use App\Modules\OutreachEngine\Http\Controllers\SenderHealthController;
 use App\Modules\OutreachEngine\Http\Controllers\SettingsController;
 use App\Modules\OutreachEngine\Http\Controllers\TemplatesController;
 use App\Modules\OutreachEngine\Http\Controllers\UnsubscribeController;
@@ -64,6 +65,13 @@ Route::get('/outreach-ai-flows-data', [AiFlowsController::class, 'listData'])->n
 // The Reports tab (/outreach-ai-flows?tab=reports): every number behind its charts, for a
 // period (?range=7|30|90|all) and all flows or one (?flowId=).
 Route::get('/outreach-ai-flows-report', [AiFlowsController::class, 'reportData'])->name('outreach.aiflows.report')->middleware('auth');
+// The Sender health tab (/outreach-ai-flows?tab=health, 2026-12-24): each mailbox's score out of
+// 100 day by day, what makes it up and what the flows do about it (slow down, pause).
+Route::get('/outreach-sender-health-data', [SenderHealthController::class, 'data'])->name('outreach.health.data')->middleware('auth');
+Route::post('/outreach-sender-health-check', [SenderHealthController::class, 'check'])->name('outreach.health.check')->middleware(['auth', 'throttle:10,1']);
+Route::post('/outreach-sender-health-settings', [SenderHealthController::class, 'settings'])->name('outreach.health.settings')->middleware('auth');
+Route::post('/outreach-sender-health-resume', [SenderHealthController::class, 'resume'])->name('outreach.health.resume')->middleware('auth');
+Route::post('/outreach-sender-health-test', [SenderHealthController::class, 'test'])->name('outreach.health.test')->middleware(['auth', 'throttle:6,1']);
 Route::post('/outreach-ai-flows-create', [AiFlowsController::class, 'create'])->name('outreach.aiflows.create')->middleware('auth');
 Route::get('/outreach-ai-flow-edit', [AiFlowsController::class, 'edit'])->name('outreach.aiflows.edit')->middleware('auth');
 Route::get('/outreach-ai-flow-get', [AiFlowsController::class, 'get'])->name('outreach.aiflows.get')->middleware('auth');

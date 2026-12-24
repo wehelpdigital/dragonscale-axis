@@ -24,6 +24,7 @@ use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\Flows\FlowThread;
 use App\Modules\OutreachEngine\Services\Flows\NextSend;
 use App\Modules\OutreachEngine\Services\Flows\SendTime;
+use App\Modules\OutreachEngine\Services\Health\SenderHealth;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
@@ -56,9 +57,30 @@ class AiFlowsController extends Controller
     {
         return view('outreach::ai-flows', [
             'starters' => FlowStarters::list(),
-            // ?tab=reports opens the Reports tab directly
-            'tab' => $request->query('tab') === 'reports' ? 'reports' : 'flows',
+            // ?tab=reports opens the Reports tab directly, ?tab=health the Sender health tab
+            'tab' => in_array($request->query('tab'), ['reports', 'health'], true) ? $request->query('tab') : 'flows',
+            'healthHolds' => $this->healthHolds((int) Auth::id()),
         ]);
+    }
+
+    /** The mailboxes Sender health slowed down or paused (a line above the flows). */
+    protected function healthHolds(int $userId): array
+    {
+        $out = [];
+
+        try {
+            foreach ((new Mailboxes($this->resolver->forUser($userId)))->all() as $key => $mailbox) {
+                $limit = SenderHealth::limitFor($userId, $key);
+                if ($limit['action'] !== 'none' && $mailbox->address() !== '') {
+                    $out[] = ['name' => $mailbox->company ? (string) $mailbox->company->name : 'Main mailbox', 'address' => $mailbox->address(),
+                        'action' => $limit['action'], 'label' => SenderHealth::actionLabel($limit['action']), 'why' => $limit['why']];
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('[OutreachEngine] Sender health holds could not be read: ' . $e->getMessage());
+        }
+
+        return $out;
     }
 
     public function edit(Request $request)

@@ -87,6 +87,8 @@ abstract class OutreachTestCase extends TestCase
 
         Http::preventStrayRequests();
         Sleep::fake();
+        // Sender health keeps each mailbox's limit for the run: never from one test into the next
+        \App\Modules\OutreachEngine\Services\Health\SenderHealth::forget();
         $this->travelTo(Carbon::parse(self::NOW, 'Asia/Manila'));
         $this->createTables();
 

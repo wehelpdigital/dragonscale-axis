@@ -150,6 +150,7 @@ class OutreachSetting extends BaseModel
         'imapPassword',
         'reoonApiKey',
         'seedInboxes',
+        'spamhausKey',
     ];
 
     /** Attributes carrying an encrypt/decrypt pair - the only ones maskedKey() will touch. */
@@ -583,6 +584,43 @@ class OutreachSetting extends BaseModel
         }
 
         return $clean;
+    }
+
+    /**
+     * Sender health's switches (Lead Finder > Flows > Sender health, 2026-12-24): autoSlow (the
+     * flows slow down or pause a mailbox whose health drops), autoTests (inbox placement tests
+     * by themselves) and testsPerWeek (1-7). Kept as JSON in healthOptions.
+     *
+     * @return array{autoSlow: bool, autoTests: bool, testsPerWeek: int}
+     */
+    public function healthOptions(): array
+    {
+        $raw = json_decode((string) ($this->attributes['healthOptions'] ?? ''), true);
+        $raw = is_array($raw) ? $raw : [];
+
+        return [
+            'autoSlow' => array_key_exists('autoSlow', $raw) ? (bool) $raw['autoSlow'] : true,
+            'autoTests' => array_key_exists('autoTests', $raw) ? (bool) $raw['autoTests'] : true,
+            'testsPerWeek' => max(1, min(7, (int) ($raw['testsPerWeek'] ?? 2))),
+        ];
+    }
+
+    public function setHealthOptions(array $options): void
+    {
+        $this->attributes['healthOptions'] = json_encode(array_intersect_key(array_merge($this->healthOptions(), $options),
+            array_flip(['autoSlow', 'autoTests', 'testsPerWeek'])));
+    }
+
+    /** The Spamhaus Data Query Service key ('' when none), for the blocklist checks. Never shown. */
+    public function spamhausKey(): string
+    {
+        return (string) $this->decryptOrNull($this->attributes['spamhausKey'] ?? null);
+    }
+
+    public function setSpamhausKey(?string $key): void
+    {
+        $key = trim((string) $key);
+        $this->attributes['spamhausKey'] = $key === '' ? null : Crypt::encryptString($key);
     }
 
     /**

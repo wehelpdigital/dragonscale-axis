@@ -5,6 +5,7 @@ namespace App\Modules\OutreachEngine\Services;
 use App\Modules\OutreachEngine\Models\OutreachCompany;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
+use App\Modules\OutreachEngine\Services\Health\SenderHealth;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -78,9 +79,13 @@ class Mailbox
         return $this->isMain() ? '' : $this->key . ':';
     }
 
+    /**
+     * Today's limit: the slow start's, with Sender health's slow-down (3/4 or half of it; 0 while it
+     * is paused, so no new lead goes into its flows: Flows > Sender health, 2026-12-24).
+     */
     public function cap(): int
     {
-        return $this->settings->effectiveDailyCap();
+        return SenderHealth::cap((int) $this->base->usersId, $this->key, $this->settings->effectiveDailyCap());
     }
 
     public function sentToday(): int

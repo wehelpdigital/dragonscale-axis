@@ -172,6 +172,54 @@ class DnsAuthService
     }
 
     /**
+     * An IPv4 address's reverse DNS names (PTR), lower case (null: the lookup could not run;
+     * [] none). Sender health checks a sending server has one that points back at it.
+     */
+    public function reverseNames(string $ip): ?array
+    {
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return [];
+        }
+
+        $records = $this->rawLookup(implode('.', array_reverse(explode('.', $ip))) . '.in-addr.arpa', DNS_PTR);
+        if ($records === null) {
+            return null;
+        }
+
+        $names = [];
+        foreach ($records as $record) {
+            $target = strtolower(rtrim(trim((string) ($record['target'] ?? '')), '.'));
+            if ($target !== '') {
+                $names[] = $target;
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * The A answers of a DNS blocklist lookup ("4.3.2.1.zen.spamhaus.org"): the 127.x codes it
+     * listed the name with (null: the lookup could not run; [] not listed).
+     */
+    public function listedCodes(string $name): ?array
+    {
+        $records = $this->rawLookup($name, DNS_A);
+        if ($records === null) {
+            return null;
+        }
+
+        $codes = [];
+        foreach ($records as $record) {
+            $ip = trim((string) ($record['ip'] ?? ''));
+            if ($ip !== '') {
+                $codes[] = $ip;
+            }
+        }
+
+        return array_values(array_unique($codes));
+    }
+
+    /**
      * The domain's name servers (where its DNS is kept), trying the parent domain when a
      * sub-domain has none of its own (null: the lookup could not run).
      */

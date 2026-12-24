@@ -418,11 +418,11 @@
     </div>
 @endif
 
-<!-- ==================== Tabs: the flows (default) and Reports (?tab=reports) ==================== -->
+<!-- ==================== Tabs: the flows (default), Reports (?tab=reports) and Sender health (?tab=health) ==================== -->
 <ul class="nav nav-tabs nav-tabs-custom mb-3" role="tablist" id="flowTabs">
     <li class="nav-item" role="presentation">
-        <button class="nav-link {{ $tab === 'reports' ? '' : 'active' }}" id="tabFlows" data-bs-toggle="tab" data-bs-target="#paneFlows"
-                type="button" role="tab" aria-controls="paneFlows" aria-selected="{{ $tab === 'reports' ? 'false' : 'true' }}">
+        <button class="nav-link {{ $tab === 'flows' ? 'active' : '' }}" id="tabFlows" data-bs-toggle="tab" data-bs-target="#paneFlows"
+                type="button" role="tab" aria-controls="paneFlows" aria-selected="{{ $tab === 'flows' ? 'true' : 'false' }}">
             <i class="bx bx-git-branch me-1"></i>Flows
         </button>
     </li>
@@ -432,10 +432,30 @@
             <i class="bx bx-bar-chart-alt-2 me-1"></i>Reports
         </button>
     </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link {{ $tab === 'health' ? 'active' : '' }}" id="tabHealth" data-bs-toggle="tab" data-bs-target="#paneHealth"
+                type="button" role="tab" aria-controls="paneHealth" aria-selected="{{ $tab === 'health' ? 'true' : 'false' }}">
+            <i class="bx bx-pulse me-1"></i>Sender health
+            @if(!empty($healthHolds))
+                <span class="badge bg-warning text-dark ms-1">{{ count($healthHolds) }}</span>
+            @endif
+        </button>
+    </li>
 </ul>
 
 <div class="tab-content">
-<div id="paneFlows" class="tab-pane fade {{ $tab === 'reports' ? '' : 'show active' }}" role="tabpanel" aria-labelledby="tabFlows">
+<div id="paneFlows" class="tab-pane fade {{ $tab === 'flows' ? 'show active' : '' }}" role="tabpanel" aria-labelledby="tabFlows">
+
+@foreach($healthHolds ?? [] as $hold)
+    <div class="alert {{ $hold['action'] === 'pause' ? 'alert-danger' : 'alert-warning' }} d-flex align-items-start gap-2" role="alert">
+        <i class="bx {{ $hold['action'] === 'pause' ? 'bx-pause-circle' : 'bx-tachometer' }} fs-4 flex-shrink-0"></i>
+        <div class="text-dark">
+            <strong>{{ $hold['name'] }} ({{ $hold['address'] }}): {{ $hold['label'] }}.</strong>
+            @if($hold['why']) {{ rtrim($hold['why'], '.') }}. @endif
+            <a href="{{ route('outreach.aiflows', ['tab' => 'health']) }}" class="alert-link" data-open-health>See Sender health</a>
+        </div>
+    </div>
+@endforeach
 
 <!-- ==================== Sending ==================== -->
 <div class="card" id="sendingCard">
@@ -584,6 +604,11 @@
 <!-- ==================== Reports ==================== -->
 <div id="paneReports" class="tab-pane fade {{ $tab === 'reports' ? 'show active' : '' }}" role="tabpanel" aria-labelledby="tabReports">
     @include('outreach::partials._flow-reports')
+</div>
+
+<!-- ==================== Sender health ==================== -->
+<div id="paneHealth" class="tab-pane fade {{ $tab === 'health' ? 'show active' : '' }}" role="tabpanel" aria-labelledby="tabHealth">
+    @include('outreach::partials._sender-health')
 </div>
 </div><!-- /.tab-content -->
 
@@ -1551,6 +1576,7 @@ $(document).ready(function() {
 </script>
 
 @include('outreach::partials._flow-reports-js')
+@include('outreach::partials._sender-health-js')
 @include('outreach::partials._flow-emails')
 <script>
     $('#flowRows').on('click', '[data-emails]', function () {

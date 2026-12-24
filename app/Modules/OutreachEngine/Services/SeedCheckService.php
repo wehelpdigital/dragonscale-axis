@@ -35,8 +35,10 @@ class SeedCheckService
      *
      * @param  array|null  $email  ['subject' => ..., 'body' => HTML, 'templateId' => ?int]: send this
      *                             (a flow's Email 1) instead of a template from the list
+     * @param  string  $mailbox  the mailbox $settings sends from ('main' or 'c{companyId}'), kept on the check
+     * @param  bool  $auto  Sender health started it by itself (2026-12-24)
      */
-    public function start(OutreachSetting $settings, ?int $templateId = null, ?array $email = null): OutreachSeedTest
+    public function start(OutreachSetting $settings, ?int $templateId = null, ?array $email = null, string $mailbox = 'main', bool $auto = false): OutreachSeedTest
     {
         $userId = (int) $settings->usersId;
         $seeds = array_slice($settings->seedInboxList(), 0, self::MAX_SEEDS);
@@ -105,6 +107,8 @@ class SeedCheckService
 
         return OutreachSeedTest::create([
             'usersId' => $userId,
+            'mailbox' => $mailbox !== '' ? $mailbox : 'main',
+            'auto' => $auto,
             'templateId' => $usedTemplateId,
             'subject' => $subject,
             'status' => $anySent ? OutreachSeedTest::STATUS_CHECKING : OutreachSeedTest::STATUS_FAILED,

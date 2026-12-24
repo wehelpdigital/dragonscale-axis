@@ -124,8 +124,13 @@ class ProcessQueueCommand extends Command
 
             // 1. May this mailbox send right now?
             $window = $decision->evaluateWindow();
+            $repliesOnly = false;
 
-            if (!$window['allowed']) {
+            if (!$window['allowed'] && $window['reason'] === OutreachDecisionService::REASON_HEALTH_PAUSED) {
+                // Sender health paused it (2026-12-24): people who wrote still get their answer.
+                $repliesOnly = true;
+                $this->line($label . ': ' . $window['reason'] . ' - only replies to people who wrote go out.');
+            } elseif (!$window['allowed']) {
                 $next = $window['nextEligibleAt'] instanceof Carbon
                     ? ' Next chance: ' . $window['nextEligibleAt']->format('Y-m-d H:i') . '.'
                     : '';
@@ -141,10 +146,10 @@ class ProcessQueueCommand extends Command
 
             // 2. What is next from this mailbox: replies to people who answered first, then
             //    follow-ups, then first emails.
-            $result = $sender->sendNext($dryRun, $key);
+            $result = $sender->sendNext($dryRun, $key, $repliesOnly);
 
             if ($result === null) {
-                $this->line($label . ': window is open but nobody is due an email right now.');
+                $this->line($label . ($repliesOnly ? ': no reply is due right now.' : ': window is open but nobody is due an email right now.'));
 
                 continue;
             }

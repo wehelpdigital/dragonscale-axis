@@ -7,6 +7,8 @@ use App\Models\BaseModel;
 /**
  * One spam check: an email sent to the owner's own test inboxes, and where each copy
  * landed (Inbox, Spam, or not arrived). The check only reads - see SeedCheckService.
+ * mailbox: the mailbox it was sent from ('main' or 'c{companyId}'; null = main, before
+ * 2026-12-24); auto: Sender health started it by itself (Services\Health\InboxTests).
  *
  * results is a JSON list, one entry per test inbox:
  *   ['email' => ..., 'messageId' => ..., 'result' => 'waiting'|'inbox'|'spam'|'missing'|'error',
@@ -28,6 +30,8 @@ class OutreachSeedTest extends BaseModel
 
     protected $fillable = [
         'usersId',
+        'mailbox',
+        'auto',
         'templateId',
         'subject',
         'status',
@@ -40,6 +44,7 @@ class OutreachSeedTest extends BaseModel
 
     protected $casts = [
         'usersId' => 'integer',
+        'auto' => 'boolean',
         'templateId' => 'integer',
         'results' => 'array',
         'sentAt' => 'datetime:Y-m-d H:i:s',

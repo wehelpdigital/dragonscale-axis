@@ -3,6 +3,7 @@
 namespace App\Modules\OutreachEngine\Services;
 
 use App\Modules\OutreachEngine\Models\OutreachSetting;
+use App\Modules\OutreachEngine\Services\Health\DmarcReader;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -499,7 +500,7 @@ class ImapClientService
         $sender = $this->parseAddress($headers['from'] ?? '');
         $subject = $this->decodeHeaderText((string) ($headers['subject'] ?? ''));
 
-        $collected = ['text' => [], 'html' => []];
+        $collected = ['text' => [], 'html' => [], 'reports' => []];
         $this->walkPart($headers, $bodyBlock, $collected, 0);
 
         $text = trim(implode("\n\n", array_filter($collected['text'], 'strlen')));
@@ -518,6 +519,8 @@ class ImapClientService
             'html' => $html !== '' ? $html : null,
             'date' => $this->normalizeDate($headers['date'] ?? null),
             'isBounce' => $this->looksLikeBounce($headers, $sender['email'], $subject),
+            // a DMARC report's XML, unpacked from its attachment (Sender health reads it)
+            'reports' => $collected['reports'],
         ];
     }
 
@@ -1048,8 +1051,11 @@ class ImapClientService
      * the first is not conversation, and the second is our own outbound copy coming
      * back, which would read in the inbox as if the lead had quoted us.
      *
+     * A DMARC report's attachment (a .zip, .gz or .xml) is the exception (2026-12-24): its XML is
+     * kept, unpacked, in $collected['reports'] for Sender health (Services\Health\DmarcReader).
+     *
      * @param  array<string,string>  $headers
-     * @param  array{text:array<int,string>,html:array<int,string>}  $collected
+     * @param  array{text:array<int,string>,html:array<int,string>,reports:array<int,string>}  $collected
      */
     private function walkPart(array $headers, string $body, array &$collected, int $depth): void
     {
@@ -1073,6 +1079,15 @@ class ImapClientService
             }
 
             return;
+        }
+
+        if (isset($collected['reports']) && count($collected['reports']) < 5 && $this->mayBeReport($mime, $contentType, $disposition)) {
+            $xml = DmarcReader::unpack($this->decodeBytes($body, $headers['content-transfer-encoding'] ?? null));
+            if ($xml !== null) {
+                $collected['reports'][] = $xml;
+
+                return;
+            }
         }
 
         if (strncmp($disposition, 'attachment', 10) === 0) {
@@ -1132,6 +1147,34 @@ class ImapClientService
         }
 
         return $parts;
+    }
+
+    /** A part that could be a DMARC report: a zip, gzip or XML file (by its type or its name). */
+    private function mayBeReport(string $mime, string $contentType, string $disposition): bool
+    {
+        if (in_array($mime, ['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'application/gzip',
+            'application/x-gzip', 'application/xml', 'text/xml'], true)) {
+            return true;
+        }
+
+        $name = (string) ($this->headerParam($disposition, 'filename') ?? $this->headerParam($contentType, 'name') ?? '');
+
+        return ($mime === 'application/octet-stream' || strncmp($disposition, 'attachment', 10) === 0)
+            && preg_match('/\.(xml|zip|gz)$/i', trim($name)) === 1;
+    }
+
+    /** Undo the transfer encoding only: the bytes of a file, as they were. */
+    private function decodeBytes(string $body, ?string $encoding): string
+    {
+        $encoding = strtolower(trim((string) $encoding));
+
+        if ($encoding === 'base64') {
+            $decoded = base64_decode((string) preg_replace('/\s+/', '', $body), false);
+
+            return $decoded === false ? '' : $decoded;
+        }
+
+        return $encoding === 'quoted-printable' ? quoted_printable_decode($body) : $body;
     }
 
     /**

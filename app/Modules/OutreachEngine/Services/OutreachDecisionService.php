@@ -6,6 +6,7 @@ use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Services\Flows\SendTime;
+use App\Modules\OutreachEngine\Services\Health\SenderHealth;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -30,6 +31,8 @@ class OutreachDecisionService
     const REASON_OUTSIDE_HOURS = 'Outside business hours';
     const REASON_CAP_REACHED = 'Daily cap reached';
     const REASON_THROTTLED = 'Throttled';
+    // Sender health paused this mailbox (2026-12-24): first emails and follow-ups wait, replies still go.
+    const REASON_HEALTH_PAUSED = 'Paused by Sender health';
 
     protected OutreachSetting $settings;
 
@@ -41,6 +44,9 @@ class OutreachDecisionService
 
     protected ?SendTime $sendTime = null;
 
+    /** The flows' "next email" times play the replies on through a pause (NextSend). */
+    protected bool $ignorePause = false;
+
     public function __construct(OutreachSetting $settings, ?string $mailbox = null)
     {
         $this->settings = $settings;
@@ -51,7 +57,7 @@ class OutreachDecisionService
      * May the campaign send at this moment?
      *
      * Checks in order, first failure wins: master switch, sending day, business
-     * hours, daily cap, per-send throttle.
+     * hours, daily cap, per-send throttle, Sender health's pause.
      *
      * The hours are the sending hours of Settings > Sending, plus the reading times when a
      * switched-on flow sends at reading times (2026-12-17): FlowSender then lets each email
@@ -63,7 +69,32 @@ class OutreachDecisionService
     {
         $now = $now ? $now->copy()->timezone('Asia/Manila') : Carbon::now('Asia/Manila');
 
-        return $this->decide($now, $this->sentToday($now), $this->throttledUntil(), $this->settings->effectiveDailyCap());
+        return $this->decide($now, $this->sentToday($now), $this->throttledUntil(), $this->dailyCap($now));
+    }
+
+    /**
+     * The day's limit: the slow start's (effectiveDailyCap), with Sender health's slow-down on a
+     * mailbox (3/4 or half of it, 2026-12-24). A pause keeps the limit: decide() says "paused" itself.
+     */
+    public function dailyCap(?Carbon $on = null): int
+    {
+        $cap = $this->settings->effectiveDailyCap($on);
+
+        return $this->mailbox === null ? $cap : SenderHealth::cap((int) $this->settings->usersId, $this->mailbox, $cap, true);
+    }
+
+    /** Play the replies on through a Sender health pause (NextSend: they still go). */
+    public function ignorePause(bool $ignore = true): self
+    {
+        $this->ignorePause = $ignore;
+
+        return $this;
+    }
+
+    /** Sender health paused this mailbox (only replies go). */
+    public function healthPaused(): bool
+    {
+        return $this->mailbox !== null && SenderHealth::limitFor((int) $this->settings->usersId, $this->mailbox)['action'] === 'pause';
     }
 
     /**
@@ -99,6 +130,12 @@ class OutreachDecisionService
 
         if ($throttledUntil !== null && $now->lessThan($throttledUntil)) {
             return $this->windowResult(false, self::REASON_THROTTLED, $sentToday, $cap, $throttledUntil);
+        }
+
+        // Last, so it only shows when everything else would let an email go: process-queue then
+        // sends the replies only (no time: it ends when the score is up again or the owner lifts it).
+        if (!$this->ignorePause && $this->healthPaused()) {
+            return $this->windowResult(false, self::REASON_HEALTH_PAUSED, $sentToday, $cap, null);
         }
 
         return $this->windowResult(true, self::REASON_READY, $sentToday, $cap, null);
