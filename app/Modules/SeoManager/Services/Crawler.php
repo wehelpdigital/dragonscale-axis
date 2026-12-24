@@ -195,6 +195,9 @@ final class Crawler
         $robots = strtolower((string) $attr('//meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="robots"]', 'content'));
         $canonical = $attr('//link[translate(@rel,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="canonical"]', 'href');
         $h1s = $x->query('//h1');
+        // read now: an h1 inside a <header> is taken out with it below, and a removed node cannot be read (2026-12-24)
+        $h1 = $h1s->length ? mb_substr((string) $text($h1s->item(0)), 0, 300) : null;
+        $h1Count = min(255, $h1s->length);
 
         // the deeper checks' facts, read before scripts, navigation and footers are taken out
         $facts = $this->facts($x, $url);
@@ -235,8 +238,8 @@ final class Crawler
         return [
             'title' => $title !== null ? mb_substr($title, 0, 300) : null,
             'metaDescription' => $desc !== null ? mb_substr($desc, 0, 500) : null,
-            'h1' => $h1s->length ? mb_substr((string) $text($h1s->item(0)), 0, 300) : null,
-            'h1Count' => min(255, $h1s->length),
+            'h1' => $h1,
+            'h1Count' => $h1Count,
             'canonical' => $canonical ? (self::absolute($canonical, $url) ?: $canonical) : null,
             'noindex' => $noindex || str_contains($robots, 'noindex'),
             'words' => $words,
