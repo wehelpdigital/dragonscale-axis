@@ -152,8 +152,9 @@
                 }).join('') + '</div></div>'
                 + '<div class="sd-step"><b>2. Size</b><div class="sd-sizes">' + Object.entries(C.sizes).map(([k, s]) => '<button type="button" data-size="' + k + '" class="' + (k === pick.sizeKey ? 'is-on' : '') + '">'
                     + '<span class="shape" style="aspect-ratio:' + s.width + '/' + s.height + '"></span><b><i class="bx ' + esc(s.icon) + '"></i> ' + esc(s.label) + '</b><small>' + s.width + '×' + s.height + ' · ' + esc(s.ratio) + '</small></button>').join('') + '</div></div>'
-                + '<div class="sd-step"><b>3. Template</b> <small class="text-white-50">in ' + esc(brand ? brand.name : '') + '\'s colours, fonts and logo</small><div id="sdStartTpls"></div></div>'
-                + '<div class="sd-start-go"><button type="button" class="btn btn-primary btn-lg" id="sdCreate"><i class="bx bx-right-arrow-alt me-1"></i>Start designing</button></div>'
+                + '<div class="sd-step"><b>3. Template</b> <small class="text-white-50">in ' + esc(brand ? brand.name : '') + '\'s colours, fonts and logo, or start from blank</small><div id="sdStartTpls"></div></div>'
+                + '<div class="sd-start-go"><button type="button" class="btn btn-outline-light btn-lg me-2" id="sdBlank" title="An empty white page in this size, to build on yourself"><i class="bx bx-square me-1"></i>Start from blank</button>'
+                + '<button type="button" class="btn btn-primary btn-lg" id="sdCreate"><i class="bx bx-right-arrow-alt me-1"></i>Start designing</button></div>'
                 + '</div>';
             root.querySelectorAll('[data-brand]').forEach((b) => (b.onclick = () => { pick.brandId = Number(b.getAttribute('data-brand')); draw(); }));
             root.querySelectorAll('[data-size]').forEach((b) => (b.onclick = () => { pick.sizeKey = b.getAttribute('data-size'); draw(); }));
@@ -169,11 +170,12 @@
                     return doc;
                 },
             });
-            root.querySelector('#sdCreate').onclick = async (e) => {
+            const create = async (e, template) => {
                 const btn = e.currentTarget;
-                btn.disabled = true;
+                const was = btn.innerHTML;
+                root.querySelectorAll('#sdCreate, #sdBlank').forEach((b) => (b.disabled = true));
                 btn.innerHTML = '<i class="bx bx-loader-alt bx-spin me-1"></i>Opening…';
-                const doc = D.fromTemplate(pick.template, size.width, size.height, null, pick.brandId);
+                const doc = D.fromTemplate(template, size.width, size.height, null, pick.brandId);
                 doc.brandId = pick.brandId;
                 doc.themeId = brand ? brand.themeId : null;
                 doc.sizeKey = pick.sizeKey;
@@ -182,10 +184,12 @@
                     window.location.href = withBack(res.data.url);
                 } catch (err) {
                     Studio.toast('error', err.message);
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="bx bx-right-arrow-alt me-1"></i>Start designing';
+                    root.querySelectorAll('#sdCreate, #sdBlank').forEach((b) => (b.disabled = false));
+                    btn.innerHTML = was;
                 }
             };
+            root.querySelector('#sdCreate').onclick = (e) => create(e, pick.template);
+            root.querySelector('#sdBlank').onclick = (e) => create(e, 'empty');
         };
         draw();
         const refonts = () => document.fonts.ready.then(() => setTimeout(draw, 50));

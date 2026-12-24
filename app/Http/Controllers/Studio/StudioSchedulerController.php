@@ -1259,7 +1259,7 @@ class StudioSchedulerController extends StudioBaseController
     }
 
     /**
-     * cancel | retry (targetId) | delete | publishNow | duplicate | stopTarget | markPosted.
+     * cancel | retry (targetId) | cancelTarget (targetId) | delete | publishNow | duplicate | stopTarget | markPosted.
      * cancel, delete and publishNow take scope=group: every post made with it (2026-12-14).
      */
     public function action(Request $request)
@@ -1301,6 +1301,29 @@ class StudioSchedulerController extends StudioBaseController
                 return $this->ok(null, trim('Trying ' . ($target->account?->platformInfo()['label'] ?? $target->platform) . ' again.'
                     . ($look ? ' It first looks whether the post is already there, so it does not go out twice.' : '')
                     . ' ' . StudioExtensionPosts::extensionNote($this->uid(), (string) $target->platform, $target)));
+            case 'cancelTarget':
+                // 2026-12-24 (the user: "if there are issues in posting in scheduler the only option is retry and it went out.
+                // let's have another option to cancel for that particular platform"): this platform is taken off; the others go on
+                $target = $post->targets()->where('id', (int) $request->input('targetId'))->first();
+                if (! $target) {
+                    return $this->fail('That platform of the post was not found.', 404);
+                }
+                $label = $target->account?->platformInfo()['label'] ?? $target->platform;
+                if ($target->status === 'processing' && in_array($target->platform, StudioExtensionPosts::PLATFORMS, true)) {
+                    // a Facebook profile / Reddit post waiting for the Sharer extension: taken back, unless it is posting it right now
+                    if (! StudioExtensionPosts::cancel($target)) {
+                        return $this->fail('The extension is posting it on ' . $label . ' right now. Wait a minute.');
+                    }
+                } elseif (in_array($target->status, ['failed', 'scheduled', 'draft'], true)) {
+                    $target->forceFill(['status' => 'canceled', 'processing' => null, 'nextCheckAt' => null])->save();
+                } elseif (in_array($target->status, ['publishing', 'processing'], true)) {
+                    return $this->fail('It is going out on ' . $label . ' right now. Wait a minute.');
+                } else {
+                    return $this->fail('It is ' . mb_strtolower(StudioPostTarget::STATUSES[$target->status][0] ?? $target->status) . ' on ' . $label . ' already: there is nothing to cancel.');
+                }
+                $post->refreshStatus();
+
+                return $this->ok(null, 'Canceled on ' . $label . ': it will not be posted there. The other platforms of the post are not changed.');
             case 'useSmaller':
                 $target = $post->targets()->where('id', (int) $request->input('targetId'))->first();
                 if (! $target) {

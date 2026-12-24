@@ -2635,6 +2635,9 @@ $(function () {
                     if (shrinking.has(t.id)) return '';
                     const acts = (t.status === 'failed' && t.shrink ? '<button type="button" class="btn btn-sm btn-primary text-nowrap" data-shrink="' + t.id + '" title="Makes a smaller copy of the video here (' + esc(Studio.bytes(t.shrink.size)) + ' now; ' + esc(plat(t.platform).label || t.platform) + ' takes up to ' + esc(Studio.bytes(t.shrink.maxBytes)) + ') and posts that"><i class="bx bx-collapse-alt me-1"></i>Optimize video &amp; repost</button>' : '')
                         + (t.status === 'failed' ? '<button type="button" class="btn btn-sm btn-warning text-nowrap" data-retry="' + t.id + '"><i class="bx bx-revision me-1"></i>Retry</button>' : '')
+                        // 2026-12-24: one platform taken off (a failed one, or one still waiting while the post goes to others)
+                        + (t.status === 'failed' || (['scheduled', 'draft'].includes(t.status) && p.targets.filter((x) => x.status !== 'canceled').length > 1)
+                            ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-cancel-t="' + t.id + '" title="Do not post it on ' + esc(plat(t.platform).label || t.platform) + '. The other platforms of the post are not changed."><i class="bx bx-x-circle me-1"></i>Cancel</button>' : '')
                         // Facebook profile / Reddit: the Sharer extension posts them; a waiting one can be stopped, one finished by hand marked
                         + (EXT.includes(t.platform) && t.status === 'processing' ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-stop="' + t.id + '" title="Take it back before the extension posts it"><i class="bx bx-block me-1"></i>Stop</button>' : '')
                         + (EXT.includes(t.platform) && ['processing', 'failed'].includes(t.status) ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-posted="' + t.id + '" title="You posted it yourself in Chrome (e.g. after a captcha)"><i class="bx bx-check me-1"></i>It went out</button>' : '');
@@ -2673,6 +2676,12 @@ $(function () {
             }).on('click', '[data-shrink-cancel]', function () {
                 const job = shrinking.get(Number($(this).data('shrink-cancel')));
                 if (job) job.ctl.abort();
+            }).on('click', '[data-cancel-t]', async function () {
+                const t = p.targets.find((x) => x.id === Number($(this).data('cancel-t')));
+                if (!t) return;
+                const where = (plat(t.platform).label || t.platform) + (t.account ? ' (' + t.account + ')' : '');
+                if (!(await Studio.confirm('It will not be posted on ' + where + '. The other platforms of this post are not changed.', { title: 'Cancel it on ' + (plat(t.platform).label || t.platform) + '?', ok: 'Cancel it there', cancel: 'Keep', danger: true }))) return;
+                doAction({ id: p.id, action: 'cancelTarget', targetId: t.id });
             }).on('click', '[data-stop]', function () {
                 doAction({ id: p.id, action: 'stopTarget', targetId: Number($(this).data('stop')) });
             }).on('click', '[data-posted]', async function () {

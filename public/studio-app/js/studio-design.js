@@ -2340,7 +2340,7 @@
             },
         },
         blank: {
-            label: 'Blank', hint: 'The brand page and logo only',
+            label: 'Blank brand page', hint: 'The brand page and logo only',
             make(W, H) {
                 const g = geo(W, H);
                 return { bg: PAGE, layers: [LOGOC(g, { y: 0.46, size: 66 })] };
@@ -2348,13 +2348,25 @@
         },
     };
 
+    // 2026-12-24 (the user: "when designing a post have an option to start from blank"): an empty page with nothing
+    // on it, first in the gallery with the blank brand page (and the start screen's "Start from blank" button)
+    D.TEMPLATES = Object.assign({
+        empty: {
+            label: 'Empty page', hint: 'Nothing on it: a plain white page to build on',
+            make() {
+                return { bg: { fill: 'white' }, layers: [] };
+            },
+        },
+        blank: null,
+    }, D.TEMPLATES);
+
     /** The gallery's groups (key, label, icon), in order. */
     D.GROUPS = [
         ['announce', 'Announce & sell', 'bx-rocket'], ['teach', 'Tips & how-to', 'bx-bulb'], ['data', 'Charts & numbers', 'bx-bar-chart-alt-2'],
         ['engage', 'Questions & fun', 'bx-conversation'], ['people', 'People & reviews', 'bx-star'], ['talk', 'You + speech bubbles', 'bx-message-rounded-dots'], ['photo', 'Photos', 'bx-image'],
         ['plan', 'Dates & schedules', 'bx-calendar'], ['ph', 'PH celebrations', 'bx-party'],
     ];
-    const BASE_GROUPS = { statement: 'announce', blank: 'announce', announce: 'announce', promo: 'announce', trivia: 'teach', tips: 'teach', myth: 'teach', steps: 'teach', checklist: 'teach', carousel: 'teach', tipday: 'teach', stat: 'data', question: 'engage', milestone: 'engage', quote: 'people', photo: 'photo', compare: 'photo', split: 'photo', event: 'plan', countdown: 'plan' };
+    const BASE_GROUPS = { empty: 'announce', statement: 'announce', blank: 'announce', announce: 'announce', promo: 'announce', trivia: 'teach', tips: 'teach', myth: 'teach', steps: 'teach', checklist: 'teach', carousel: 'teach', tipday: 'teach', stat: 'data', question: 'engage', milestone: 'engage', quote: 'people', photo: 'photo', compare: 'photo', split: 'photo', event: 'plan', countdown: 'plan' };
     Object.keys(BASE_GROUPS).forEach((key) => (D.TEMPLATES[key].group = BASE_GROUPS[key]));
 
     /** Template packs (studio-design-*.js) add theirs: { key: { label, hint, make(W, H, s, look), ai? } }. */

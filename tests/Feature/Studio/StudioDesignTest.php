@@ -57,6 +57,26 @@ class StudioDesignTest extends StudioTestCase
         $this->actingAs($this->admin('other@example.test'))->postJson(route('studio-design.save'), ['id' => $id, 'name' => 'x', 'sizeKey' => 'story', 'doc' => $this->doc()])->assertStatus(404);
     }
 
+    public function test_a_design_can_start_from_a_blank_page(): void
+    {
+        // 2026-12-24 (the user: "when designing a post have an option to start from blank"): the start step's
+        // "Start from blank" makes the "Empty page" template, a white page with nothing on it, which saves as it is
+        $empty = json_encode(['tpl' => 'empty', 'n' => 0, 'bg' => ['fill' => 'white'], 'layers' => []]);
+        $res = $this->actingAs($this->admin())->postJson(route('studio-design.create'), ['sizeKey' => 'ig_square', 'brandId' => $this->brand()->id, 'doc' => $empty])->assertOk();
+        $id = $res->json('data.id');
+        $this->assertSame([], StudioProject::findOrFail($id)->timelineArray()['layers'] ?? null);
+        $this->actingAs($this->admin())->postJson(route('studio-design.save'), ['id' => $id, 'name' => 'Blank', 'sizeKey' => 'ig_square', 'doc' => $empty])->assertOk();
+        $this->actingAs($this->admin())->get($res->json('data.url'))->assertOk();
+
+        $js = file_get_contents(public_path('studio-app/js/studio-design.js'));
+        $this->assertMatchesRegularExpression("/D\\.TEMPLATES = Object\\.assign\\(\\{\\s*empty: \\{\\s*label: 'Empty page'/", $js, 'the empty page comes first in the gallery');
+        $this->assertStringContainsString("return { bg: { fill: 'white' }, layers: [] };", $js);
+        $this->assertStringContainsString("label: 'Blank brand page'", $js);
+        $ui = file_get_contents(public_path('studio-app/js/studio-design-ui.js'));
+        $this->assertStringContainsString('id="sdBlank"', $ui);
+        $this->assertStringContainsString("create(e, 'empty')", $ui);
+    }
+
     public function test_ai_writes_the_words_of_an_image_post(): void
     {
         StudioSetting::put('ai.claude.key', 'ak', true);

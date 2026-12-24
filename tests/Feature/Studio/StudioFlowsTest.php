@@ -376,6 +376,67 @@ class StudioFlowsTest extends StudioTestCase
         $this->actingAs($u)->get(route('studio-scheduler.index'))->assertOk()->assertViewHas('preFailed', false);
     }
 
+    /**
+     * 2026-12-24, the user: "if there are issues in posting in scheduler the only option is retry and it went out.
+     * let's have another option to cancel for that particular platform on the scheduled post".
+     */
+    public function test_one_platform_of_a_post_is_canceled_and_the_other_platforms_go_on(): void
+    {
+        $u = $this->admin();
+        $anee = $this->brand();
+        $fb = $this->account('facebook', ['name' => 'anee.io Page']);
+        $ig = $this->account('instagram', ['name' => 'anee.io IG', 'externalId' => 'ig-1']);
+        $act = fn (array $body) => $this->actingAs($u)->postJson(route('studio-scheduler.action'), $body);
+
+        // published on the Page, failed on Instagram: cancelling Instagram leaves a published post, nothing to retry
+        $p = $this->makePost($u, $anee, ['status' => 'partial']);
+        $this->fbTarget($p, $fb);
+        $bad = $this->fbTarget($p, $ig, ['platform' => 'instagram', 'status' => 'failed', 'externalId' => null, 'externalUrl' => null, 'publishedAt' => null, 'lastError' => 'The video is too long for Instagram.']);
+        $this->assertNotNull($bad->failedActs());
+        $act(['id' => $p->id, 'action' => 'cancelTarget', 'targetId' => $bad->id])->assertOk()
+            ->assertJsonPath('message', 'Canceled on Instagram: it will not be posted there. The other platforms of the post are not changed.');
+        $this->assertSame(['canceled', 'published'], [$bad->fresh()->status, $p->fresh()->status]);
+        $this->assertNull($bad->fresh()->failedActs());
+        $this->assertSame('The video is too long for Instagram.', $bad->fresh()->lastError, 'why it failed is kept');
+        $act(['id' => $p->id, 'action' => 'retry', 'targetId' => $bad->id])->assertStatus(422);
+        $act(['id' => $p->id, 'action' => 'cancelTarget', 'targetId' => $bad->id])->assertStatus(422)
+            ->assertJsonPath('message', 'It is canceled on Instagram already: there is nothing to cancel.');
+
+        // a scheduled post: one platform taken off, the other still goes; the last one off cancels the post
+        $s = $this->makePost($u, $anee, ['status' => 'scheduled', 'scheduledAt' => $this->at('+1 day'), 'publishedAt' => null]);
+        $sf = $this->fbTarget($s, $fb, ['status' => 'scheduled', 'externalId' => null, 'externalUrl' => null, 'publishedAt' => null]);
+        $si = $this->fbTarget($s, $ig, ['platform' => 'instagram', 'status' => 'scheduled', 'externalId' => null, 'externalUrl' => null, 'publishedAt' => null]);
+        $act(['id' => $s->id, 'action' => 'cancelTarget', 'targetId' => $si->id])->assertOk();
+        $this->assertSame(['scheduled', 'canceled', 'scheduled'], [$sf->fresh()->status, $si->fresh()->status, $s->fresh()->status]);
+        $act(['id' => $s->id, 'action' => 'cancelTarget', 'targetId' => $sf->id])->assertOk();
+        $this->assertSame('canceled', $s->fresh()->status);
+
+        // failed everywhere: one cancelled, the post still waits for the other; going out right now cannot be cancelled
+        $f = $this->makePost($u, $anee, ['status' => 'failed', 'publishedAt' => null]);
+        $ff = $this->fbTarget($f, $fb, ['status' => 'failed', 'externalId' => null, 'externalUrl' => null, 'publishedAt' => null]);
+        $fi = $this->fbTarget($f, $ig, ['platform' => 'instagram', 'status' => 'publishing', 'externalId' => null, 'externalUrl' => null, 'publishedAt' => null]);
+        $act(['id' => $f->id, 'action' => 'cancelTarget', 'targetId' => $fi->id])->assertStatus(422)->assertJsonPath('message', 'It is going out on Instagram right now. Wait a minute.');
+        $fi->update(['status' => 'failed']);
+        $act(['id' => $f->id, 'action' => 'cancelTarget', 'targetId' => $ff->id])->assertOk();
+        $this->assertSame('failed', $f->fresh()->status);
+        $act(['id' => $f->id, 'action' => 'cancelTarget', 'targetId' => $fi->id])->assertOk();
+        $this->assertSame('canceled', $f->fresh()->status);
+
+        // a Facebook profile post waiting for the Sharer extension is taken back; someone else's post is not found
+        $jt = $this->brand('johntugare');
+        $prof = \App\Services\Studio\StudioExtensionPosts::addAccount($jt, 'fbprofile', [], $u->id);
+        $e = $this->makePost($u, $jt, ['status' => 'publishing', 'publishedAt' => null]);
+        $et = $this->fbTarget($e, $prof, ['platform' => 'fbprofile', 'status' => 'processing', 'externalId' => null, 'externalUrl' => null, 'publishedAt' => null,
+            'processing' => ['via' => 'extension', 'step' => 'waiting']]);
+        $act(['id' => $e->id, 'action' => 'cancelTarget', 'targetId' => $et->id])->assertOk();
+        $this->assertSame(['canceled', 'canceled'], [$et->fresh()->status, $e->fresh()->status]);
+        $this->actingAs($this->admin('other@example.test'))->postJson(route('studio-scheduler.action'), ['id' => $p->id, 'action' => 'cancelTarget', 'targetId' => $bad->id])->assertStatus(404);
+
+        // the buttons: in the Scheduler's post view and beside a failed post in Flows / Logs
+        $this->assertStringContainsString("action: 'cancelTarget'", file_get_contents(public_path('studio-app/js/studio-scheduler.js')));
+        $this->assertStringContainsString("b('cancelTarget', 'Cancel'", file_get_contents(public_path('studio-app/js/studio-core.js')));
+    }
+
     public function test_shares_waiting_for_the_ok_are_approved_in_flows_and_the_page_opens_on_their_company(): void
     {
         $u = $this->admin();

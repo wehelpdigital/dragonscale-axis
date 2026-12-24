@@ -229,6 +229,8 @@
         const b = (act, label, cls, icon, title) => '<button type="button" class="btn btn-sm ' + cls + '" data-failed="' + act + '" data-post="' + Number(f.postId) + '" data-target="' + Number(f.targetId) + '" title="' + title + '"><i class="bx ' + icon + ' me-1"></i>' + label + '</button>';
         return b('retry', 'Retry', 'btn-warning', 'bx-revision', f.ext ? 'Posts it again. If the last try may have posted it, the extension looks for it first.' : 'Posts it again now')
             + (f.ext ? b('markPosted', 'It went out', 'btn-light', 'bx-check', 'It is there already: mark it as posted') : '')
+            // 2026-12-24: or not on this platform at all (the post's other platforms are not changed)
+            + b('cancelTarget', 'Cancel', 'btn-light', 'bx-x-circle', 'Do not post it on this platform. The other platforms of the post are not changed.')
             + (scheduler ? '<a class="btn btn-sm btn-light" href="' + Studio.esc(scheduler) + '?post=' + Number(f.postId) + '"><i class="bx bx-edit me-1"></i>Open in the Scheduler</a>' : '');
     };
 
@@ -243,6 +245,7 @@
                 if (at === null) return;
                 body.url = at.trim();
             }
+            if (body.action === 'cancelTarget' && !(await Studio.confirm('It will not be posted on this platform. The other platforms of the post are not changed.', { title: 'Cancel it on this platform?', ok: 'Cancel it there', cancel: 'Keep', danger: true }))) return;
             const mine = Array.from(root.querySelectorAll('[data-failed][data-target="' + body.targetId + '"]'));
             mine.forEach((b) => { b.disabled = true; });
             try {
