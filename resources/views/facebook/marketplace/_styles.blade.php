@@ -83,6 +83,11 @@
     .fbm-chat-row { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #f0f1f4; background: #fff; padding: 10px 12px; }
     .fbm-chat-row:hover { background: #f7f9fc; }
     .fbm-chat-row.is-open { background: var(--fbm-soft); }
+    /* (2026-12-25) Select: picked chats, the bar with Archive / Bring back */
+    .fbm-chat-row.is-picked { background: var(--fbm-soft); box-shadow: inset 3px 0 0 var(--fbm-blue); }
+    .fbm-pick-box { width: 20px; height: 20px; flex: none; margin-top: 9px; border: 1.5px solid #b8c1cf; border-radius: 5px; display: grid; place-items: center; color: transparent; background: #fff; }
+    .fbm-chat-row.is-picked .fbm-pick-box { background: var(--fbm-blue); border-color: var(--fbm-blue); color: #fff; }
+    .fbm-pickbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--fbm-line); border-radius: 8px; background: #f7f9fc; }
     .fbm-chat-row .who { color: var(--fbm-ink); font-weight: 600; }
     .fbm-chat-row.is-unread .who::after { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--fbm-blue); margin-left: 6px; vertical-align: 1px; }
     .fbm-chat-row .line { font-size: 12.5px; color: var(--fbm-ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

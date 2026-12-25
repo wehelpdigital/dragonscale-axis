@@ -19,6 +19,7 @@ use App\Services\FbMarketplace\FbmImport;
 use App\Services\FbMarketplace\FbmScan;
 use App\Services\FbMarketplace\FbmTemplates;
 use App\Services\FbMarketplace\FbmUpkeep;
+use App\Services\FbMarketplace\FbmWaiting;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,7 @@ class FbMarketplaceTest extends StudioTestCase
         (require base_path('database/migrations/2026_12_24_100000_fb_marketplace_chats_sorted.php'))->up();
         (require base_path('database/migrations/2026_12_24_300000_fb_marketplace_per_listing.php'))->up();
         (require base_path('database/migrations/2026_12_24_400000_fb_marketplace_reply_photos.php'))->up();
+        (require base_path('database/migrations/2026_12_25_100000_fb_marketplace_archive.php'))->up();
         FbMarketplace::forget();
     }
 
@@ -2166,5 +2168,79 @@ class FbMarketplaceTest extends StudioTestCase
         $other = $this->admin('other@example.test');
         $this->actingAs($other)->getJson(route('fb-marketplace.waiting'))->assertOk()->assertJsonPath('data.used', false)->assertJsonPath('data.count', 0);
         $this->actingAs($other)->get(route('studio.index'))->assertOk()->assertDontSee('id="fbmWaiting"', false);
+    }
+
+    public function test_an_archived_chat_is_not_followed_any_more_until_it_is_brought_back(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $uid = $this->uid();
+        $l = $this->sold();
+        $flow = $this->flow();
+        $act = fn (FbmThread $t, string $a, array $more = []) => $this->actingAs($admin)->postJson(route('fb-marketplace.thread-action'), ['id' => $t->id, 'action' => $a] + $more);
+        $ids = fn (array $q = []) => array_column($this->actingAs($admin)->getJson(route('fb-marketplace.inbox-data', $q))->assertOk()->json('data.threads'), 'id');
+        $waiting = fn () => FbmWaiting::summary($uid, true)['count'];
+
+        // in a flow, with a reply the flow wrote waiting to go
+        $t = $this->thread(['lastFrom' => 'them', 'listingId' => $l->id, 'flowId' => $flow->id, 'runStatus' => 'active', 'stepId' => 'x', 'snippet' => 'Magkano po?']);
+        $flowMsg = FbmMessage::create(['usersId' => $uid, 'threadId' => $t->id, 'direction' => 'out', 'body' => '15,000 po.', 'fingerprint' => 'fp-a', 'status' => 'queued',
+            'author' => 'flow', 'dueAt' => $this->now()->addMinutes(3), 'delete_status' => 'active']);
+        $b = $this->thread(['buyerName' => 'Ben Cruz', 'lastFrom' => 'them', 'snippet' => 'Hello?']);
+        $this->assertSame(1, $waiting());
+        $this->assertEqualsCanonicalizing([$t->id, $b->id], $ids(['show' => 'all']));
+
+        // archived: out of its flow (its reply not sent), out of every view of the Inbox but Archived
+        $act($t, 'archive')->assertOk()->assertJsonPath('data.archived', $this->now()->format('M j, Y'));
+        $t->refresh();
+        $this->assertNotNull($t->archivedAt);
+        $this->assertSame(['stopped', 'You archived the chat'], [$t->runStatus, $t->outcome]);
+        $this->assertSame('cancelled', $flowMsg->fresh()->status);
+        $this->assertSame([$b->id], $ids(['show' => 'all']));
+        $this->assertSame([$b->id], $ids());
+        $this->assertSame([$t->id], $ids(['show' => 'archived']));
+        $data = $this->actingAs($admin)->getJson(route('fb-marketplace.inbox-data', ['show' => 'archived']))->assertOk()->json('data');
+        $this->assertSame([1, 1], [$data['counts']['archived'], $data['counts']['all']]);
+        $this->assertNotNull($data['threads'][0]['archived']);
+        // many at once (another account's chats are left alone)
+        $other = $this->admin('other@example.test');
+        $this->actingAs($other)->postJson(route('fb-marketplace.threads-archive'), ['ids' => [$b->id], 'archive' => 1])->assertOk()->assertJsonPath('data.done', 0);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.threads-archive'), ['ids' => [], 'archive' => 1])->assertStatus(422);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.threads-archive'), ['ids' => [$b->id, $t->id], 'archive' => 1])->assertOk()->assertJsonPath('data.done', 1);
+        $this->assertSame([[], 0], [$ids(['show' => 'all']), $waiting()]);
+
+        // the buyer writes again: the inbox read only notes it; no read of the chat, no flow, not waiting
+        $t1 = $this->next()['task'];
+        $this->assertSame('mp_inbox', $t1['type']);
+        $this->report($t1['id'], true, ['threads' => [
+            ['key' => $t->threadKey, 'url' => $t->threadUrl, 'name' => 'Maria Santos', 'title' => 'Rice thresher', 'snippet' => 'Andyan pa po ba?', 'unread' => true, 'role' => 'selling'],
+        ]])->assertOk();
+        $t->refresh();
+        $this->assertSame([false, false, 'Andyan pa po ba?'], [(bool) $t->needsRead, (bool) $t->unseen, $t->snippet]);
+        $this->assertNotEmpty($t->context['archivedNew'] ?? null);
+        $this->assertNull($this->nextLater()['task']);
+        FbmEngine::buyerWrote($t, $this->now());
+        $this->assertSame('stopped', $t->fresh()->runStatus);
+        $this->assertSame(0, $waiting());
+        $this->assertNotNull($this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $t->id]))->assertOk()->json('data.archivedNew'));
+
+        // brought back: read again quietly (what they wrote shows, nothing is answered by itself), waiting for your answer
+        $this->actingAs($admin)->postJson(route('fb-marketplace.threads-archive'), ['ids' => [$t->id], 'archive' => 0])->assertOk()
+            ->assertJsonPath('data.done', 1)->assertJsonFragment(['message' => '1 chat back in your Inbox. 1 had new messages while archived: they are read again (nothing is answered by itself).']);
+        $t->refresh();
+        $this->assertSame([null, true, true], [$t->archivedAt, (bool) $t->needsRead, (bool) $t->importRead]);
+        $read = $this->nextLater()['task'];
+        $this->assertSame('mt-' . $t->id, $read['id']);
+        $this->report($read['id'], true, ['messages' => [['from' => 'them', 'text' => 'Magkano po?'], ['from' => 'them', 'text' => 'Andyan pa po ba?']]])->assertOk();
+        $this->assertSame(0, FbmMessage::where('threadId', $t->id)->where('direction', 'out')->whereIn('status', ['queued', 'review'])->count());
+        $this->assertTrue((bool) $t->fresh()->unanswered);
+        $this->assertSame(1, $waiting());
+        $this->assertContains($t->id, $ids());
+
+        // answering an archived chat brings it back too
+        $act($b, 'reply', ['text' => 'Hello po!'])->assertOk()->assertJsonFragment(['success' => true]);
+        $this->assertNull($b->fresh()->archivedAt);
+        $this->assertStringContainsString('Back in your Inbox', $act($t, 'archive')->json('message') . $act($t, 'unarchive')->json('message'));
+        $this->actingAs($admin)->get(route('fb-marketplace.inbox'))->assertOk()->assertSee('data-show="archived"', false)->assertSee('id="fbmPickMode"', false);
     }
 }

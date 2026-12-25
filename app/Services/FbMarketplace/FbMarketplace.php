@@ -254,9 +254,11 @@ class FbMarketplace
      * 2026-12-24: the chats the manager shows. Never one about a listing set as not needed; $hideHeld: nor one its listing
      * keeps out of the Inbox while its flow works it (inboxAfterFlow), until the flow shows it (shownAt), hands it over or
      * stops. (Each column is checked for NULL first: NOT (... NULL ...) would leave a chat out.)
+     * 2026-12-25: never an archived one either (archivedAt): not followed any more, so it is never read, answered or counted.
      */
     public static function inInbox($query, int $uid, bool $hideHeld = true)
     {
+        $query->whereNull('archivedAt');
         $notNeeded = FbmUpkeep::notNeededIds($uid);
         if ($notNeeded) {
             $query->where(fn ($w) => $w->whereNull('listingId')->orWhereNotIn('listingId', $notNeeded));
@@ -266,6 +268,57 @@ class FbMarketplace
         }
 
         return $query;
+    }
+
+    /** (2026-12-25) The archived chats (Inbox > Archived), never one about a listing set as not needed. */
+    public static function archivedOnly($query, int $uid)
+    {
+        $query->whereNotNull('archivedAt');
+        $notNeeded = FbmUpkeep::notNeededIds($uid);
+        if ($notNeeded) {
+            $query->where(fn ($w) => $w->whereNull('listingId')->orWhereNotIn('listingId', $notNeeded));
+        }
+
+        return $query;
+    }
+
+    /**
+     * (2026-12-25, the user: "in the market manager add option to not follow any inbox meaning to archive it since its not
+     * relevant anymore") Archives a chat: out of its flow (what the flow wrote and did not send stays unsent), out of the
+     * Inbox, the counts and the number waiting for an answer, never read from Facebook again or answered. What you wrote
+     * yourself and is on its way still goes.
+     */
+    public static function archive(FbmThread $t, Carbon $now): void
+    {
+        if (in_array($t->runStatus, ['active', 'waiting'], true)) {
+            $t->forceFill(['runStatus' => 'stopped', 'nextAt' => null, 'outcome' => 'You archived the chat']);
+            $t->note('You archived the chat: no flow answers it any more.', $t->stepId);
+        }
+        FbmMessage::active()->where('threadId', $t->id)->where('author', 'flow')->whereIn('status', ['queued', 'review'])
+            ->update(['status' => 'cancelled', 'error' => 'Not sent: you archived the chat.']);
+        $ctx = (array) ($t->context ?? []);
+        unset($ctx['archivedNew']);
+        $t->forceFill(['archivedAt' => $now, 'context' => $ctx, 'unanswered' => false, 'unseen' => false, 'needsRead' => false])->save();
+    }
+
+    /**
+     * Brings an archived chat back to the Inbox. When the buyer wrote while it was archived, the chat is read again,
+     * quietly (as a chat from before: nothing is answered by itself; it shows as not answered when their message is last).
+     * True when it is read again.
+     */
+    public static function unarchive(FbmThread $t): bool
+    {
+        $ctx = (array) ($t->context ?? []);
+        $new = ! empty($ctx['archivedNew']);
+        unset($ctx['archivedNew']);
+        $t->forceFill(['archivedAt' => null, 'context' => $ctx]);
+        $read = $new && self::canOpen($t);
+        if ($read) {
+            $t->forceFill(['needsRead' => true, 'readTries' => 0, 'importRead' => true]);
+        }
+        $t->save();
+
+        return $read;
     }
 
     /** The chats the flow keeps out of the Inbox for now (Inbox > "Show them"). */
@@ -1050,6 +1103,21 @@ class FbMarketplace
                 $t->role = 'unsure';   // Messenger's Marketplace chats hold the ones you buy too
             }
             $moved = $isNew ? (! $old && ($unread || ! $first)) : ($snippet !== '' && $snippet !== (string) $t->snippet) || ($unread && ! $t->unread);
+            // (2026-12-25) an archived chat is not followed: never read again or answered; something new from the buyer is only noted
+            if (! $isNew && $t->archivedAt) {
+                if ($moved && ! self::snippetIsOurs($t, $snippet)) {
+                    $t->context = array_merge((array) ($t->context ?? []), ['archivedNew' => $now->format('Y-m-d H:i:s')]);
+                    $at2 = $ownAt !== null ? $ownAt->copy() : $now->copy();
+                    if (! $t->lastMessageAt || $t->lastMessageAt->lt($at2)) {
+                        $t->lastMessageAt = $at2;
+                    }
+                }
+                $t->snippet = $snippet ?: $t->snippet;
+                $t->unread = $unread;
+                $t->save();
+
+                continue;
+            }
             if ($unread && ($isNew || $moved)) {
                 $t->unseen = true;   // (2026-12-24: Inbox > Unread until you open it here)
             }

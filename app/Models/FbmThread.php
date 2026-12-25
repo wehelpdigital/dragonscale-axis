@@ -17,7 +17,9 @@ class FbmThread extends BaseModel
         // 2026-12-24: whose the chat's last message is (them / me), and a buyer's new message not opened here yet (Inbox > Unread)
         'lastFrom', 'unseen',
         // 2026-12-24: in the Inbox since (a flow's "Show in my inbox", a hand-over, you answering); the buyer's profile and what it shows
-        'shownAt', 'buyerProfileUrl', 'buyerFbId', 'buyerInfo', 'buyerInfoAt', 'buyerTries', 'buyerStepAt'];
+        'shownAt', 'buyerProfileUrl', 'buyerFbId', 'buyerInfo', 'buyerInfoAt', 'buyerTries', 'buyerStepAt',
+        // 2026-12-25: archived (not followed any more: out of the Inbox, never read again or answered), or null
+        'archivedAt'];
 
     protected $casts = [
         'usersId' => 'integer',
@@ -43,6 +45,7 @@ class FbmThread extends BaseModel
         'buyerInfoAt' => 'datetime',
         'buyerTries' => 'integer',
         'buyerStepAt' => 'datetime',
+        'archivedAt' => 'datetime',
     ];
 
     public function scopeActive($query)

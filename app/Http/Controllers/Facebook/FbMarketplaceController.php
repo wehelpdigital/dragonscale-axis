@@ -64,7 +64,7 @@ class FbMarketplaceController extends Controller
     {
         $out = [];
         foreach (['index', 'data', 'switch', 'import', 'listings', 'listings-data', 'listing-save', 'listing-action', 'listing-write', 'inbox', 'inbox-data', 'inbox-check', 'waiting',
-            'thread', 'thread-action', 'threads-start', 'flows', 'flows-data', 'flow-create', 'flow', 'flow-get', 'flow-check', 'flow-save', 'flow-switch',
+            'thread', 'thread-action', 'threads-start', 'threads-archive', 'flows', 'flows-data', 'flow-create', 'flow', 'flow-get', 'flow-check', 'flow-save', 'flow-switch',
             'flow-copy', 'flow-attach', 'flow-delete', 'flow-try', 'flow-photo', 'settings', 'settings-save', 'upkeep'] as $r) {
             $out[lcfirst(str_replace(' ', '', ucwords(str_replace('-', ' ', $r))))] = route('fb-marketplace.' . $r);
         }
@@ -778,8 +778,10 @@ class FbMarketplaceController extends Controller
         $held = $request->boolean('held');
         $base = fn () => FbMarketplace::inInbox(FbmThread::active()->forUser($uid), $uid, false);
         $shown = fn () => FbMarketplace::inInbox(FbmThread::active()->forUser($uid), $uid);
-        $q = $held ? FbMarketplace::heldOnly($base(), $uid) : $shown();
         $show = (string) $request->query('show', 'open');
+        // (2026-12-25) the archived chats are only under "Archived"
+        $archived = fn () => FbMarketplace::archivedOnly(FbmThread::active()->forUser($uid), $uid);
+        $q = $held ? FbMarketplace::heldOnly($base(), $uid) : ($show === 'archived' ? $archived() : $shown());
         match ($show) {
             'needs_you' => $q->where('status', 'needs_you'),
             'review' => $q->whereIn('id', FbmMessage::active()->forUser($uid)->where('status', 'review')->select('threadId')),
@@ -787,6 +789,7 @@ class FbMarketplaceController extends Controller
             // chats from before the manager whose last message is the buyer's (FbmImport)
             'unanswered' => $q->where('unanswered', true)->where('status', 'open'),
             'ignored' => $q->where('status', 'ignored'),
+            'archived' => null,
             'closed' => $q->where('status', 'closed'),
             'all' => null,
             default => $held ? null : $q->whereIn('status', ['open', 'needs_you']),
@@ -839,6 +842,7 @@ class FbMarketplaceController extends Controller
             'all' => $shown()->count(),
             // (2026-12-24) with the AI for now: shown once their flow shows them
             'held' => FbMarketplace::heldOnly($base(), $uid)->count(),
+            'archived' => $archived()->count(),
         ];
         // the chats still to be read from Facebook (one at each of the extension's steps, about a minute each)
         $reading = ['left' => $base()->where('needsRead', true)->where('readTries', '<', FbMarketplace::MAX_TRIES)->count(),
@@ -870,6 +874,8 @@ class FbMarketplaceController extends Controller
                     'last' => ($m = $last[$t->id] ?? null) ? ($m->direction === 'out' ? 'You: ' : '') . $m->shown() : null,
                     'fbLine' => ! isset($last[$t->id]) && $t->snippet && preg_match(FbmChatLines::SYSTEM, (string) $t->snippet) ? true : false,
                     'unseen' => (bool) $t->unseen, 'lastFrom' => $t->lastFrom,
+                    // (2026-12-25) archived (when), and whether the buyer wrote since
+                    'archived' => $t->archivedAt ? self::shortWhen($t->archivedAt) : null, 'archivedNew' => $t->archivedAt && ! empty(((array) ($t->context ?? []))['archivedNew']),
                     // (2026-12-24) the buyer's Marketplace profile, and what it shows
                     'profile' => $t->buyerProfileUrl, 'rating' => is_array($t->buyerInfo) ? ($t->buyerInfo['rating'] ?? null) : null,
                     'ratings' => is_array($t->buyerInfo) ? ($t->buyerInfo['ratings'] ?? null) : null,
@@ -939,6 +945,9 @@ class FbMarketplaceController extends Controller
             'flowsOn' => $flows->map(fn ($x) => ['id' => $x->id, 'name' => $x->name])->values(),
             'readAt' => optional($t->readAt)->diffForHumans(), 'needsRead' => (bool) $t->needsRead,
             'imported' => $t->importedAt !== null, 'importedAt' => optional($t->importedAt)->format('M j, Y'), 'unanswered' => (bool) $t->unanswered && $t->status === 'open',
+            // (2026-12-25) archived: when, and when the buyer wrote since (not read)
+            'archived' => $t->archivedAt ? $t->archivedAt->copy()->timezone('Asia/Manila')->format('M j, Y') : null,
+            'archivedNew' => $t->archivedAt && ! empty($ctx['archivedNew']) ? Carbon::parse($ctx['archivedNew'], 'Asia/Manila')->format('M j, g:i A') : null,
             'messages' => FbmMessage::active()->where('threadId', $t->id)->orderBy('id')->limit(200)->get()->map(fn ($m) => [
                 'id' => $m->id, 'dir' => $m->direction, 'text' => $m->body, 'status' => $m->status, 'author' => $m->author,
                 'photos' => array_map(fn ($i) => FbMarketplace::messagePhotoUrl($m, $i), array_keys(array_values(array_filter((array) ($m->photos ?? []), 'is_array')))),
@@ -1000,6 +1009,8 @@ class FbMarketplaceController extends Controller
         $now = FbMarketplace::now();
         $message = fn () => FbmMessage::active()->where('threadId', $t->id)->find((int) $request->input('messageId'));
         $action = (string) $request->input('action');
+        // (2026-12-25) an archived chat you answer, put in a flow or open again is followed again
+        $wasArchived = $t->archivedAt !== null;
         switch ($action) {
             case 'reply':
                 $text = trim((string) $request->input('text', ''));
@@ -1111,6 +1122,14 @@ class FbMarketplaceController extends Controller
                 $this->stopFlow($t, 'Taken out of the flow by you');
                 $msg = 'Taken out of the flow. Messages it wrote that did not go yet will not be sent.';
                 break;
+            // (2026-12-25, the user: "add option to not follow any inbox meaning to archive it since its not relevant anymore")
+            case 'archive':
+                FbMarketplace::archive($t, $now);
+                $msg = 'Archived: it is out of your Inbox and not followed any more (never read again or answered, even when they write). Inbox > Archived brings it back.';
+                break;
+            case 'unarchive':
+                $msg = FbMarketplace::unarchive($t) ? 'Back in your Inbox. They wrote while it was archived: the chat is read again (nothing is answered by itself).' : 'Back in your Inbox.';
+                break;
             case 'ignore':
                 $this->stopFlow($t, 'You set the chat to be ignored');
                 $t->forceFill(['status' => 'ignored', 'unanswered' => false])->save();
@@ -1164,9 +1183,55 @@ class FbMarketplaceController extends Controller
             default:
                 return $this->fail('What should happen to the chat?');
         }
+        if ($wasArchived && in_array($action, ['reply', 'approve', 'start', 'handback', 'reopen'], true)) {
+            $t->refresh();
+            if ($t->archivedAt) {
+                FbMarketplace::unarchive($t);
+                $msg .= ' It is back in your Inbox (it was archived).';
+            }
+        }
         FbMarketplace::forgetCount($uid);
+        FbmWaiting::forget($uid);
 
         return $this->ok($this->threadData($t->fresh()), $msg);
+    }
+
+    /**
+     * (2026-12-25) Inbox > Select > Archive / Bring back: many chats at once (the ones picked on the page).
+     */
+    public function threadsArchive(Request $request)
+    {
+        if (! FbMarketplace::installed()) {
+            return $this->fail('The Marketplace manager is not installed on this server yet.', 503);
+        }
+        $v = Validator::make($request->all(), ['ids' => 'required|array|min:1|max:500', 'ids.*' => 'integer|min:1', 'archive' => 'required|boolean'], [
+            'ids.required' => 'Pick the chats first.',
+            'ids.max' => 'Pick at most 500 chats at once.',
+        ]);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $uid = $this->uid();
+        $now = FbMarketplace::now();
+        $archive = $request->boolean('archive');
+        $n = 0;
+        $read = 0;
+        foreach (FbmThread::active()->forUser($uid)->whereIn('id', array_map('intval', (array) $request->input('ids')))->get() as $t) {
+            if ($archive && ! $t->archivedAt) {
+                FbMarketplace::archive($t, $now);
+                $n++;
+            } elseif (! $archive && $t->archivedAt) {
+                $read += FbMarketplace::unarchive($t) ? 1 : 0;
+                $n++;
+            }
+        }
+        FbMarketplace::forgetCount($uid);
+        FbmWaiting::forget($uid);
+        $chats = $n . ' chat' . ($n === 1 ? '' : 's');
+
+        return $this->ok(['done' => $n], $archive
+            ? ($n ? $chats . ' archived: out of your Inbox and not followed any more. Inbox > Archived brings them back.' : 'Those chats were archived already.')
+            : ($n ? $chats . ' back in your Inbox.' . ($read ? ' ' . $read . ' had new messages while archived: they are read again (nothing is answered by itself).' : '') : 'Those chats were not archived.'));
     }
 
     /**

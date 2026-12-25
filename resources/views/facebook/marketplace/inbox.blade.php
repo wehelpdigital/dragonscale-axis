@@ -29,6 +29,8 @@
                             <button type="button" class="fbm-chip is-on" data-show="open">Open<span class="n" data-count="open"></span></button>
                             <button type="button" class="fbm-chip" data-show="in_flow">In a flow<span class="n" data-count="in_flow"></span></button>
                             <button type="button" class="fbm-chip" data-show="all">All</button>
+                            {{-- (2026-12-25, the user: "add option to not follow any inbox meaning to archive it since its not relevant anymore") --}}
+                            <button type="button" class="fbm-chip" data-show="archived" title="Chats you archived: not followed any more (never read again or answered)"><i class="bx bx-archive me-1" aria-hidden="true"></i>Archived<span class="n" data-count="archived"></span></button>
                         </div>
                         <div id="fbmHeld"></div>
                         <input type="search" class="form-control form-control-sm mb-2" id="fbmSearch" placeholder="Search buyers, items, words" aria-label="Search the chats">
@@ -44,10 +46,12 @@
                                 <select class="form-select form-select-sm" id="fbmItem"><option value="">Every item</option></select>
                                 <label for="fbmSort" class="visually-hidden">Order</label>
                                 <select class="form-select form-select-sm fbm-sort" id="fbmSort"><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+                                <button type="button" class="fbm-toggle text-nowrap" id="fbmPickMode" aria-pressed="false" title="Pick chats to archive (or bring back) many at once"><i class="bx bx-check-square" aria-hidden="true"></i>Select</button>
                             </div>
                         </div>
                         <div id="fbmReading"></div>
                         <div id="fbmBulk"></div>
+                        <div id="fbmPick"></div>
                         <div class="fbm-list" id="fbmList"></div>
                         <div class="d-flex justify-content-between align-items-center pt-2 small text-secondary" id="fbmPager"></div>
                     </div>
@@ -77,7 +81,10 @@ $(document).ready(function () {
         // (2026-12-24) the chats a listing keeps with the AI until its flow shows them ("Show them")
         held: params.get('held') === '1' };
     if (show === 'unanswered') { show = 'open'; }
-    if (!['open', 'in_flow', 'all'].includes(show)) { show = 'open'; }
+    if (!['open', 'in_flow', 'all', 'archived'].includes(show)) { show = 'open'; }
+    // (2026-12-25) Select: the chats picked on the page, to archive (or bring back) at once
+    let picking = false;
+    let picked = new Set();
     let page = 1;
     let openId = parseInt(params.get('id') || '0', 10) || null;
     let chat = null;
@@ -104,11 +111,15 @@ $(document).ready(function () {
         if (t.unanswered) { badges.push('<span class="badge bg-warning text-dark">Not answered</span>'); } else if (t.lastFrom === 'them' && ['open', 'needs_you'].includes(t.status) && !t.step) { badges.push('<span class="badge bg-light text-dark">Buyer wrote last</span>'); }
         if (t.reading) { badges.push('<span class="badge bg-info text-white">Being read</span>'); } else if (t.imported) { badges.push('<span class="badge bg-light text-dark">From before</span>'); }
         if (t.status === 'closed') { badges.push('<span class="badge bg-secondary">Done</span>'); }
+        if (t.archived) { badges.push('<span class="badge bg-light text-dark"><i class="bx bx-archive me-1" aria-hidden="true"></i>Archived ' + esc(t.archived) + '</span>'); }
+        if (t.archivedNew) { badges.push('<span class="badge bg-warning text-dark">Wrote again since</span>'); }
         if (t.rating) { badges.push('<span class="badge bg-light text-dark" title="The buyer\'s rating on Marketplace"><span class="fbm-rate">★ ' + esc(t.rating) + '</span>' + (t.ratings !== null && t.ratings !== undefined ? ' (' + num(t.ratings) + ')' : '') + '</span>'); }
         const flow = t.step ? (t.run === 'waiting' ? 'Waiting: ' : 'At: ') + t.step : t.outcome ? t.outcome : '';
         const line = t.why ? esc(t.why) : t.last ? esc(t.last) : t.snippet ? (t.fbLine ? '<i class="text-secondary">' + esc(t.snippet) + '</i>' : esc(t.snippet)) : '';
-        return '<button type="button" class="fbm-chat-row' + (t.unseen ? ' is-unread' : '') + (t.id === openId ? ' is-open' : '') + '" data-id="' + t.id + '">'
-            + '<div class="d-flex gap-2"><span class="fbm-avatar">' + esc(initials(t.buyer)) + '</span><div class="flex-grow-1 min-w-0" style="min-width:0">'
+        const on = picked.has(t.id);
+        return '<button type="button" class="fbm-chat-row' + (t.unseen ? ' is-unread' : '') + (t.id === openId && !picking ? ' is-open' : '') + (on ? ' is-picked' : '') + '" data-id="' + t.id + '"'
+            + (picking ? ' aria-pressed="' + (on ? 'true' : 'false') + '"' : '') + '>'
+            + '<div class="d-flex gap-2">' + (picking ? '<span class="fbm-pick-box" aria-hidden="true"><i class="bx bx-check"></i></span>' : '') + '<span class="fbm-avatar">' + esc(initials(t.buyer)) + '</span><div class="flex-grow-1 min-w-0" style="min-width:0">'
             + '<div class="d-flex justify-content-between gap-2"><span class="who">' + esc(t.buyer) + '</span><small class="text-secondary text-nowrap"' + (t.atFull ? ' title="' + esc(t.atFull) + '"' : '') + '>' + esc(t.at || '') + '</small></div>'
             + (t.about ? '<div class="line text-dark">' + esc(t.about) + '</div>' : '')
             + '<div class="line">' + line + '</div>'
@@ -158,9 +169,11 @@ $(document).ready(function () {
             const fromBefore = filt.wrote && d.counts.unanswered;
             $('#fbmBulk').html(fromBefore ? '<div class="fbm-note small mb-2"><i class="bx bx-info-circle me-1"></i>' + num(d.counts.unanswered) + ' of your chats were there before the manager and end with the buyer\'s message. Answer one here, or '
                 + '<button type="button" class="btn btn-sm btn-primary ms-1" id="fbmAnswerAll"><i class="bx bx-git-repo-forked me-1"></i>Let a flow answer them</button></div>' : '');
+            pageIds = d.threads.map((t) => t.id);
+            drawPick();
             const narrowed = filt.waiting || filt.unread || filt.wrote || filt.item || $('#fbmSearch').val();
             $('#fbmList').html(d.threads.length ? d.threads.map(row).join('') : emptyBox(filt.waiting ? 'bx-check-circle' : 'bx-chat', filt.waiting ? 'No chat is waiting for your answer.' : 'No chats here.', narrowed ? 'No chat matches these filters. Take one off to see more.'
-                : filt.held ? 'No chat is with the AI right now.' : show === 'open' ? 'Chats show once the extension has read your Marketplace inbox.' : ''));
+                : filt.held ? 'No chat is with the AI right now.' : show === 'archived' ? 'Chats you archive show here. They are not followed any more: never read again or answered.' : show === 'open' ? 'Chats show once the extension has read your Marketplace inbox.' : ''));
             $('#fbmPager').html(d.pages > 1 ? '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page - 1) + '"' + (d.page <= 1 ? ' disabled' : '') + '>Previous</button>'
                 + '<span>Page ' + d.page + ' of ' + d.pages + ' · ' + num(d.total) + ' chats</span>'
                 + '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page + 1) + '"' + (d.page >= d.pages ? ' disabled' : '') + '>Next</button>'
@@ -201,6 +214,54 @@ $(document).ready(function () {
             drawCheck(res.data.check);
         }).fail(function (xhr) { busy($btn, false); fail(xhr, 'Could not ask for it.'); });
     });
+
+    /* (2026-12-25) Select: pick chats on the page, then Archive them (or Bring them back, under Archived) */
+    let pageIds = [];
+    function drawPick() {
+        $('#fbmPickMode').toggleClass('is-on', picking).attr('aria-pressed', picking ? 'true' : 'false');
+        if (!picking) { $('#fbmPick').html(''); return; }
+        const n = picked.size;
+        const back = show === 'archived';
+        $('#fbmPick').html('<div class="fbm-pickbar mb-2"><span class="text-dark small fw-semibold">' + (n ? num(n) + ' picked' : 'Tap the chats to pick them') + '</span>'
+            + '<button type="button" class="btn btn-link btn-sm p-0" id="fbmPickAll">' + (pageIds.length && pageIds.every((id) => picked.has(id)) ? 'None on this page' : 'All on this page') + '</button>'
+            + '<span class="flex-grow-1"></span>'
+            + (back ? '<button type="button" class="btn btn-sm btn-primary" id="fbmPickGo" data-archive="0"' + (n ? '' : ' disabled') + '><i class="bx bx-undo me-1"></i>Bring back</button>'
+                : '<button type="button" class="btn btn-sm btn-dark" id="fbmPickGo" data-archive="1"' + (n ? '' : ' disabled') + '><i class="bx bx-archive-in me-1"></i>Archive</button>')
+            + '<button type="button" class="btn btn-sm btn-light" id="fbmPickOff">Cancel</button></div>');
+    }
+    function setPicking(on) {
+        picking = on;
+        picked = new Set();
+        loadList();
+    }
+    $('#fbmPickMode').on('click', function () { setPicking(!picking); });
+    $('#fbmPick').on('click', '#fbmPickOff', function () { setPicking(false); })
+        .on('click', '#fbmPickAll', function () {
+            const all = pageIds.length && pageIds.every((id) => picked.has(id));
+            pageIds.forEach((id) => { if (all) { picked.delete(id); } else { picked.add(id); } });
+            $('.fbm-chat-row').each(function () {
+                const id = parseInt($(this).data('id'), 10);
+                $(this).toggleClass('is-picked', picked.has(id)).attr('aria-pressed', picked.has(id) ? 'true' : 'false');
+            });
+            drawPick();
+        })
+        .on('click', '#fbmPickGo', function () {
+            const $b = $(this);
+            const archive = String($b.data('archive')) === '1';
+            const ids = Array.from(picked);
+            const go = function () {
+                busy($b, true, archive ? 'Archiving' : 'Bringing back');
+                post(U.threadsArchive, { ids: ids, archive: archive ? 1 : 0 }).done(function (res) {
+                    toastr.success(res.message, '', { timeOut: 8000 });
+                    if (chat && ids.includes(chat.id)) { openChat(chat.id, true); }
+                    setPicking(false);
+                }).fail(function (xhr) { busy($b, false); fail(xhr, 'Could not do that.'); });
+            };
+            if (!archive) { go(); return; }
+            fbmConfirm({ title: 'Archive ' + num(ids.length) + ' chat' + (ids.length === 1 ? '' : 's') + '?',
+                text: 'They leave your Inbox and are not followed any more: no flow answers them, they are never read from Facebook again and they do not count as waiting, even when the buyer writes. Inbox > Archived brings them back.',
+                okText: 'Archive them' }).then(function (ok) { if (ok) { go(); } });
+        });
 
     function bubble(m) {
         const cls = m.dir === 'in' ? 'in' : 'out' + ({ queued: ' is-waiting', sending: ' is-waiting', review: ' is-review', failed: ' is-bad', unsure: ' is-bad', cancelled: ' is-cancelled' }[m.status] || '');
@@ -348,7 +409,10 @@ $(document).ready(function () {
             '<li><button type="button" class="dropdown-item" data-act="read"><i class="bx bx-refresh me-1"></i>Read the chat again</button></li>',
             '<li><button type="button" class="dropdown-item" data-act="label"><i class="bx bx-purchase-tag me-1"></i>Label…</button></li>',
             d.status !== 'closed' ? '<li><button type="button" class="dropdown-item" data-act="close"><i class="bx bx-check me-1"></i>Done</button></li>' : '<li><button type="button" class="dropdown-item" data-act="reopen">Open again</button></li>',
-            d.status !== 'ignored' ? '<li><button type="button" class="dropdown-item text-danger" data-act="ignore"><i class="bx bx-block me-1"></i>Ignore (no flow answers it)</button></li>' : '<li><button type="button" class="dropdown-item" data-act="reopen">Stop ignoring</button></li>'
+            d.status !== 'ignored' ? '<li><button type="button" class="dropdown-item text-danger" data-act="ignore"><i class="bx bx-block me-1"></i>Ignore (no flow answers it)</button></li>' : '<li><button type="button" class="dropdown-item" data-act="reopen">Stop ignoring</button></li>',
+            // (2026-12-25) not relevant any more: out of the Inbox, not followed
+            d.archived ? '<li><button type="button" class="dropdown-item" data-act="unarchive"><i class="bx bx-undo me-1"></i>Bring back to the Inbox</button></li>'
+                : '<li><button type="button" class="dropdown-item" data-act="archive"><i class="bx bx-archive-in me-1"></i>Archive (not followed any more)</button></li>'
         ].join('');
         $('#fbmChat').html(
             '<div class="d-flex flex-wrap gap-2 align-items-start justify-content-between border-bottom pb-2 mb-2">'
@@ -359,6 +423,8 @@ $(document).ready(function () {
             + '<div class="d-flex gap-2">' + (d.url ? '<a class="btn btn-sm btn-light" href="' + esc(d.url) + '" target="_blank" rel="noopener"><i class="bx bx-link-external me-1"></i>Facebook</a>' : '')
             + '<div class="dropdown"><button class="btn btn-sm btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Chat</button><ul class="dropdown-menu dropdown-menu-end">' + menu + '</ul></div></div></div>'
             + itemCard(d)
+            + (d.archived ? '<div class="fbm-note small mb-2 fbm-held"><i class="bx bx-archive"></i><span class="flex-grow-1"><strong>Archived ' + esc(d.archived) + '.</strong> Not followed any more: it is never read from Facebook again, answered or counted as waiting.'
+                + (d.archivedNew ? ' <span class="text-danger">The buyer wrote again ' + esc(d.archivedNew) + ' (not read).</span>' : '') + '</span><button type="button" class="btn btn-sm btn-light" data-act="unarchive"><i class="bx bx-undo me-1"></i>Bring back</button></div>' : '')
             + (d.held ? '<div class="fbm-note small mb-2 fbm-held"><i class="bx bx-low-vision"></i><span class="flex-grow-1">With the AI: this chat shows in your Inbox once its flow says so.</span><button type="button" class="btn btn-sm btn-light" data-act="show">Show it in my Inbox now</button></div>' : '')
             + (d.status === 'needs_you' ? '<div class="alert alert-danger py-2 text-dark mb-2"><i class="bx bx-user-voice me-1"></i><strong>Needs you:</strong> ' + esc(d.why || 'handed to you') + '</div>' : '')
             + (d.unanswered ? '<div class="alert alert-warning py-2 text-dark mb-2"><i class="bx bx-message-error me-1"></i><strong>Not answered yet.</strong> This chat was there before the manager (brought in ' + esc(d.importedAt || '') + ') and ends with the buyer\'s message. Answer below, or put it in a flow (Chat menu).</div>' : '')
@@ -412,7 +478,16 @@ $(document).ready(function () {
         }).fail((xhr) => fail(xhr, 'Could not do that.')).always(() => { if ($btn && $btn.closest('body').length) { busy($btn, false); } });
     }
 
-    $('#fbmList').on('click', '.fbm-chat-row', function () { openChat(parseInt($(this).data('id'), 10)); });
+    $('#fbmList').on('click', '.fbm-chat-row', function () {
+        const id = parseInt($(this).data('id'), 10);
+        if (picking) {
+            if (picked.has(id)) { picked.delete(id); } else { picked.add(id); }
+            $(this).toggleClass('is-picked', picked.has(id)).attr('aria-pressed', picked.has(id) ? 'true' : 'false');
+            drawPick();
+            return;
+        }
+        openChat(id);
+    });
     $('#fbmBulk').on('click', '#fbmAnswerAll', function () {
         fbmConfirm({ title: 'Let a flow answer them?', text: 'These chats from before go into their reply flow, a couple of minutes apart. Their messages may be days old: read some first.', okText: 'Answer them' })
             .then(function (ok) {
@@ -427,6 +502,7 @@ $(document).ready(function () {
     $('#fbmShow').on('click', '[data-show]', function () {
         show = String($(this).data('show'));
         filt.held = false;
+        picked = new Set();
         page = 1;
         $('#fbmShow .fbm-chip').removeClass('is-on');
         $(this).addClass('is-on');

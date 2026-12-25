@@ -35,6 +35,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/fb-marketplace-thread', [$c, 'thread'])->name('fb-marketplace.thread');
     Route::post('/fb-marketplace-thread-action', [$c, 'threadAction'])->name('fb-marketplace.thread-action');
     Route::post('/fb-marketplace-threads-start', [$c, 'threadsStart'])->name('fb-marketplace.threads-start');
+    // (2026-12-25) many chats archived (not followed any more) or brought back at once
+    Route::post('/fb-marketplace-threads-archive', [$c, 'threadsArchive'])->name('fb-marketplace.threads-archive');
 
     Route::get('/fb-marketplace-flows', [$c, 'flows'])->name('fb-marketplace.flows');
     Route::get('/fb-marketplace-flows-data', [$c, 'flowsData'])->name('fb-marketplace.flows-data');

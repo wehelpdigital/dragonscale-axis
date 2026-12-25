@@ -35,8 +35,8 @@ class FbmEngine
     /** The buyer wrote something new: the flow answers it (starting one if the chat is in none). */
     public static function buyerWrote(FbmThread $t, Carbon $now): void
     {
-        if (in_array($t->status, ['ignored', 'needs_you'], true)) {
-            return; // ignored chats stay quiet; a chat handed over is the admin's
+        if (in_array($t->status, ['ignored', 'needs_you'], true) || $t->archivedAt) {
+            return; // ignored and (2026-12-25) archived chats stay quiet; a chat handed over is the admin's
         }
         if ($t->listingId && FbmListing::where('id', $t->listingId)->value('notNeeded')) {
             return; // (2026-12-24) its listing is set as not needed
@@ -197,6 +197,11 @@ class FbmEngine
         }
         if (in_array($t->status, ['needs_you', 'ignored'], true)) {
             $this->finish($t, 'stopped', $t->status === 'ignored' ? 'You set the chat to be ignored.' : 'The chat was handed to you.');
+
+            return;
+        }
+        if ($t->archivedAt) {
+            $this->finish($t, 'stopped', 'You archived the chat.');
 
             return;
         }
