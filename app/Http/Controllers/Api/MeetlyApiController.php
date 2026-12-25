@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Validator;
  *   POST /checkouts/{token}/cancel          pending only → Payment (cancelled)
  *   GET  /clients/{ref}/payments            newest first, at most 50
  *   POST /support                           a support ticket → {id, number}
+ *   POST /ai-usage                          what AI clips spent this credit cycle (Claude, Gemini), kept for Settings
  *
  * Amounts are never taken from Meetly: MeetlyPayments computes them from Meetly > Settings.
  */
@@ -246,6 +247,55 @@ class MeetlyApiController extends Controller
         MeetlyBadges::forget();
 
         return response()->json(['data' => ['id' => $ticket->id, 'number' => $ticket->number]]);
+    }
+
+    /**
+     * Meetly's AI spending in the current cycle of the Claude credits (sent every 10 minutes
+     * by meetly:sync): US dollars, calls and tokens per provider, whether each key is set,
+     * the minutes of video read, and why Claude is skipped now (out of credit), if it is.
+     */
+    public function aiUsage(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'cycle' => ['required', 'array'],
+            'cycle.from' => ['required', 'date'],
+            'cycle.until' => ['required', 'date'],
+            'claude' => ['required', 'array'],
+            'gemini' => ['required', 'array'],
+            '*.usd' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            '*.calls' => ['nullable', 'integer', 'min:0'],
+            '*.failed' => ['nullable', 'integer', 'min:0'],
+            '*.inputTokens' => ['nullable', 'integer', 'min:0'],
+            '*.outputTokens' => ['nullable', 'integer', 'min:0'],
+            'keys' => ['required', 'array'],
+            'keys.claude' => ['required', 'boolean'],
+            'keys.gemini' => ['required', 'boolean'],
+            'minutes' => ['nullable', 'integer', 'min:0'],
+            'runs' => ['nullable', 'integer', 'min:0'],
+            'claudeOff' => ['nullable', 'string', 'max:200'],
+        ]);
+        if ($validator->fails()) {
+            return $this->invalid($validator);
+        }
+
+        $side = fn (array $x): array => [
+            'usd' => round((float) ($x['usd'] ?? 0), 6),
+            'calls' => (int) ($x['calls'] ?? 0),
+            'failed' => (int) ($x['failed'] ?? 0),
+            'inputTokens' => (int) ($x['inputTokens'] ?? 0),
+            'outputTokens' => (int) ($x['outputTokens'] ?? 0),
+        ];
+        MeetlySettings::saveAiUsage([
+            'cycle' => ['from' => (string) $request->input('cycle.from'), 'until' => (string) $request->input('cycle.until')],
+            'claude' => $side((array) $request->input('claude')),
+            'gemini' => $side((array) $request->input('gemini')),
+            'keys' => ['claude' => $request->boolean('keys.claude'), 'gemini' => $request->boolean('keys.gemini')],
+            'minutes' => (int) $request->input('minutes', 0),
+            'runs' => (int) $request->input('runs', 0),
+            'claudeOff' => $request->filled('claudeOff') ? trim((string) $request->input('claudeOff')) : null,
+        ]);
+
+        return response()->json(['data' => ['saved' => true]]);
     }
 
     // ------------------------------------------------------------------

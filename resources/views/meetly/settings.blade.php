@@ -18,7 +18,7 @@
         <div class="card">
             <div class="card-body">
                 <h4 class="card-title text-dark mb-1">Plans</h4>
-                <p class="text-secondary small mb-3">What Meetly shows and sells (GET /site), and what every checkout is priced from: monthly price × 1, or the yearly price for 12 months. Storage in MB. A plan that is not on sale cannot be bought; Free cannot be switched off. “Longest meeting” is in minutes: 1440 (a whole day) shows as “no time limit”. “Minutes / month” only counts while two or more people are in a meeting; 0 = no limit. Pro and Business are retired for good and not listed. Clients who still hold an old plan keep it until it ends.</p>
+                <p class="text-secondary small mb-3">What Meetly shows and sells (GET /site), and what every checkout is priced from: monthly price × 1, or the yearly price for 12 months. Storage in MB. A plan that is not on sale cannot be bought; Free cannot be switched off. “Longest meeting” is in minutes: 1440 (a whole day) shows as “no time limit”. “Minutes / month” only counts while two or more people are in a meeting; 0 = no limit. “AI clips (min)” is how many minutes of video the AI may read for AI clips in the video editor each month, on a plan with AI clips ticked. Pro and Business are retired for good and not listed. Clients who still hold an old plan keep it until it ends.</p>
                 <form method="POST" action="{{ route('meetly-settings.plans') }}">
                     @csrf
                     <div class="table-responsive">
@@ -26,7 +26,7 @@
                             <thead class="table-light">
                                 <tr>
                                     <th>Plan</th><th>Name</th><th>₱ / month</th><th>₱ / year</th><th>Max people</th><th>Longest meeting</th>
-                                    <th>Minutes / month</th><th>Storage (MB)</th><th>Transcription (min)</th><th>AI clips</th><th>Watermark</th><th>On sale</th>
+                                    <th>Minutes / month</th><th>Storage (MB)</th><th>AI clips (min)</th><th>AI clips</th><th>Watermark</th><th>On sale</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -208,6 +208,79 @@
                                     @if ($lastHealth['ok'] ?? false)<span class="badge bg-success">answering</span>@else<span class="badge bg-danger">not answering</span> {{ $lastHealth['message'] ?? '' }}@endif</div>
                             @endif
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @php
+            $aiForm = session()->hasOldInput('claudeModel');
+            $aiBudget = $aiForm ? old('claudeBudgetUsd') : $ai['claudeBudgetUsd'];
+            $usd = fn ($v) => 'US$'.number_format((float) $v, (float) $v > 0 && (float) $v < 0.1 ? 4 : 2);
+            $aiCycle = $aiUsage['cycle'] ?? null;
+            $aiClaude = (float) ($aiUsage['claude']['usd'] ?? 0);
+        @endphp
+        <div class="card mt-4" id="ai">
+            <div class="card-body">
+                <h4 class="card-title text-dark mb-1">AI clips</h4>
+                <p class="text-secondary small mb-3">In Meetly's video editor, the AI reads a whole video and picks the parts that work as reels, Shorts or TikToks. The speech is turned into words on the person's own computer; only those words and a few small pictures of the video go to the AI. Claude goes first, until it has spent its budget in the cycle of the Claude credits (from the day they renew to that day a month later); then Gemini, which costs less. Gemini also takes over when Claude is out of credit or does not answer. The keys are set in Meetly's environment only: ANTHROPIC_API_KEY and GEMINI_API_KEY. Which plans have it, and how many minutes a month: the plan table above.</p>
+                <div class="row g-4">
+                    <div class="col-xl-7">
+                        <form method="POST" action="{{ route('meetly-settings.ai') }}">
+                            @csrf
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="aiEnabled" name="enabled" value="1" @checked($aiForm ? old('enabled') : $ai['enabled'])>
+                                <label class="form-check-label text-dark" for="aiEnabled">AI clips in the video editor
+                                    @if (! $ai['enabled'])<span class="badge bg-secondary ms-1">off</span>@elseif ($aiUsage && ! ($aiUsage['keys']['claude'] ?? false) && ! ($aiUsage['keys']['gemini'] ?? false))<span class="badge bg-warning text-dark ms-1">waiting for a key in Meetly</span>@else<span class="badge bg-success ms-1">on</span>@endif
+                                </label>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label text-dark" for="aiClaudeModel">Claude model</label>
+                                    <input type="text" class="form-control mono @error('claudeModel') is-invalid @enderror" id="aiClaudeModel" name="claudeModel" value="{{ $aiForm ? old('claudeModel') : $ai['claudeModel'] }}" maxlength="70" required>
+                                    <small class="text-body-secondary">claude-opus-5-6 needs the account's data kept for 30 days.</small>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label text-dark" for="aiBudget">Claude budget (US$)</label>
+                                    <input type="number" step="0.01" min="0" class="form-control @error('claudeBudgetUsd') is-invalid @enderror" id="aiBudget" name="claudeBudgetUsd" value="{{ $aiBudget }}" placeholder="no limit">
+                                    <small class="text-body-secondary">Per cycle. Blank: until the credits run out. 0: Gemini only.</small>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label text-dark" for="aiRenewDay">Claude credits renew on day</label>
+                                    <input type="number" min="1" max="28" class="form-control @error('renewDay') is-invalid @enderror" id="aiRenewDay" name="renewDay" value="{{ $aiForm ? old('renewDay') : $ai['renewDay'] }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label text-dark" for="aiGeminiModel">Then Gemini model</label>
+                                    <input type="text" class="form-control mono @error('geminiModel') is-invalid @enderror" id="aiGeminiModel" name="geminiModel" value="{{ $aiForm ? old('geminiModel') : $ai['geminiModel'] }}" maxlength="70" required>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary mt-3"><i class="bx bx-save me-1"></i>Save AI clips</button>
+                        </form>
+                    </div>
+                    <div class="col-xl-5">
+                        <div class="text-dark mb-1">This cycle</div>
+                        @if ($aiUsage && $aiCycle)
+                            <div class="small text-secondary mb-2">{{ \App\Services\Meetly\MeetlyTime::show($aiCycle['from'] ?? null, '—', 'M j') }} to {{ \App\Services\Meetly\MeetlyTime::show($aiCycle['until'] ?? null, '—', 'M j') }} · reported {{ \App\Services\Meetly\MeetlyTime::show($aiUsage['receivedAt'] ?? null, '—', 'M j, g:i A') }}</div>
+                            <dl class="row mb-2 small">
+                                <dt class="col-5 text-secondary fw-normal">Claude</dt>
+                                <dd class="col-7 text-dark">{{ $usd($aiClaude) }}@if ($ai['claudeBudgetUsd'] !== null) of {{ $usd($ai['claudeBudgetUsd']) }}@endif · {{ number_format((int) ($aiUsage['claude']['calls'] ?? 0)) }} calls
+                                    @if (($aiUsage['claude']['failed'] ?? 0) > 0)<span class="text-warning"> · {{ number_format((int) $aiUsage['claude']['failed']) }} failed</span>@endif
+                                    @if ($ai['claudeBudgetUsd'] !== null && $aiClaude >= $ai['claudeBudgetUsd'])<span class="badge bg-warning text-dark ms-1">budget used: Gemini now</span>@endif
+                                </dd>
+                                <dt class="col-5 text-secondary fw-normal">Gemini</dt>
+                                <dd class="col-7 text-dark">{{ $usd($aiUsage['gemini']['usd'] ?? 0) }} · {{ number_format((int) ($aiUsage['gemini']['calls'] ?? 0)) }} calls</dd>
+                                <dt class="col-5 text-secondary fw-normal">Video read</dt>
+                                <dd class="col-7 text-dark">{{ number_format((int) ($aiUsage['minutes'] ?? 0)) }} min in {{ number_format((int) ($aiUsage['runs'] ?? 0)) }} runs</dd>
+                                <dt class="col-5 text-secondary fw-normal">ANTHROPIC_API_KEY</dt>
+                                <dd class="col-7">@if ($aiUsage['keys']['claude'] ?? false)<span class="badge bg-success">set in Meetly</span>@else<span class="badge bg-danger">not set</span>@endif</dd>
+                                <dt class="col-5 text-secondary fw-normal">GEMINI_API_KEY</dt>
+                                <dd class="col-7">@if ($aiUsage['keys']['gemini'] ?? false)<span class="badge bg-success">set in Meetly</span>@else<span class="badge bg-danger">not set</span>@endif</dd>
+                            </dl>
+                            @if (! empty($aiUsage['claudeOff']))<div class="alert alert-warning small mb-0"><span class="text-dark">Claude is skipped for now: {{ $aiUsage['claudeOff'] }}</span></div>@endif
+                            <p class="text-secondary small mb-0 mt-2">List prices, as Meetly counts them; the providers' own bills can differ a little.</p>
+                        @else
+                            <p class="text-secondary small mb-0">Meetly has not reported yet. It does every 10 minutes (meetly:sync), once it has this version.</p>
+                        @endif
                     </div>
                 </div>
             </div>

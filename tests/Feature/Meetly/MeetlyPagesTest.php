@@ -24,7 +24,7 @@ class MeetlyPagesTest extends MeetlyTestCase
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_starts_with((string) $r->getName(), 'meetly')
             && ! str_starts_with((string) $r->getName(), 'meetly-api.'));
 
-        $this->assertCount(28, $routes, 'with the two reminder e-mail routes');
+        $this->assertCount(29, $routes, 'with the two reminder e-mail routes and AI clips');
         foreach ($routes as $route) {
             $this->assertContains('auth', $route->gatherMiddleware(), $route->getName());
             $this->assertStringStartsWith('saas-meetly', $route->uri(), $route->getName());
@@ -45,7 +45,7 @@ class MeetlyPagesTest extends MeetlyTestCase
     {
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_starts_with((string) $r->getName(), 'meetly-api.'));
 
-        $this->assertCount(24, $routes);
+        $this->assertCount(25, $routes, 'with POST /ai-usage');
         foreach ($routes as $route) {
             $middleware = $route->gatherMiddleware();
             $this->assertContains(\App\Http\Middleware\MeetlyApiToken::class, $middleware, $route->getName());

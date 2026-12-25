@@ -20,10 +20,16 @@ use Illuminate\Support\Facades\Storage;
  *             receipts print it, QR on the public disk, a note for the buyer),
  *             the AI receipt check (on, may approve on its own, review hours,
  *             more for the AI to know), PayPal on/off, the support email
+ *   ai        AI clips in Meetly's video editor (2026-12-26): on/off, the Claude model and
+ *             the US dollars it may spend in one cycle of the Claude credits (from the day
+ *             they renew to that day a month later), then the Gemini model it falls back to
+ *   aiUsage   what Meetly last reported of that spending (POST /ai-usage), shown in Settings
  *
  * Amounts are always computed from these, never from what Meetly sends.
  * PayPal's credentials are never stored here: MEETLY_PAYPAL_* in the
  * environment, else the company account of Games > Website > Payments.
+ * Nor are the AI keys: ANTHROPIC_API_KEY and GEMINI_API_KEY live in Meetly's
+ * own environment, and Meetly only reports whether they are set.
  */
 final class MeetlySettings
 {
@@ -52,6 +58,23 @@ final class MeetlySettings
         'paypalEnabled' => false,
         'supportEmail' => '',
     ];
+
+    /**
+     * AI clips in Meetly's video editor. Claude goes first while it has budget left in
+     * the cycle of its credits; then (or when Claude is out of credit or does not answer)
+     * Gemini, which costs less. claudeBudgetUsd null: no budget of its own (Claude until
+     * its credits run out); 0: Gemini only.
+     */
+    public const AI_DEFAULTS = [
+        'enabled' => true,
+        'claudeModel' => 'claude-opus-5-6',
+        'claudeBudgetUsd' => null,
+        'renewDay' => 15,
+        'geminiModel' => 'gemini-flash-latest',
+    ];
+
+    /** A model name as the providers spell them: claude-… or gemini-…, letters, digits, dots and dashes. */
+    public const AI_MODEL = '/^(claude|gemini)-[a-z0-9.\-]{1,60}$/';
 
     // ------------------------------------------------------------------
     // Plans
@@ -222,6 +245,45 @@ final class MeetlySettings
         MeetlySetting::setJson('pay', array_intersect_key(array_replace(self::pay(), $values), self::PAY_DEFAULTS), $by);
     }
 
+    // ------------------------------------------------------------------
+    // AI clips
+
+    /** @return array{enabled: bool, claudeModel: string, claudeBudgetUsd: float|null, renewDay: int, geminiModel: string} */
+    public static function ai(): array
+    {
+        $s = array_replace(self::AI_DEFAULTS, array_intersect_key(self::json('ai'), self::AI_DEFAULTS));
+        $s['enabled'] = filter_var($s['enabled'], FILTER_VALIDATE_BOOLEAN);
+        foreach (['claudeModel' => 'claude-', 'geminiModel' => 'gemini-'] as $key => $prefix) {
+            $name = strtolower(trim((string) $s[$key]));
+            $s[$key] = str_starts_with($name, $prefix) && preg_match(self::AI_MODEL, $name) ? $name : self::AI_DEFAULTS[$key];
+        }
+        $budget = $s['claudeBudgetUsd'];
+        $s['claudeBudgetUsd'] = $budget === null || $budget === '' || ! is_numeric($budget) ? null : round(max(0, (float) $budget), 2);
+        $s['renewDay'] = max(1, min(28, (int) $s['renewDay']));
+
+        return $s;
+    }
+
+    public static function saveAi(array $values, ?int $by = null): void
+    {
+        MeetlySetting::setJson('ai', array_intersect_key(array_replace(self::ai(), $values), self::AI_DEFAULTS), $by);
+    }
+
+    /** What Meetly last reported of its AI spending (POST /ai-usage), with when it came; null before the first report. */
+    public static function aiUsage(): ?array
+    {
+        $usage = self::json('aiUsage');
+
+        return $usage ?: null;
+    }
+
+    public static function saveAiUsage(array $usage): void
+    {
+        MeetlySetting::setJson('aiUsage', $usage + ['receivedAt' => now()->toIso8601String()]);
+    }
+
+    // ------------------------------------------------------------------
+
     /** GCash can be paid: switched on, an 11-digit number and the account name. */
     public static function gcashReady(): bool
     {
@@ -332,6 +394,7 @@ final class MeetlySettings
             ],
             'paypal' => ['enabled' => self::paypalReady(), 'mode' => self::paypalAccount()['mode']],
             'supportEmail' => $email !== '' ? $email : null,
+            'ai' => self::ai(),
         ];
     }
 

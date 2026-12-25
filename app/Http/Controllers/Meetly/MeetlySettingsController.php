@@ -24,7 +24,10 @@ use Illuminate\Validation\Rule;
  * connection to Meetly (MEETLY_APP_URL, whether MEETLY_API_TOKEN is set, and
  * a Test connection that asks Meetly's /health); and the reminder e-mails
  * before a plan ends (MeetlyPlanReminders: on/off, the days, the sender, the
- * texts, a test send and the latest ones sent).
+ * texts, a test send and the latest ones sent); and AI clips in Meetly's
+ * video editor (on/off, the Claude model and its budget per cycle of the
+ * Claude credits, the day they renew, the Gemini model after it, and what
+ * Meetly last reported it spent).
  */
 class MeetlySettingsController extends MeetlyController
 {
@@ -55,7 +58,45 @@ class MeetlySettingsController extends MeetlyController
             'recentReminders' => Schema::hasTable('meetly_plan_reminders')
                 ? MeetlyPlanReminder::query()->with('client')->latest('id')->limit(15)->get()
                 : collect(),
+            'ai' => MeetlySettings::ai(),
+            'aiUsage' => MeetlySettings::aiUsage(),
         ]);
+    }
+
+    /** AI clips: on/off, the Claude model and its budget per credit cycle (blank: none of its own), the renew day, the Gemini model. */
+    public function saveAi(Request $request)
+    {
+        $request->merge([
+            'claudeModel' => strtolower(trim((string) $request->input('claudeModel'))),
+            'geminiModel' => strtolower(trim((string) $request->input('geminiModel'))),
+        ]);
+        $validator = Validator::make($request->all(), [
+            'claudeModel' => ['required', 'string', 'starts_with:claude-', 'regex:'.MeetlySettings::AI_MODEL],
+            'claudeBudgetUsd' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'renewDay' => ['required', 'integer', 'min:1', 'max:28'],
+            'geminiModel' => ['required', 'string', 'starts_with:gemini-', 'regex:'.MeetlySettings::AI_MODEL],
+        ], [
+            'claudeModel.starts_with' => 'The Claude model starts with claude-, like claude-opus-5-6.',
+            'claudeModel.regex' => 'The Claude model is letters, digits, dots and dashes, like claude-opus-5-6.',
+            'geminiModel.starts_with' => 'The Gemini model starts with gemini-, like gemini-flash-latest.',
+            'geminiModel.regex' => 'The Gemini model is letters, digits, dots and dashes, like gemini-flash-latest.',
+            'claudeBudgetUsd.*' => 'The Claude budget is an amount in US dollars, 0 or more (blank: no limit of its own).',
+            'renewDay.*' => 'The Claude credits renew on a day from 1 to 28.',
+        ]);
+        $back = redirect()->to(route('meetly-settings.index').'#ai');
+        if ($validator->fails()) {
+            return $back->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
+        }
+
+        MeetlySettings::saveAi([
+            'enabled' => $request->boolean('enabled'),
+            'claudeModel' => (string) $request->input('claudeModel'),
+            'claudeBudgetUsd' => $request->filled('claudeBudgetUsd') ? round((float) $request->input('claudeBudgetUsd'), 2) : null,
+            'renewDay' => (int) $request->input('renewDay'),
+            'geminiModel' => (string) $request->input('geminiModel'),
+        ], (int) Auth::id());
+
+        return $back->with('success', 'AI clips saved. Meetly reads them from GET /site within 10 minutes.');
     }
 
     public function savePlans(Request $request)

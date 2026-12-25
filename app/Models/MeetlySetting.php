@@ -11,6 +11,8 @@ namespace App\Models;
  *   storage   the price of each extra storage pack, by its key
  *   pay       GCash account and note, AI receipt check, PayPal on/off, support email
  *   reminders the e-mails before a plan ends (MeetlyPlanReminders): on/off, days, sender, subjects and texts
+ *   ai        AI clips in the video editor: on/off, Claude model and budget per credit cycle, renew day, Gemini model
+ *   aiUsage   what Meetly last reported of its AI spending (no keys: only whether they are set)
  */
 class MeetlySetting extends BaseModel
 {

@@ -134,6 +134,8 @@ Route::middleware([App\Http\Middleware\MeetlyApiToken::class, 'throttle:240,1,me
         Route::post('/checkouts/{token}/cancel', [App\Http\Controllers\Api\MeetlyApiController::class, 'cancel'])->name('checkouts.cancel')
             ->where('token', '[A-Za-z0-9]{40}');
         Route::post('/support', [App\Http\Controllers\Api\MeetlyApiController::class, 'support'])->name('support');
+        // AI clips in the video editor (2026-12-26): what Meetly spent on Claude and Gemini this credit cycle.
+        Route::post('/ai-usage', [App\Http\Controllers\Api\MeetlyApiController::class, 'aiUsage'])->name('ai-usage');
 
         // Support threads (2026-12-08): the customer answers on their ticket from Meetly.
         Route::post('/support/{number}/messages', [App\Http\Controllers\Api\MeetlySupportApiController::class, 'message'])->name('support.messages')
