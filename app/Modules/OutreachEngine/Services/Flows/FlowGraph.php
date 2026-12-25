@@ -186,6 +186,20 @@ class FlowGraph
         return $nodes;
     }
 
+    /** The paths a step sits on, from the top: ["Replied", "Interested"]; empty on the main line. */
+    public function pathOf(string $id): array
+    {
+        $out = [];
+
+        foreach ((array) ($this->index[$id]['ancestors'] ?? []) as [$parent, $key]) {
+            if ($key !== null) {
+                $out[] = $this->branchLabels($parent)[$key] ?? $key;
+            }
+        }
+
+        return $out;
+    }
+
     public function number(string $id): int
     {
         return (int) ($this->index[$id]['number'] ?? 0);

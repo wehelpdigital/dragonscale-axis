@@ -34,6 +34,9 @@
     .fbm-toggle .n:not(:empty)::before { content: '· '; font-weight: 400; }
     .fbm-filters #fbmItem { flex: 1 1 auto; min-width: 0; }
     .fbm-filters .fbm-sort { flex: 0 0 auto; width: auto; }
+    /* (2026-12-25) "Check the inbox now" above the chips */
+    .fbm-check { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 0 4px; }
+    .fbm-check #fbmCheckBtn { white-space: nowrap; }
     @media (max-width: 767.98px) { .fbm-inbox .form-select { padding-right: 36px; } }   /* the phones' form rule leaves no room for the arrow */
     .fbm-log { list-style: none; margin: 0; padding: 0; }
     .fbm-log li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 7px 0; border-bottom: 1px solid #f0f1f4; font-size: 13px; color: var(--fbm-ink); }

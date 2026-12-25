@@ -19,6 +19,11 @@
             <div class="fbm-inbox">
                 <div class="card mb-0">
                     <div class="card-body p-2">
+                        {{-- (2026-12-25, the user: "in the marketplace inbox can you have a button to recheck inbox manually") --}}
+                        <div class="fbm-check mb-2" id="fbmCheck">
+                            <small class="text-secondary" id="fbmCheckWhen" aria-live="polite"></small>
+                            <button type="button" class="btn btn-sm btn-light" id="fbmCheckBtn" title="The extension reads your Marketplace inbox at its next step (about a minute), then the chats with something new"><i class="bx bx-refresh me-1" aria-hidden="true"></i>Check the inbox now</button>
+                        </div>
                         <div class="fbm-chips p-1 mb-2" id="fbmShow" role="group" aria-label="Show">
                             {{-- (2026-12-24, the user: "there's no point in filtering needs you, to approve, done, and ignored so remove those"): what needs you shows on the chat itself --}}
                             <button type="button" class="fbm-chip is-on" data-show="open">Open<span class="n" data-count="open"></span></button>
@@ -141,6 +146,7 @@ $(document).ready(function () {
             $('#fbmHeld').html(filt.held
                 ? '<div class="fbm-note small mb-2 fbm-held"><i class="bx bx-low-vision"></i><span class="flex-grow-1">With the AI: chats of listings that show here only once their flow says so (a "Show in my inbox" or "Hand over to me" step).</span><button type="button" class="btn btn-sm btn-light" id="fbmHeldOff">Back to the Inbox</button></div>'
                 : d.counts.held ? '<div class="fbm-held px-1 mb-2"><i class="bx bx-low-vision"></i><span>' + num(d.counts.held) + ' chat' + (d.counts.held === 1 ? ' is' : 's are') + ' with the AI for now.</span><button type="button" class="btn btn-link btn-sm p-0" id="fbmHeldOn">Show them</button></div>' : '');
+            drawCheck(d.check);
             const r = d.reading || {};
             $('#fbmReading').html(r.left ? '<div class="fbm-note small mb-2"><i class="bx bx-loader-alt bx-spin me-1"></i>Reading your chats from Facebook: ' + num(Math.max(0, r.all - r.left)) + ' of ' + num(r.all)
                 + ' read, ' + num(r.left) + ' to go (about a minute each). Until a chat is read it shows the line your Facebook inbox showed.</div>' : '');
@@ -156,6 +162,40 @@ $(document).ready(function () {
                 : (d.total ? '<span>' + num(d.total) + ' chat' + (d.total === 1 ? '' : 's') + '</span>' : ''));
         }).fail((xhr) => fail(xhr, 'Could not load the chats.')).always(() => $('#fbmList').removeClass('fbm-loading'));
     }
+
+    /* (2026-12-25) "Check the inbox now": when the inbox was read; while a check is asked for or going, the list is fetched every 10 seconds */
+    let check = null;
+    let checkTimer = null;
+    function drawCheck(c) {
+        if (!c) { return; }
+        const was = check;
+        check = c;
+        const $btn = $('#fbmCheckBtn');
+        const waiting = c.asked || c.going;
+        $('#fbmCheckWhen').text(c.going ? 'Reading your inbox on Facebook now…' : c.asked ? 'Waiting for the extension\'s next step…'
+            : c.readAt ? 'Inbox read from Facebook ' + c.readAt : 'Not read from Facebook yet').attr('title', c.readAtFull || '');
+        $btn.prop('disabled', waiting).html(waiting ? '<i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>Checking'
+            : '<i class="bx bx-refresh me-1" aria-hidden="true"></i>Check the inbox now');
+        if (waiting && !checkTimer) {
+            checkTimer = setInterval(function () { if (!document.hidden && !$('.modal.show').length) { loadList(); } }, 10000);
+        } else if (!waiting && checkTimer) {
+            clearInterval(checkTimer);
+            checkTimer = null;
+            if (was && (was.asked || was.going)) {
+                toastr.success('Your inbox was read' + (c.readAt ? ' ' + c.readAt : '') + '.');
+                if (openId && !$('#fbmReply').is(':focus')) { openChat(openId, true); }
+            }
+        }
+    }
+    $('#fbmCheckBtn').on('click', function () {
+        const $btn = $(this);
+        busy($btn, true, 'Asking');
+        post(U.inboxCheck, {}).done(function (res) {
+            toastr.success(res.message, '', { timeOut: 8000 });
+            busy($btn, false);
+            drawCheck(res.data.check);
+        }).fail(function (xhr) { busy($btn, false); fail(xhr, 'Could not ask for it.'); });
+    });
 
     function bubble(m) {
         const cls = m.dir === 'in' ? 'in' : 'out' + ({ queued: ' is-waiting', sending: ' is-waiting', review: ' is-review', failed: ' is-bad', unsure: ' is-bad', cancelled: ' is-cancelled' }[m.status] || '');

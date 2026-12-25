@@ -28,6 +28,8 @@ class OutreachFlowEvent extends BaseModel
     const TYPE_END = 'end';
     /** The lead's email client loaded the picture in a flow email (the first time only). */
     const TYPE_OPENED = 'opened';
+    /** The owner moved the lead to another step of the flow (2026-12-25). */
+    const TYPE_MOVED = 'moved';
 
     protected $fillable = [
         'usersId',

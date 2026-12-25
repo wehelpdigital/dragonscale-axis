@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Outreach;
 
+use App\Modules\OutreachEngine\Models\OutreachConversation;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
 use App\Modules\OutreachEngine\Models\OutreachFlow;
 use App\Modules\OutreachEngine\Models\OutreachFlowDraft;
 use App\Modules\OutreachEngine\Models\OutreachFlowEvent;
 use App\Modules\OutreachEngine\Models\OutreachFlowRun;
+use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
@@ -1541,6 +1543,210 @@ class LeadFinderAiFlowTest extends OutreachTestCase
             $this->assertSame($mutex, $event->mutexName(), $command);
         }
     }
+    // ==================== moving a lead to another step (2026-12-25) ====================
+
+    public function test_a_lead_the_ai_put_on_one_path_can_be_moved_to_another_step_and_goes_on_from_there(): void
+    {
+        $this->sendingSettings($this->withClaude());
+        $this->fakeClaude(['branch' => 'no', 'reason' => 'They said not now.', 'optOut' => false],
+            "Hi,\n\nSure, I can show you on a short call. Does Thursday 3 PM work?\n\nJohn");
+        $this->decisionFlow('approve', 10);
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->tick();
+        $first = FakeAiFlowMailer::$sent[0];
+
+        $this->at('2026-12-02 09:00:00');
+        $this->reply($lead, 'Not right now, but can you show me a demo next month?', ['inReplyTo' => $first['messageId']]);
+        $this->tick();
+
+        // The AI read it as a no: the lead went down "Not interested" to its end.
+        $run = OutreachFlowRun::query()->firstOrFail();
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->status);
+        $this->assertSame('Not interested', $run->endReason);
+        $this->assertNull($run->activeLeadId);
+        $this->assertSame(['decide'], $this->aiCalls);
+        $replyId = (int) OutreachInboundMessage::query()->where('leadId', $lead->id)->max('id');
+        $this->assertGreaterThan(0, $replyId);
+
+        // The timeline offers every step but Start, each with the path it sits on, and their reply.
+        $this->actingAs($this->admin());
+        $timeline = $this->getJson(route('outreach.aiflows.timeline', ['runId' => $run->id]))->assertOk()
+            ->assertJsonPath('data.run.canMove', true)
+            ->assertJsonPath('data.run.moveWhy', '');
+        $steps = collect($timeline->json('data.steps'))->keyBy('id');
+        $this->assertFalse($steps->has('s1'));
+        $this->assertSame(['s2', 's3', 's4', 's5', 's6', 's7', 's8', 's9'], $steps->keys()->sort()->values()->all());
+        $this->assertSame('ai_reply', $steps['s5']['kind']);
+        $this->assertContains('Interested', $steps['s5']['path']);
+        $this->assertContains('Not interested', $steps['s7']['path']);
+        $this->assertTrue($steps['s5']['approval']);
+        $this->assertSame([], $steps['s2']['path']);
+        $this->assertFalse($steps['s8']['here']);
+        $this->assertStringContainsString('demo next month', $timeline->json('data.lastReply.text'));
+
+        // The replies list says where they are now, with the run to move.
+        $row = $this->getJson(route('outreach.aiflows.emails', ['flowId' => $run->flowId, 'kind' => 'replied']))->assertOk()
+            ->json('data.rows.0');
+        $this->assertSame($run->id, $row['runId']);
+        $this->assertSame('Ended: Not interested', $row['now']);
+
+        // Put back into the flow at the AI reply on the "Interested" path: it answers their newest reply.
+        $this->postJson(route('outreach.aiflows.runAction'), ['runId' => $run->id, 'action' => 'move', 'nodeId' => 's5'])
+            ->assertOk()->assertJsonPath('success', true);
+
+        $run->refresh();
+        $this->assertSame(OutreachFlowRun::STATUS_APPROVAL, $run->status);
+        $this->assertSame('s5', $run->currentNodeId);
+        $this->assertSame($lead->id, (int) $run->activeLeadId);
+        $this->assertNull($run->endReason);
+        $this->assertNull($run->finishedAt);
+        $this->assertSame($replyId, (int) $run->lastReplyId);
+        $this->assertSame(['decide', 'reply'], $this->aiCalls);
+        $draft = OutreachFlowDraft::query()->where('status', OutreachFlowDraft::STATUS_APPROVAL)->firstOrFail();
+        $this->assertSame(OutreachFlowDraft::PURPOSE_REPLY, $draft->purpose);
+        $this->assertSame('s5', $draft->nodeId);
+
+        $moved = OutreachFlowEvent::query()->where('runId', $run->id)->where('type', OutreachFlowEvent::TYPE_MOVED)->firstOrFail();
+        $this->assertStringContainsString('You put them back into the flow at Step', $moved->summary);
+        $this->assertSame($replyId, (int) $moved->inboundId);
+        $now = $this->getJson(route('outreach.aiflows.emails', ['flowId' => $run->flowId, 'kind' => 'replied']))->json('data.rows.0.now');
+        $this->assertStringStartsWith('Now at Step', $now);
+        $this->getJson(route('outreach.aiflows.timeline', ['runId' => $run->id]))->assertOk()
+            ->assertJsonPath('data.run.live', true);
+        $this->assertTrue(collect($this->getJson(route('outreach.aiflows.timeline', ['runId' => $run->id]))->json('data.steps'))->firstWhere('id', 's5')['here']);
+
+        // A live lead moves too: what waited for the OK is cancelled and the other path runs.
+        $this->postJson(route('outreach.aiflows.runAction'), ['runId' => $run->id, 'action' => 'move', 'nodeId' => 's7'])
+            ->assertOk()->assertJsonPath('success', true);
+        $this->assertSame(OutreachFlowDraft::STATUS_CANCELLED, $draft->fresh()->status);
+        $run->refresh();
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->status);
+        $this->assertSame('Not interested', $run->endReason);
+        $this->assertTrue(OutreachFlowEvent::query()->where('runId', $run->id)->where('type', OutreachFlowEvent::TYPE_MOVED)
+            ->where('summary', 'like', 'You moved them from Step 5%')->exists());
+
+        // And back to the AI reply, approved and sent as the answer to their reply.
+        $this->postJson(route('outreach.aiflows.runAction'), ['runId' => $run->id, 'action' => 'move', 'nodeId' => 's5'])
+            ->assertOk();
+        $draft = OutreachFlowDraft::query()->where('status', OutreachFlowDraft::STATUS_APPROVAL)->firstOrFail();
+        $this->postJson(route('outreach.aiflows.draftAction'), ['id' => $draft->id, 'action' => 'send', 'text' => "Hi,\n\nSure, I can show you on a short call. Does Thursday 3 PM work?\n\nJohn"])
+            ->assertOk()->assertJsonPath('success', true);
+        $this->at('2026-12-02 09:11:00');
+        $this->sendOne();
+        $this->assertCount(2, FakeAiFlowMailer::$sent);
+        $this->assertSame('reply1@resort.test', FakeAiFlowMailer::$sent[1]['inReplyTo']);
+        $this->assertStringContainsString('Thursday 3 PM', FakeAiFlowMailer::$sent[1]['body']);
+
+        $this->tick();
+        $run->refresh();
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->status);
+        $this->assertSame('Answered', $run->endReason);
+        $this->assertSame(1, OutreachFlowRun::query()->count());
+    }
+
+    public function test_a_lead_whose_reply_stopped_the_flow_goes_back_in_and_out_of_the_inbox(): void
+    {
+        $this->sendingSettings();
+        $flow = $this->flow([
+            $this->start(),
+            $this->email1(),
+            FlowStarters::wait('s3', 3, 'days'),
+            FlowStarters::send('s4', ['body' => 'Following up on my note.']),
+            FlowStarters::end('s5'),
+        ]);
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->tick();
+        $first = FakeAiFlowMailer::$sent[0];
+
+        $this->at('2026-12-02 09:00:00');
+        $this->reply($lead, 'Who is this?', ['inReplyTo' => $first['messageId']]);
+        $this->tick();
+
+        $run = OutreachFlowRun::query()->firstOrFail();
+        $this->assertSame(OutreachFlowRun::STATUS_STOPPED, $run->status);
+        $conversation = OutreachConversation::query()->where('leadId', $lead->id)->firstOrFail();
+        $this->assertSame(OutreachConversation::STATUS_OPEN, $conversation->status);
+
+        $this->actingAs($this->admin());
+        $this->getJson(route('outreach.aiflows.timeline', ['runId' => $run->id]))->assertOk()
+            ->assertJsonPath('data.run.canMove', true)
+            ->assertJsonPath('data.run.live', false);
+        $this->postJson(route('outreach.aiflows.runAction'), ['runId' => $run->id, 'action' => 'move', 'nodeId' => 's4'])
+            ->assertOk()->assertJsonPath('success', true);
+
+        $run->refresh();
+        $this->assertTrue($run->isLive());
+        $this->assertSame('s4', $run->currentNodeId);
+        $conversation->refresh();
+        $this->assertSame(OutreachConversation::STATUS_MOVED, $conversation->status);
+        $this->assertSame((int) $flow->id, (int) $conversation->movedToFlowId);
+        $this->assertSame((int) $run->id, (int) $conversation->movedRunId);
+
+        $this->sendOne();
+        $this->assertCount(2, FakeAiFlowMailer::$sent);
+        $this->assertStringContainsString('Following up on my note.', FakeAiFlowMailer::$sent[1]['body']);
+        $this->tick();
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->fresh()->status);
+    }
+
+    public function test_a_lead_is_not_moved_to_start_while_in_another_flow_or_on_the_do_not_email_list(): void
+    {
+        $this->sendingSettings($this->withClaude());
+        $this->fakeClaude(['branch' => 'no', 'reason' => 'No.', 'optOut' => false]);
+        $this->decisionFlow();
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->tick();
+        $this->at('2026-12-02 09:00:00');
+        $this->reply($lead, 'Not for us, thanks.');
+        $this->tick();
+        $run = OutreachFlowRun::query()->firstOrFail();
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->status);
+
+        $this->actingAs($this->admin());
+        $move = function (string $nodeId) use ($run) {
+            return $this->postJson(route('outreach.aiflows.runAction'), ['runId' => $run->id, 'action' => 'move', 'nodeId' => $nodeId]);
+        };
+
+        // Start is not a step to move to, nor one the flow does not have.
+        foreach (['s1', 'nope'] as $nodeId) {
+            $move($nodeId)->assertStatus(422)->assertJsonPath('success', false);
+        }
+
+        // In another flow now: stop it there first.
+        $other = $this->flow([$this->start(), $this->email1(), FlowStarters::end('s3')], ['name' => 'Second flow', 'status' => OutreachFlow::STATUS_OFF]);
+        $live = OutreachFlowRun::create([
+            'usersId' => $this->admin()->id, 'flowId' => $other->id, 'leadId' => $lead->id, 'activeLeadId' => $lead->id,
+            'status' => OutreachFlowRun::STATUS_ACTIVE, 'currentNodeId' => 's2', 'currentKind' => 'send', 'delete_status' => 'active',
+        ]);
+        $why = 'This lead is in the flow "Second flow" now. Stop it there first.';
+        $move('s5')->assertStatus(422)->assertJsonPath('message', $why);
+        $this->getJson(route('outreach.aiflows.timeline', ['runId' => $run->id]))->assertOk()
+            ->assertJsonPath('data.run.canMove', false)
+            ->assertJsonPath('data.run.moveWhy', $why);
+        $live->update(['status' => OutreachFlowRun::STATUS_STOPPED, 'activeLeadId' => null]);
+
+        // On the do-not-email list: a flow never emails them again.
+        OutreachSuppression::record($this->admin()->id, $lead->email, OutreachSuppression::REASON_MANUAL);
+        $this->assertStringContainsString('do-not-email list', $move('s5')->assertStatus(422)->json('message'));
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->fresh()->status);
+        $this->assertNull($run->fresh()->activeLeadId);
+        $this->assertSame(['decide'], $this->aiCalls);
+        $this->assertFalse(OutreachFlowEvent::query()->where('type', OutreachFlowEvent::TYPE_MOVED)->exists());
+
+        // Another account cannot move it.
+        $this->actingAs($this->admin('other@example.test'));
+        $move('s5')->assertNotFound();
+    }
+
 }
 
 class FakeAiFlowMailer extends SmtpMailerService

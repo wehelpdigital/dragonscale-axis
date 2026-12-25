@@ -4,7 +4,10 @@
     Include it inside @section('script'), after jQuery + toastr. Open with
     LfEmails.open({ flowId: 12, kind: 'sent' | 'opened' | 'replied', nodeId: 's3', branch: 'interested' });
     flowId 0 = every flow; nodeId (optional) = one step; branch (with nodeId, replies) = one path of it.
+    (2026-12-25) A reply's lead can be moved to another step of its flow (partials/_flow-move); set LfEmails.onChange
+    to reload the page's numbers after a move.
 --}}
+@include('outreach::partials._flow-move')
 <div class="modal fade" id="lfeModal" tabindex="-1" aria-labelledby="lfeTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl modal-fullscreen-md-down">
         <div class="modal-content">
@@ -55,10 +58,14 @@
                         <button type="button" class="btn btn-sm btn-light" id="lfeReplyFull" aria-expanded="false" aria-controls="lfeReplyWhole" hidden><i class="bx bx-expand-vertical me-1" aria-hidden="true"></i><span>Show the whole email</span></button>
                         <button type="button" class="btn btn-sm btn-outline-primary" id="lfeReplyAnswered" hidden><i class="bx bx-envelope me-1" aria-hidden="true"></i>See the email they answered</button>
                         <a class="btn btn-sm btn-primary" id="lfeReplyInbox" href="#" target="_blank" rel="noopener"><i class="bx bx-reply me-1" aria-hidden="true"></i>Answer in the Inbox</a>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="lfeReplyMove" hidden><i class="bx bx-transfer-alt me-1" aria-hidden="true"></i>Move to another step</button>
                     </div>
                     <div class="lfe-said lfe-whole" id="lfeReplyWhole" hidden></div>
                     <p class="small text-secondary mt-2 mb-0">Reading it here changes nothing: the Inbox still shows it as it was, read or not.</p>
                 </div>
+
+                {{-- (2026-12-25) a reply's lead moved to another step of its flow --}}
+                <div id="lfeMove" hidden></div>
 
                 {{-- one email --}}
                 <div id="lfeOne" hidden>
@@ -192,6 +199,25 @@ window.LfEmails = (function () {
         $('#lfeList').prop('hidden', view !== 'list');
         $('#lfeOne').prop('hidden', view !== 'one');
         $('#lfeReply').prop('hidden', view !== 'reply');
+        $('#lfeMove').prop('hidden', view !== 'move');
+        if (view !== 'move') { $('#lfeMove').html(''); }
+    }
+
+    /** "Move to another step": the picker in the modal's body; Back returns to where it was opened from. */
+    function openMove(runId, from) {
+        show('move');
+        LfMove.render($('#lfeMove'), runId, {
+            onBack: function () {
+                show(from);
+                var b = $(from === 'reply' ? '#lfeReplyMove' : '#lfeRows [data-move="' + runId + '"]');
+                if (b.length) { b.first().trigger('focus'); }
+            },
+            onDone: function () {
+                show('list');
+                load();
+                if (typeof api.onChange === 'function') { api.onChange(); }
+            }
+        });
     }
 
     function titles() {
@@ -310,9 +336,11 @@ window.LfEmails = (function () {
             '<div class="lfe-what">' + (r.subject ? '<div class="lfe-subject">' + esc(r.subject) + '</div>' : '') +
                 (r.replyId ? '<div class="lfe-quote">' + esc(r.text || '(no words, maybe only a picture or a file)') + '</div>' : '<div class="lfe-sub">No reply was kept for this one.</div>') +
                 (r.outcome ? '<div class="lfe-outcome"><i class="bx bx-subdirectory-right" aria-hidden="true"></i> ' + esc(r.outcome) + '</div>' : '') +
+                (r.now && r.now !== r.outcome ? '<div class="lfe-outcome"><i class="bx bx-map-pin" aria-hidden="true"></i> ' + esc(r.now) + '</div>' : '') +
                 (where ? '<div class="lfe-sub mt-1">' + esc(where) + '</div>' : '') + '</div>' +
             '<div class="lfe-when"><div>Replied <b>' + esc(r.at) + '</b></div></div>' +
-            '<div class="lfe-go">' + (r.replyId ? '<button type="button" class="btn btn-sm btn-primary" data-reply="' + r.replyId + '"><i class="bx bx-show me-1" aria-hidden="true"></i>Read<span class="visually-hidden"> the reply of ' + esc(who) + '</span></button>' : '') + '</div>' +
+            '<div class="lfe-go d-flex flex-wrap gap-1 justify-content-end">' + (r.replyId ? '<button type="button" class="btn btn-sm btn-primary" data-reply="' + r.replyId + '"><i class="bx bx-show me-1" aria-hidden="true"></i>Read<span class="visually-hidden"> the reply of ' + esc(who) + '</span></button>' : '') +
+                (r.runId ? '<button type="button" class="btn btn-sm btn-outline-primary" data-move="' + r.runId + '" title="Put them at another step of the flow, to go on from there"><i class="bx bx-transfer-alt me-1" aria-hidden="true"></i>Move<span class="visually-hidden"> ' + esc(who) + ' to another step</span></button>' : '') + '</div>' +
         '</div>';
     }
 
@@ -334,14 +362,16 @@ window.LfEmails = (function () {
                 ['Replied', r.at],
                 ['Subject', r.subject || '(no subject)'],
                 ['Flow', [r.flow ? r.flow.name : '', r.step ? 'came in at ' + r.step : ''].filter(Boolean).join(' · ') || 'Not in a flow'],
-                ['Then', r.outcome || 'Nothing yet.']
-            ];
+                ['Then', r.outcome || 'Nothing yet.'],
+                ['Now', r.now || '']
+            ].filter(function (m) { return m[1] !== ''; });
             $('#lfeReplyMeta').html(meta.map(function (m) { return '<dt>' + esc(m[0]) + '</dt><dd>' + esc(m[1]) + '</dd>'; }).join(''));
             $('#lfeReplyText').text(r.text || '(no words, maybe only a picture or a file)');
             $('#lfeReplyWhole').text(r.full);
             $('#lfeReplyFull').prop('hidden', !r.more);
             $('#lfeReplyAnswered').prop('hidden', !r.answered).attr('title', r.answered ? (r.answered.subject || '(no subject)') + ', sent ' + r.answered.sentAt : '');
             $('#lfeReplyInbox').attr('href', r.inbox);
+            $('#lfeReplyMove').prop('hidden', !r.runId).data('run', r.runId || 0);
         }).fail(function (xhr) {
             $('#lfeReplyMeta').html('<dt>Error</dt><dd>' + esc((xhr.responseJSON && xhr.responseJSON.message) || 'Could not load the reply.') + '</dd>');
         });
@@ -469,6 +499,8 @@ window.LfEmails = (function () {
     $('#lfeNext').on('click', function () { state.page++; load(); });
     $('#lfeRows').on('click', '[data-view]', function () { state.back = 'list'; openEmail(Number($(this).data('view'))); });
     $('#lfeRows').on('click', '[data-reply]', function () { openReply(Number($(this).data('reply'))); });
+    $('#lfeRows').on('click', '[data-move]', function () { openMove(Number($(this).data('move')), 'list'); });
+    $('#lfeReplyMove').on('click', function () { if ($(this).data('run')) { openMove(Number($(this).data('run')), 'reply'); } });
     $('#lfeBack').on('click', function () {
         if (state.back === 'reply' && state.reply) {
             state.back = 'list';
@@ -509,7 +541,8 @@ window.LfEmails = (function () {
         document.getElementById('lfeFrame').srcdoc = '';
     });
 
-    return {
+    var api = {
+        onChange: null,
         /** opts: { flowId: 0 (every flow) | id, kind: 'sent' | 'opened' | 'replied', nodeId: one step, branch: one path of it (replies) } */
         open: function (opts) {
             opts = opts || {};
@@ -531,5 +564,7 @@ window.LfEmails = (function () {
             load();
         }
     };
+
+    return api;
 })();
 </script>

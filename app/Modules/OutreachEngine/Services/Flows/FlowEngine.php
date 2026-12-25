@@ -1552,6 +1552,133 @@ class FlowEngine
         }, 10) ?? ['ok' => false, 'message' => 'This lead is busy right now. Try again in a moment.'];
     }
 
+    /**
+     * (2026-12-25, the user: "in the lead finder flows add a feature where i can move a contact that has replied to a different card in
+     * the flow to go from there. like for example, if AI put it in a different path, i can move it to a different one")
+     * The owner puts a lead at another step of the same flow, and it goes on from there: a live run moves (what waited to be sent or
+     * approved is cancelled); a run that ended (the AI took it down a path that ends, it was handed over, it stopped when they replied)
+     * comes back into the flow. Their newest reply is the one the step works with (an AI reply answers it, an AI decision reads it again).
+     *
+     * @return array{ok: bool, message: string, live?: bool}
+     */
+    public function moveToStep(OutreachFlowRun $run, string $nodeId): array
+    {
+        $result = $this->withLock('outreach-flow-run:' . $run->id, function () use ($run, $nodeId) {
+            $run = $run->fresh();
+            $flow = $run ? OutreachFlow::query()->forUser($this->userId)->find($run->flowId) : null;
+
+            if (!$run || $run->delete_status !== 'active' || !$flow || $flow->delete_status !== 'active') {
+                return ['ok' => false, 'message' => 'That lead or its flow was not found.'];
+            }
+
+            $graph = $this->graphFor($flow);
+            $node = $graph->node($nodeId);
+
+            if (!$node || $node['kind'] === 'start') {
+                return ['ok' => false, 'message' => 'Pick one of the flow\'s steps (not its Start).'];
+            }
+
+            if (!$graph->isValid()) {
+                return ['ok' => false, 'message' => '"' . $flow->name . '" has a problem to fix first: ' . ($graph->firstError() ?: 'check the flow.')];
+            }
+
+            $why = $this->whyNotMove($run, $flow);
+
+            if ($why !== null) {
+                return ['ok' => false, 'message' => $why];
+            }
+
+            $wasLive = $run->isLive();
+            $from = $wasLive ? $graph->label($run->currentNodeId) : '';
+
+            if (!$wasLive) {
+                // back into the flow: the run is live again (one live run per lead: the unique activeLeadId)
+                try {
+                    $run->activeLeadId = $run->leadId;
+                    $run->status = OutreachFlowRun::STATUS_ACTIVE;
+                    $run->finishedAt = null;
+                    $run->endReason = null;
+                    $run->save();
+                } catch (QueryException $e) {
+                    return ['ok' => false, 'message' => 'This lead is in another flow right now. Stop it there first.'];
+                }
+            }
+
+            // the reply they are on: their newest in this flow's mailbox (one that came after the run ended went to the Inbox)
+            if ($run->replyId) {
+                $run->lastReplyId = $run->replyId;
+                $run->replyId = null;
+            }
+            $newest = OutreachInboundMessage::query()->active()->forUser($this->userId)->where('leadId', $run->leadId)
+                ->where('mailbox', $this->mailboxes()->forFlow($flow)->key)->inbound()->where('isBounce', false)->max('id');
+            if ($newest && (int) $newest > (int) $run->lastReplyId) {
+                $run->lastReplyId = (int) $newest;
+            }
+
+            $this->event($run, OutreachFlowEvent::TYPE_MOVED, ($wasLive ? 'You moved them from ' . $from . ' to ' : 'You put them back into the flow at ') . $graph->label($nodeId) . '.',
+                $nodeId, $node['kind'], null, [], ['inboundId' => $run->lastReplyId ?: null]);
+            $this->moveTo($run, $graph, $nodeId);
+
+            // a conversation handed to the Inbox is the flow's again ("Moved" in the Inbox)
+            OutreachConversation::query()->forUser($this->userId)->where('leadId', $run->leadId)
+                ->where('mailbox', $this->mailboxes()->forFlow($flow)->key)->where('status', OutreachConversation::STATUS_OPEN)
+                ->update(['status' => OutreachConversation::STATUS_MOVED, 'movedToFlowId' => (int) $flow->id, 'movedRunId' => (int) $run->id, 'movedAt' => $this->now()]);
+
+            $notes = ['Done. The lead goes on from ' . $graph->label($nodeId) . '.'];
+
+            if (!$flow->isOn()) {
+                $notes[] = 'The flow is off, so the lead waits there until you switch it on.';
+            } elseif (!$this->settings->outreachEnabled && in_array($node['kind'], ['send', 'ai_reply'], true)) {
+                $notes[] = 'Automatic sending is off (top of the Flows page), so its email waits until you switch it on.';
+            }
+
+            return ['ok' => true, 'message' => implode(' ', $notes), 'live' => true, 'flow' => $flow];
+        }, 10) ?? ['ok' => false, 'message' => 'This lead is busy right now. Try again in a moment.'];
+
+        // take it as far as it goes now (an AI reply is written, a decision read again), outside the lock
+        if (!empty($result['ok']) && isset($result['flow'])) {
+            $this->advance($run, $result['flow']);
+        }
+        unset($result['flow']);
+
+        return $result;
+    }
+
+    /** Why this lead cannot be moved to another step now (null: it can). */
+    public function whyNotMove(OutreachFlowRun $run, OutreachFlow $flow): ?string
+    {
+        $lead = OutreachLead::query()->forUser($this->userId)->where('id', $run->leadId)->first();
+
+        if (!$lead || $lead->delete_status !== 'active') {
+            return 'The lead was deleted.';
+        }
+
+        if (in_array($lead->outreachStatus, [OutreachLead::OUTREACH_UNSUBSCRIBED, OutreachLead::OUTREACH_BOUNCED], true)
+            || OutreachSuppression::blocks($this->userId, (string) $lead->email)) {
+            return 'They are on the do-not-email list (they unsubscribed, asked to stop, or the address bounced), so the flow may not email them again.';
+        }
+
+        if (OutreachFlowDraft::query()->active()->where('runId', $run->id)->where('status', OutreachFlowDraft::STATUS_SENDING)->exists()) {
+            return 'An email to them is going out right now. Try again in a minute.';
+        }
+
+        if (!$run->isLive()) {
+            $other = OutreachFlowRun::query()->active()->forUser($this->userId)->where('activeLeadId', $lead->id)->where('id', '!=', $run->id)->first();
+
+            if ($other) {
+                $name = (string) OutreachFlow::query()->where('id', $other->flowId)->value('name');
+
+                return 'This lead is in ' . ($name !== '' ? 'the flow "' . $name . '"' : 'another flow') . ' now. Stop it there first.';
+            }
+
+            if (!$this->mailboxes()->forFlow($flow)->smtpReady()) {
+                return '"' . $flow->name . '" sends from ' . $this->mailboxes()->forFlow($flow)->label() . ', which is not set up yet. Add its sending details in Mailbox > Settings.';
+            }
+        }
+
+        return null;
+    }
+
     // ==================== MOVING ====================
 
     public function moveTo(OutreachFlowRun $run, FlowGraph $graph, ?string $nodeId): void

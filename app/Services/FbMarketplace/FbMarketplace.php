@@ -414,7 +414,9 @@ class FbMarketplace
                 // (2026-12-24) a press on Your listings the inventory asked for
                 || FbmListing::active()->forUser($uid)->needed()->whereNotNull('cardAction')->where('cardTries', '<', FbmUpkeep::CARD_TRIES)->exists()
                 // what is on Facebook already, once the manager was opened (2026-12-23)
-                || FbmImport::pending(FbmSetting::where('usersId', $uid)->first());
+                || FbmImport::pending($row = FbmSetting::where('usersId', $uid)->first())
+                // (2026-12-25) "Check the inbox now", with the manager off too
+                || self::inboxAsked($row);
         } catch (\Throwable $e) {
             return false;
         }
@@ -518,8 +520,10 @@ class FbMarketplace
             return ['task' => null, 'wait' => 60, 'message' => 'A Marketplace step is still going.'];
         }
         $inHours = self::inHours($c, $now);
+        // (2026-12-25) a press of "Check the inbox now": the inbox, then its chats with something new, read outside the hours too
+        $checking = ! $inHours && self::checking($row, $now);
         // what is on Facebook already is only read, so it is brought in outside the hours too (FbmImport)
-        if (! $inHours && ! FbmImport::pending($row)) {
+        if (! $inHours && ! FbmImport::pending($row) && ! $checking) {
             $open = self::nextOpen($c, $now);
 
             return self::held((int) $now->diffInSeconds($open), 'The Marketplace manager works ' . $c['dayStart'] . ':00–' . $c['dayEnd'] . ':00 (Manila).');
@@ -531,7 +535,7 @@ class FbMarketplace
         }
 
         $waits = [];
-        foreach ($inHours ? ['sendTask', 'threadTask', 'importTask', 'inboxTask', 'listingTask', 'cardTask', 'scanTask', 'buyerTask'] : ['importTask'] as $step) {
+        foreach ($inHours ? ['sendTask', 'threadTask', 'importTask', 'inboxTask', 'listingTask', 'cardTask', 'scanTask', 'buyerTask'] : ($checking ? ['threadTask', 'importTask', 'inboxTask'] : ['importTask']) as $step) {
             $r = match ($step) {
                 'importTask' => FbmImport::task($ss, $uid, $c, $row, $now, $inHours),
                 'cardTask' => FbmUpkeep::cardTask($ss, $uid, $c, $row, $now),
@@ -651,11 +655,15 @@ class FbMarketplace
 
     private static function inboxTask(int $uid, array $c, FbmSetting $row, Carbon $now): array
     {
-        if (! $c['enabled']) {
+        // (2026-12-25, the user: "in the marketplace inbox can you have a button to recheck inbox manually"): "Check the inbox now"
+        // reads it at the next step, before its time, outside the hours and with the manager off too (reading only: nothing is answered
+        // outside the hours, and with the manager off the chats it finds are read quietly)
+        $asked = self::inboxAsked($row);
+        if (! $asked && (! $c['enabled'] || ! self::inHours($c, $now))) {
             return ['task' => null, 'wait' => 900, 'message' => null];
         }
         $at = $row->inboxReadAt ? $row->inboxReadAt->copy()->addMinutes($c['inboxEvery']) : null;
-        if ($at && $at->gt($now)) {
+        if (! $asked && $at && $at->gt($now)) {
             return ['task' => null, 'wait' => (int) $now->diffInSeconds($at), 'message' => 'Next Marketplace inbox read at ' . $at->copy()->timezone('Asia/Manila')->format('g:i A') . '.'];
         }
         $v = (array) $row->values;
@@ -668,11 +676,39 @@ class FbMarketplace
             $v = (array) $row->values;
         }
         $v['inboxStepAt'] = $now->toDateTimeString();
+        unset($v['inboxNow']);   // asked for once: a step that fails is asked for again with the button
         $row->values = $v;
         $row->save();
 
         return ['task' => ['id' => 'mi-' . $uid, 'type' => 'mp_inbox', 'max' => 40] + self::inboxUrls($row),
             'wait' => 60, 'message' => 'Reading the Marketplace inbox'];
+    }
+
+    /** How long a press of "Check the inbox now" keeps its reads going outside the hours (the inbox, then its chats with something new). */
+    public const CHECK_MINUTES = 20;
+
+    /** "Check the inbox now" (the Inbox page): the inbox is read at the extension's next step. */
+    public static function checkInboxNow(int $uid, Carbon $now): void
+    {
+        $row = self::row($uid);
+        $v = (array) $row->values;
+        $v['inboxNow'] = $v['inboxCheckAt'] = $now->copy()->timezone('Asia/Manila')->format('Y-m-d H:i:s');
+        $row->values = $v;
+        $row->save();
+    }
+
+    /** Is a check of the inbox asked for and not handed to the extension yet? */
+    public static function inboxAsked(?FbmSetting $row): bool
+    {
+        return $row !== null && ! empty(((array) $row->values)['inboxNow']);
+    }
+
+    /** Within CHECK_MINUTES of a press of "Check the inbox now": the reads it starts go on outside the hours. */
+    public static function checking(?FbmSetting $row, Carbon $now): bool
+    {
+        $at = $row ? (((array) $row->values)['inboxCheckAt'] ?? null) : null;
+
+        return is_string($at) && $at !== '' && Carbon::parse($at, 'Asia/Manila')->gt($now->copy()->subMinutes(self::CHECK_MINUTES));
     }
 
     /**

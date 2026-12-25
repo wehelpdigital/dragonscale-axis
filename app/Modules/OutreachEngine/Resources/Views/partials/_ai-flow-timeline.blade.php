@@ -1,8 +1,9 @@
 {{--
     One lead's path through a flow, in a modal. Include it inside @section('script'),
     after jQuery + toastr. Open with AiFlowTimeline.open(runId); set AiFlowTimeline.onChange
-    to reload the page's lists after Stop / Try again / pick a path.
+    to reload the page's lists after Stop / Try again / pick a path / Move to another step (2026-12-25, partials/_flow-move).
 --}}
+@include('outreach::partials._flow-move')
 <div class="modal fade" id="aifTimelineModal" tabindex="-1" aria-labelledby="aifTimelineTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content">
@@ -16,6 +17,7 @@
             <div class="modal-body">
                 <div id="aifTimelineHead" class="mb-3"></div>
                 <div id="aifTimelineBody"></div>
+                <div id="aifTimelineMove" hidden></div>
             </div>
             <div class="modal-footer justify-content-between">
                 <div id="aifTimelineActions" class="d-flex flex-wrap gap-2"></div>
@@ -55,7 +57,8 @@ window.AiFlowTimeline = (function () {
         blocked: ['bx bx-block', '#f46a6a'],
         error: ['bx bx-error', '#f46a6a'],
         end: ['bx bx-flag', '#343a40'],
-        handoff: ['bx bx-user-check', '#0f9d8a']
+        handoff: ['bx bx-user-check', '#0f9d8a'],
+        moved: ['bx bx-transfer-alt', '#556ee6']
     };
     var STATUS = {
         active: 'bg-primary', approval: 'bg-warning text-dark', needs_you: 'bg-danger', done: 'bg-success', stopped: 'bg-secondary'
@@ -67,8 +70,17 @@ window.AiFlowTimeline = (function () {
         return $('<div>').text(text === null || text === undefined ? '' : String(text)).html();
     }
 
+    /** The timeline, or the "Move to another step" picker in its place. */
+    function moving(on) {
+        $('#aifTimelineMove').prop('hidden', !on);
+        $('#aifTimelineHead, #aifTimelineBody').prop('hidden', on);
+        $('#aifTimelineActions').toggleClass('invisible', on);
+        if (!on) { $('#aifTimelineMove').html(''); }
+    }
+
     function open(runId) {
         current = runId;
+        moving(false);
         $('#aifTimelineTitle').text('Timeline');
         $('#aifTimelineSub').text('');
         $('#aifTimelineHead').html('');
@@ -136,11 +148,28 @@ window.AiFlowTimeline = (function () {
         if (run.status === 'needs_you') {
             actions += '<button type="button" class="btn btn-sm btn-primary aif-tl-act" data-act="retry"><i class="bx bx-refresh me-1"></i>Try again</button>';
         }
+        if (run.canMove) {
+            actions += '<button type="button" class="btn btn-sm btn-outline-primary aif-tl-move"><i class="bx bx-transfer-alt me-1"></i>' + (run.live ? 'Move to another step' : 'Put back into the flow') + '</button>';
+        }
         if (run.live) {
             actions += '<button type="button" class="btn btn-sm btn-outline-danger aif-tl-act" data-act="stop"><i class="bx bx-stop-circle me-1"></i>Stop the flow for this lead</button>';
         }
         $('#aifTimelineActions').html(actions);
     }
+
+    $(document).on('click', '.aif-tl-move', function () {
+        moving(true);
+        LfMove.render($('#aifTimelineMove'), current, {
+            onBack: function () { moving(false); },
+            onDone: function () {
+                moving(false);
+                load();
+                if (typeof api.onChange === 'function') {
+                    api.onChange();
+                }
+            }
+        });
+    });
 
     $(document).on('click', '.aif-tl-act', function () {
         var $btn = $(this);

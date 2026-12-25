@@ -876,6 +876,11 @@ class AiFlowsController extends Controller
             $labels = OutreachFlowRun::statusLabels();
 
             $events = OutreachFlowEvent::query()->forUser($userId)->where('runId', $run->id)->orderBy('id')->limit(500)->get();
+            // (2026-12-25) "Move to another step": the steps it can go to, and why it cannot when it cannot
+            $moveWhy = $flow ? (new FlowEngine($this->resolver->forUser($userId)))->whyNotMove($run, $flow) : 'The flow was deleted.';
+            $lastReply = OutreachInboundMessage::query()->active()->forUser($userId)->where('leadId', $run->leadId)->inbound()
+                ->when($flow, fn ($q) => $q->where('mailbox', (new Mailboxes($this->resolver->forUser($userId)))->forFlow($flow)->key))
+                ->where('isBounce', false)->orderByDesc('id')->first();
             // How often each sent email was opened (the open tracker), shown on its "Sent" line.
             $sentIds = $events->where('type', OutreachFlowEvent::TYPE_SENT)->pluck('emailLogId')->filter()->all();
             $opens = $sentIds ? OutreachEmailLog::query()->forUser($userId)->whereIn('id', $sentIds)->pluck('openCount', 'id') : collect();
@@ -894,7 +899,14 @@ class AiFlowsController extends Controller
                     'inboxUrl' => !$run->isLive() && $lead ? route('mailbox.index', ['lead' => $run->leadId]) : null,
                     'atDecision' => $run->isLive() && ($graph->node($run->currentNodeId)['kind'] ?? '') === 'decision',
                     'branches' => $run->isLive() && $graph->has($run->currentNodeId) ? $graph->branchLabels($run->currentNodeId) : (object) [],
+                    'canMove' => $moveWhy === null,
+                    'moveWhy' => (string) $moveWhy,
                 ],
+                'steps' => $flow ? $this->moveSteps($graph, $run) : [],
+                'lastReply' => $lastReply ? [
+                    'text' => FlowText::clip(preg_replace('/\s+/', ' ', FlowText::newPart(trim((string) $lastReply->bodyText) !== '' ? (string) $lastReply->bodyText : FlowText::toPlain((string) $lastReply->bodyHtml))), 300),
+                    'at' => Carbon::parse($lastReply->receivedAt ?: $lastReply->created_at)->diffForHumans(),
+                ] : null,
                 'lead' => $lead ? [
                     'name' => (string) $lead->businessName,
                     'email' => (string) $lead->email,
@@ -929,7 +941,34 @@ class AiFlowsController extends Controller
         }
     }
 
-    /** stop | retry | branch (key) */
+    /** The steps a lead can be moved to (every one but Start), in step order, with the paths each sits on. */
+    protected function moveSteps(FlowGraph $graph, OutreachFlowRun $run): array
+    {
+        $out = [];
+
+        foreach ($graph->nodes() as $id => $node) {
+            if ($node['kind'] === 'start') {
+                continue;
+            }
+            $data = (array) ($node['data'] ?? []);
+            $out[] = [
+                'id' => (string) $id,
+                'number' => $graph->number($id),
+                'kind' => (string) $node['kind'],
+                'kindLabel' => FlowGraph::KIND_LABELS[$node['kind']] ?? $node['kind'],
+                'title' => $graph->title($node),
+                'label' => $graph->label($id),
+                'path' => $graph->pathOf($id),
+                'here' => $run->isLive() && $run->currentNodeId === $id,
+                'approval' => $node['kind'] === 'ai_reply' ? (($data['approval'] ?? 'approve') !== 'auto') : null,
+                'target' => $node['kind'] === 'goto' && $graph->has((string) ($data['target'] ?? '')) ? $graph->label((string) $data['target']) : null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** stop | retry | branch (key) | move (nodeId) */
     public function runAction(Request $request)
     {
         try {
@@ -949,6 +988,8 @@ class AiFlowsController extends Controller
                 $result = $engine->retry($run);
             } elseif ($action === 'branch') {
                 $result = $engine->pickBranch($run, (string) $request->input('branch'));
+            } elseif ($action === 'move') {
+                $result = $engine->moveToStep($run, mb_substr((string) $request->input('nodeId'), 0, 64));
             } else {
                 return response()->json(['success' => false, 'message' => 'Unknown action.'], 422);
             }

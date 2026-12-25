@@ -2035,4 +2035,66 @@ class FbMarketplaceTest extends StudioTestCase
         StudioShareSetting::for($this->uid())->forceFill(['agentVersion' => FbMarketplace::INBOX_AGENT])->save();
         $this->assertTrue($this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk()->json('data.status.extension.inbox'));
     }
+
+    /** (2026-12-25, the user: "in the marketplace inbox can you have a button to recheck inbox manually") */
+    public function test_check_the_inbox_now_reads_it_before_its_time_outside_the_hours_and_with_the_manager_off(): void
+    {
+        $this->paired();
+        $this->on();
+        $admin = $this->admin();
+        $inbox = fn () => $this->actingAs($admin)->getJson(route('fb-marketplace.inbox-data'))->assertOk()->json('data.check');
+        $press = fn () => $this->actingAs($admin)->postJson(route('fb-marketplace.inbox-check'))->assertOk();
+
+        // the regular read, then nothing until its next time (10 minutes)
+        $t1 = $this->next()['task'];
+        $this->assertSame('mi-' . $this->uid(), $t1['id']);
+        $this->assertTrue($inbox()['going']);
+        $this->report($t1['id'], true, ['threads' => []])->assertOk();
+        $this->assertNull($this->nextLater()['task']);
+        $this->assertSame([false, false], [$inbox()['asked'], $inbox()['going']]);
+        $this->assertNotNull($inbox()['readAt']);
+
+        // pressed: read at the next step, before its time, once
+        $this->assertTrue($press()->json('data.check.asked'));
+        $t2 = $this->nextLater()['task'];
+        $this->assertSame(['mi-' . $this->uid(), 'mp_inbox'], [$t2['id'], $t2['type']]);
+        $this->assertSame([false, true], [$inbox()['asked'], $inbox()['going']]);
+        // a press while it reads asks for nothing more
+        $this->assertStringContainsString('right now', $press()->json('message'));
+        $this->assertFalse(FbMarketplace::inboxAsked(FbMarketplace::row($this->uid())));
+        $this->report($t2['id'], true, ['threads' => []])->assertOk();
+        $this->assertNull($this->nextLater()['task']);
+
+        // outside the hours (22:00-7:00): nothing by itself; pressed, the inbox and then its new chat are read, nothing is answered
+        $this->travelTo(Carbon::parse('2026-11-25 23:30:00', 'Asia/Manila'));
+        $this->assertNull($this->next()['task']);
+        $press();
+        $t3 = $this->next()['task'];
+        $this->assertSame('mp_inbox', $t3['type']);
+        $this->report($t3['id'], true, ['threads' => [
+            ['key' => '333', 'url' => 'https://www.facebook.com/messages/t/333/', 'name' => 'Night Buyer', 'title' => 'Rice thresher', 'snippet' => 'Available?', 'unread' => true, 'role' => 'selling'],
+        ]])->assertOk();
+        $night = FbmThread::where('threadKey', '333')->first();
+        $this->assertTrue((bool) $night->needsRead);
+        $t4 = $this->nextLater()['task'];
+        $this->assertSame(['mt-' . $night->id, 'mp_thread'], [$t4['id'], $t4['type']]);
+        $this->report($t4['id'], true, ['messages' => [['from' => 'them', 'text' => 'Available pa po?']]])->assertOk();
+        $this->assertSame(0, FbmMessage::where('direction', 'out')->count());
+        // 20 minutes on, the hours are closed again
+        $this->travel(FbMarketplace::CHECK_MINUTES + 1)->minutes();
+        $this->assertNull($this->next()['task']);
+
+        // with the manager off: the extension has work only once pressed
+        $this->travelTo(Carbon::parse('2026-11-26 10:00:00', 'Asia/Manila'));
+        FbMarketplace::saveSettings($this->uid(), array_merge(FbMarketplace::settings($this->uid()), ['enabled' => false]));
+        $this->assertFalse($this->api('GET', '/ping')->json('data.marketplaceEnabled'));
+        $press();
+        $this->assertTrue($this->api('GET', '/ping')->json('data.marketplaceEnabled'));
+        $this->assertSame('mp_inbox', $this->next()['task']['type']);
+
+        // paused: refused with the reason
+        FbMarketplace::row($this->uid())->forceFill(['pausedUntil' => $this->now()->addHour(), 'pauseReason' => 'Facebook asked to check the account'])->save();
+        $this->actingAs($admin)->postJson(route('fb-marketplace.inbox-check'))->assertStatus(422)->assertJsonFragment(['success' => false]);
+        $this->actingAs($admin)->get(route('fb-marketplace.inbox'))->assertOk()->assertSee('Check the inbox now');
+    }
 }

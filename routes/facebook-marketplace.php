@@ -28,6 +28,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/fb-marketplace-inbox', [$c, 'inbox'])->name('fb-marketplace.inbox');
     Route::get('/fb-marketplace-inbox-data', [$c, 'inboxData'])->name('fb-marketplace.inbox-data');
+    // (2026-12-25) "Check the inbox now": read at the extension's next step
+    Route::post('/fb-marketplace-inbox-check', [$c, 'inboxCheck'])->middleware('throttle:20,1')->name('fb-marketplace.inbox-check');
     Route::get('/fb-marketplace-thread', [$c, 'thread'])->name('fb-marketplace.thread');
     Route::post('/fb-marketplace-thread-action', [$c, 'threadAction'])->name('fb-marketplace.thread-action');
     Route::post('/fb-marketplace-threads-start', [$c, 'threadsStart'])->name('fb-marketplace.threads-start');

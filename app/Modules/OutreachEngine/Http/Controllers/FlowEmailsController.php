@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachFlow;
 use App\Modules\OutreachEngine\Models\OutreachFlowEvent;
+use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
@@ -211,6 +212,7 @@ class FlowEmailsController extends Controller
             $event = OutreachFlowEvent::query()->active()->forUser($userId)->where('type', OutreachFlowEvent::TYPE_REPLY)
                 ->where('inboundId', $message->id)->orderBy('id')->first();
             $flow = $event && $event->flowId ? OutreachFlow::query()->forUser($userId)->where('id', $event->flowId)->first(['id', 'name', 'graph']) : null;
+            $run = $event && $event->runId ? OutreachFlowRun::query()->active()->forUser($userId)->where('id', $event->runId)->first() : null;
             $full = $this->plain($message);
             $words = FlowText::newPart($full);
             $answered = $this->answered($userId, $message, $event);
@@ -235,6 +237,8 @@ class FlowEmailsController extends Controller
                 'flow' => $flow ? ['id' => (int) $flow->id, 'name' => (string) $flow->name] : null,
                 'step' => $event ? $this->stepLabel($flow, (string) $event->nodeId) : '',
                 'outcome' => $event ? ($this->outcomes($userId, collect([$event]))[(int) $event->id] ?? '') : '',
+                'runId' => $run ? (int) $run->id : null,
+                'now' => $run ? $this->whereNow($run, $flow) : '',
                 'answered' => $answered ? ['id' => (int) $answered->id, 'subject' => (string) $answered->subjectUsed, 'sentAt' => self::when($answered->sentAt)] : null,
                 'inbox' => $lead ? route('mailbox.index', ['lead' => (int) $lead->id]) : route('mailbox.index'),
             ]]]);
@@ -413,6 +417,8 @@ class FlowEmailsController extends Controller
         $leads = OutreachLead::query()->forUser($userId)->whereIn('id', $events->pluck('leadId')->filter()->unique()->values())->get()->keyBy('id');
         $flows = OutreachFlow::query()->forUser($userId)->whereIn('id', $events->pluck('flowId')->filter()->unique()->values())->get(['id', 'name', 'graph'])->keyBy('id');
         $outcomes = $byPath ? [] : $this->outcomes($userId, $events);
+        // (2026-12-25) where each lead is now, and its run for "Move to another step"
+        $runs = OutreachFlowRun::query()->forUser($userId)->whereIn('id', $events->pluck('runId')->filter()->unique()->values())->get()->keyBy('id');
         $label = '';
 
         if ($byPath) {
@@ -420,7 +426,7 @@ class FlowEmailsController extends Controller
             $label = $graph->has($nodeId) ? $graph->label($nodeId) . ' → ' . ($graph->branchLabels($nodeId)[$branch] ?? $branch) : 'A step since removed';
         }
 
-        $rows = $events->map(function (OutreachFlowEvent $e) use ($replyOf, $messages, $leads, $flows, $outcomes, $byPath) {
+        $rows = $events->map(function (OutreachFlowEvent $e) use ($replyOf, $messages, $leads, $flows, $outcomes, $byPath, $runs) {
             $m = $replyOf[(int) $e->id] ? ($messages[$replyOf[(int) $e->id]] ?? null) : null;
             $lead = $leads[$e->leadId] ?? null;
             $f = $e->flowId ? ($flows[$e->flowId] ?? null) : null;
@@ -442,6 +448,8 @@ class FlowEmailsController extends Controller
                 'text' => $m ? FlowText::clip(FlowText::newPart($this->plain($m)), 400) : '',
                 'at' => self::when($m ? ($m->receivedAt ?: $m->created_at) : $e->created_at),
                 'outcome' => $byPath ? (string) $e->summary : ($outcomes[(int) $e->id] ?? ''),
+                'runId' => $e->runId && isset($runs[$e->runId]) ? (int) $e->runId : null,
+                'now' => $e->runId && isset($runs[$e->runId]) ? $this->whereNow($runs[$e->runId], $f) : '',
             ];
         })->values()->all();
 
@@ -570,6 +578,16 @@ class FlowEmailsController extends Controller
         $graph = $this->graphs[(int) $flow->id] ??= FlowGraph::from($flow->graph);
 
         return $graph->has($nodeId) ? $graph->label($nodeId) : 'A step since removed';
+    }
+
+    /** Where the lead is in its flow now: "Now at Step 7 · AI reply", or how its run ended. */
+    protected function whereNow(OutreachFlowRun $run, ?OutreachFlow $flow): string
+    {
+        if ($run->isLive()) {
+            return 'Now at ' . ($flow ? $this->stepLabel($flow, (string) $run->currentNodeId) : 'a step');
+        }
+
+        return 'Ended: ' . (trim((string) $run->endReason) ?: ($run->status === OutreachFlowRun::STATUS_DONE ? 'reached the end.' : 'stopped.'));
     }
 
     /** The reply as plain text, as the Inbox shows it. */

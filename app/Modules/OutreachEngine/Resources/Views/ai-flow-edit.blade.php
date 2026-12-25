@@ -1247,6 +1247,8 @@ $(document).ready(function() {
         loadRuns();
         refreshNumbers();
     };
+    // (2026-12-25) a lead moved to another step from the replies list
+    LfEmails.onChange = AiFlowTimeline.onChange;
 
     start();
     loadRuns();

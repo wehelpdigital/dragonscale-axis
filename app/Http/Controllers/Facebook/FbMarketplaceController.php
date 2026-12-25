@@ -62,7 +62,7 @@ class FbMarketplaceController extends Controller
     private function routes(): array
     {
         $out = [];
-        foreach (['index', 'data', 'switch', 'import', 'listings', 'listings-data', 'listing-save', 'listing-action', 'listing-write', 'inbox', 'inbox-data',
+        foreach (['index', 'data', 'switch', 'import', 'listings', 'listings-data', 'listing-save', 'listing-action', 'listing-write', 'inbox', 'inbox-data', 'inbox-check',
             'thread', 'thread-action', 'threads-start', 'flows', 'flows-data', 'flow-create', 'flow', 'flow-get', 'flow-check', 'flow-save', 'flow-switch',
             'flow-copy', 'flow-attach', 'flow-delete', 'flow-try', 'flow-photo', 'settings', 'settings-save', 'upkeep'] as $r) {
             $out[lcfirst(str_replace(' ', '', ucwords(str_replace('-', ' ', $r))))] = route('fb-marketplace.' . $r);
@@ -308,6 +308,58 @@ class FbMarketplaceController extends Controller
         return $this->ok(['status' => $this->status($uid)], $ss && FbmImport::agentCan($ss)
             ? 'At the extension\'s next step it reads your listings, then your whole inbox, then each chat and listing that is new here. Nothing is answered.'
             : 'It starts once the Sharer extension ' . FbmImport::MIN_AGENT . ' asks for work: download it again in Studio > Settings.');
+    }
+
+    /**
+     * (2026-12-25, the user: "in the marketplace inbox can you have a button to recheck inbox manually") "Check the inbox now":
+     * the extension reads the Marketplace inbox at its next step (about a minute), before its time, outside the hours and with
+     * the manager off too; the chats with something new are read right after it.
+     */
+    public function inboxCheck()
+    {
+        if (! FbMarketplace::installed()) {
+            return $this->fail('The Marketplace manager is not installed on this server yet.', 503);
+        }
+        $uid = $this->uid();
+        $now = FbMarketplace::now();
+        $row = FbMarketplace::row($uid);
+        if ($row->pausedUntil && $row->pausedUntil->gt($now)) {
+            return $this->fail('The Marketplace manager is paused until ' . $row->pausedUntil->copy()->timezone('Asia/Manila')->format('M j, g:i A')
+                . ($row->pauseReason ? ': ' . $row->pauseReason : '.') . ' The inbox is read again after that.');
+        }
+        $going = $this->inboxCheckState($uid);
+        if ($going['going']) {
+            return $this->ok(['check' => $going], 'It is reading your inbox right now: the chats show here in a minute.');
+        }
+        if (in_array($row->importState, ['listings', 'inbox'], true)) {
+            return $this->ok(['check' => $going], 'It is bringing in what is on Facebook already, which reads your whole inbox: the chats show here as it goes.');
+        }
+        FbMarketplace::checkInboxNow($uid, $now);
+        $ss = StudioShareSetting::active()->forUser($uid)->first();
+        $msg = 'At the extension\'s next step (about a minute) it reads your Marketplace inbox, then the chats with something new. Nothing is answered outside your hours.';
+        if (! $ss || ! $ss->agentTokenHash) {
+            $msg = 'Asked. It is read once the Sharer extension is connected: set it up in Studio > Settings.';
+        } elseif (! FbMarketplace::agentCan($ss)) {
+            $msg = 'Asked. It is read once the Sharer extension ' . FbMarketplace::MIN_AGENT . ' asks for work: download it again in Studio > Settings.';
+        } elseif (! $ss->agentSeenAt || $ss->agentSeenAt->lt($now->copy()->subMinutes(10))) {
+            $msg = 'Asked. The extension has not asked for work ' . ($ss->agentSeenAt ? 'since ' . $ss->agentSeenAt->diffForHumans() : 'yet')
+                . ': open Chrome where it is installed, signed in to Facebook, and the inbox is read at its next step.';
+        }
+
+        return $this->ok(['check' => $this->inboxCheckState($uid)], $msg);
+    }
+
+    /** "Check the inbox now" on the Inbox page: when it was last read, a check asked for, a read going. */
+    private function inboxCheckState(int $uid): array
+    {
+        $row = FbMarketplace::row($uid);
+        $now = FbMarketplace::now();
+        $step = ((array) $row->values)['inboxStepAt'] ?? null;
+        $going = is_string($step) && Carbon::parse($step)->gte($now->copy()->subMinutes(FbMarketplace::STEP_MINUTES));
+
+        return ['readAt' => $row->inboxReadAt ? $row->inboxReadAt->diffForHumans() : null,
+            'readAtFull' => $row->inboxReadAt ? $row->inboxReadAt->copy()->timezone('Asia/Manila')->format('M j, g:i A') : null,
+            'asked' => FbMarketplace::inboxAsked($row), 'going' => $going];
     }
 
     // ==================== listings ====================
@@ -782,6 +834,7 @@ class FbMarketplaceController extends Controller
             ->map(fn ($l) => ['id' => $l->id, 'title' => $l->title, 'n' => (int) ($byItem[(string) $l->id] ?? 0)])->values();
 
         return $this->ok(['total' => $total, 'page' => $page, 'pages' => max(1, (int) ceil($total / 50)), 'counts' => $counts, 'reading' => $reading,
+            'check' => $this->inboxCheckState($uid),
             'items' => $items, 'noItem' => (int) ($byItem[''] ?? 0),
             'threads' => $rows->map(function (FbmThread $t) use ($review, $queued, $flows, &$graphs, $last) {
                 $f = $t->flowId ? ($flows[$t->flowId] ?? null) : null;
