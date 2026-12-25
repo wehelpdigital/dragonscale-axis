@@ -2097,4 +2097,74 @@ class FbMarketplaceTest extends StudioTestCase
         $this->actingAs($admin)->postJson(route('fb-marketplace.inbox-check'))->assertStatus(422)->assertJsonFragment(['success' => false]);
         $this->actingAs($admin)->get(route('fb-marketplace.inbox'))->assertOk()->assertSee('Check the inbox now');
     }
+
+    public function test_the_chats_waiting_for_an_answer_are_counted_on_every_page_and_asked_for_again(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $uid = $this->uid();
+        $count = fn () => $this->actingAs($admin)->getJson(route('fb-marketplace.waiting'))->assertOk()->json('data');
+        $out = fn (FbmThread $t, string $status) => FbmMessage::create(['usersId' => $uid, 'threadId' => $t->id, 'direction' => 'out', 'body' => 'Available pa po.', 'fingerprint' => 'fp-' . $status . '-' . $t->id,
+            'status' => $status, 'author' => 'flow', 'dueAt' => $this->now(), 'delete_status' => 'active']);
+        $l = $this->sold();
+        $flow = $this->flow();
+
+        // waiting: the buyer wrote last; handed to you; a reply for your OK; a flow that ended without answering
+        $wrote = $this->thread(['buyerName' => 'Ana Reyes', 'lastFrom' => 'them', 'unseen' => true, 'snippet' => 'Available pa?', 'lastMessageAt' => $this->now()->subMinutes(5)]);
+        $handed = $this->thread(['buyerName' => 'Ben Cruz', 'status' => 'needs_you', 'handoffReason' => 'They asked for the lowest price.', 'lastFrom' => 'me', 'lastMessageAt' => $this->now()->subHour()]);
+        $approve = $this->thread(['buyerName' => 'Carla Diaz', 'lastFrom' => 'me', 'lastMessageAt' => $this->now()->subHours(2)]);
+        $out($approve, 'review');
+        $ended = $this->thread(['buyerName' => 'Dino Lim', 'lastFrom' => 'them', 'flowId' => $flow->id, 'runStatus' => 'done', 'listingId' => $l->id, 'lastMessageAt' => $this->now()->subDay()]);
+        // not waiting: yours last; a reply on its way; ignored or done; a switched-on flow answering it; a listing not needed
+        $this->thread(['buyerName' => 'Ella Tan', 'lastFrom' => 'me']);
+        $out($this->thread(['buyerName' => 'Fe Go', 'lastFrom' => 'them']), 'queued');
+        $this->thread(['buyerName' => 'Gil Ong', 'lastFrom' => 'them', 'status' => 'ignored']);
+        $this->thread(['buyerName' => 'Hana Uy', 'lastFrom' => 'them', 'status' => 'closed']);
+        $working = $this->thread(['buyerName' => 'Ivo Sy', 'lastFrom' => 'them', 'flowId' => $flow->id, 'runStatus' => 'active', 'listingId' => $l->id, 'lastMessageAt' => $this->now()->subDays(2)]);
+        $gone = $this->listing(['title' => 'Old cart', 'status' => 'listed', 'notNeeded' => true]);
+        $this->thread(['buyerName' => 'Jo Lee', 'lastFrom' => 'them', 'listingId' => $gone->id, 'listingTitle' => 'Old cart']);
+
+        $d = $count();
+        $this->assertTrue($d['used']);
+        $this->assertSame([4, 1], [$d['count'], $d['unread']]);
+        // newest first, each opening its chat in the Inbox
+        $this->assertSame(['Ana Reyes', 'Ben Cruz', 'Carla Diaz', 'Dino Lim'], array_column($d['items'], 'name'));
+        $this->assertSame([null, 'Needs you', 'Reply to approve', null], array_column($d['items'], 'why'));
+        $this->assertSame(['Available pa?', 'They asked for the lowest price.'], [$d['items'][0]['line'], $d['items'][1]['line']]);
+        $this->assertStringContainsString('fb-marketplace-inbox?id=' . $wrote->id, $d['items'][0]['url']);
+        // the Inbox's "Waiting for you" shows the same chats
+        $inbox = $this->actingAs($admin)->getJson(route('fb-marketplace.inbox-data', ['waiting' => 1]))->assertOk()->json('data');
+        $this->assertSame(4, $inbox['counts']['waiting']);
+        $this->assertEqualsCanonicalizing([$wrote->id, $handed->id, $approve->id, $ended->id], array_column($inbox['threads'], 'id'));
+        $this->assertSame(4, $inbox['waiting']['count']);
+
+        // how the inbox is read: the extension not seen yet, then every 10 minutes in the hours, then switched off
+        $this->assertFalse($d['reads']['ok']);
+        $this->assertStringContainsString('has not asked for work yet', $d['reads']['note']);
+        $this->next();
+        $this->assertSame([true, 'Read by itself every 10 minutes.'], [$count()['reads']['ok'], substr($count()['reads']['note'], 0, 32)]);
+
+        // on a page outside the Marketplace manager: the top bar's icon and the sidebar's badges, kept up to date by the icon
+        $page = $this->actingAs($admin)->get(route('studio.index'))->assertOk();
+        $page->assertSee('id="fbmWaiting"', false)->assertSee('data-fbm-waiting-count', false)->assertSee(str_replace('/', '\/', route('fb-marketplace.waiting')), false)
+            ->assertSee('Marketplace chats waiting for your answer">4</span>', false);
+
+        // the flow answering one is switched off: it waits for you too
+        $flow->forceFill(['isOn' => false])->save();
+        $this->assertSame(5, $count()['count']);
+        $this->assertContains('Ivo Sy', array_column($count()['items'], 'name'));
+        // you answer one, Ignore another: off the number
+        $this->actingAs($admin)->postJson(route('fb-marketplace.thread-action'), ['id' => $wrote->id, 'action' => 'reply', 'text' => 'Opo, available pa.'])->assertOk();
+        $this->actingAs($admin)->postJson(route('fb-marketplace.thread-action'), ['id' => $working->id, 'action' => 'ignore'])->assertOk();
+        $this->assertSame(3, $count()['count']);
+
+        FbMarketplace::saveSettings($uid, ['enabled' => false]);
+        $this->assertStringContainsString('the manager is switched off', $count()['reads']['note']);
+
+        // someone who never opened the manager: no icon, nothing counted
+        $other = $this->admin('other@example.test');
+        $this->actingAs($other)->getJson(route('fb-marketplace.waiting'))->assertOk()->assertJsonPath('data.used', false)->assertJsonPath('data.count', 0);
+        $this->actingAs($other)->get(route('studio.index'))->assertOk()->assertDontSee('id="fbmWaiting"', false);
+    }
 }

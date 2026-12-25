@@ -624,9 +624,10 @@
                     $fbGroupsOpen = request()->is('studio-group*');
                     $fbFriendsOpen = request()->is('fb-friends*');
                     $fbMarketOpen = request()->is('fb-marketplace*');
+                    // (2026-12-25) the Marketplace chats waiting for your answer (FbmWaiting; the top bar's icon keeps these up to date)
                     $fbMarketWaiting = 0;
                     try {
-                        $fbMarketWaiting = class_exists(\App\Services\FbMarketplace\FbMarketplace::class) ? \App\Services\FbMarketplace\FbMarketplace::needsYouCount((int) auth()->id()) : 0;
+                        $fbMarketWaiting = class_exists(\App\Services\FbMarketplace\FbmWaiting::class) ? \App\Services\FbMarketplace\FbmWaiting::summary((int) auth()->id())['count'] : 0;
                     } catch (\Throwable $e) {
                         $fbMarketWaiting = 0;
                     }
@@ -635,9 +636,7 @@
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ $fbOpen ? 'mm-active' : '' }}">
                         <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/facebook.svg') }}" alt=""></i>
                         <span key="t-facebook">Facebook</span>
-                        @if ($fbMarketWaiting > 0)
-                        <span class="badge rounded-pill bg-danger float-end" title="Marketplace chats waiting for you">{{ $fbMarketWaiting }}</span>
-                        @endif
+                        <span class="badge rounded-pill bg-danger float-end{{ $fbMarketWaiting ? '' : ' d-none' }}" data-fbm-waiting-count title="Marketplace chats waiting for your answer">{{ $fbMarketWaiting > 99 ? '99+' : $fbMarketWaiting }}</span>
                     </a>
                     <ul class="sub-menu {{ $fbOpen ? 'mm-show' : '' }}" aria-expanded="{{ $fbOpen ? 'true' : 'false' }}">
                         @if (Route::has('studio-groups.index') || Route::has('studio-group-campaign.index'))
@@ -708,6 +707,7 @@
                             <a href="javascript: void(0);" class="has-arrow waves-effect {{ $fbMarketOpen ? 'mm-active' : '' }}">
                                 <i class="bx bx-store"></i>
                                 <span key="t-fb-marketplace">Marketplace manager</span>
+                                <span class="badge rounded-pill bg-danger float-end ms-auto me-2{{ $fbMarketWaiting ? '' : ' d-none' }}" data-fbm-waiting-count title="Marketplace chats waiting for your answer">{{ $fbMarketWaiting > 99 ? '99+' : $fbMarketWaiting }}</span>
                             </a>
                             <ul class="sub-menu {{ $fbMarketOpen ? 'mm-show' : '' }}" aria-expanded="{{ $fbMarketOpen ? 'true' : 'false' }}">
                                 <li class="{{ request()->is('fb-marketplace') ? 'mm-active' : '' }}">
@@ -726,9 +726,7 @@
                                     <a href="{{ route('fb-marketplace.inbox') }}" class="waves-effect {{ request()->is('fb-marketplace-inbox*') ? 'active' : '' }}">
                                         <i class="bx bx-chat"></i>
                                         <span key="t-fb-marketplace-inbox">Inbox</span>
-                                        @if ($fbMarketWaiting > 0)
-                                        <span class="badge rounded-pill bg-danger float-end">{{ $fbMarketWaiting }}</span>
-                                        @endif
+                                        <span class="badge rounded-pill bg-danger float-end ms-auto{{ $fbMarketWaiting ? '' : ' d-none' }}" data-fbm-waiting-count title="Marketplace chats waiting for your answer">{{ $fbMarketWaiting > 99 ? '99+' : $fbMarketWaiting }}</span>
                                     </a>
                                 </li>
                                 <li class="{{ request()->is('fb-marketplace-flow*') ? 'mm-active' : '' }}">

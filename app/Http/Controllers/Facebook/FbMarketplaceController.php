@@ -18,6 +18,7 @@ use App\Services\FbMarketplace\FbmImport;
 use App\Services\FbMarketplace\FbmScan;
 use App\Services\FbMarketplace\FbmTemplates;
 use App\Services\FbMarketplace\FbmUpkeep;
+use App\Services\FbMarketplace\FbmWaiting;
 use App\Services\Studio\StudioStorage;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -62,7 +63,7 @@ class FbMarketplaceController extends Controller
     private function routes(): array
     {
         $out = [];
-        foreach (['index', 'data', 'switch', 'import', 'listings', 'listings-data', 'listing-save', 'listing-action', 'listing-write', 'inbox', 'inbox-data', 'inbox-check',
+        foreach (['index', 'data', 'switch', 'import', 'listings', 'listings-data', 'listing-save', 'listing-action', 'listing-write', 'inbox', 'inbox-data', 'inbox-check', 'waiting',
             'thread', 'thread-action', 'threads-start', 'flows', 'flows-data', 'flow-create', 'flow', 'flow-get', 'flow-check', 'flow-save', 'flow-switch',
             'flow-copy', 'flow-attach', 'flow-delete', 'flow-try', 'flow-photo', 'settings', 'settings-save', 'upkeep'] as $r) {
             $out[lcfirst(str_replace(' ', '', ucwords(str_replace('-', ' ', $r))))] = route('fb-marketplace.' . $r);
@@ -360,6 +361,15 @@ class FbMarketplaceController extends Controller
         return ['readAt' => $row->inboxReadAt ? $row->inboxReadAt->diffForHumans() : null,
             'readAtFull' => $row->inboxReadAt ? $row->inboxReadAt->copy()->timezone('Asia/Manila')->format('M j, g:i A') : null,
             'asked' => FbMarketplace::inboxAsked($row), 'going' => $going];
+    }
+
+    /**
+     * (2026-12-25) The Marketplace chats waiting for your answer, for the top bar's icon on every page (asked for every
+     * minute) and the sidebar: how many, the newest few, and how the Facebook inbox is read just now (FbmWaiting).
+     */
+    public function waiting(): JsonResponse
+    {
+        return $this->ok(FbmWaiting::summary($this->uid(), true));
     }
 
     // ==================== listings ====================
@@ -792,6 +802,10 @@ class FbMarketplaceController extends Controller
         if ($request->boolean('wrote')) {
             $q->where('lastFrom', 'them');
         }
+        // (2026-12-25) the chats waiting for your answer: the number in the top bar and the sidebar (FbmWaiting)
+        if ($request->boolean('waiting')) {
+            $q->whereIn('id', FbmWaiting::query($uid)->select('id'));
+        }
         $item = (string) $request->query('item', '');
         if ($item === 'none') {
             $q->whereNull('listingId');
@@ -812,7 +826,9 @@ class FbMarketplaceController extends Controller
         $queued = FbmMessage::active()->whereIn('threadId', $ids)->whereIn('status', ['queued', 'sending'])->selectRaw('threadId, COUNT(*) n')->groupBy('threadId')->pluck('n', 'threadId');
         $flows = FbmFlow::active()->forUser($uid)->get(['id', 'name', 'graph'])->keyBy('id');
         $graphs = [];
+        $waiting = FbmWaiting::summary($uid, true);
         $counts = [
+            'waiting' => $waiting['count'],
             'open' => $shown()->whereIn('status', ['open', 'needs_you'])->count(),
             'needs_you' => $shown()->where('status', 'needs_you')->count(),
             'review' => FbmMessage::active()->forUser($uid)->where('status', 'review')->whereIn('threadId', $base()->select('id'))->distinct('threadId')->count('threadId'),
@@ -834,7 +850,7 @@ class FbMarketplaceController extends Controller
             ->map(fn ($l) => ['id' => $l->id, 'title' => $l->title, 'n' => (int) ($byItem[(string) $l->id] ?? 0)])->values();
 
         return $this->ok(['total' => $total, 'page' => $page, 'pages' => max(1, (int) ceil($total / 50)), 'counts' => $counts, 'reading' => $reading,
-            'check' => $this->inboxCheckState($uid),
+            'check' => $this->inboxCheckState($uid), 'waiting' => $waiting,
             'items' => $items, 'noItem' => (int) ($byItem[''] ?? 0),
             'threads' => $rows->map(function (FbmThread $t) use ($review, $queued, $flows, &$graphs, $last) {
                 $f = $t->flowId ? ($flows[$t->flowId] ?? null) : null;
@@ -864,19 +880,7 @@ class FbMarketplaceController extends Controller
     /** A chat's time as an inbox shows it: today's time, Yesterday, the weekday, the day, or the day and year. */
     private static function shortWhen(?Carbon $at): ?string
     {
-        if (! $at) {
-            return null;
-        }
-        $at = $at->copy()->timezone('Asia/Manila');
-        $now = Carbon::now('Asia/Manila');
-
-        return match (true) {
-            $at->isSameDay($now) => $at->format('g:i A'),
-            $at->isSameDay($now->copy()->subDay()) => 'Yesterday',
-            $at->gte($now->copy()->subDays(6)->startOfDay()) => $at->format('D'),
-            $at->year === $now->year => $at->format('M j'),
-            default => $at->format('M j, Y'),
-        };
+        return FbmWaiting::when($at);
     }
 
     private function findThread($id): ?FbmThread

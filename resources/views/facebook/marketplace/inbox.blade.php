@@ -34,6 +34,8 @@
                         <input type="search" class="form-control form-control-sm mb-2" id="fbmSearch" placeholder="Search buyers, items, words" aria-label="Search the chats">
                         <div class="fbm-filters mb-2">
                             <div class="d-flex flex-wrap gap-1">
+                                {{-- (2026-12-25) the chats behind the number in the top bar and the sidebar (FbmWaiting) --}}
+                                <button type="button" class="fbm-toggle" id="fbmWaitingOnly" aria-pressed="false" title="Chats waiting for your answer: the buyer wrote last and no reply is on its way, handed to you, or a reply for your OK (the number in the top bar and the sidebar)"><i class="bx bx-bell" aria-hidden="true"></i>Waiting for you<span class="n" data-count="waiting"></span></button>
                                 <button type="button" class="fbm-toggle" id="fbmUnread" aria-pressed="false" title="Chats with a message from the buyer you have not opened here yet"><i class="bx bx-envelope" aria-hidden="true"></i>Unread<span class="n" data-count="unread"></span></button>
                                 <button type="button" class="fbm-toggle" id="fbmWrote" aria-pressed="false" title="Chats whose last message is the buyer's: they wait for an answer"><i class="bx bx-message-rounded-dots" aria-hidden="true"></i>Buyer wrote last<span class="n" data-count="wrote"></span></button>
                             </div>
@@ -71,7 +73,7 @@ $(document).ready(function () {
     const params = new URLSearchParams(location.search);
     let show = params.get('show') || 'open';
     // (2026-12-24) the filters on top of the chips: unread here, the buyer wrote last, one item, the order
-    const filt = { unread: params.get('unread') === '1', wrote: params.get('wrote') === '1' || show === 'unanswered', item: params.get('item') || '', sort: params.get('sort') === 'old' ? 'old' : 'new',
+    const filt = { waiting: params.get('waiting') === '1', unread: params.get('unread') === '1', wrote: params.get('wrote') === '1' || show === 'unanswered', item: params.get('item') || '', sort: params.get('sort') === 'old' ? 'old' : 'new',
         // (2026-12-24) the chats a listing keeps with the AI until its flow shows them ("Show them")
         held: params.get('held') === '1' };
     if (show === 'unanswered') { show = 'open'; }
@@ -118,15 +120,16 @@ $(document).ready(function () {
     function filters() {
         const p = new URLSearchParams(location.search);
         p.set('show', show);
-        ['unread', 'wrote', 'held'].forEach((k) => { if (filt[k]) { p.set(k, '1'); } else { p.delete(k); } });
+        ['waiting', 'unread', 'wrote', 'held'].forEach((k) => { if (filt[k]) { p.set(k, '1'); } else { p.delete(k); } });
         if (filt.item) { p.set('item', filt.item); } else { p.delete('item'); }
         if (filt.sort === 'old') { p.set('sort', 'old'); } else { p.delete('sort'); }
         history.replaceState(null, '', location.pathname + '?' + p.toString());
+        $('#fbmWaitingOnly').toggleClass('is-on', filt.waiting).attr('aria-pressed', filt.waiting ? 'true' : 'false');
         $('#fbmUnread').toggleClass('is-on', filt.unread).attr('aria-pressed', filt.unread ? 'true' : 'false');
         $('#fbmWrote').toggleClass('is-on', filt.wrote).attr('aria-pressed', filt.wrote ? 'true' : 'false');
         $('#fbmSort').val(filt.sort);
         $('#fbmShow').toggleClass('fbm-loading', filt.held);
-        return { show: filt.held ? 'all' : show, q: $('#fbmSearch').val(), page: page, unread: filt.unread ? 1 : 0, wrote: filt.wrote ? 1 : 0, item: filt.item, sort: filt.sort, held: filt.held ? 1 : 0 };
+        return { show: filt.held ? 'all' : show, q: $('#fbmSearch').val(), page: page, waiting: filt.waiting ? 1 : 0, unread: filt.unread ? 1 : 0, wrote: filt.wrote ? 1 : 0, item: filt.item, sort: filt.sort, held: filt.held ? 1 : 0 };
     }
 
     function itemOptions(d) {
@@ -141,6 +144,8 @@ $(document).ready(function () {
         $.get(U.inboxData, filters()).done(function (res) {
             const d = res.data;
             Object.keys(d.counts).forEach((k) => $('[data-count="' + k + '"]').text(d.counts[k] ? d.counts[k] : ''));
+            // (2026-12-25) the number in the top bar and the sidebar, in step with what you just did here
+            if (window.FbmWaiting && d.waiting) { window.FbmWaiting.render(d.waiting, true); }
             itemOptions(d);
             // (2026-12-24) the chats with the AI for now (their listing: "In my Inbox only when its flow shows them")
             $('#fbmHeld').html(filt.held
@@ -153,8 +158,8 @@ $(document).ready(function () {
             const fromBefore = filt.wrote && d.counts.unanswered;
             $('#fbmBulk').html(fromBefore ? '<div class="fbm-note small mb-2"><i class="bx bx-info-circle me-1"></i>' + num(d.counts.unanswered) + ' of your chats were there before the manager and end with the buyer\'s message. Answer one here, or '
                 + '<button type="button" class="btn btn-sm btn-primary ms-1" id="fbmAnswerAll"><i class="bx bx-git-repo-forked me-1"></i>Let a flow answer them</button></div>' : '');
-            const narrowed = filt.unread || filt.wrote || filt.item || $('#fbmSearch').val();
-            $('#fbmList').html(d.threads.length ? d.threads.map(row).join('') : emptyBox('bx-chat', 'No chats here.', narrowed ? 'No chat matches these filters. Take one off to see more.'
+            const narrowed = filt.waiting || filt.unread || filt.wrote || filt.item || $('#fbmSearch').val();
+            $('#fbmList').html(d.threads.length ? d.threads.map(row).join('') : emptyBox(filt.waiting ? 'bx-check-circle' : 'bx-chat', filt.waiting ? 'No chat is waiting for your answer.' : 'No chats here.', narrowed ? 'No chat matches these filters. Take one off to see more.'
                 : filt.held ? 'No chat is with the AI right now.' : show === 'open' ? 'Chats show once the extension has read your Marketplace inbox.' : ''));
             $('#fbmPager').html(d.pages > 1 ? '<button type="button" class="btn btn-sm btn-light" data-page="' + (d.page - 1) + '"' + (d.page <= 1 ? ' disabled' : '') + '>Previous</button>'
                 + '<span>Page ' + d.page + ' of ' + d.pages + ' · ' + num(d.total) + ' chats</span>'
@@ -428,6 +433,7 @@ $(document).ready(function () {
         loadList();
     });
     $('#fbmShow .fbm-chip').removeClass('is-on').filter('[data-show="' + show + '"]').addClass('is-on');
+    $('#fbmWaitingOnly').on('click', function () { filt.waiting = !filt.waiting; page = 1; loadList(); });
     $('#fbmUnread').on('click', function () { filt.unread = !filt.unread; page = 1; loadList(); });
     $('#fbmHeld').on('click', '#fbmHeldOn', function () { filt.held = true; page = 1; loadList(); }).on('click', '#fbmHeldOff', function () { filt.held = false; page = 1; loadList(); });
     $('#fbmWrote').on('click', function () { filt.wrote = !filt.wrote; page = 1; loadList(); });

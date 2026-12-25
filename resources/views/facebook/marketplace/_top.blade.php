@@ -1,5 +1,5 @@
 {{-- Facebook > Marketplace manager: the page tabs (Overview, Listings, Inbox, Reply flows, Settings), the shared confirm modal, or why nothing shows yet. --}}
-@php $fbmWaiting = $installed ? \App\Services\FbMarketplace\FbMarketplace::needsYouCount((int) auth()->id()) : 0; @endphp
+@php $fbmWaiting = $installed ? \App\Services\FbMarketplace\FbmWaiting::summary((int) auth()->id())['count'] : 0; @endphp
 <ul class="nav nav-tabs nav-tabs-custom fbm-nav mb-3" role="navigation" aria-label="Marketplace manager pages">
     @foreach ([
         'overview' => ['fb-marketplace.index', 'bx bx-store-alt', 'Overview'],
@@ -11,7 +11,7 @@
         <li class="nav-item">
             <a class="nav-link{{ $tab === $key ? ' active' : '' }}" href="{{ route($route) }}" @if ($tab === $key) aria-current="page" @endif>
                 <i class="{{ $icon }} me-1"></i>{{ $label }}
-                @if ($key === 'inbox' && $fbmWaiting > 0)<span class="badge rounded-pill bg-danger ms-1" title="Chats and replies waiting for you">{{ $fbmWaiting }}</span>@endif
+                @if ($key === 'inbox')<span class="badge rounded-pill bg-danger ms-1{{ $fbmWaiting ? '' : ' d-none' }}" data-fbm-waiting-count title="Chats waiting for your answer">{{ $fbmWaiting > 99 ? '99+' : $fbmWaiting }}</span>@endif
             </a>
         </li>
     @endforeach
