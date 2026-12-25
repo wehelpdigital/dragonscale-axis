@@ -106,10 +106,15 @@ final class DeepChecks
         $withSchema = 0;
         $schemaErrors = 0;
         $linkedTo = [];
+        // A page read through a redirect is the address it lands on. Search Console still names old addresses
+        // (anee.io's /index.php/... copies, 2026-12-25): links to the landing address count for that page, and the
+        // page's own links to it are not another page's.
+        $at = fn (string $u, array $p): string => self::norm(!empty($p['facts']['redirects']) && !empty($p['facts']['finalUrl'])
+            ? (string) $p['facts']['finalUrl'] : $u);
         foreach ($read as $u => $p) {
             foreach ((array) ($p['internalLinks'] ?? []) as $l) {
                 $n = self::norm($l);
-                if ($n !== self::norm($u)) {
+                if ($n !== $at($u, $p)) {
                     $linkedTo[$n] = true;
                 }
             }
@@ -245,8 +250,8 @@ final class DeepChecks
         $orphans = [];
         if (count($read) >= 5) {
             foreach ($indexable as $u => $p) {
-                if (self::norm($u) !== $home && !isset($linkedTo[self::norm($u)])) {
-                    $orphans[] = ['url' => $u, 'note' => null];
+                if ($at($u, $p) !== $home && !isset($linkedTo[$at($u, $p)])) {
+                    $orphans[] = ['url' => !empty($p['facts']['redirects']) && !empty($p['facts']['finalUrl']) ? (string) $p['facts']['finalUrl'] : $u, 'note' => null];
                 }
             }
         }
