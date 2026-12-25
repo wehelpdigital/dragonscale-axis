@@ -402,7 +402,7 @@ $(document).ready(function () {
             || (d.makeFlow ? '<li><a class="dropdown-item" href="' + esc(d.makeFlow) + '"><i class="bx bx-plus me-1"></i>Make its listing\'s reply flow</a></li>'
                 : d.ownFlow ? '<li><a class="dropdown-item" href="' + esc(d.ownFlow.url) + '"><i class="bx bx-power-off me-1"></i>Its flow is off: open it</a></li>' : '');
         const menu = [
-            d.status === 'needs_you' || ['done', 'stopped'].includes(d.run) ? '<li><button type="button" class="dropdown-item" data-act="handback"><i class="bx bx-undo me-1"></i>Back to the flow (from their next message)</button></li>' : '',
+            d.status === 'needs_you' || d.yours || ['done', 'stopped'].includes(d.run) ? '<li><button type="button" class="dropdown-item" data-act="handback"><i class="bx bx-undo me-1"></i>Back to the flow (from their next message)</button></li>' : '',
             flowOpts && !['active', 'waiting'].includes(d.run) ? '<li><h6 class="dropdown-header">Answer now with a flow</h6></li>' + flowOpts : '',
             ['active', 'waiting'].includes(d.run) ? '<li><button type="button" class="dropdown-item" data-act="stop"><i class="bx bx-stop-circle me-1"></i>Take out of the flow</button></li>' : '',
             '<li><hr class="dropdown-divider"></li>',
@@ -427,6 +427,8 @@ $(document).ready(function () {
                 + (d.archivedNew ? ' <span class="text-danger">The buyer wrote again ' + esc(d.archivedNew) + ' (not read).</span>' : '') + '</span><button type="button" class="btn btn-sm btn-light" data-act="unarchive"><i class="bx bx-undo me-1"></i>Bring back</button></div>' : '')
             + (d.held ? '<div class="fbm-note small mb-2 fbm-held"><i class="bx bx-low-vision"></i><span class="flex-grow-1">With the AI: this chat shows in your Inbox once its flow says so.</span><button type="button" class="btn btn-sm btn-light" data-act="show">Show it in my Inbox now</button></div>' : '')
             + (d.status === 'needs_you' ? '<div class="alert alert-danger py-2 text-dark mb-2"><i class="bx bx-user-voice me-1"></i><strong>Needs you:</strong> ' + esc(d.why || 'handed to you') + '</div>' : '')
+            // (2026-12-26) you answered it: yours until you give it back
+            + (d.yours && d.status === 'open' ? '<div class="fbm-note small mb-2"><i class="bx bx-user-check me-1" aria-hidden="true"></i><strong>Yours:</strong> you answered this chat, so no flow answers it. If they write again it shows as Needs you. Chat &gt; Back to the flow gives it back.</div>' : '')
             + (d.unanswered ? '<div class="alert alert-warning py-2 text-dark mb-2"><i class="bx bx-message-error me-1"></i><strong>Not answered yet.</strong> This chat was there before the manager (brought in ' + esc(d.importedAt || '') + ') and ends with the buyer\'s message. Answer below, or put it in a flow (Chat menu).</div>' : '')
             + '<div class="small text-secondary mb-2">' + flowLine + (d.readAt ? ' · read ' + esc(d.readAt) : '') + (d.needsRead ? ' · <span class="text-primary">read again at the next step</span>' : '') + '</div>'
             + '<div class="fbm-msgs" id="fbmMsgs">' + (d.messages.length ? d.messages.map(bubble).join('')

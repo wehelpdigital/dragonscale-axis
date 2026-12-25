@@ -41,6 +41,16 @@ class FbmEngine
         if ($t->listingId && FbmListing::where('id', $t->listingId)->value('notNeeded')) {
             return; // (2026-12-24) its listing is set as not needed
         }
+        // (2026-12-26) a chat you answered is yours: their new message needs you, no flow answers it
+        if (self::isYours($t) && $t->status !== 'closed') {
+            $t->forceFill(['status' => 'needs_you', 'handoffReason' => 'They wrote again after your answer.', 'shownAt' => $t->shownAt ?? $now]);
+            $t->note('They wrote again: it needs you (you answered this chat, so no flow answers it).', $t->stepId);
+            $t->save();
+            FbMarketplace::forgetCount((int) $t->usersId);
+            FbmWaiting::forget((int) $t->usersId);
+
+            return;
+        }
         if ($t->status === 'closed') {
             $t->status = 'open';
         }
@@ -93,6 +103,91 @@ class FbmEngine
             FbmMessage::active()->where('threadId', $t->id)->whereIn('status', ['queued', 'review'])->where('author', 'flow')
                 ->update(['status' => 'cancelled', 'error' => 'Not sent: you answered on Facebook.']);
         }
+        self::youAnswered($t, $now, 'You answered on Facebook');
+    }
+
+    /**
+     * (2026-12-26, the user: "it still says needs you even if i already sent a message and it
+     * worked") You answered the chat: from DS AXIS (your reply, or a reply you approved or sent
+     * again in a chat that needed you) or on Facebook itself. It does not need you any more, and
+     * it is yours (context.yours): no flow answers it, and the buyer's next message makes it need
+     * you again (buyerWrote). "Back to the flow", a flow you put it in, or Done gives it back.
+     */
+    public static function youAnswered(FbmThread $t, Carbon $now, string $how): void
+    {
+        $ctx = (array) ($t->context ?? []);
+        $ctx['yours'] = $now->format('Y-m-d H:i:s');
+        $t->context = $ctx;
+        $t->shownAt = $t->shownAt ?? $now;
+        if ($t->status === 'needs_you') {
+            $t->forceFill(['status' => 'open', 'handoffReason' => null]);
+            $t->note($how . ': it does not need you until they write again (no flow answers it; "Back to the flow" gives it back).', $t->stepId);
+        }
+        $t->save();
+        FbMarketplace::forgetCount((int) $t->usersId);
+        FbmWaiting::forget((int) $t->usersId);
+    }
+
+    /** (2026-12-26) The chat is yours: you answered it, and no flow has it since. */
+    public static function isYours(FbmThread $t): bool
+    {
+        return ! empty(((array) ($t->context ?? []))['yours']);
+    }
+
+    /**
+     * (2026-12-26) Once, on deploy: the chats you had answered before the rule above. A chat that
+     * needs you whose newest message is yours (sent, or on its way) after it was handed to you (the
+     * trail's "Handed to you", else a message you wrote or answered on Facebook) does not need you
+     * any more; a chat whose flow stopped because you answered is yours. Archived chats are left as
+     * they are. The number of chats put right.
+     */
+    public static function putRightAnswered(int $uid, ?Carbon $now = null): int
+    {
+        $now = $now ?? FbMarketplace::now();
+        $done = 0;
+        $threads = FbmThread::active()->forUser($uid)->whereNull('archivedAt')
+            ->where(fn ($q) => $q->where('status', 'needs_you')
+                ->orWhere(fn ($w) => $w->where('status', 'open')->where('runStatus', 'stopped')->whereIn('outcome', ['You answered', 'You answered on Facebook'])))
+            ->orderBy('id')->limit(2000)->get();
+        foreach ($threads as $t) {
+            if ($t->status === 'open') {
+                if (! self::isYours($t)) {
+                    self::youAnswered($t, $now, 'You had answered');
+                    $done++;
+                }
+                continue;
+            }
+            $last = FbmMessage::active()->where('threadId', $t->id)->where('status', '!=', 'cancelled')->orderByDesc('id')->first();
+            if (! $last || $last->direction !== 'out' || ! in_array($last->status, ['sent', 'queued', 'sending', 'unsure'], true)) {
+                continue; // the buyer wrote last, or ours failed or waits for your OK
+            }
+            $handed = null;
+            foreach (array_reverse((array) ($t->trail ?? [])) as $line) {
+                if (str_starts_with((string) ($line['text'] ?? ''), 'Handed to you') && ! empty($line['at'])) {
+                    $handed = Carbon::parse((string) $line['at'], 'Asia/Manila');
+                    break;
+                }
+            }
+            $yours = in_array($last->author, ['admin', 'facebook'], true);
+            $after = $handed && ($last->sentAt ?? $last->created_at) && ($last->sentAt ?? $last->created_at)->gte($handed);
+            if (! $yours && ! $after) {
+                continue; // a flow's message from before it was handed to you
+            }
+            self::youAnswered($t, $now, 'You had answered');
+            $done++;
+        }
+
+        return $done;
+    }
+
+    /** (2026-12-26) Given back (Back to the flow, Done, a flow): the flows answer it again. */
+    public static function notYours(FbmThread $t): void
+    {
+        $ctx = (array) ($t->context ?? []);
+        if (array_key_exists('yours', $ctx)) {
+            unset($ctx['yours']);
+            $t->context = $ctx;
+        }
     }
 
     /**
@@ -116,7 +211,7 @@ class FbmEngine
         }
         $ctx = (array) ($t->context ?? []);
         $ctx['round'] = (int) ($ctx['round'] ?? 0) + 1;
-        unset($ctx['before']);
+        unset($ctx['before'], $ctx['yours']);   // (2026-12-26) in a flow: not yours any more
         $t->forceFill(['flowId' => $flow->id, 'runStatus' => 'active', 'stepId' => $first, 'stepSince' => $now, 'nextAt' => $now, 'tries' => 0,
             'outcome' => null, 'context' => $ctx, 'unanswered' => false]);
         $t->note('Went into the flow "' . $flow->name . '"', $first);

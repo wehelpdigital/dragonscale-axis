@@ -1635,6 +1635,7 @@ class FbMarketplace
             if ($t) {
                 $t->lastMessageAt = $now;
                 $t->unread = false;
+                $t->lastFrom = 'me';   // (2026-12-26) ours is the last message now (the chat's read, when it came, says it exactly)
                 $took = isset($result['photos']) ? (int) $result['photos'] : null;
                 $t->note('Sent: "' . $m->shown(120) . '"' . ($took !== null && $m->photoCount() > $took ? ' (Facebook took ' . $took . ' of the ' . $m->photoCount() . ' photos)' : ''), $m->stepId);
                 $t->save();

@@ -941,7 +941,8 @@ class FbMarketplaceController extends Controller
             'flow' => $f ? ['id' => $f->id, 'name' => $f->name, 'on' => (bool) $f->isOn] : null,
             'run' => $t->runStatus, 'step' => $g && in_array($t->runStatus, ['active', 'waiting'], true) ? $g->label($t->stepId) : null,
             'next' => in_array($t->runStatus, ['active', 'waiting'], true) && $t->nextAt ? $t->nextAt->format('M j, g:i A') : null,
-            'outcome' => $t->outcome, 'wouldFlow' => $would ? $would->name : null,
+            // (2026-12-26) yours (you answered it): no flow answers it until you give it back
+            'outcome' => $t->outcome, 'yours' => FbmEngine::isYours($t), 'wouldFlow' => $would && ! FbmEngine::isYours($t) ? $would->name : null,
             'flowsOn' => $flows->map(fn ($x) => ['id' => $x->id, 'name' => $x->name])->values(),
             'readAt' => optional($t->readAt)->diffForHumans(), 'needsRead' => (bool) $t->needsRead,
             'imported' => $t->importedAt !== null, 'importedAt' => optional($t->importedAt)->format('M j, Y'), 'unanswered' => (bool) $t->unanswered && $t->status === 'open',
@@ -1063,6 +1064,8 @@ class FbMarketplaceController extends Controller
                     'status' => 'queued', 'author' => 'admin', 'dueAt' => $now, 'delete_status' => 'active', 'photos' => $photos ?: null]);
                 $t->note('You wrote: "' . $m->shown(120) . '"');
                 $t->save();
+                // (2026-12-26) answered: it does not need you any more (a send that fails hands it back to you)
+                FbmEngine::youAnswered($t, $now, 'You answered');
                 $msg = 'It goes at the extension\'s next step (within a few minutes). The flow leaves this chat to you; "Back to the flow" gives it back.';
                 if ($photos && ! FbMarketplace::agentPhotos(StudioShareSetting::active()->forUser($uid)->first())) {
                     $msg = 'Saved. It waits for the Sharer extension ' . FbMarketplace::PHOTO_AGENT . ', which sends photos: download it again (Studio > Settings) and reload it.';
@@ -1080,6 +1083,9 @@ class FbMarketplaceController extends Controller
                 $m->forceFill(['body' => mb_substr($text, 0, FbmGraph::MAX_MESSAGE), 'fingerprint' => FbMarketplace::fingerprint('out', $text), 'status' => 'queued', 'dueAt' => $now])->save();
                 $t->note('You approved: "' . mb_substr($text, 0, 120) . '"');
                 $t->save();
+                if ($t->status === 'needs_you') {
+                    FbmEngine::youAnswered($t, $now, 'You approved the answer');
+                }
                 $msg = 'Approved: it goes at the extension\'s next step.';
                 break;
             case 'cancel':
@@ -1096,10 +1102,14 @@ class FbMarketplaceController extends Controller
                     return $this->fail('Only a message that failed can be sent again.');
                 }
                 $m->forceFill(['status' => 'queued', 'dueAt' => $now, 'tries' => 0, 'error' => null])->save();
+                if ($t->status === 'needs_you') {
+                    FbmEngine::youAnswered($t, $now, 'You sent it again');
+                }
                 $msg = 'It is tried again at the extension\'s next step.';
                 break;
             case 'handback':
                 $t->forceFill(['status' => 'open', 'handoffReason' => null]);
+                FbmEngine::notYours($t);
                 if ($t->runStatus === 'stopped' || $t->runStatus === 'done') {
                     $t->note('You gave the chat back: the flow answers the buyer\'s next message.');
                 }
@@ -1136,6 +1146,7 @@ class FbMarketplaceController extends Controller
                 $msg = 'Ignored: no flow answers it, even when they write again.';
                 break;
             case 'close':
+                FbmEngine::notYours($t);   // "If they write again, it opens again and the flow answers."
                 $t->forceFill(['status' => 'closed', 'handoffReason' => null, 'unanswered' => false])->save();
                 $msg = 'Done. If they write again, it opens again and the flow answers.';
                 break;

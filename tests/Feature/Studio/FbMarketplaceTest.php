@@ -2170,6 +2170,108 @@ class FbMarketplaceTest extends StudioTestCase
         $this->actingAs($other)->get(route('studio.index'))->assertOk()->assertDontSee('id="fbmWaiting"', false);
     }
 
+    /**
+     * (2026-12-26, the user: "it still says needs you even if i already sent a message and it
+     * worked") Answering a chat that needs you takes it out of Needs you and the waiting number;
+     * it is yours: no flow answers it, and the buyer's next message makes it need you again.
+     */
+    public function test_a_chat_that_needed_you_does_not_any_more_once_you_answer_it(): void
+    {
+        $admin = $this->admin();
+        $this->paired();
+        $this->on();
+        $this->simpleFlow();
+        $t = $this->thread(['listingId' => $this->sold()->id]);
+        $said = [['from' => 'them', 'text' => 'Available pa?']];
+        FbMarketplace::ingest($this->uid(), $t, $said, $this->now());
+        $hi = FbmMessage::where('direction', 'out')->firstOrFail();
+        $hi->forceFill(['status' => 'sent', 'sentAt' => $this->now()])->save();
+        $said = array_merge($said, [['from' => 'me', 'text' => $hi->body], ['from' => 'them', 'text' => 'Pwede po bukas?']]);
+        FbMarketplace::ingest($this->uid(), $t->fresh(), $said, $this->now());
+        $t->refresh();
+        $this->assertSame(['needs_you', 'done', 'They answered.'], [$t->status, $t->runStatus, $t->handoffReason]);
+        $this->assertSame(1, FbmWaiting::summary($this->uid(), true)['count']);
+
+        // you answer from DS AXIS: it does not need you any more (the flow stays out of it)
+        $this->actingAs($admin)->postJson(route('fb-marketplace.thread-action'), ['id' => $t->id, 'action' => 'reply', 'text' => 'Sige po, bukas 3pm.'])->assertOk();
+        $t->refresh();
+        $this->assertSame(['open', null, true], [$t->status, $t->handoffReason, FbmEngine::isYours($t)]);
+        $this->assertSame(0, FbmWaiting::summary($this->uid(), true)['count']);
+        $this->assertSame(0, FbMarketplace::needsYouCount($this->uid()));
+        $mine = FbmMessage::where('author', 'admin')->firstOrFail();
+        $task = $this->nextLater()['task'];
+        $this->assertSame('ms-' . $mine->id, $task['id']);
+        $said[] = ['from' => 'me', 'text' => 'Sige po, bukas 3pm.'];
+        $this->report($task['id'], true, ['state' => 'sent'])->assertOk();
+        $t->refresh();
+        $this->assertSame(['sent', 'open', 'me'], [$mine->fresh()->status, $t->status, $t->lastFrom]);
+        $this->assertSame(0, FbmWaiting::summary($this->uid(), true)['count']);
+        $one = $this->actingAs($admin)->getJson(route('fb-marketplace.thread', ['id' => $t->id]))->assertOk()->json('data');
+        $this->assertSame([true, null], [$one['yours'], $one['wouldFlow']]);
+
+        // they write again: it needs you again, and no flow starts over on it
+        $said[] = ['from' => 'them', 'text' => 'Saan po kayo banda?'];
+        FbMarketplace::ingest($this->uid(), $t->fresh(), $said, $this->now());
+        $t->refresh();
+        $this->assertSame(['needs_you', 'They wrote again after your answer.', 'done'], [$t->status, $t->handoffReason, $t->runStatus]);
+        $this->assertSame(0, FbmMessage::where('threadId', $t->id)->where('author', 'flow')->whereIn('status', ['queued', 'review'])->count());
+        $this->assertSame(1, FbmWaiting::summary($this->uid(), true)['count']);
+
+        // you answer on Facebook itself: the same
+        $said[] = ['from' => 'me', 'text' => 'SM Fairview po, sa may entrance.'];
+        FbMarketplace::ingest($this->uid(), $t->fresh(), $said, $this->now());
+        $t->refresh();
+        $this->assertSame(['open', null, true], [$t->status, $t->handoffReason, FbmEngine::isYours($t)]);
+        $this->assertSame(0, FbmWaiting::summary($this->uid(), true)['count']);
+
+        // a reply you approve in a chat that needs you, or one you send again: the same
+        $t->forceFill(['status' => 'needs_you', 'handoffReason' => 'Haggling.'])->save();
+        $hold = FbmMessage::create(['usersId' => $this->uid(), 'threadId' => $t->id, 'direction' => 'out', 'body' => 'Sige po, 14,000 po ang lowest.', 'author' => 'flow',
+            'fingerprint' => FbMarketplace::fingerprint('out', 'Sige po, 14,000 po ang lowest.'), 'status' => 'review', 'delete_status' => 'active']);
+        $this->actingAs($admin)->postJson(route('fb-marketplace.thread-action'), ['id' => $t->id, 'action' => 'approve', 'messageId' => $hold->id])->assertOk();
+        $this->assertSame('open', $t->fresh()->status);
+        $hold->forceFill(['status' => 'failed', 'error' => 'It did not go.'])->save();
+        $t->forceFill(['status' => 'needs_you', 'handoffReason' => 'A message could not be sent: It did not go.'])->save();
+        $this->actingAs($admin)->postJson(route('fb-marketplace.thread-action'), ['id' => $t->id, 'action' => 'retry', 'messageId' => $hold->id])->assertOk();
+        $this->assertSame('open', $t->fresh()->status);
+        $hold->forceFill(['status' => 'cancelled'])->save();
+
+        // Back to the flow: not yours any more, the flow answers their next message
+        $this->actingAs($admin)->postJson(route('fb-marketplace.thread-action'), ['id' => $t->id, 'action' => 'handback'])->assertOk();
+        $this->assertFalse(FbmEngine::isYours($t->fresh()));
+        $said[] = ['from' => 'them', 'text' => 'Sige po, salamat!'];
+        FbMarketplace::ingest($this->uid(), $t->fresh(), $said, $this->now());
+        $t->refresh();
+        $this->assertSame(['open', 'waiting'], [$t->status, $t->runStatus]);
+        $this->assertSame(1, FbmMessage::where('threadId', $t->id)->where('author', 'flow')->where('status', 'queued')->count());
+
+        // once, on deploy: the chats answered before this are put right
+        $handed = [['at' => $this->now()->subHours(3)->format('Y-m-d H:i:s'), 'step' => 'h', 'text' => 'Handed to you: They want to buy.']];
+        $make = function (array $over, array $messages) {
+            $c = $this->thread($over);
+            foreach ($messages as [$dir, $author, $status, $hoursAgo]) {
+                FbmMessage::create(['usersId' => $this->uid(), 'threadId' => $c->id, 'direction' => $dir, 'body' => 'm' . $c->id . $hoursAgo, 'author' => $author,
+                    'fingerprint' => 'fp' . $c->id . $hoursAgo, 'status' => $status, 'sentAt' => $this->now()->subHours($hoursAgo), 'delete_status' => 'active']);
+            }
+
+            return $c;
+        };
+        $needs = ['status' => 'needs_you', 'runStatus' => 'done', 'handoffReason' => 'They want to buy.', 'trail' => $handed];
+        $answered = $make($needs, [['in', null, 'read', 4], ['out', 'admin', 'sent', 1]]);
+        $approvedLater = $make($needs, [['in', null, 'read', 4], ['out', 'flow', 'sent', 2]]);
+        $buyerLast = $make($needs, [['out', 'admin', 'sent', 2], ['in', null, 'read', 1]]);
+        $flowBefore = $make($needs, [['in', null, 'read', 5], ['out', 'flow', 'sent', 4]]);
+        $failed = $make($needs, [['in', null, 'read', 4], ['out', 'admin', 'failed', 1]]);
+        $archived = $make($needs + ['archivedAt' => $this->now()], [['in', null, 'read', 4], ['out', 'admin', 'sent', 1]]);
+        $stopped = $make(['status' => 'open', 'runStatus' => 'stopped', 'outcome' => 'You answered'], [['in', null, 'read', 2], ['out', 'admin', 'sent', 1]]);
+        $this->assertSame(3, FbmEngine::putRightAnswered($this->uid()));
+        $this->assertSame(['open', 'open', 'needs_you', 'needs_you', 'needs_you', 'needs_you'],
+            [$answered->fresh()->status, $approvedLater->fresh()->status, $buyerLast->fresh()->status, $flowBefore->fresh()->status, $failed->fresh()->status, $archived->fresh()->status]);
+        $this->assertTrue(FbmEngine::isYours($stopped->fresh()));
+        $this->assertSame(0, FbmEngine::putRightAnswered($this->uid()));
+        (require base_path('database/migrations/2026_12_26_100000_fb_marketplace_answered_chats.php'))->up();
+    }
+
     public function test_an_archived_chat_is_not_followed_any_more_until_it_is_brought_back(): void
     {
         $admin = $this->admin();
