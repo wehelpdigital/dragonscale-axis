@@ -801,9 +801,13 @@ class AiFlowsController extends Controller
 
             $graph = FlowGraph::from($flow->graph);
             $show = (string) $request->query('show', 'live');
+            // (2026-12-25) one step's "N here" on the canvas: the leads at that step now, as FlowStats counts them
+            $nodeId = substr(trim((string) $request->query('nodeId', '')), 0, 64);
             $query = OutreachFlowRun::query()->active()->forUser($userId)->where('flowId', $flow->id);
 
-            if ($show === 'live') {
+            if ($nodeId !== '') {
+                $query->live()->where('currentNodeId', $nodeId);
+            } elseif ($show === 'live') {
                 $query->live();
             } elseif ($show === 'you') {
                 $query->whereIn('status', [OutreachFlowRun::STATUS_APPROVAL, OutreachFlowRun::STATUS_NEEDS_YOU]);
@@ -811,6 +815,7 @@ class AiFlowsController extends Controller
                 $query->whereIn('status', [OutreachFlowRun::STATUS_DONE, OutreachFlowRun::STATUS_STOPPED]);
             }
 
+            $total = (clone $query)->count();
             $runs = $query->orderByDesc('updated_at')->orderByDesc('id')->limit(200)->get();
             $leads = OutreachLead::query()->forUser($userId)->whereIn('id', $runs->pluck('leadId')->all())->get()->keyBy('id');
             $labels = OutreachFlowRun::statusLabels();
@@ -829,6 +834,8 @@ class AiFlowsController extends Controller
             }
 
             return response()->json(['success' => true, 'message' => 'Loaded.', 'data' => [
+                'total' => $total,
+                'step' => $nodeId !== '' ? ['id' => $nodeId, 'label' => $graph->node($nodeId) ? $graph->label($nodeId) : 'A removed step'] : null,
                 'runs' => $runs->map(function (OutreachFlowRun $run) use ($leads, $graph, $labels, $opens, $next) {
                     $open = $opens[$run->id] ?? null;
                     $lead = $leads[$run->leadId] ?? null;
@@ -838,6 +845,7 @@ class AiFlowsController extends Controller
                         'id' => (int) $run->id,
                         'lead' => $lead ? (trim((string) $lead->businessName) ?: (string) $lead->email) : 'Deleted lead',
                         'email' => $lead ? (string) $lead->email : '',
+                        'place' => $lead ? (string) $lead->display_location : '',
                         'stage' => $lead ? (string) $lead->flowStage : '',
                         'step' => $run->isLive() ? $graph->label($run->currentNodeId) : '',
                         'status' => $run->status,

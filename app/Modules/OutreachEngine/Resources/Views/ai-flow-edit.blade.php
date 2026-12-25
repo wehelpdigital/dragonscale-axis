@@ -47,6 +47,7 @@
 .aif-runs-table td { vertical-align: middle; }
 .aif-next { min-width: 170px; max-width: 260px; line-height: 1.3; }
 .aif-next-time { font-variant-numeric: tabular-nums; }
+#hereModal .min-w-0 { min-width: 0; }
 /* The template editor opens over the step editor (z-index 1056). */
 #templateModal { z-index: 1065; }
 .modal-backdrop.aif-over-drawer { z-index: 1060; }
@@ -272,6 +273,43 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" id="tplSave"><i class="bx bx-save me-1"></i>Save the template</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- (2026-12-25) Who is at one step now: a step's "N here" on the canvas opens it -->
+<div class="modal fade" id="hereModal" tabindex="-1" aria-labelledby="hereTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-md-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h5 class="modal-title text-dark" id="hereTitle"><i class="bx bx-map-pin me-2" aria-hidden="true"></i>At this step now</h5>
+                    <div class="small text-secondary text-truncate" id="hereSub"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-secondary mb-2" id="hereHint"></p>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover aif-runs-table mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="text-dark">Lead</th>
+                                <th class="text-dark">Status</th>
+                                <th class="text-dark">Next email</th>
+                                <th class="text-dark text-center">Emails</th>
+                                <th class="text-dark">Changed</th>
+                                <th class="text-dark text-end"><span class="visually-hidden">Timeline</span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="hereRows" aria-live="polite"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light me-auto" id="hereRefresh"><i class="bx bx-refresh me-1" aria-hidden="true"></i>Refresh</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
@@ -960,7 +998,8 @@ $(document).ready(function() {
 
     // The numbers on the steps open what they count (builder 1.4.0): the emails a step sent and
     // who opened them, the replies that came in at a step, the replies down an AI decision's
-    // path or a "Wait for a reply" step's Replied path, and the drafts waiting for your OK.
+    // path or a "Wait for a reply" step's Replied path, and the drafts waiting for your OK;
+    // (2026-12-25) "N here": who is at the step now, with what comes next for each (openHere).
     function statOpen(info) {
         if (info.branch) {
             if (info.kind === 'decision') {
@@ -972,7 +1011,8 @@ $(document).ready(function() {
             'sent': 'See the emails this step sent',
             'opened': 'See who opened them',
             'replied': 'See what they replied',
-            'to approve': 'Open the Review page to approve them'
+            'to approve': 'Open the Review page to approve them',
+            'here': 'See who is at this step now and what comes next for each'
         })[info.words] || null;
     }
 
@@ -981,6 +1021,8 @@ $(document).ready(function() {
             LfEmails.open({ flowId: FLOW_ID, kind: 'replied', nodeId: info.nodeId, branch: info.branch });
         } else if (info.words === 'to approve') {
             window.open('{{ route('outreach.aiflows.review') }}', '_blank', 'noopener');
+        } else if (info.words === 'here') {
+            openHere(info.nodeId);
         } else {
             LfEmails.open({ flowId: FLOW_ID, kind: info.words, nodeId: info.nodeId });
         }
@@ -1188,6 +1230,26 @@ $(document).ready(function() {
         return html;
     }
 
+    /*
+     * One lead's row: in "Leads in this flow" (with the step it is at and the run's note there),
+     * or at one step (atStep, the hereModal: no step column, the note under the status).
+     */
+    function runRow(r, atStep) {
+        var note = r.note ? '<br><small class="text-secondary">' + esc(r.note) + '</small>' : '';
+        return '<tr>' +
+            '<td><span class="fw-semibold text-dark">' + esc(r.lead) + '</span><br><small class="text-secondary">' + esc(r.email) + '</small>' +
+                (r.stage ? ' <span class="badge bg-light text-dark">' + esc(r.stage) + '</span>' : '') +
+                (atStep && r.place ? '<br><small class="text-secondary">' + esc(r.place) + '</small>' : '') + '</td>' +
+            (atStep ? '' : '<td><span class="text-dark small">' + esc(r.step || '-') + '</span>' + note + '</td>') +
+            '<td><span class="badge ' + (STATUS_BADGE[r.status] || 'bg-light text-dark') + '">' + esc(r.statusLabel) + '</span>' + (atStep ? note : '') + '</td>' +
+            '<td class="aif-next">' + nextCell(r.next) + '</td>' +
+            '<td class="text-center text-dark">' + r.sent +
+                (r.opened ? '<br><small class="text-success text-nowrap" title="' + esc('Last opened ' + r.openedWhen) + '"><i class="bx bx-envelope-open"></i> ' + r.opened + ' opened</small>' : '') + '</td>' +
+            '<td class="text-secondary small">' + esc(r.when) + '</td>' +
+            '<td class="text-end"><button type="button" class="btn btn-sm btn-light open-timeline" data-run="' + r.id + '"><i class="bx bx-history me-1"></i>Timeline<span class="visually-hidden"> of ' + esc(r.lead) + '</span></button></td>' +
+            '</tr>';
+    }
+
     function loadRuns() {
         $.get(URLS.runs, { id: FLOW_ID, show: showRuns }).done(function(res) {
             if (!res.success) {
@@ -1199,23 +1261,82 @@ $(document).ready(function() {
                 $('#runRows').html('<tr><td colspan="7" class="text-center py-4"><p class="text-dark mb-1">No leads here.</p><small class="text-secondary">Leads go in when the flow is on and automatic sending is on.</small></td></tr>');
                 return;
             }
-            $('#runRows').html(runs.map(function(r) {
-                return '<tr>' +
-                    '<td><span class="fw-semibold text-dark">' + esc(r.lead) + '</span><br><small class="text-secondary">' + esc(r.email) + '</small>' +
-                        (r.stage ? ' <span class="badge bg-light text-dark">' + esc(r.stage) + '</span>' : '') + '</td>' +
-                    '<td><span class="text-dark small">' + esc(r.step || '-') + '</span>' + (r.note ? '<br><small class="text-secondary">' + esc(r.note) + '</small>' : '') + '</td>' +
-                    '<td><span class="badge ' + (STATUS_BADGE[r.status] || 'bg-light text-dark') + '">' + esc(r.statusLabel) + '</span></td>' +
-                    '<td class="aif-next">' + nextCell(r.next) + '</td>' +
-                    '<td class="text-center text-dark">' + r.sent +
-                        (r.opened ? '<br><small class="text-success text-nowrap" title="' + esc('Last opened ' + r.openedWhen) + '"><i class="bx bx-envelope-open"></i> ' + r.opened + ' opened</small>' : '') + '</td>' +
-                    '<td class="text-secondary small">' + esc(r.when) + '</td>' +
-                    '<td class="text-end"><button type="button" class="btn btn-sm btn-light open-timeline" data-run="' + r.id + '"><i class="bx bx-history me-1"></i>Timeline</button></td>' +
-                    '</tr>';
-            }).join(''));
+            $('#runRows').html(runs.map(function(r) { return runRow(r, false); }).join(''));
         }).fail(function(xhr) {
             toastr.error(xhr.responseJSON?.message || 'Could not load the leads.');
         });
     }
+
+    // ==================== who is at one step now (2026-12-25) ====================
+    // A step's "N here" on the canvas: the leads at that step now (the runs list's nodeId), each
+    // with its status, its note and what comes next (the Next email column). Timeline opens over
+    // it; closing the timeline comes back here.
+
+    var here = { nodeId: '', asked: 0, back: false };
+
+    function openHere(nodeId) {
+        here.nodeId = String(nodeId || '');
+        var node = (builder ? builder.nodes() : []).filter(function(n) { return n.id === here.nodeId; })[0];
+        $('#hereSub').text(node ? node.label : '');
+        $('#hereHint').text('');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('hereModal')).show();
+        loadHere();
+    }
+
+    function loadHere() {
+        var ask = ++here.asked;
+        $('#hereRows').html('<tr><td colspan="6" class="text-center text-secondary py-4"><i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>Loading&hellip;</td></tr>');
+        $.get(URLS.runs, { id: FLOW_ID, nodeId: here.nodeId }).done(function(res) {
+            if (ask !== here.asked) {
+                return;
+            }
+            if (!res.success) {
+                $('#hereRows').html('<tr><td colspan="6" class="text-center text-danger py-4">' + esc(res.message) + '</td></tr>');
+                return;
+            }
+            var d = res.data;
+            var runs = d.runs || [];
+            if (d.step) {
+                $('#hereSub').text(d.step.label);
+            }
+            if (!runs.length) {
+                $('#hereHint').text('');
+                $('#hereRows').html('<tr><td colspan="6" class="text-center py-4"><i class="bx bx-map-pin text-secondary" style="font-size: 2.5rem;" aria-hidden="true"></i>' +
+                    '<p class="text-dark mt-2 mb-1">Nobody is at this step now.</p><small class="text-secondary">They moved on since the numbers were drawn. The numbers on the flow are drawn again when you close this.</small></td></tr>');
+                return;
+            }
+            var total = Number(d.total || runs.length);
+            $('#hereHint').text(total.toLocaleString() + (total === 1 ? ' lead is' : ' leads are') + ' at this step now, the one that changed last first. ' +
+                '"Next email" says what comes next for each and when; Timeline shows how they got here and can move them to another step.' +
+                (total > runs.length ? ' The newest ' + runs.length + ' are shown.' : ''));
+            $('#hereRows').html(runs.map(function(r) { return runRow(r, true); }).join(''));
+        }).fail(function(xhr) {
+            if (ask !== here.asked) {
+                return;
+            }
+            $('#hereRows').html('<tr><td colspan="6" class="text-center text-danger py-4">' + esc(xhr.responseJSON?.message || 'Could not load the leads.') + '</td></tr>');
+        });
+    }
+
+    $('#hereRefresh').on('click', function() {
+        loadHere();
+        refreshNumbers();
+    });
+
+    // the numbers on the flow, drawn again when the list closes (a lead may have moved on)
+    $('#hereModal').on('hidden.bs.modal', function() {
+        if (!here.back) {
+            refreshNumbers();
+        }
+    });
+
+    // closing a timeline opened from the list comes back to the list, read again
+    $('#aifTimelineModal').on('hidden.bs.modal', function() {
+        if (here.back) {
+            here.back = false;
+            openHere(here.nodeId);
+        }
+    });
 
     function refreshNumbers() {
         $.get(URLS.get, { id: FLOW_ID }).done(function(res) {
@@ -1240,7 +1361,17 @@ $(document).ready(function() {
     });
 
     $(document).on('click', '.open-timeline', function() {
-        AiFlowTimeline.open($(this).data('run'));
+        var run = $(this).data('run');
+        if ($(this).closest('#hereModal').length) {
+            // one modal at a time: the list closes first, and comes back when the timeline closes
+            here.back = true;
+            $('#hereModal').one('hidden.bs.modal', function() {
+                AiFlowTimeline.open(run);
+            });
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('hereModal')).hide();
+            return;
+        }
+        AiFlowTimeline.open(run);
     });
 
     AiFlowTimeline.onChange = function() {

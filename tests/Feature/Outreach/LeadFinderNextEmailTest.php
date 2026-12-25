@@ -343,6 +343,69 @@ class LeadFinderNextEmailTest extends OutreachTestCase
         $this->assertSame('in 3 h', NextSend::relative($now->copy()->addMinutes(170), $now));
         $this->assertSame('in 2 days', NextSend::relative($now->copy()->addHours(50), $now));
     }
+
+    /**
+     * (2026-12-25, the user: "1 here should also be clickable to show which lead or business is
+     * in the process pending") A step's "N here" opens the leads at that step now, each with
+     * what comes next: the runs list for one step (nodeId), the same leads the number counts.
+     */
+    public function test_a_step_s_here_number_lists_the_leads_at_that_step_now_with_what_comes_next(): void
+    {
+        $this->sending();
+        $flow = $this->flow([
+            $this->start(),
+            $this->email1(),
+            FlowStarters::wait('s3', 2, 'days'),
+            FlowStarters::send('s4', ['body' => 'Following up, {business_name}.']),
+            FlowStarters::end('s5'),
+        ]);
+        $leads = [$this->lead(1), $this->lead(2), $this->lead(3)];
+        $this->tick();
+        $this->at('2026-12-01 10:01:00');
+        $this->sendOne();
+        $this->tick();
+
+        $waiting = OutreachFlowRun::query()->where('currentNodeId', 's3')->get();
+        $this->assertCount(1, $waiting);
+        $stillAtEmail = OutreachFlowRun::query()->where('currentNodeId', 's2')->orderBy('id')->pluck('id')->all();
+        $this->assertCount(2, $stillAtEmail);
+
+        $nodes = $this->actingAs($this->admin())->getJson(route('outreach.aiflows.get', ['id' => $flow->id]))->assertOk()->json('data.stats.nodes');
+        $this->assertStringContainsString('1 here', $nodes['s3']['text']);
+        $this->assertStringContainsString('2 here', $nodes['s2']['text']);
+
+        $graph = FlowGraph::from($flow->graph);
+        $at = $this->getJson(route('outreach.aiflows.runs', ['id' => $flow->id, 'nodeId' => 's3']))->assertOk()->json('data');
+        $this->assertSame(1, $at['total']);
+        $this->assertSame(['id' => 's3', 'label' => $graph->label('s3')], $at['step']);
+        $this->assertSame([(int) $waiting[0]->id], array_column($at['runs'], 'id'));
+        $row = $at['runs'][0];
+        $lead = collect($leads)->firstWhere('id', $waiting[0]->leadId);
+        $this->assertSame([$lead->businessName, $lead->email, 'Bauang, La Union'], [$row['lead'], $row['email'], $row['place']]);
+        $this->assertSame('Follow-up', $row['next']['what']);
+
+        $at = $this->getJson(route('outreach.aiflows.runs', ['id' => $flow->id, 'nodeId' => 's2']))->assertOk()->json('data');
+        $this->assertSame(2, $at['total']);
+        $this->assertEqualsCanonicalizing($stillAtEmail, array_column($at['runs'], 'id'));
+        $this->assertSame(['Email 1', 'Email 1'], array_column(array_column($at['runs'], 'next'), 'what'));
+
+        // only who is there now, whatever "show" says: a stopped lead is not at the step any more
+        $waiting[0]->update(['status' => OutreachFlowRun::STATUS_STOPPED]);
+        $at = $this->getJson(route('outreach.aiflows.runs', ['id' => $flow->id, 'nodeId' => 's3', 'show' => 'all']))->assertOk()->json('data');
+        $this->assertSame([0, []], [$at['total'], $at['runs']]);
+        $nodes = $this->getJson(route('outreach.aiflows.get', ['id' => $flow->id]))->json('data.stats.nodes');
+        $this->assertStringNotContainsString('here', $nodes['s3']['text']);
+        // a step the flow no longer has
+        $this->assertSame('A removed step', $this->getJson(route('outreach.aiflows.runs', ['id' => $flow->id, 'nodeId' => 's9']))->json('data.step.label'));
+
+        // the whole list is as it was, and the page opens the list from the number
+        $this->assertCount(2, $this->getJson(route('outreach.aiflows.runs', ['id' => $flow->id]))->json('data.runs'));
+        $this->assertNull($this->getJson(route('outreach.aiflows.runs', ['id' => $flow->id]))->json('data.step'));
+        $this->get(route('outreach.aiflows.edit', ['id' => $flow->id]))->assertOk()
+            ->assertSee('id="hereModal"', false)
+            ->assertSee("'here': 'See who is at this step now and what comes next for each'", false)
+            ->assertSee('openHere(info.nodeId);', false);
+    }
 }
 
 class FakeNextEmailMailer extends SmtpMailerService
