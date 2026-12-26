@@ -200,7 +200,7 @@ final class StudioCalendar
             $label = 'Posted';
         } elseif ($status === 'draft') {
             $label = 'Draft: not scheduled';
-        } elseif ($status === 'processing' && in_array((string) $t->platform, StudioExtensionPosts::PLATFORMS, true)) {
+        } elseif ($status === 'processing' && StudioExtensionPosts::isTarget($t)) {
             $step = (string) (((array) $t->processing)['step'] ?? 'waiting');
             $label = $step === 'leased' ? 'The Sharer extension is posting it' : 'Waiting for the Sharer extension';
         } elseif (in_array($status, ['publishing', 'processing'], true)) {

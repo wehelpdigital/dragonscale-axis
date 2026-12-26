@@ -28,6 +28,7 @@ class StudioPost extends BaseModel
     protected $fillable = ['usersId', 'brandId', 'mediaId', 'mediaIds', 'groupKey', 'title', 'caption', 'scheduledAt', 'autoTime', 'autoDay', 'priority', 'status', 'publishedAt', 'delete_status',
         'link', // 2026-12-18: a link post's address and preview (StudioLinkPreview); a link post has no files
         'custom', // 2026-12-18: the admin wrote it ("Custom"): the AI writer learns from its captions (StudioVoice)
+        'series', // 2026-12-26: reels in parts: this post as one part {key, part, of, every, label, place}, or a draft still to split {parts: true, ...}
     ];
 
     protected $casts = [
@@ -41,6 +42,7 @@ class StudioPost extends BaseModel
         'publishedAt' => 'datetime',
         'link' => 'array',
         'custom' => 'boolean',
+        'series' => 'array',
     ];
 
     public function scopeActive($query)
@@ -66,6 +68,90 @@ class StudioPost extends BaseModel
     public function targets()
     {
         return $this->hasMany(StudioPostTarget::class, 'postId')->where('delete_status', 'active');
+    }
+
+    /** How a series' part number is written: "Part 1", "Part 1 of 8", "1/8" (2026-12-26, reels in parts). */
+    public const PART_LABELS = ['part' => 'Part 1', 'partOf' => 'Part 1 of 8', 'slash' => '1/8'];
+
+    /** Minutes between two parts of a series the composer offers (5 minutes to a week). */
+    public const PART_EVERY = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080];
+
+    /**
+     * 2026-12-26 (reels in parts): this post as a part of a series {key, part, of, every, label, place},
+     * or null. A draft still to split has no part: see partsDraft().
+     */
+    public function seriesPart(): ?array
+    {
+        $s = is_array($this->series) ? $this->series : null;
+        if (! $s || empty($s['key']) || (int) ($s['part'] ?? 0) < 1 || (int) ($s['of'] ?? 0) < 2) {
+            return null;
+        }
+
+        return ['key' => (string) $s['key'], 'part' => (int) $s['part'], 'of' => (int) $s['of'], 'every' => (int) ($s['every'] ?? 0),
+            'label' => self::partLabelKey($s['label'] ?? null), 'place' => ($s['place'] ?? 'end') === 'start' ? 'start' : 'end'];
+    }
+
+    /** A draft whose videos become their own posts when it is scheduled: {every, label, place}, or null. */
+    public function partsDraft(): ?array
+    {
+        $s = is_array($this->series) ? $this->series : null;
+        if (! $s || empty($s['parts'])) {
+            return null;
+        }
+
+        return ['every' => self::partEvery($s['every'] ?? null), 'label' => self::partLabelKey($s['label'] ?? null), 'place' => ($s['place'] ?? 'end') === 'start' ? 'start' : 'end'];
+    }
+
+    public static function partLabelKey($value): string
+    {
+        return array_key_exists((string) $value, self::PART_LABELS) ? (string) $value : 'part';
+    }
+
+    /** The minutes between parts: one of PART_EVERY (15 when it is not). */
+    public static function partEvery($value): int
+    {
+        $n = is_numeric($value) ? (int) $value : 0;
+
+        return in_array($n, self::PART_EVERY, true) ? $n : 15;
+    }
+
+    /** "Part 3", "Part 3 of 8" or "3/8". */
+    public static function partWords(int $part, int $of, string $label = 'part'): string
+    {
+        return match ($label) {
+            'partOf' => 'Part ' . $part . ' of ' . $of,
+            'slash' => $part . '/' . $of,
+            default => 'Part ' . $part,
+        };
+    }
+
+    /**
+     * $text with its part: at the end of its first line with words ("Title - Part 3"), or at its start
+     * ("Part 3: Title"). Empty text becomes the part alone. $max (a title's limit) shortens the words, never the part.
+     */
+    public static function withPart(string $text, int $part, int $of, string $label = 'part', string $place = 'end', ?int $max = null): string
+    {
+        $tag = self::partWords($part, $of, $label);
+        $lines = preg_split('/\r\n|\r|\n/', $text) ?: [];
+        $at = null;
+        foreach ($lines as $i => $line) {
+            if (trim($line) !== '') {
+                $at = $i;
+                break;
+            }
+        }
+        if ($at === null) {
+            return $tag;
+        }
+        $line = rtrim($lines[$at]);
+        $join = $place === 'start' ? ': ' : ' - ';
+        if ($max !== null && mb_strlen($line) + mb_strlen($tag) + mb_strlen($join) > $max) {
+            $room = max(0, $max - mb_strlen($tag) - mb_strlen($join) - 1);
+            $line = $room > 0 ? rtrim(mb_substr($line, 0, $room), " ,;:-") . '…' : '';
+        }
+        $lines[$at] = $line === '' ? $tag : ($place === 'start' ? $tag . $join . ltrim($line) : $line . $join . $tag);
+
+        return implode("\n", $lines);
     }
 
     /**

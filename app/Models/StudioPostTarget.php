@@ -59,7 +59,7 @@ class StudioPostTarget extends BaseModel
     public function failedActs(): ?array
     {
         return $this->status === 'failed'
-            ? ['postId' => $this->postId, 'targetId' => $this->id, 'ext' => in_array($this->platform, StudioExtensionPosts::PLATFORMS, true)]
+            ? ['postId' => $this->postId, 'targetId' => $this->id, 'ext' => StudioExtensionPosts::posts($this)]
             : null;
     }
 

@@ -177,7 +177,7 @@ final class StudioAccountStats
      */
     public static function read(StudioAccount $a): array
     {
-        if ($a->status === 'expired' && ! StudioPlatforms::viaExtension((string) $a->platform)) {
+        if ($a->status === 'expired' && ! StudioPlatforms::viaExtensionAccount($a)) {
             throw new RuntimeException('The sign-in has ended: reconnect the account in Studio > Settings.', StudioPlatform::SIGNED_OUT);
         }
         // 2026-12-09: Pinterest, LinkedIn Pages, Instagram login... read their own numbers.
@@ -188,7 +188,7 @@ final class StudioAccountStats
 
             return $driver->accountStats($a);
         }
-        if (StudioPlatforms::viaExtension((string) $a->platform)) {
+        if (StudioPlatforms::viaExtensionAccount($a)) { // 2026-12-26: a TikTok account added through the extension too
             return [[], 'Posted by the Chrome extension: this platform gives Studio no numbers.'];
         }
         if ($a->platform === 'linkedin') {

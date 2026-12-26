@@ -92,6 +92,44 @@ $(function () {
         return Array.from(ACC.values()).filter((a) => oneForAll(a.platform) && !seen.has(a.brandId) && seen.add(a.brandId));
     };
 
+    /** 2026-12-26: an account the Sharer extension posts for (a TikTok account added through it; the profile and Reddit always). */
+    const isExt = (acc) => !!acc && (acc.via === 'extension' || ['fbprofile', 'reddit'].includes(acc.platform));
+
+    /*
+     * 2026-12-26 (the user: "if i upload 8 videos, it will auto append part 1 part 2 and so on on the titles
+     * and upload all in just one schedule"): reels in parts. Two videos or more (videos only) can go as a
+     * post each, in order, "Part 1", "Part 2"... added to the captions and titles (StudioPost::withPart on the
+     * server), Part 1 at the time picked and each next one a gap after it. One save makes them all.
+     */
+    const PART_EVERY = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080];
+    const gapText = (m) => (m % 10080 === 0 ? plural(m / 10080, 'week') : m % 1440 === 0 ? plural(m / 1440, 'day') : m % 60 === 0 ? plural(m / 60, 'hour') : plural(m, 'minute'));
+    /** A longer span in words: "1 hour 45 minutes", "3 days 12 hours". */
+    function spanText(m) {
+        if (m < 60 || m % 1440 === 0 || (m < 1440 && m % 60 === 0)) return gapText(m);
+        if (m < 1440) return plural(Math.floor(m / 60), 'hour') + ' ' + plural(m % 60, 'minute');
+        const h = Math.round((m % 1440) / 60);
+        return plural(Math.floor(m / 1440), 'day') + (h ? ' ' + plural(h, 'hour') : '');
+    }
+    function partWords(k, n, label) {
+        return label === 'partOf' ? 'Part ' + k + ' of ' + n : label === 'slash' ? k + '/' + n : 'Part ' + k;
+    }
+    /** The words with their part: at the end of the first line with words ("Title - Part 3"), or at its start ("Part 3: Title"). */
+    function withPart(text, k, n) {
+        const tag = partWords(k, n, st.parts.label);
+        const lines = String(text || '').split(/\r\n|\r|\n/);
+        const at = lines.findIndex((l) => l.trim() !== '');
+        if (at === -1) return tag;
+        lines[at] = st.parts.place === 'start' ? tag + ': ' + lines[at].replace(/^\s+/, '') : lines[at].replace(/\s+$/, '') + ' - ' + tag;
+        return lines.join('\n');
+    }
+    /** The post's files can go as reels in parts: two videos or more, nothing else, not a Post library post. */
+    function partsCan() {
+        if (!st || st.view !== 'files' || st.lib || st.files.length < 2) return false;
+        const list = mediaOf(st.files);
+        return list.length === st.files.length && list.every((m) => m.kind === 'video');
+    }
+    const partsOn = () => partsCan() && st.parts.on !== false;
+
     function toLocal(d) {
         const p = (n) => String(n).padStart(2, '0');
         return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
@@ -557,6 +595,7 @@ $(function () {
         const s = slot(key);
         if (s.fixed) return s.fixed;
         if (st.view !== 'files') return []; // a link post or text only carries no files
+        if (partsOn()) return st.files; // reels in parts: every video, a post each
         if (s.mode === 'saved' && s.files) return s.files;
         return chosenOf(key);
     }
@@ -593,7 +632,7 @@ $(function () {
     }
     /** The post's files this account gets: all of them, or of a mix its pick (in the post's order). */
     function chosenOf(key) {
-        if (!isMix(st.files)) return st.files;
+        if (!isMix(st.files) || partsOn()) return st.files;
         const s = slot(key);
         const ids = Array.isArray(s.pick) ? s.pick : pickOf(key);
         return st.files.filter((id) => ids.includes(id));
@@ -618,6 +657,17 @@ $(function () {
         }
         if (!list.length) {
             return p.text ? { ok: true, text: 'text only' } : { ok: false, text: 'needs a photo or video', soft: !s.fixed && st.view === 'files' };
+        }
+        if (partsOn() && !s.fixed) {
+            // reels in parts: each video goes on its own, so each is checked as one video
+            if (!p.video) return { ok: false, text: 'does not take videos from the Studio' };
+            const longest = acc.platform === 'facebook' && (s.options.as || 'reel') === 'reel' ? 90 : Number(p.maxSeconds || 0);
+            const long = list.map((m, i) => (longest && m.duration && m.duration > longest + 0.5 ? i + 1 : 0)).filter(Boolean);
+            if (long.length) {
+                return { ok: false, text: 'takes videos up to ' + Studio.time(longest) + ': ' + (long.length > 1 ? 'parts ' + long.join(', ') + ' are' : 'part ' + long[0] + ' is') + ' longer'
+                    + (acc.platform === 'facebook' ? ' (post them as regular videos, step 5)' : ''), fix: acc.platform === 'facebook' };
+            }
+            return { ok: true, text: plural(list.length, 'part') + ', a video each' };
         }
         // "only 2 photos" where it gets some of a mix
         const some = (t) => (picking && list.length < st.files.length ? 'only ' : '') + t;
@@ -706,6 +756,9 @@ $(function () {
             wasDraft: false, // 2026-12-18: the post opened is a draft (Save to drafts keeps it one)
             fromDrafts: !!o.fromDrafts, // opened from Studio > Drafts: closing it goes back there
             leaving: false, // saved: the page is about to change
+            // 2026-12-26: reels in parts (on: null = yes when the files can; false = together in one post)
+            parts: { on: null, every: 15, label: 'part', place: 'end' },
+            part: null, // the post opened is one part of a series: {part, of, gap, parts: [...]}
         };
         const rows = liRows();
         st.liBrand = (st.preBrand && rows.some((a) => a.brandId === st.preBrand) ? st.preBrand : (rows[0] || {}).brandId) || null;
@@ -733,7 +786,9 @@ $(function () {
         if (o.edit) fromEdit(o.edit);
 
         $('#schModalTitle').text(o.edit ? (o.edit.posts.length > 1 ? 'Edit ' + o.edit.posts.length + ' posts made together' : 'Edit post') : o.lib ? 'Schedule a Post library post' : 'New post');
-        $('#schModalSub').text(o.lib ? '"' + (o.lib.title || 'Post') + '": its pictures and captions are ready. Check where it goes and when.' : 'Where it goes, what it shows, what it says, and when.');
+        $('#schModalSub').text(o.lib ? '"' + (o.lib.title || 'Post') + '": its pictures and captions are ready. Check where it goes and when.'
+            : st.part ? 'Part ' + st.part.part + ' of ' + st.part.of + ' of reels in parts: only this part changes; the other parts keep their own times and words.'
+                : 'Where it goes, what it shows, what it says, and when.');
         $('#schCaption').val(st.caption);
         $('#schPostTitle').val(st.title);
         $('#schAt').val(st.at);
@@ -761,6 +816,12 @@ $(function () {
         st.custom = !!first.custom;
         st.caption = first.caption || '';
         st.title = first.title || '';
+        // 2026-12-26: a draft kept as reels in parts opens as one; any other post with several videos stays together
+        const series = first.series || null;
+        st.parts = series && series.parts
+            ? { on: true, every: Number(series.every) || 15, label: series.label || 'part', place: series.place || 'end' }
+            : Object.assign(st.parts, { on: false });
+        st.part = series && series.part ? series : null;
         // 2026-12-18: a draft opens on Schedule; "Save draft" in the footer keeps it a draft
         st.wasDraft = edit.posts.every((p) => p.status === 'draft' || !p.editable);
         st.when = st.wasDraft ? 'later' : first.priority ? 'priority' : first.autoTime ? (first.autoDay ? 'autoday' : 'auto') : 'later';
@@ -827,6 +888,7 @@ $(function () {
             renderLibNote();
             renderMode();
             renderTray();
+            renderParts();
             renderPick();
             renderFits();
         }
@@ -835,6 +897,7 @@ $(function () {
             renderTargets();
             renderAiFor();
             renderCount();
+            renderPartsCap();
         }
         if (n === 6) renderWhen();
     }
@@ -852,7 +915,8 @@ $(function () {
         if (n === 3) {
             const bad = keys.some((k) => !fitOf(k).ok && !fitOf(k).fix);
             const list = mediaOf(st.files);
-            const note = st.view === 'link' ? (st.link ? 'Link: ' + (st.link.site || hostOf(st.link.url)) : 'Link (paste it)') : !list.length ? 'Text only' : filesWords(st.files);
+            const note = st.view === 'link' ? (st.link ? 'Link: ' + (st.link.site || hostOf(st.link.url)) : 'Link (paste it)') : !list.length ? 'Text only'
+                : partsOn() ? plural(list.length, 'part') : filesWords(st.files);
             const noLink = st.view === 'link' && !st.link;
             return { note, ok: !bad && !noLink, warn: bad || noLink };
         }
@@ -861,7 +925,7 @@ $(function () {
             const fin = withPhotos.filter((k) => slot(k).mode !== 'same').length;
             const needs = keys.some((k) => fitOf(k).fix && !fitOf(k).ok);
             // 2026-12-24: photos and videos together: what goes to each platform is picked here
-            const picks = st.view === 'files' && isMix(st.files) && keys.some((k) => !slot(k).fixed);
+            const picks = st.view === 'files' && isMix(st.files) && !partsOn() && keys.some((k) => !slot(k).fixed);
             return { note: !withPhotos.length ? (picks ? 'What goes where' : 'Nothing to finish') : fin ? fin + ' finished' : picks ? 'What goes where' : 'As they are', ok: !needs, warn: needs, skip: !withPhotos.length && !picks };
         }
         if (n === 5) {
@@ -935,7 +999,8 @@ $(function () {
             const ls = libSlot(key);
             if (ls) notes.push([key[0] === 'r' ? 'Takes the post\'s reel and its caption.' : ls.media.length ? 'Takes the post\'s own picture and caption.' : 'Takes the post\'s words.', false]);
         }
-        const sub = key === 'li' ? acc.name + ' · one sign-in for every company' : acc.name;
+        const sub = key === 'li' ? acc.name + ' · one sign-in for every company'
+            : acc.platform === 'tiktok' && isExt(acc) ? acc.name + ' · posted by the Sharer extension' : acc.name;
         return '<label class="sc2-acc' + (on && !off ? ' is-on' : '') + (off ? ' is-off' : '') + (bad ? ' is-bad' : '') + '" data-key="' + esc(key) + '">'
             + '<input class="form-check-input" type="checkbox"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + ' aria-label="' + esc(accTitle(key)) + '">'
             + '<span class="ic" style="background:' + esc(p.color || '#777') + '"><i class="bx ' + esc(p.icon || 'bx-globe') + '"></i></span>'
@@ -998,7 +1063,7 @@ $(function () {
                 if (b) st.liBrand = b;
             }
             const acc = slotAcc(key);
-            if (acc && acc.platform === 'tiktok' && tiktokInfo[acc.id] === undefined) loadTiktok(acc);
+            if (acc && acc.platform === 'tiktok' && !isExt(acc) && tiktokInfo[acc.id] === undefined) loadTiktok(acc);
         } else if (!on && i !== -1) {
             st.pick.splice(i, 1);
         }
@@ -1287,7 +1352,55 @@ $(function () {
             + '<span class="no">' + (m.kind === 'video' ? '<i class="bx bx-play"></i>' + (list.length > 1 ? ' ' + (i + 1) : '') : i + 1) + '</span>'
             + '<button type="button" class="x" data-rm="' + m.id + '" aria-label="Take it out"><i class="bx bx-x"></i></button></div>'
             + (list.length > 1 ? '<div class="mv"><button type="button" data-mv="-1" aria-label="Move left"' + (i === 0 ? ' disabled' : '') + '><i class="bx bx-chevron-left"></i></button><button type="button" data-mv="1" aria-label="Move right"' + (i === list.length - 1 ? ' disabled' : '') + '><i class="bx bx-chevron-right"></i></button></div>' : '')
-            + '<small>' + esc(ratioOf(m.width, m.height) || (m.kind === 'video' ? 'Video' : 'Photo')) + (m.duration ? ' · ' + esc(Studio.time(m.duration)) : '') + '</small></div>').join(''));
+            + '<small>' + (partsOn() ? '<b class="text-dark">Part ' + (i + 1) + '</b> · ' : '') + esc(ratioOf(m.width, m.height) || (m.kind === 'video' ? 'Video' : 'Photo')) + (m.duration ? ' · ' + esc(Studio.time(m.duration)) : '') + '</small></div>').join(''));
+    }
+
+    /** Step 3 (2026-12-26): two videos or more: reels in parts (a post each, "Part 1", "Part 2"...) or together in one post. */
+    function renderParts() {
+        const $p = $('#schParts');
+        if (!partsCan()) {
+            $p.prop('hidden', true).html('');
+            return;
+        }
+        const on = partsOn();
+        const n = st.files.length;
+        const seg = '<div class="sc-seg" role="group" aria-label="How the videos go">'
+            + '<button type="button" data-parts="1" class="' + (on ? 'is-on' : '') + '" aria-pressed="' + on + '"><i class="bx bx-list-ol"></i> Reels in parts</button>'
+            + '<button type="button" data-parts="0" class="' + (on ? '' : 'is-on') + '" aria-pressed="' + !on + '"><i class="bx bx-images"></i> Together in one post</button></div>';
+        let html = '<div class="sc2-parts-h"><i class="bx bx-layer"></i><b class="text-dark">' + n + ' videos</b>' + seg + '</div>';
+        if (!on) {
+            html += '<p class="text-secondary small mb-0">One post with every video: Instagram (a carousel) and your Facebook profile take several videos together; each other platform gets one of them (step 4).</p>';
+            $p.prop('hidden', false).html(html);
+            return;
+        }
+        const opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(label) + '</option>';
+        const first = String($('#schCaption').val() || '').split(/\r\n|\r|\n/).find((l) => l.trim() !== '') || String($('#schPostTitle').val() || '').trim() || 'Your caption';
+        const ex = [1, 2, n].filter((k, i, a) => a.indexOf(k) === i).map((k) => '<li><span class="text-secondary">Part ' + k + ':</span> <span class="text-dark">' + esc(withPart(first.slice(0, 80), k, n)) + '</span></li>').join('');
+        html += '<p class="text-dark small mb-2">Each video becomes its own post, in the order above (drag them into order). Part 1 goes at the time you pick in step 6, and each next part one gap after the one before, on every account ticked. One save schedules them all.</p>'
+            + '<div class="sc2-parts-opts">'
+            + '<label>Written as <select class="form-select form-select-sm" data-part-opt="label">' + opt('part', 'Part 1, Part 2…', st.parts.label) + opt('partOf', 'Part 1 of ' + n + '…', st.parts.label) + opt('slash', '1/' + n + ', 2/' + n + '…', st.parts.label) + '</select></label>'
+            + '<label>Where <select class="form-select form-select-sm" data-part-opt="place">' + opt('end', 'At the end of the first line', st.parts.place) + opt('start', 'At the start', st.parts.place) + '</select></label>'
+            + '<label>One every <select class="form-select form-select-sm" data-part-opt="every">' + PART_EVERY.map((m) => opt(m, gapText(m), st.parts.every)).join('') + '</select></label>'
+            + '</div>'
+            + '<ul class="sc2-parts-ex">' + ex + (n > 3 ? '<li class="text-secondary">…</li>' : '') + '</ul>'
+            + '<small class="text-secondary d-block">The same goes on titles (YouTube, Pinterest, Reddit) and on each account\'s own caption.</small>';
+        $p.prop('hidden', false).html(html);
+    }
+    $('#schParts').on('click', '[data-parts]', function () {
+        st.parts.on = this.dataset.parts === '1';
+        filesChanged();
+    }).on('change', '[data-part-opt]', function () {
+        const k = this.dataset.partOpt;
+        st.parts[k] = k === 'every' ? Number(this.value) : this.value;
+        renderParts();
+        renderReview();
+        renderSummary();
+    });
+    /** Step 5: what reels in parts adds to the words. */
+    function renderPartsCap() {
+        const on = partsOn();
+        $('#schPartsCap').prop('hidden', !on).html(on ? '<i class="bx bx-layer"></i><div>Reels in parts: "' + esc(st.parts.place === 'start' ? partWords(1, st.files.length, st.parts.label) + ': ' : ' - ' + partWords(1, st.files.length, st.parts.label))
+            + '", then ' + esc(partWords(2, st.files.length, st.parts.label)) + ' and so on, is added ' + (st.parts.place === 'start' ? 'at the start' : 'at the end') + ' of the first line of each caption and title when you save. Write it once for all the parts.</div>' : '');
     }
 
     let kindFilter = '';
@@ -1344,6 +1457,7 @@ $(function () {
             if (s.mode === 'finish' && slotAcc(k) && !hasPhoto(chosenOf(k))) s.mode = 'same';
         });
         renderTray();
+        renderParts();
         renderPick();
         renderFits();
         renderSteps();
@@ -1495,6 +1609,12 @@ $(function () {
     }
 
     function renderFinish() {
+        if (partsOn()) {
+            // 2026-12-26: reels in parts: every account gets each video, one a post: nothing to pick or finish
+            $('#schFinTabs').html('');
+            $('#schFin').html('<div class="sc2-banner"><i class="bx bx-layer"></i><div>Reels in parts: every account ticked gets each video as its own post, Part 1 to ' + st.files.length + '. Nothing to pick or finish here.</div></div>');
+            return;
+        }
         // a platform left with nothing of a mix keeps its tab (to tick something there)
         const mix = st.view === 'files' && isMix(st.files);
         const keys = picked().filter((k) => filesOf(k).length || (mix && !slot(k).fixed));
@@ -1895,8 +2015,8 @@ $(function () {
     function optHtml(key, acc, s) {
         const o = s.options || {};
         const id = 'o' + key;
-        // a video post's own options (a Reel or a regular video...): one video alone, not one among photos
-        const video = oneVideo(filesOf(key));
+        // a video post's own options (a Reel or a regular video...): one video alone, not one among photos (each part of reels in parts too)
+        const video = oneVideo(filesOf(key)) || (partsOn() && !s.fixed);
         const chk = (k, label, def) => '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" data-opt="' + k + '" id="' + id + k + '"' + ((o[k] === undefined ? def : o[k]) ? ' checked' : '') + '><label class="form-check-label text-dark" for="' + id + k + '">' + label + '</label></div>';
         let h = '';
         if (acc.platform === 'facebook' && video) {
@@ -1909,6 +2029,13 @@ $(function () {
                 + '<select class="form-select form-select-sm mb-2" data-opt="privacy" aria-label="Who can see it">' + [['public', 'Public'], ['unlisted', 'Unlisted'], ['private', 'Private']].map(([v, l]) => '<option value="' + v + '"' + ((o.privacy || 'public') === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>'
                 + chk('madeForKids', 'Made for kids', false) + chk('aiGenerated', 'Contains AI-made or altered realistic content', false)
                 + '<div class="form-text">Vertical videos up to 3 minutes show as Shorts.</div>';
+        } else if (acc.platform === 'tiktok' && isExt(acc)) {
+            // 2026-12-26: posted by the Sharer extension on TikTok Studio's upload page (no TikTok app, so it can be public)
+            const who = [['PUBLIC_TO_EVERYONE', 'Everyone'], ['MUTUAL_FOLLOW_FRIENDS', 'Friends'], ['SELF_ONLY', 'Only me']];
+            h += '<select class="form-select form-select-sm mb-2" data-opt="privacy" aria-label="Who can watch it">' + who.map(([v, l]) => '<option value="' + v + '"' + ((o.privacy || 'PUBLIC_TO_EVERYONE') === v ? ' selected' : '') + '>Who can watch: ' + l + '</option>').join('') + '</select>'
+                + chk('allowComment', 'Allow comments', o.disableComment !== true) + chk('allowDuet', 'Allow Duet', o.disableDuet !== true) + chk('allowStitch', 'Allow Stitch', o.disableStitch !== true)
+                + chk('aiGenerated', 'AI-generated content', false)
+                + '<div class="form-text">Posted as ' + esc(acc.name) + ' by the DS AXIS Facebook Sharer extension on tiktok.com (version 1.18.0 or newer), in your Chrome signed in to TikTok. One video a post.</div>';
         } else if (acc.platform === 'tiktok') {
             const info = tiktokInfo[acc.id];
             const privacy = info && info.privacy && info.privacy.length ? info.privacy : ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'];
@@ -1960,7 +2087,7 @@ $(function () {
                 + (opts ? '<div class="opts">' + opts + '</div>' : '') + '</div>';
         }).join(''));
         keys.forEach(countOwn);
-        keys.map(slotAcc).filter((a) => a.platform === 'tiktok' && tiktokInfo[a.id] === undefined).forEach(loadTiktok);
+        keys.map(slotAcc).filter((a) => a.platform === 'tiktok' && !isExt(a) && tiktokInfo[a.id] === undefined).forEach(loadTiktok);
     }
 
     function countOwn(key) {
@@ -2589,9 +2716,12 @@ $(function () {
         $('#schReview').html('<div class="sc2-sub mt-0">What happens</div><ul class="mb-0 ps-3">' + Object.keys(byBrand).map((b) => '<li><b class="text-dark">' + esc((brandOf(b) || {}).name || '') + ':</b> '
             + byBrand[b].map((k) => {
                 const list = mediaOf(filesOf(k));
-                const what = !list.length ? (st.view === 'link' && !slot(k).fixed ? 'the link\'s card' : 'text only') : oneVideo(list.map((m) => m.id)) ? 'video' : filesWords(list.map((m) => m.id));
-                return esc(accLabel(k)) + ' (' + esc(what) + ', ' + esc(whenText(k)) + ')';
-            }).join('; ') + '</li>').join('') + '</ul>');
+                const what = !list.length ? (st.view === 'link' && !slot(k).fixed ? 'the link\'s card' : 'text only') : partsOn() ? plural(list.length, 'part') : oneVideo(list.map((m) => m.id)) ? 'video' : filesWords(list.map((m) => m.id));
+                return esc(accLabel(k)) + ' (' + esc(what) + ', ' + esc(whenText(k)) + (partsOn() ? ' for Part 1' : '') + ')';
+            }).join('; ') + '</li>').join('') + '</ul>'
+            // 2026-12-26: reels in parts: when the rest go
+            + (partsOn() ? '<div class="sc2-banner mt-2"><i class="bx bx-layer"></i><div>' + st.files.length + ' posts, one per video: Part 1 ' + esc(whenText(keys[0])) + ', then one every ' + esc(gapText(st.parts.every))
+                + ' after it on each account (Part ' + st.files.length + ' ' + esc(spanText(st.parts.every * (st.files.length - 1))) + ' after Part 1). Their times stay as they are, so the parts keep their order.</div></div>' : ''));
     }
 
     // ==================================================================
@@ -2604,7 +2734,8 @@ $(function () {
         const when = $('input[name="schWhen"]:checked').val();
         const list = mediaOf(st.files);
         const parts = [];
-        parts.push(list.length ? '<i class="bx ' + (oneVideo(st.files) ? 'bx-video' : isMix(st.files) ? 'bx-images' : 'bx-image') + '"></i> ' + (oneVideo(st.files) ? 'Video' : esc(filesWords(st.files))) : st.lib ? '<i class="bx bx-library"></i> Post library files'
+        parts.push(partsOn() ? '<i class="bx bx-layer"></i> ' + list.length + ' reels in parts, one every ' + esc(gapText(st.parts.every))
+            : list.length ? '<i class="bx ' + (oneVideo(st.files) ? 'bx-video' : isMix(st.files) ? 'bx-images' : 'bx-image') + '"></i> ' + (oneVideo(st.files) ? 'Video' : esc(filesWords(st.files))) : st.lib ? '<i class="bx bx-library"></i> Post library files'
             : st.view === 'link' ? '<i class="bx bx-link"></i> ' + (st.link ? 'Link: ' + esc(st.link.site || hostOf(st.link.url)) : 'Link (not added yet)') : '<i class="bx bx-text"></i> Text only');
         if (st.custom) parts.push('<i class="bx bx-pen"></i> Custom');
         const nb = pickedBrands().length;
@@ -2628,6 +2759,7 @@ $(function () {
     }
     function saveLabel() {
         const when = $('input[name="schWhen"]:checked').val();
+        if (st && partsOn() && when !== 'draft') return when === 'now' ? '<i class="bx bx-send me-1"></i>Post Part 1 now (' + st.files.length + ' parts)' : '<i class="bx bx-calendar-check me-1"></i>Schedule ' + st.files.length + ' parts';
         if (when === 'now') return '<i class="bx bx-send me-1"></i>Post now';
         if (when === 'draft') return '<i class="bx bx-save me-1"></i>Save draft';
         // a draft opened again is still to be scheduled: "Schedule", not "Save changes"
@@ -2694,9 +2826,10 @@ $(function () {
                 const acc = slotAcc(k);
                 const s = slot(k);
                 const options = Object.assign({}, s.options);
-                if (acc.platform === 'tiktok') {
+                if (acc.platform === 'tiktok' && !isExt(acc)) { // TikTok's API: off until ticked (through the extension, the page's own: on)
                     ['disableComment', 'disableDuet', 'disableStitch'].forEach((x) => { if (options[x] === undefined) options[x] = true; });
                 }
+                if (acc.platform === 'tiktok' && isExt(acc) && !options.privacy) options.privacy = 'PUBLIC_TO_EVERYONE';
                 // 2026-12-24: of photos and videos together, what it gets (when not all of them) is its own
                 const mine = chosenOf(k);
                 const own = s.fixed ? s.fixed : st.view !== 'files' ? null : s.out ? s.out : s.mode === 'saved' && s.files ? s.files
@@ -2725,6 +2858,8 @@ $(function () {
                 when,
                 scheduledAt: when === 'later' ? String($('#schAt').val()).replace('T', ' ') : null,
                 targets,
+                // 2026-12-26: reels in parts: each video its own post, "Part 1", "Part 2"... (a draft keeps them together until scheduled)
+                parts: partsOn() ? { every: st.parts.every, label: st.parts.label, place: st.parts.place } : null,
             });
             if (st.lib && !asDraft) await noteLibrary(res.data, keys); // a draft is not scheduled yet
             Studio.toast('success', res.message, 'Saved');
@@ -2773,7 +2908,6 @@ $(function () {
     // A post's window
     // ==================================================================
 
-    const EXT = ['fbprofile', 'reddit'];
     function strip(files) {
         return '<div class="sc2-strip">' + files.map((m) => (m.kind === 'video' ? '<video src="' + esc(m.url) + '"' + (m.thumb ? ' poster="' + esc(m.thumb) + '"' : '') + ' controls playsinline preload="metadata"></video>' : '<img src="' + esc(m.thumb || m.url) + '" alt="">')).join('') + '</div>';
     }
@@ -2798,6 +2932,10 @@ $(function () {
                 + (p.custom ? ' <a class="sc2-ai-badge" href="' + esc(C.routes.writing || '#') + '" title="You wrote it: its words are in My writing, for the AI writer to learn from"><i class="bx bx-pen"></i>Custom</a>' : '') + '</div>'
                 + (p.priority && p.status === 'scheduled' ? '<div class="small text-dark mb-2">A priority post: on each account it took the nearest time the AI picked, and the AI-picked posts after it moved back to make room. It stays at this time.</div>'
                     : p.autoTime && p.status === 'scheduled' ? '<div class="small text-dark mb-2">The AI picked each time from how past posts did; times still waiting may move to better ones (never within two hours of going out).</div>' : '')
+                // 2026-12-26: reels in parts: this part and the others
+                + (p.series && p.series.part ? '<div class="small text-dark mb-2"><i class="bx bx-layer me-1"></i><b>Part ' + p.series.part + ' of ' + p.series.of + '</b> of reels in parts'
+                    + (p.series.gap ? ' (one every ' + esc(p.series.gap) + ')' : '') + ': ' + (p.series.parts || []).filter((x) => x.id !== p.id).map((x) => '<a href="#" data-open="' + x.id + '" title="' + esc((x.brand ? x.brand + ' · ' : '') + x.statusLabel + (x.when ? ' · ' + x.when : '')) + '">Part ' + x.part + '</a>').join(', ') + '.</div>'
+                    : p.series && p.series.parts === true ? '<div class="small text-dark mb-2"><i class="bx bx-layer me-1"></i>Reels in parts: each video becomes its own post (one every ' + esc(p.series.gap || '') + ') when it is scheduled. Open it with Edit to schedule it.</div>' : '')
                 + (many ? '<div class="small text-dark mb-2"><i class="bx bx-link-alt me-1"></i>Made together with ' + p.group.map((g) => '<a href="#" data-open="' + g.id + '">' + esc(g.brand) + '</a> (' + esc((statusMap[g.status] || [g.status])[0]) + ')').join(', ') + '.</div>' : '')
                 + '<div class="text-dark small mb-3" style="white-space:pre-wrap">' + esc(p.caption || '(no caption)') + '</div>';
             html += p.targets.map((t) => '<div class="st-acc mb-2" style="display:flex;gap:.6rem;align-items:flex-start;border:1px solid var(--bs-border-color);border-radius:.7rem;padding:.55rem .7rem">'
@@ -2817,8 +2955,8 @@ $(function () {
                         + (t.status === 'failed' || (['scheduled', 'draft'].includes(t.status) && p.targets.filter((x) => x.status !== 'canceled').length > 1)
                             ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-cancel-t="' + t.id + '" title="Do not post it on ' + esc(plat(t.platform).label || t.platform) + '. The other platforms of the post are not changed."><i class="bx bx-x-circle me-1"></i>Cancel</button>' : '')
                         // Facebook profile / Reddit: the Sharer extension posts them; a waiting one can be stopped, one finished by hand marked
-                        + (EXT.includes(t.platform) && t.status === 'processing' ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-stop="' + t.id + '" title="Take it back before the extension posts it"><i class="bx bx-block me-1"></i>Stop</button>' : '')
-                        + (EXT.includes(t.platform) && ['processing', 'failed'].includes(t.status) ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-posted="' + t.id + '" title="You posted it yourself in Chrome (e.g. after a captcha)"><i class="bx bx-check me-1"></i>It went out</button>' : '');
+                        + (t.ext && t.status === 'processing' ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-stop="' + t.id + '" title="Take it back before the extension posts it"><i class="bx bx-block me-1"></i>Stop</button>' : '')
+                        + (t.ext && ['processing', 'failed'].includes(t.status) ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-posted="' + t.id + '" title="You posted it yourself in Chrome (e.g. after a captcha)"><i class="bx bx-check me-1"></i>It went out</button>' : '');
                     return acts ? '<div class="d-flex flex-wrap gap-2 mt-2">' + acts + '</div>' : '';
                 })()
                 + '</div></div>').join('');

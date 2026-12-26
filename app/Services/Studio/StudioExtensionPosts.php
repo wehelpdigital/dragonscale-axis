@@ -70,12 +70,21 @@ use RuntimeException;
  * the extension pasting the address at the bottom so Facebook draws its card; on Reddit kind
  * "link" on the submit page's "Link" tab. Those wait for LINK_AGENT (1.9.0).
  *
+ * Since 2026-12-26 TIKTOK too (the user: "allow user to upload to tiktok as a separate platform"): a TikTok
+ * account added "through the extension" on Studio > Settings (meta {via: extension, app: extension, username};
+ * StudioPlatforms::forAccount() posts it with ExtensionPlatform, while a TikTok account signed in through
+ * TikTok's API keeps its API, which needs an audited developer app to post publicly). The extension posts one
+ * video on tiktok.com's TikTok Studio upload page (tiktok_post, tp-<targetId>; TIKTOK_AGENT, 1.18.0), with the
+ * caption, who can watch it, comments / Duet / Stitch and the AI-made label. It cannot look for an earlier try's
+ * video, so a Retry after "unsure" asks the admin to look first.
+ *
  * State lives in studio_post_targets.processing (json), studio_accounts.meta and
  * the cache (the last step's time): no tables of its own.
  */
 class StudioExtensionPosts
 {
-    public const PLATFORMS = ['fbprofile', 'reddit'];
+    /** The platforms it posts: every fbprofile and reddit account, and TikTok accounts added through it (2026-12-26; posts()). */
+    public const PLATFORMS = ['fbprofile', 'reddit', 'tiktok'];
 
     /**
      * The extension version that knows profile_post and reddit_post; 1.4.1
@@ -121,6 +130,15 @@ class StudioExtensionPosts
      * box's file input, then waits while the videos upload). Only those posts wait for it.
      */
     public const MIXED_AGENT = '1.17.0';
+
+    /**
+     * 2026-12-26: the version that posts a video on TikTok (tiktok.js, TikTok Studio's upload page).
+     * Only TikTok posts wait for it.
+     */
+    public const TIKTOK_AGENT = '1.18.0';
+
+    /** TikTok's "who can watch" (the option privacy, the API's names) → the extension's words. */
+    public const TIKTOK_WHO = ['PUBLIC_TO_EVERYONE' => 'everyone', 'MUTUAL_FOLLOW_FRIENDS' => 'friends', 'FOLLOWER_OF_CREATOR' => 'friends', 'SELF_ONLY' => 'self'];
 
     /** Most pictures the extension posts in one post (Facebook's post box, a Reddit gallery). */
     public const MAX_PHOTOS = ['fbprofile' => 10, 'reddit' => 20];
@@ -187,6 +205,24 @@ class StudioExtensionPosts
     }
 
     /**
+     * A target the extension posts (queued or not): a Facebook profile or Reddit one, or a TikTok one whose
+     * account was added through the extension (2026-12-26; a TikTok API account's targets are not).
+     */
+    public static function posts(StudioPostTarget $t): bool
+    {
+        $platform = (string) $t->platform;
+        if (! in_array($platform, self::PLATFORMS, true)) {
+            return false;
+        }
+        if ($platform !== 'tiktok' || self::isTarget($t)) {
+            return true;
+        }
+        $a = $t->account;
+
+        return $a && StudioPlatforms::viaExtensionAccount($a);
+    }
+
+    /**
      * What ExtensionPlatform::publish() leaves on a new target (the publisher adds "since").
      * $look (2026-12-18): a Retry of a post an earlier try may have posted: looked for first (task.again).
      */
@@ -220,6 +256,9 @@ class StudioExtensionPosts
     /** Enough words for the extension to find the post by (facebook.js matchKeyOf: 8 letters in a row of words, links aside). */
     private static function canLook(StudioPostTarget $t): bool
     {
+        if ($t->platform === 'tiktok') {
+            return false; // 2026-12-26: the extension cannot find an earlier try's TikTok video: the admin looks
+        }
         if ($t->platform !== 'fbprofile') {
             return true; // Reddit: looked for by its title in the account's own list
         }
@@ -272,13 +311,16 @@ class StudioExtensionPosts
         }
         $a = $t->account;
         $fb = $t->platform === 'fbprofile';
+        $tt = $t->platform === 'tiktok';
         $note = self::note($t);
+        $signedIn = $fb ? 'Facebook' : ($tt ? 'TikTok' . ($a && self::username($a) !== '' ? ' as @' . self::username($a) : '')
+            : 'Reddit' . ($a && self::username($a) !== '' ? ' as u/' . self::username($a) : ''));
 
-        return 'The Chrome extension did not post this ' . ($fb ? 'on your Facebook profile' : 'to ' . ($a ? self::where($a) : 'Reddit'))
+        return 'The Chrome extension did not post this ' . self::onWhere($t)
             . ' within ' . self::WAIT_HOURS . ' hours of its time, so Studio stopped waiting.'
             . ($note ? ' (' . rtrim($note, '.') . '.)' : '')
             . ' Check that Chrome is open with the DS AXIS Facebook Sharer extension connected (its key from Studio > Settings, version '
-            . self::agentFor($t) . ' or newer) and signed in to ' . ($fb ? 'Facebook' : 'Reddit' . ($a && self::username($a) !== '' ? ' as u/' . self::username($a) : ''))
+            . self::agentFor($t) . ' or newer) and signed in to ' . $signedIn
             . ', then press Retry.';
     }
 
@@ -297,6 +339,18 @@ class StudioExtensionPosts
             throw new RuntimeException('The account this was going to was removed. Add it again in Studio > Settings and add it to the post.');
         }
         $files = StudioPlatform::files($t, $m);
+        if ($t->platform === 'tiktok') {
+            // 2026-12-26: one video on TikTok Studio's upload page
+            if (count($files) !== 1 || $files[0]->kind !== 'video') {
+                throw new RuntimeException('TikTok takes one video a post. Edit the post and pick one video for TikTok (or post the videos as reels in parts), then press Retry.');
+            }
+            if (self::username($a) === '') {
+                throw new RuntimeException('Add the TikTok username for this account in Studio > Settings (the account signed in to TikTok in your Chrome), then press Retry.');
+            }
+            self::checkSize($files[0], self::$maxVideoBytes, 'on TikTok');
+
+            return;
+        }
         if (count($files) > 1) {
             $max = self::MAX_PHOTOS[$t->platform] ?? 1;
             $video = false;
@@ -356,6 +410,9 @@ class StudioExtensionPosts
     {
         $ids = $t->mediaIdList();
         $n = count($ids);
+        if ($t->platform === 'tiktok') {
+            return 'video';
+        }
         if ($n === 0 && $t->linkData()) {
             return 'link';
         }
@@ -383,6 +440,9 @@ class StudioExtensionPosts
      */
     public static function agentFor(StudioPostTarget $t): string
     {
+        if ($t->platform === 'tiktok') {
+            return self::TIKTOK_AGENT;
+        }
         $shape = self::shape($t);
         // 2026-12-18: a link post, on the profile or on Reddit
         if ($shape === 'link') {
@@ -414,6 +474,9 @@ class StudioExtensionPosts
     /** Why a target waits for a newer extension, for a message ("to post ... "). */
     private static function needWords(StudioPostTarget $t): string
     {
+        if ($t->platform === 'tiktok') {
+            return 'to post videos ' . self::onWhere($t);
+        }
         if ($t->platform === 'reddit' && self::shape($t) !== 'link') {
             return 'to post ' . self::onWhere($t) . ' (Reddit closed old.reddit.com, where older versions posted)';
         }
@@ -634,13 +697,14 @@ class StudioExtensionPosts
                 if (($p['step'] ?? '') !== 'leased') {
                     return null;
                 }
-                if ((int) ($p['lost'] ?? 0) < 1) {
+                // (2026-12-26: never a TikTok video: the extension cannot look whether the lost try posted it)
+                if ((int) ($p['lost'] ?? 0) < 1 && self::canLook($t)) {
                     return array_merge($p, ['step' => 'waiting', 'lost' => 1, 'again' => true, 'leasedAt' => null,
                         'note' => 'The extension took this' . ($leased ? ' at ' . $leased->format('g:i A') : '') . ' but never said how it went (Chrome may have closed). '
                             . 'Next time it first looks whether the post is already there, then tries once more.']);
                 }
 
-                return array_merge($p, ['step' => 'failed', 'reason' => self::unsureReason($t, 'The extension took this post twice and never said how it went.')]);
+                return array_merge($p, ['step' => 'failed', 'reason' => self::unsureReason($t, 'The extension took this post ' . ((int) ($p['lost'] ?? 0) < 1 ? '' : 'twice ') . 'and never said how it went.')]);
             });
             if ($new && $new['step'] === 'failed') {
                 self::finish($t);
@@ -790,6 +854,19 @@ class StudioExtensionPosts
 
             return $task + ['maxBytes' => $video ? self::$maxVideoBytes : self::MAX_IMAGE_BYTES] + $media[0];
         }
+        if ($t->platform === 'tiktok') {
+            // 2026-12-26: TikTok Studio's upload page: the video, its words, who can watch, comments / Duet / Stitch
+            if (count($media) !== 1 || $files[0]->kind !== 'video') {
+                throw new RuntimeException('TikTok takes one video a post. Edit the post and pick one video for TikTok, then press Retry.');
+            }
+
+            return ['id' => 'tp-' . $t->id, 'type' => 'tiktok_post', 'url' => 'https://www.tiktok.com/tiktokstudio/upload?from=webapp',
+                'username' => self::username($a), 'caption' => self::tiktokCaption($t),
+                'who' => self::TIKTOK_WHO[(string) $t->option('privacy', '')] ?? 'everyone',
+                'comments' => ! $t->option('disableComment', false), 'duet' => ! $t->option('disableDuet', false), 'stitch' => ! $t->option('disableStitch', false),
+                'aiGenerated' => (bool) $t->option('aiGenerated', false),
+                'again' => false, 'media' => $media, 'maxBytes' => self::$maxVideoBytes] + $media[0];
+        }
         $sub = (string) $a->externalId;
         $shape = self::shape($t);
         $kind = $shape === 'link' && $link ? 'link' : ($shape === 'text' || $shape === 'link' ? 'text' : ($shape === 'gallery' ? 'gallery' : 'image'));
@@ -842,7 +919,7 @@ class StudioExtensionPosts
     /** Task ids this class answers for. */
     public static function ownsTaskId(string $id): bool
     {
-        return (bool) preg_match('/^(pp|rp)-\d{1,18}$/', $id);
+        return (bool) preg_match('/^(pp|rp|tp)-\d{1,18}$/', $id);
     }
 
     /**
@@ -852,11 +929,11 @@ class StudioExtensionPosts
      */
     public static function report(StudioShareSetting $s, string $id, bool $ok, array $error, array $result): ?string
     {
-        if (! preg_match('/^(pp|rp)-(\d+)$/', $id, $m)) {
+        if (! preg_match('/^(pp|rp|tp)-(\d+)$/', $id, $m)) {
             return null;
         }
         $t = StudioPostTarget::active()->forUser($s->usersId)->whereIn('platform', self::PLATFORMS)->find((int) $m[2]);
-        if (! $t || ($m[1] === 'pp') !== ($t->platform === 'fbprofile')) {
+        if (! $t || $t->platform !== ['pp' => 'fbprofile', 'rp' => 'reddit', 'tp' => 'tiktok'][$m[1]]) {
             return null;
         }
         if ($t->status === 'published') {
@@ -883,15 +960,19 @@ class StudioExtensionPosts
     {
         $now = self::now();
         $fb = $t->platform === 'fbprofile';
+        $tt = $t->platform === 'tiktok';
         $a = $t->account;
-        $url = $fb ? StudioGroupShares::permalink($result['permalink'] ?? null) : self::redditPermalink($result['permalink'] ?? null);
+        $url = $fb ? StudioGroupShares::permalink($result['permalink'] ?? null)
+            : ($tt ? self::tiktokPermalink($result['permalink'] ?? null) : self::redditPermalink($result['permalink'] ?? null));
         $notes = [];
         if (! empty($result['already'])) {
             $notes[] = 'It was already there from an earlier try, so it was not posted again.';
         }
         if (! $url) {
-            $url = $fb ? 'https://www.facebook.com/me' : ($a ? (string) ($a->profileUrl ?: 'https://www.reddit.com/r/' . $a->externalId . '/') : null);
-            $notes[] = 'The extension could not read the post\'s own link, so it links to ' . ($fb ? 'your profile' : ($a ? self::where($a) : 'Reddit')) . '.';
+            $url = $fb ? 'https://www.facebook.com/me' : ($tt ? ($a ? self::tiktokProfile($a) : null) : ($a ? (string) ($a->profileUrl ?: 'https://www.reddit.com/r/' . $a->externalId . '/') : null));
+            $notes[] = $tt
+                ? 'TikTok is still processing the video, so its own link was not there yet: it links to your TikTok profile.'
+                : 'The extension could not read the post\'s own link, so it links to ' . ($fb ? 'your profile' : ($a ? self::where($a) : 'Reddit')) . '.';
         }
         if (! empty($result['commentError'])) {
             $notes[] = 'The words could not be added as its first comment: ' . mb_substr((string) $result['commentError'], 0, 160);
@@ -912,7 +993,7 @@ class StudioExtensionPosts
             optional(StudioPost::find($t->postId))->refreshStatus();
         }
 
-        return ($fb ? 'Posted on your Facebook profile.' : 'Posted to ' . ($a ? self::where($a) : 'Reddit') . '.') . ($notes ? ' ' . implode(' ', $notes) : '');
+        return ($fb ? 'Posted on your Facebook profile.' : ($tt ? 'Posted ' . self::onWhere($t) . '.' : 'Posted to ' . ($a ? self::where($a) : 'Reddit') . '.')) . ($notes ? ' ' . implode(' ', $notes) : '');
     }
 
     private static function reportFail(StudioPostTarget $t, string $code, string $said, array $result): string
@@ -935,8 +1016,8 @@ class StudioExtensionPosts
                 return $message . ' Posting the first picture instead at ' . $at->format('g:i A') . '.';
             }
         }
-        // Reddit signed out / another account: the admin switches accounts, then presses Retry
-        $safe = in_array($code, self::SAFE_RETRY, true) && ! ($t->platform === 'reddit' && $code === 'logged_out');
+        // Reddit / TikTok signed out or another account: the admin switches accounts, then presses Retry
+        $safe = in_array($code, self::SAFE_RETRY, true) && ! (in_array($t->platform, ['reddit', 'tiktok'], true) && $code === 'logged_out');
         if ($safe && $tries < self::MAX_TRIES) {
             $minutes = $code === 'rate_limited' && is_numeric($result['retryMinutes'] ?? null)
                 ? max(1, min(60, (int) $result['retryMinutes'])) + 2
@@ -950,8 +1031,10 @@ class StudioExtensionPosts
         }
         if ($code === 'unsure') {
             $reason = self::unsureReason($t, $message);
-        } elseif ($code === 'wrong_account' || ($t->platform === 'reddit' && $code === 'logged_out')) {
-            $reason = $said !== '' ? $said : 'Chrome is not signed in to Reddit as u/' . ($a ? self::username($a) : '?') . ': sign in to that account on reddit.com, then press Retry.';
+        } elseif ($code === 'wrong_account' || (in_array($t->platform, ['reddit', 'tiktok'], true) && $code === 'logged_out')) {
+            $reason = $said !== '' ? $said : ($t->platform === 'tiktok'
+                ? 'Chrome is not signed in to TikTok as @' . ($a ? self::username($a) : '?') . ': sign in to that account on tiktok.com, then press Retry.'
+                : 'Chrome is not signed in to Reddit as u/' . ($a ? self::username($a) : '?') . ': sign in to that account on reddit.com, then press Retry.');
         } elseif ($safe) {
             // (the extension's own words may already say what to do and to press Retry: not said twice)
             $reason = stripos($message, 'retry') !== false
@@ -972,7 +1055,8 @@ class StudioExtensionPosts
     private static function unsureReason(StudioPostTarget $t, string $why): string
     {
         $a = $t->account;
-        $where = $t->platform === 'fbprofile' ? 'your Facebook profile' : ($a ? self::where($a) : 'Reddit');
+        $where = $t->platform === 'fbprofile' ? 'your Facebook profile'
+            : ($t->platform === 'tiktok' ? 'your TikTok profile' . ($a && self::username($a) !== '' ? ' (@' . self::username($a) . ')' : '') : ($a ? self::where($a) : 'Reddit'));
 
         $why = rtrim($why, '. ') . '. ';
 
@@ -995,9 +1079,40 @@ class StudioExtensionPosts
         return 'https://www.reddit.com/' . $m[1] . '/comments/' . strtolower($m[2]) . '/' . (isset($m[3]) && $m[3] !== '' ? $m[3] . '/' : '');
     }
 
-    /** The platform's id for the post: Reddit's "t3_<id>", Facebook's post id, else "ext-<targetId>". */
+    /** A TikTok video address (www.tiktok.com/@name/video/<id>), or null (2026-12-26). */
+    public static function tiktokPermalink($value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+        $value = trim($value);
+        if (strlen($value) > 500 || ! preg_match('#^https://(?:www\.|m\.)?tiktok\.com/@([A-Za-z0-9._]{1,30})/video/(\d{6,25})#i', $value, $m)) {
+            return null;
+        }
+
+        return 'https://www.tiktok.com/@' . $m[1] . '/video/' . $m[2];
+    }
+
+    /** The account's TikTok profile address. */
+    public static function tiktokProfile(StudioAccount $a): string
+    {
+        $user = self::username($a);
+
+        return $user !== '' ? 'https://www.tiktok.com/@' . $user : (string) ($a->profileUrl ?: 'https://www.tiktok.com/');
+    }
+
+    /** A TikTok video's words: the caption as written (TikTok makes its hashtags links), at most 2,200 characters. */
+    public static function tiktokCaption(StudioPostTarget $t): string
+    {
+        return mb_substr(trim($t->writtenCaption()), 0, 2200);
+    }
+
+    /** The platform's id for the post: Reddit's "t3_<id>", Facebook's post id, TikTok's video id, else "ext-<targetId>". */
     private static function externalIdOf(string $url, StudioPostTarget $t): string
     {
+        if ($t->platform === 'tiktok') {
+            return preg_match('#tiktok\.com/@[^/]+/video/(\d+)#i', $url, $m) ? $m[1] : 'ext-' . $t->id;
+        }
         if (preg_match('#/comments/([a-z0-9]+)#i', $url, $m)) {
             return 't3_' . strtolower($m[1]);
         }
@@ -1028,8 +1143,22 @@ class StudioExtensionPosts
             return StudioPlatforms::saveAccount($b, ['platform' => 'fbprofile', 'externalId' => 'me', 'name' => 'My Facebook profile',
                 'profileUrl' => 'https://www.facebook.com/me', 'meta' => ['via' => 'extension']], $userId);
         }
+        if ($platform === 'tiktok') {
+            // 2026-12-26: a TikTok account posted by the extension (meta.app extension: ExtensionPlatform posts it, not TikTok's API)
+            $user = self::cleanTiktok((string) ($input['username'] ?? ''));
+            if ($user === '') {
+                throw new InvalidArgumentException('Type the TikTok username that is signed in to TikTok in your Chrome (like @yourname).');
+            }
+            if (! preg_match('/^[A-Za-z0-9._]{2,24}$/', $user)) {
+                throw new InvalidArgumentException('"' . mb_substr($user, 0, 40) . '" does not look like a TikTok username: 2 to 24 letters, digits, "_" or ".".');
+            }
+
+            return StudioPlatforms::saveAccount($b, ['platform' => 'tiktok', 'externalId' => 'ext_' . strtolower($user), 'name' => '@' . $user,
+                'username' => $user, 'profileUrl' => 'https://www.tiktok.com/@' . $user,
+                'meta' => ['via' => 'extension', 'app' => 'extension', 'username' => $user]], $userId);
+        }
         if ($platform !== 'reddit') {
-            throw new InvalidArgumentException('Only "My Facebook profile" and Reddit are added here; the other platforms connect with their own sign-in.');
+            throw new InvalidArgumentException('Only "My Facebook profile", Reddit and TikTok are added here; the other platforms connect with their own sign-in.');
         }
         $user = self::cleanUsername((string) ($input['username'] ?? ''));
         if ($user === '') {
@@ -1096,10 +1225,10 @@ class StudioExtensionPosts
      */
     public static function extensionNote(int $userId, string $platform, ?StudioPostTarget $t = null): ?string
     {
-        if (! in_array($platform, self::PLATFORMS, true)) {
+        if (! in_array($platform, self::PLATFORMS, true) || ($t && ! self::posts($t))) {
             return null;
         }
-        $what = $platform === 'fbprofile' ? 'your Facebook profile' : 'Reddit';
+        $what = ['fbprofile' => 'your Facebook profile', 'tiktok' => 'TikTok'][$platform] ?? 'Reddit';
         $s = StudioShareSetting::active()->forUser($userId)->first();
         if (! $s || ! $s->paired()) {
             return 'Posts to ' . $what . ' go out through the DS AXIS Facebook Sharer extension in your Chrome. Set it up first: Studio > Settings > '
@@ -1117,6 +1246,11 @@ class StudioExtensionPosts
             return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::REDDIT_AGENT . ' is needed to post to Reddit'
                 . ' (Reddit closed old.reddit.com, where older versions posted; yours is ' . $s->agentVersion . ').';
         }
+        // 2026-12-26: TikTok needs TIKTOK_AGENT
+        if ($platform === 'tiktok' && ! $t && version_compare((string) $s->agentVersion, self::TIKTOK_AGENT, '<')) {
+            return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::TIKTOK_AGENT . ' is needed to post on TikTok'
+                . ' (yours is ' . $s->agentVersion . ').';
+        }
         // 2026-12-14: $t (optional): a post with words only / several photos needs NEW_KINDS_AGENT (a Reddit post REDDIT_AGENT)
         if ($t && version_compare((string) $s->agentVersion, self::agentFor($t), '<')) {
             return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::agentFor($t) . ' is needed '
@@ -1124,7 +1258,7 @@ class StudioExtensionPosts
         }
         if (! $s->agentSeenAt || $s->agentSeenAt->lt(self::now()->subHour())) {
             return 'The extension has not checked in since ' . ($s->agentSeenAt ? $s->agentSeenAt->format('M j, g:i A') : 'it was set up')
-                . ': keep Chrome open around the post\'s time, signed in to ' . ($platform === 'fbprofile' ? 'Facebook' : 'Reddit')
+                . ': keep Chrome open around the post\'s time, signed in to ' . (['fbprofile' => 'Facebook', 'tiktok' => 'TikTok'][$platform] ?? 'Reddit')
                 . '. A post waits up to ' . self::WAIT_HOURS . ' hours for it, then fails.';
         }
 
@@ -1155,19 +1289,21 @@ class StudioExtensionPosts
      */
     public static function markPosted(StudioPostTarget $t, ?string $url = null): string
     {
-        if (! in_array((string) $t->platform, self::PLATFORMS, true) || ! in_array($t->status, ['processing', 'failed'], true)) {
-            throw new RuntimeException('Only a Facebook profile or Reddit post that is waiting or failed can be marked as posted.');
+        if (! self::posts($t) || ! in_array($t->status, ['processing', 'failed'], true)) {
+            throw new RuntimeException('Only a Facebook profile, Reddit or TikTok (through the extension) post that is waiting or failed can be marked as posted.');
         }
         if ($t->status === 'processing' && (((array) $t->processing)['step'] ?? '') === 'leased') {
             throw new RuntimeException('The extension is posting it right now. Wait a minute.');
         }
         $fb = $t->platform === 'fbprofile';
-        $link = $url !== null && trim($url) !== '' ? ($fb ? StudioGroupShares::permalink($url) : self::redditPermalink($url)) : null;
+        $tt = $t->platform === 'tiktok';
+        $link = $url !== null && trim($url) !== '' ? ($fb ? StudioGroupShares::permalink($url) : ($tt ? self::tiktokPermalink($url) : self::redditPermalink($url))) : null;
         if ($url !== null && trim($url) !== '' && ! $link) {
-            throw new RuntimeException($fb ? 'That is not a Facebook post address.' : 'That is not a Reddit post address (it has /comments/ in it).');
+            throw new RuntimeException($fb ? 'That is not a Facebook post address.'
+                : ($tt ? 'That is not a TikTok video address (tiktok.com/@name/video/...).' : 'That is not a Reddit post address (it has /comments/ in it).'));
         }
         $a = $t->account;
-        $link = $link ?: ($fb ? 'https://www.facebook.com/me' : ($a ? (string) $a->profileUrl : null));
+        $link = $link ?: ($fb ? 'https://www.facebook.com/me' : ($a ? ($tt ? self::tiktokProfile($a) : (string) $a->profileUrl) : null));
         $t->forceFill(['status' => 'published', 'externalId' => mb_substr(self::externalIdOf((string) $link, $t), 0, 190), 'externalUrl' => $link,
             'publishedAt' => self::now(), 'processing' => null, 'nextCheckAt' => null, 'lastError' => null])->save();
         optional(StudioPost::find($t->postId))->refreshStatus();
@@ -1318,6 +1454,17 @@ class StudioExtensionPosts
         return trim($v, "/ \t");
     }
 
+    /** A TikTok username as typed or pasted ("@name", "name", a tiktok.com/@name address) → "name". */
+    public static function cleanTiktok(string $value): string
+    {
+        $v = trim($value);
+        if (preg_match('~tiktok\.com/@([A-Za-z0-9._]+)~i', $v, $m)) {
+            return $m[1];
+        }
+
+        return trim(ltrim($v, '/ @'), "/ \t");
+    }
+
     public static function cleanUsername(string $value): string
     {
         $v = trim($value);
@@ -1411,6 +1558,9 @@ class StudioExtensionPosts
         if ($t->platform === 'fbprofile') {
             return 'on your Facebook profile';
         }
+        if ($t->platform === 'tiktok') {
+            return 'on TikTok' . ($t->account && self::username($t->account) !== '' ? ' (@' . self::username($t->account) . ')' : '');
+        }
 
         return 'to ' . ($t->account ? self::where($t->account) : 'Reddit');
     }
@@ -1423,6 +1573,9 @@ class StudioExtensionPosts
         }
         if (in_array('reddit', $platforms, true)) {
             $words[] = 'Reddit';
+        }
+        if (in_array('tiktok', $platforms, true)) {
+            $words[] = 'TikTok';
         }
 
         return implode(' and ', $words) ?: 'your Facebook profile';

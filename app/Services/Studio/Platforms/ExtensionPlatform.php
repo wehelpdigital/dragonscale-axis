@@ -21,6 +21,11 @@ use RuntimeException;
  *              (2026-12-14). Until 2026-12-15 (extension 1.7.0) text and one
  *              picture went on old.reddit.com's form, which Reddit has since
  *              closed to most accounts ("forbidden")
+ *   tiktok     (2026-12-26) a TikTok account added "through the extension"
+ *              (meta.app extension; StudioPlatforms::forAccount): one video on
+ *              TikTok Studio's upload page (TikTok's API needs an audited app
+ *              before its posts can be public). TikTok accounts signed in with
+ *              TikTok's API keep TiktokPlatform
  *
  * There is nothing to sign in to: an account is added on Studio > Settings
  * (StudioExtensionPosts::addAccount). publish() only queues the target

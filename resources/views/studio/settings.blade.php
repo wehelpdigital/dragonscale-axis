@@ -202,6 +202,9 @@
                                 @if (in_array('fbprofile', $uses, true) && ! $hasProfile)
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="fbprofile" data-brand="{{ $b->id }}" title="Posts go on your own Facebook profile through the DS AXIS Facebook Sharer extension"><i class="bx bxl-facebook-square"></i>My Facebook profile</button>
                                 @endif
+                                @if (in_array('tiktok', $uses, true) && ! $b->accounts->contains(fn ($acc) => $acc->platform === 'tiktok' && \App\Services\Studio\Platforms\StudioPlatforms::viaExtensionAccount($acc)))
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="tiktok" data-brand="{{ $b->id }}" data-brand-name="{{ $b->name }}" title="TikTok videos go out through the DS AXIS Facebook Sharer extension, on tiktok.com signed in to your TikTok account in Chrome (no TikTok developer app needed)"><i class="bx bxl-tiktok"></i>My TikTok (through the extension)</button>
+                                @endif
                                 @if (in_array('reddit', $uses, true))
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="reddit" data-brand="{{ $b->id }}" data-brand-name="{{ $b->name }}" title="Reddit posts go out through the DS AXIS Facebook Sharer extension, signed in to Reddit in your Chrome"><i class="bx bxl-reddit"></i>Add a subreddit</button>
                                 @endif
@@ -209,10 +212,15 @@
                             @if (isset($apps['instagram']) && in_array('instagram', $uses, true) && ! in_array('facebook', $uses, true) && ! $b->accounts->contains(fn ($acc) => $acc->platform === 'instagram' && $acc->delete_status === 'active'))
                                 <small class="text-body-secondary d-block mt-1"><i class="bx bxl-instagram me-1"></i>Before <b>Instagram (no Page)</b>: sign in to <a href="https://www.instagram.com/" target="_blank" rel="noopener">instagram.com</a> in this browser as {{ $b->name }}'s own account. Then Instagram only asks you to Allow, and comes back here.</small>
                             @endif
-                            @if (array_intersect(['fbprofile', 'reddit'], $uses))
-                                <small class="text-body-secondary d-block mt-1">{{ implode(' and ', array_map(fn ($pk) => $platforms[$pk]['label'], array_values(array_intersect(['fbprofile', 'reddit'], $uses)))) }} posts go out through the <a href="#share">DS AXIS Facebook Sharer</a> extension in your Chrome (no app needed).</small>
+                            @php
+                                // 2026-12-26: TikTok counts when its account was added through the extension
+                                $extHas = fn ($pk) => $b->accounts->contains(fn ($acc) => $acc->platform === $pk && \App\Services\Studio\Platforms\StudioPlatforms::viaExtensionAccount($acc));
+                                $extPlaces = array_values(array_filter(['fbprofile', 'reddit', 'tiktok'], fn ($pk) => in_array($pk, $uses, true) && ($pk !== 'tiktok' || $extHas('tiktok'))));
+                            @endphp
+                            @if ($extPlaces)
+                                <small class="text-body-secondary d-block mt-1">{{ implode(' and ', array_map(fn ($pk) => $platforms[$pk]['label'], $extPlaces)) }} posts go out through the <a href="#share">DS AXIS Facebook Sharer</a> extension in your Chrome (no app needed).</small>
                                 @php
-                                    $extUsed = array_values(array_filter(['fbprofile', 'reddit'], fn ($pk) => in_array($pk, $uses, true) && $b->accounts->contains('platform', $pk)));
+                                    $extUsed = array_values(array_filter($extPlaces, fn ($pk) => $extHas($pk)));
                                     $extNote = $extUsed ? \App\Services\Studio\StudioExtensionPosts::extensionNote((int) auth()->id(), $extUsed[0]) : null;
                                 @endphp
                                 @if ($extNote)<small class="text-dark d-block mt-1"><i class="bx bx-error-circle text-danger me-1"></i>{{ $extNote }}</small>@endif
@@ -360,7 +368,7 @@
                     @endif
                 </div>
                 <p class="text-secondary small">When a company's Facebook Page post goes live, the <b>DS AXIS Facebook Sharer</b> Chrome extension shares it to your own Facebook profile with a few words the AI writes in your voice. It does it in your own signed-in Chrome, the way you would by hand (Facebook lets apps post only to Pages, never to a personal profile): it waits a random time after the Page post, shares only in your sharing hours, and never more than your daily limit.</p>
-                <p class="text-secondary small">The same extension also posts what you schedule to a <b>Facebook profile</b> account (John Tugare's own posts) and to your <b>subreddits</b>, at the scheduled time while Chrome is open. It needs no app from Facebook or Reddit: keep Chrome signed in to both.</p>
+                <p class="text-secondary small">The same extension also posts what you schedule to a <b>Facebook profile</b> account (John Tugare's own posts), to your <b>subreddits</b> and, since version 1.18.0, to a <b>TikTok</b> account added with "My TikTok (through the extension)", at the scheduled time while Chrome is open. It needs no app from Facebook, Reddit or TikTok: keep Chrome signed in to them.</p>
                 @if (! $share)
                     <div class="alert alert-warning text-dark mb-0"><i class="bx bx-info-circle me-1"></i>Not installed on this server yet (php artisan migrate).</div>
                 @else
@@ -582,6 +590,31 @@
         </div>
     </div>
 
+    {{-- My TikTok (2026-12-26): videos go out through the Sharer extension on tiktok.com --}}
+    <div class="modal fade st-modal" id="stTiktokModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="stTiktokForm">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bx bxl-tiktok me-2" style="color:#111"></i>My TikTok for <span id="stTiktokBrand"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="brand">
+                    <p class="text-dark small mb-2">The DS AXIS Facebook Sharer extension posts each video on TikTok's own upload page (TikTok Studio) in your Chrome, so no TikTok developer app is needed and the videos can be public.</p>
+                    <div class="mb-2">
+                        <label class="form-label text-dark">TikTok username <span class="text-danger">*</span></label>
+                        <div class="input-group"><span class="input-group-text">@</span><input type="text" class="form-control" name="username" maxlength="40" placeholder="yourname" required></div>
+                        <div class="form-text text-body-secondary">Chrome must be signed in to tiktok.com as this account; if it is not, the post waits and says so. Version 1.18.0 of the extension or newer.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="bx bx-plus me-1"></i>Add</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     {{-- Theme --}}
     <div class="modal fade st-modal" id="stThemeModal" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-xl">
@@ -729,11 +762,23 @@ $(function () {
             $('#stRedditModal').modal('show');
             return;
         }
+        if (platform === 'tiktok') {
+            const f = document.getElementById('stTiktokForm');
+            f.reset();
+            f.elements.brand.value = $(this).data('brand');
+            $('#stTiktokBrand').text($(this).data('brand-name'));
+            $('#stTiktokModal').modal('show');
+            return;
+        }
         try { await send(C.routes.account, { action: 'add', brand: $(this).data('brand'), platform: platform }, $(this)); location.reload(); } catch (x) { /* shown */ }
     });
     $('#stRedditForm').on('submit', async function (e) {
         e.preventDefault();
         try { await send(C.routes.account, $(this).serialize() + '&action=add&platform=reddit', $(this).find('[type=submit]')); location.reload(); } catch (x) { /* shown */ }
+    });
+    $('#stTiktokForm').on('submit', async function (e) {
+        e.preventDefault();
+        try { await send(C.routes.account, $(this).serialize() + '&action=add&platform=tiktok', $(this).find('[type=submit]')); location.reload(); } catch (x) { /* shown */ }
     });
 
     $('[data-disconnect]').on('click', async function () {

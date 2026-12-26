@@ -116,6 +116,16 @@ final class StudioPlatforms
     }
 
     /**
+     * True for an account the Sharer extension posts for: a Facebook profile, a subreddit, and since
+     * 2026-12-26 a TikTok account added "through the extension" (meta.app extension; TikTok's API
+     * accounts keep their API).
+     */
+    public static function viaExtensionAccount(StudioAccount $account): bool
+    {
+        return self::viaExtension((string) $account->platform) || (((array) $account->meta)['app'] ?? null) === 'extension';
+    }
+
+    /**
      * The class that posts for this account: its platform's app, unless the
      * account was signed in through another one (meta.app, e.g. an Instagram
      * account connected with Instagram's own login).

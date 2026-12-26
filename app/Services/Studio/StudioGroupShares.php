@@ -1021,7 +1021,7 @@ class StudioGroupShares
                 Cache::put(self::key($s, 'reads:' . $day), (int) Cache::get(self::key($s, 'reads:' . $day), 0) + 1, $now->copy()->addDays(2));
             }
             // (scheduled posts on the profile / Reddit say they are going themselves: StudioExtensionPosts::going)
-            if (! in_array($type, ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post'], true)) {
+            if (! in_array($type, ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'tiktok_post'], true)) {
                 Cache::put(self::key($s, 'busy'), (string) $answer['task']['id'], $now->copy()->addMinutes(self::BUSY_MINUTES));
             }
         } catch (\Throwable $e) {
@@ -1352,7 +1352,7 @@ class StudioGroupShares
     // Reports
     // ------------------------------------------------------------------
 
-    /** Task ids the extension may report: test, a profile share's number, gv-/gs-/gc-/gf-/gj-N, pm-gN / pm-pN, pp-/rp-N (scheduled posts, 2026-12-09). */
+    /** Task ids the extension may report: test, a profile share's number, gv-/gs-/gc-/gf-/gj-N, pm-gN / pm-pN, pp-/rp-N (scheduled posts, 2026-12-09), tp-N (TikTok, 2026-12-26). */
     public static function validTaskId($taskId): bool
     {
         if (! is_scalar($taskId) || is_bool($taskId)) {
@@ -1360,7 +1360,7 @@ class StudioGroupShares
         }
         $id = (string) $taskId;
 
-        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj|pp|rp)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id)
+        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj|pp|rp|tp)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id)
             || FbFriends::ownsTaskId($id) // fs-/fl-/fa-/fc-/fx-/fm-N: the friend finder (2026-12-17)
             || FbMarketplace::ownsTaskId($id); // ms-/mt-/mi-/ml-N: the Marketplace manager (2026-12-23)
     }

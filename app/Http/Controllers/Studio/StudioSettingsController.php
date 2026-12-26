@@ -311,16 +311,20 @@ class StudioSettingsController extends StudioBaseController
     }
 
     /**
-     * action=disconnect (id) | add (brand, platform fbprofile|reddit, ...): accounts the
-     * Sharer extension posts to have no sign-in; they are added here (2026-12-09).
+     * action=disconnect (id) | add (brand, platform fbprofile|reddit|tiktok, ...): accounts the
+     * Sharer extension posts to have no sign-in; they are added here (2026-12-09; TikTok 2026-12-26).
      */
     public function account(Request $request)
     {
         if ($request->input('action') === 'add') {
             $brand = StudioBrand::active()->find((int) $request->input('brand'));
             $platform = (string) $request->input('platform');
-            if (! $brand || ! StudioPlatforms::viaExtension($platform) || StudioPlatforms::isOff($platform)) {
+            // TikTok (2026-12-26): its API stays for accounts signed in with it; one added here is posted by the extension
+            if (! $brand || ! (StudioPlatforms::viaExtension($platform) || $platform === 'tiktok') || StudioPlatforms::isOff($platform)) {
                 return $this->fail('Pick a company and a platform the extension posts to.');
+            }
+            if (! $brand->usesPlatform($platform)) {
+                return $this->fail($brand->name . ' does not post to ' . (config('studio.platforms.' . $platform . '.label') ?: $platform) . ' yet: tick it under the company (change) first.');
             }
             try {
                 $account = \App\Services\Studio\StudioExtensionPosts::addAccount($brand, $platform, $request->only(['subreddit', 'username', 'postAs', 'gapDays', 'flair', 'notes']), $this->uid());

@@ -214,12 +214,13 @@ class StudioSchedulerController extends StudioBaseController
      */
     private function extensionNotes(int $uid): array
     {
+        // (TikTok only for accounts added through the extension, 2026-12-26: TikTok's API accounts need no extension)
         $notes = collect(StudioExtensionPosts::PLATFORMS)
-            ->filter(fn ($p) => StudioAccount::active()->where('platform', $p)->exists())
+            ->filter(fn ($p) => StudioAccount::active()->where('platform', $p)->get()->contains(fn ($a) => StudioPlatforms::viaExtensionAccount($a)))
             ->mapWithKeys(fn ($p) => [$p => StudioExtensionPosts::extensionNote($uid, $p)])->filter();
         $setup = $notes->filter(fn ($n) => str_starts_with($n, 'Posts to '));
         if ($setup->count() > 1) {
-            $names = $setup->keys()->map(fn ($p) => $p === 'fbprofile' ? 'your Facebook profile' : 'Reddit')->implode(' and ');
+            $names = $setup->keys()->map(fn ($p) => ['fbprofile' => 'your Facebook profile', 'tiktok' => 'TikTok'][$p] ?? 'Reddit')->implode(' and ');
             $one = preg_replace('/^Posts to .+? go out /', 'Posts to ' . $names . ' go out ', (string) $setup->first());
             $notes = $notes->reject(fn ($n) => str_starts_with($n, 'Posts to '))->prepend($one, 'setup');
         }
@@ -396,6 +397,7 @@ class StudioSchedulerController extends StudioBaseController
             'caption' => $post->caption,
             'link' => $post->linkData(), // 2026-12-18: a link post's link and preview
             'custom' => (bool) $post->custom, // 2026-12-18: the admin wrote it (the AI writer learns from it)
+            'series' => $this->seriesInfo($post), // 2026-12-26: reels in parts
             'status' => $post->status,
             'editable' => in_array($post->status, ['draft', 'scheduled', 'failed', 'canceled'], true),
             'autoTime' => (bool) $post->autoTime,
@@ -421,10 +423,34 @@ class StudioSchedulerController extends StudioBaseController
                 'timeReason' => $t->timeReason,
                 'externalUrl' => $t->externalUrl,
                 'lastError' => $t->lastError,
+                'ext' => $t->account ? StudioPlatforms::viaExtensionAccount($t->account) : StudioPlatforms::viaExtension((string) $t->platform), // posted by the Sharer extension
                 'publishedAt' => optional($t->publishedAt)->format('M j, g:i A'),
                 'shrink' => $this->shrinkInfo($t, $t->mediaIds ? array_values(array_map('intval', (array) $t->mediaIds)) : $post->mediaIdList(), $files),
             ])->values(),
         ];
+    }
+
+    /**
+     * Reels in parts (2026-12-26): {part, of, every, label, place, gap, parts: [{id, part, status, when}]} for a
+     * part of a series; {parts: true, every, label, place, gap} for a draft still to split; null for any other post.
+     */
+    private function seriesInfo(StudioPost $post): ?array
+    {
+        if ($d = $post->partsDraft()) {
+            return ['parts' => true] + $d + ['gap' => self::gapWords($d['every'])];
+        }
+        $s = $post->seriesPart();
+        if (! $s) {
+            return null;
+        }
+        $parts = StudioPost::active()->forUser($this->uid())->whereNotNull('series')->where('series->key', $s['key'])
+            ->orderBy('scheduledAt')->orderBy('id')->get()
+            ->map(fn ($p) => ['id' => $p->id, 'part' => (int) ($p->seriesPart()['part'] ?? 0), 'brand' => $p->brand?->name ?: '', 'status' => $p->status,
+                'statusLabel' => StudioPost::STATUSES[$p->status][0] ?? $p->status, 'when' => optional($p->scheduledAt)->format('D, M j, g:i A')])
+            ->sortBy('part')->values();
+
+        return ['part' => $s['part'], 'of' => $s['of'], 'every' => $s['every'], 'label' => $s['label'], 'place' => $s['place'],
+            'gap' => $s['every'] ? self::gapWords($s['every']) : null, 'parts' => $parts];
     }
 
     /**
@@ -548,6 +574,11 @@ class StudioSchedulerController extends StudioBaseController
             'link' => 'nullable|array',
             'link.url' => 'nullable|string|max:2000',
             'custom' => 'nullable|boolean',
+            // 2026-12-26: reels in parts: {every (minutes), label, place}: each video its own post, "Part 1", "Part 2"...
+            'parts' => 'nullable|array',
+            'parts.every' => 'nullable|integer|in:' . implode(',', StudioPost::PART_EVERY),
+            'parts.label' => 'nullable|in:' . implode(',', array_keys(StudioPost::PART_LABELS)),
+            'parts.place' => 'nullable|in:end,start',
         ], [
             'scheduledAt.required_if' => 'Pick the date and time to post.',
             'targets.required_unless' => 'Tick at least one account to post to.',
@@ -558,6 +589,9 @@ class StudioSchedulerController extends StudioBaseController
             return $this->fail($v->errors()->first());
         }
         $composer = $request->boolean('group');
+        if ($composer && is_array($request->input('parts'))) {
+            return $this->saveParts($request);
+        }
         if (! $composer) {
             // the older shape: one company, one file
             if (! $request->filled('brandId')) {
@@ -668,7 +702,7 @@ class StudioSchedulerController extends StudioBaseController
             ? StudioPostTarget::whereIn('postId', $editing->reject(fn ($p) => $locked->contains('id', $p->id))->pluck('id'))->where('status', '!=', 'published')->pluck('id')->map(fn ($v) => (int) $v)->all()
             : [];
         $reserved = [];
-        foreach ((array) $request->input('targets', []) as $t) {
+        foreach ((array) $request->input('targets', []) as $ti => $t) {
             $account = StudioAccount::active()->with('brand')->where('id', (int) ($t['accountId'] ?? 0))
                 ->when($onlyBrand, fn ($q) => $q->where('brandId', $onlyBrand->id))->first();
             $brand = $account ? ($onlyBrand ?: $account->brand) : null;
@@ -756,6 +790,9 @@ class StudioSchedulerController extends StudioBaseController
                     }
                 }
                 $reserved[$place][] = $time->getTimestamp();
+            } elseif ($when === 'later' && isset($this->fixedTimes[$ti])) {
+                // reels in parts (2026-12-26): a part after the first goes out its gap after the first part on this account
+                $time = $this->fixedTimes[$ti];
             }
 
             $ownCaption = trim((string) ($t['caption'] ?? ''));
@@ -776,6 +813,7 @@ class StudioSchedulerController extends StudioBaseController
             }
             $targets[] = ['account' => $account, 'brand' => $brand, 'caption' => $ownCaption !== '' ? $ownCaption : null, 'options' => $options,
                 'mediaIds' => $own ? $own->pluck('id')->all() : null, 'at' => $time, 'reason' => $reason];
+            $this->timesOut[$ti] = $time;
         }
         if ($errors) {
             return $this->fail(implode(' ', array_unique($errors)));
@@ -839,7 +877,8 @@ class StudioSchedulerController extends StudioBaseController
                     $post = $editing->first();
                 }
                 if ($post) {
-                    $post->update($fields);
+                    // a part of a series keeps it; a draft kept to split into parts is split by saveParts() (or not any more)
+                    $post->update($fields + ['series' => $post->seriesPart() ? $post->series : null]);
                     $post->targets()->whereNotIn('status', ['published'])->update(['delete_status' => 'deleted']);
                 } else {
                     $post = StudioPost::create($fields + ['usersId' => $this->uid(), 'delete_status' => 'active']);
@@ -919,6 +958,187 @@ class StudioSchedulerController extends StudioBaseController
         ], $message);
     }
 
+    /** Reels in parts: the times a later part's targets take (request target index → time), and the times a save gave its targets. */
+    private array $fixedTimes = [];
+
+    private array $timesOut = [];
+
+    /**
+     * 2026-12-26 (the user: "if i upload 8 videos, it will auto append part 1 part 2 and so on on the titles
+     * and upload all in just one schedule"): reels in parts. The composer's videos become a post each, in
+     * order: Part 1 at the time picked (now, a time, Best time, Best day, Priority), each next part `every`
+     * minutes after the one before on each account; the captions, the post's title and the titles of the
+     * platforms that have one (YouTube, Pinterest, Reddit) get "Part k" ("Part k of N", "k/N"; at the end
+     * of their first line, or at its start). One save: a part that would be refused stops them all. The parts'
+     * times are fixed (no AI moves them later), so they stay in order. A draft keeps the videos together, with
+     * series {parts: true, ...}, until it is scheduled.
+     */
+    private function saveParts(Request $request)
+    {
+        $series = ['every' => StudioPost::partEvery($request->input('parts.every')), 'label' => StudioPost::partLabelKey($request->input('parts.label')),
+            'place' => $request->input('parts.place') === 'start' ? 'start' : 'end'];
+        $input = $request->except('parts');
+        $when = (string) $request->input('when');
+        if (trim((string) $request->input('link.url')) !== '') {
+            return $this->fail('Reels in parts are videos, not a link: take the link off, or post it as one post.');
+        }
+        [$files, $why] = $this->files((array) $request->input('mediaIds', []));
+        if ($why) {
+            return $this->fail($why);
+        }
+
+        if ($when === 'draft') {
+            $res = $this->save($this->subRequest($request, $input));
+            $data = $res->getData(true);
+            if (! empty($data['success'])) {
+                foreach (StudioPost::whereIn('id', (array) ($data['data']['ids'] ?? []))->get() as $p) {
+                    $p->forceFill(['series' => ['parts' => true] + $series])->save();
+                }
+                $data['message'] = 'Saved to Drafts as reels in parts (' . $files->count() . ' videos): each becomes its own post, Part 1 to '
+                    . $files->count() . ', when you schedule it. Finish it any time in Studio > Drafts.';
+                $res->setData($data);
+            }
+
+            return $res;
+        }
+        if ($files->count() < 2) {
+            return $this->fail('Reels in parts needs two videos or more. Add videos, or post it as one post.');
+        }
+        if ($files->contains(fn ($m) => $m->kind !== 'video')) {
+            return $this->fail('Reels in parts takes videos only: take the photos off, or post them together as one post.');
+        }
+
+        $of = $files->count();
+        $key = (string) Str::uuid();
+        $caption = trim((string) ($input['caption'] ?? ''));
+        $title = trim((string) ($input['title'] ?? ''));
+        $targetsIn = array_values(array_filter((array) ($input['targets'] ?? []), 'is_array'));
+        $platforms = StudioAccount::whereIn('id', collect($targetsIn)->pluck('accountId')->map(fn ($v) => (int) $v)->all())->pluck('platform', 'id');
+        $all = [];
+        $first = null;
+        $times = [];
+        try {
+            DB::transaction(function () use ($request, $input, $files, $of, $key, $series, $caption, $title, $targetsIn, $platforms, &$all, &$first, &$times) {
+                foreach ($files->values() as $k => $video) {
+                    $part = $k + 1;
+                    $sub = $input;
+                    unset($sub['mediaId']);
+                    $sub['mediaIds'] = [$video->id];
+                    $sub['caption'] = StudioPost::withPart($caption, $part, $of, $series['label'], $series['place']);
+                    $sub['title'] = $title !== '' ? StudioPost::withPart($title, $part, $of, $series['label'], $series['place'], 150) : '';
+                    $sub['targets'] = [];
+                    foreach ($targetsIn as $i => $t) {
+                        unset($t['mediaIds']); // one video a part: a platform's own pick is not used
+                        $own = trim((string) ($t['caption'] ?? ''));
+                        if ($own !== '') {
+                            $t['caption'] = StudioPost::withPart($own, $part, $of, $series['label'], $series['place']);
+                        }
+                        $t['options'] = $this->partTitle((string) ($platforms[(int) ($t['accountId'] ?? 0)] ?? ''), (array) ($t['options'] ?? []),
+                            $title, $own !== '' ? $own : $caption, $video, $part, $of, $series);
+                        $sub['targets'][$i] = $t;
+                    }
+                    $this->fixedTimes = [];
+                    if ($part > 1) {
+                        // the next part: a fixed time on each account, its gap after the part before
+                        $sub['when'] = 'later';
+                        unset($sub['groupKey'], $sub['id']);
+                        foreach ($times as $i => $at) {
+                            $this->fixedTimes[$i] = $at->copy()->addMinutes(($part - 1) * $series['every']);
+                        }
+                        $sub['scheduledAt'] = collect($this->fixedTimes)->min()->format('Y-m-d H:i:s');
+                    }
+                    $this->timesOut = [];
+                    $res = $this->save($this->subRequest($request, $sub));
+                    $this->fixedTimes = [];
+                    $data = $res->getData(true);
+                    if (empty($data['success'])) {
+                        throw new \RuntimeException('Part ' . $part . ' of ' . $of . ': ' . ($data['message'] ?? 'it could not be saved.'));
+                    }
+                    if ($part === 1) {
+                        $first = $data;
+                        foreach ($this->timesOut as $i => $at) {
+                            if ($at) {
+                                $times[$i] = Carbon::instance($at)->copy()->timezone('Asia/Manila');
+                            }
+                        }
+                        if (! $times) {
+                            throw new \RuntimeException('Part 1 has no time to go out. Pick when it goes.');
+                        }
+                    }
+                    $ids = array_map('intval', (array) ($data['data']['ids'] ?? []));
+                    foreach (StudioPost::whereIn('id', $ids)->get() as $p) {
+                        $p->forceFill(['series' => ['key' => $key, 'part' => $part, 'of' => $of] + $series, 'autoTime' => false, 'autoDay' => false, 'priority' => false])->save();
+                        $p->targets()->update(['autoTime' => false, 'priority' => false]);
+                    }
+                    $all = array_merge($all, $ids);
+                }
+            });
+        } catch (\RuntimeException $e) {
+            $this->fixedTimes = [];
+
+            return $this->fail($e->getMessage());
+        }
+
+        $start = collect($times)->min();
+        $end = collect($times)->max()->copy()->addMinutes(($of - 1) * $series['every']);
+        $gap = self::gapWords($series['every']);
+        $several = count(array_unique(array_map(fn ($t) => $t->getTimestamp(), $times))) > 1;
+        $message = ($when === 'now'
+                ? 'Posting Part 1 now. The other ' . ($of - 1) . ' ' . ($of === 2 ? 'part goes' : 'parts go') . ' out one every ' . $gap
+                : 'Scheduled ' . $of . ' parts: Part 1 goes out ' . $start->format('D, M j, g:i A') . ', then one every ' . $gap)
+            . ($several ? ' after it on each account' : '') . ' (Part ' . $of . ' ' . $end->format('D, M j, g:i A') . ').';
+
+        return $this->ok([
+            'id' => $all[0] ?? null,
+            'ids' => $all,
+            'posts' => (object) ($first['data']['posts'] ?? []),
+            'groupKey' => $first['data']['groupKey'] ?? null,
+            'parts' => $of,
+        ], $message);
+    }
+
+    /** "5 minutes", "hour", "2 hours", "day", "week": the gap between parts, after "one every". */
+    public static function gapWords(int $minutes): string
+    {
+        return match (true) {
+            $minutes % 10080 === 0 => $minutes === 10080 ? 'week' : ($minutes / 10080) . ' weeks',
+            $minutes % 1440 === 0 => $minutes === 1440 ? 'day' : ($minutes / 1440) . ' days',
+            $minutes % 60 === 0 => $minutes === 60 ? 'hour' : ($minutes / 60) . ' hours',
+            default => $minutes . ' minutes',
+        };
+    }
+
+    /**
+     * A part's title on a platform that has one (YouTube, Pinterest, Reddit): its own, or the one check()
+     * would make from the words, with the part (kept within the platform's limit, the part never cut off).
+     */
+    private function partTitle(string $platform, array $options, string $title, string $text, StudioMedia $video, int $part, int $of, array $series): array
+    {
+        $max = ['youtube' => 100, 'pinterest' => 100, 'reddit' => 300][$platform] ?? 0;
+        if (! $max) {
+            return $options;
+        }
+        $line = fn (string $s) => trim((string) strtok($s, "\n"));
+        $own = trim((string) ($options['title'] ?? ''));
+        if ($own === '') {
+            $own = $platform === 'youtube'
+                ? $line($text !== '' ? $text : ($title !== '' ? $title : (string) $video->name))
+                : ($title !== '' ? $title : $line($text));
+        }
+        $options['title'] = StudioPost::withPart($own, $part, $of, $series['label'], $series['place'], $max);
+
+        return $options;
+    }
+
+    /** The same save asked again with other words (one part of reels in parts), as the same signed-in admin. */
+    private function subRequest(Request $request, array $input): Request
+    {
+        $sub = Request::create($request->getPathInfo(), 'POST', $input);
+        $sub->setUserResolver($request->getUserResolver());
+
+        return $sub;
+    }
+
     /**
      * The files of a post (or of one platform), in order: [Collection of StudioMedia, error or null].
      * Photos and videos may be together since 2026-12-24: what each platform takes of them
@@ -959,6 +1179,8 @@ class StudioSchedulerController extends StudioBaseController
             return [$why];
         }
         $link = $post->linkData();
+        // reels in parts (2026-12-26): each video goes as its own post, so each is checked on its own
+        $parts = $post->partsDraft() && $files->count() > 1 && $files->every(fn ($m) => $m->kind === 'video');
         $errors = [];
         foreach ($targets as $t) {
             $account = $t->account;
@@ -973,7 +1195,7 @@ class StudioSchedulerController extends StudioBaseController
                 continue;
             }
             $list = $files;
-            if (is_array($t->mediaIds) && $t->mediaIds) {
+            if (! $parts && is_array($t->mediaIds) && $t->mediaIds) {
                 [$list, $why] = $this->files($t->mediaIds);
                 if ($why) {
                     $errors[] = $label . ': ' . $why;
@@ -985,7 +1207,17 @@ class StudioSchedulerController extends StudioBaseController
                 $errors[] = $label . ': pick at least one Facebook group to share it in, or let the system pick, or choose no groups.';
             }
             $text = trim((string) ($t->caption ?: $post->caption));
-            $errors = array_merge($errors, $this->check($account, $label, $list, $text, $options, $when, $when === 'now' ? now('Asia/Manila') : null, (string) $post->title, $post->id, $link));
+            $lists = $parts ? $files->values()->map(fn ($m) => collect([$m])) : collect([$list]);
+            $found = []; // sentence => the parts it is about
+            foreach ($lists as $k => $one) {
+                $opts = $options;
+                foreach ($this->check($account, $label, $one, $text, $opts, $when, $when === 'now' ? now('Asia/Manila') : null, (string) $post->title, $post->id, $link) as $m) {
+                    $found[$m][] = $k + 1;
+                }
+            }
+            foreach ($found as $m => $ps) {
+                $errors[] = count($ps) === $lists->count() ? $m : (count($ps) === 1 ? 'Part ' . $ps[0] : 'Parts ' . implode(', ', $ps)) . ': ' . $m;
+            }
         }
 
         return array_values(array_unique($errors));
@@ -1125,7 +1357,8 @@ class StudioSchedulerController extends StudioBaseController
             }
             $options['privacy'] = $options['privacy'] ?? 'public';
         }
-        if ($account->platform === 'tiktok' && $when !== 'draft') {
+        if ($account->platform === 'tiktok' && $when !== 'draft' && ! StudioPlatforms::viaExtensionAccount($account)) {
+            // TikTok's API asks these every time; through the Sharer extension (2026-12-26) the page's own defaults stand in
             if (($options['mode'] ?? 'direct') === 'direct') {
                 if (empty($options['privacy'])) {
                     $errors[] = $label . ': choose who can see the video (TikTok asks for it every time).';
@@ -1337,7 +1570,7 @@ class StudioSchedulerController extends StudioBaseController
                     return $this->fail('That platform of the post was not found.', 404);
                 }
                 $label = $target->account?->platformInfo()['label'] ?? $target->platform;
-                if ($target->status === 'processing' && in_array($target->platform, StudioExtensionPosts::PLATFORMS, true)) {
+                if ($target->status === 'processing' && StudioExtensionPosts::isTarget($target)) {
                     // a Facebook profile / Reddit post waiting for the Sharer extension: taken back, unless it is posting it right now
                     if (! StudioExtensionPosts::cancel($target)) {
                         return $this->fail('The extension is posting it on ' . $label . ' right now. Wait a minute.');
@@ -1369,6 +1602,9 @@ class StudioSchedulerController extends StudioBaseController
                 }
                 // 2026-12-18: a draft may have been kept unfinished (Save to drafts): it goes out only when it would be accepted
                 foreach ($ready->where('status', 'draft') as $p) {
+                    if ($p->partsDraft()) {
+                        return $this->fail('This draft is reels in parts: open it with Edit and pick when Part 1 goes, so each video becomes its own post.');
+                    }
                     if ($problems = $this->draftProblems($p, 'now')) {
                         return $this->fail(($ready->count() > 1 ? ($p->brand?->name ?: 'One') . '\'s draft' : 'This draft') . ' is not finished: '
                             . implode(' ', array_slice($problems, 0, 3)) . ' Open it with Edit to finish it.');
@@ -1390,6 +1626,7 @@ class StudioSchedulerController extends StudioBaseController
                 $copy->autoTime = false;
                 $copy->autoDay = false;
                 $copy->priority = false;
+                $copy->series = $post->partsDraft() ? $post->series : null; // a copy is no part of the series
                 $copy->save();
                 foreach ($post->targets as $t) {
                     $c = $t->replicate(['externalId', 'externalUrl', 'processing', 'lastError', 'publishedAt', 'nextCheckAt']);
@@ -1408,7 +1645,7 @@ class StudioSchedulerController extends StudioBaseController
             case 'markPosted':
                 // a Facebook profile / Reddit post the Sharer extension makes (2026-12-09)
                 $target = $post->targets()->where('id', (int) $request->input('targetId'))->first();
-                if (! $target || ! in_array($target->platform, StudioExtensionPosts::PLATFORMS, true)) {
+                if (! $target || ! StudioExtensionPosts::posts($target)) {
                     return $this->fail('That platform of the post was not found.', 404);
                 }
                 if ($action === 'stopTarget') {
@@ -1479,6 +1716,11 @@ class StudioSchedulerController extends StudioBaseController
         $account = StudioAccount::active()->where('platform', 'tiktok')->find((int) $request->query('account'));
         if (! $account) {
             return $this->fail('TikTok account not found.', 404);
+        }
+        if (StudioPlatforms::viaExtensionAccount($account)) {
+            // 2026-12-26: posted by the Sharer extension on TikTok's own page: nothing to ask TikTok's API
+            return $this->ok(['via' => 'extension', 'nickname' => $account->displayName(), 'privacy' => ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'SELF_ONLY'],
+                'commentDisabled' => false, 'duetDisabled' => false, 'stitchDisabled' => false, 'maxSeconds' => (int) config('studio.platforms.tiktok.maxSeconds', 600)]);
         }
         try {
             return $this->ok((new \App\Services\Studio\Platforms\TiktokPlatform())->creatorInfo($account));

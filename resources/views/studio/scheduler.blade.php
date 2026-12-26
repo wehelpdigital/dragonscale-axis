@@ -20,6 +20,8 @@
         // 2026-12-09: only the company's own platforms (never X)
         'accounts' => $b->accounts->filter(fn ($a) => $b->usesPlatform($a->platform))->map(fn ($a) => [
             'id' => $a->id, 'platform' => $a->platform, 'name' => $a->displayName(), 'avatar' => $a->avatarUrl,
+            // 2026-12-26: posted by the Sharer extension (a TikTok account added through it; the Facebook profile and Reddit always)
+            'via' => \App\Services\Studio\Platforms\StudioPlatforms::viaExtensionAccount($a) ? 'extension' : null,
             'status' => $a->status, 'daysLeft' => $a->daysLeft(), 'error' => $a->lastError,
             // when the sign-in has to be done again (a post set after it would fail)
             'ends' => optional($a->signInEndsAt())->timezone('Asia/Manila')?->format('Y-m-d\TH:i'),
@@ -245,6 +247,8 @@
                             <div id="schLinkCard" class="mt-2" aria-live="polite"></div>
                         </div>
                         <div class="sc2-tray" id="schTray"></div>
+                        {{-- 2026-12-26: two videos or more: reels in parts (a post each, "Part 1", "Part 2"...) or together --}}
+                        <div class="sc2-parts" id="schParts" hidden></div>
                         <div class="sc2-fits" id="schFits"></div>
                         <div class="sc2-libbar" data-files-only>
                             <div class="sc-seg" id="schKind" role="group" aria-label="Show">
@@ -283,6 +287,7 @@
                                     <div class="sc2-custom-note" id="schCustomNote" hidden><i class="bx bx-pen"></i><span>Custom: when you save, its words are kept in <a href="{{ route('studio-writing.index') }}" target="_blank" rel="noopener">My writing</a> and the AI writes more like you.</span></div>
                                     <div class="sc2-banner mt-2" id="schLinkTip" hidden><i class="bx bx-link"></i><div>Your caption has a link. Post it as a link post so the platforms show its preview card. <button type="button" class="btn btn-sm btn-primary ms-1" id="schLinkTipGo">Use it as a link post</button></div></div>
                                 </div>
+                                <div class="sc2-banner mt-2 mb-0" id="schPartsCap" hidden></div>
                                 <div class="sc-field mt-2"><i class="bx bx-purchase-tag-alt"></i><input type="text" class="form-control form-control-sm" id="schPostTitle" maxlength="150" placeholder="Internal name (only you see it, optional)" aria-label="Internal name"></div>
                                 <div class="sc2-sub">Each account</div>
                                 <div id="schTargets"></div>

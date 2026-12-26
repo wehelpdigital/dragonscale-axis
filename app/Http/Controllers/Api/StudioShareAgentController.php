@@ -24,7 +24,8 @@ use Illuminate\Http\Request;
  *   {id: 'gj-<groupId>', type: 'group_join', url, groupName, minMembers, maxMembers, privacy, minPostsWeek, answer}
  *   {id: 'pp-<targetId>', type: 'profile_post', url, caption, mediaUrl, ...}   a scheduled Studio post on the admin's profile (1.4.0)
  *   {id: 'rp-<targetId>', type: 'reddit_post', url, subreddit, username, title, body, kind, flair, ...}   one to Reddit (1.4.0)
- *   (both: StudioExtensionPosts::dueTask / report)
+ *   {id: 'tp-<targetId>', type: 'tiktok_post', url, username, caption, who, comments, duet, stitch, aiGenerated, media, ...}   a video on TikTok (1.18.0, 2026-12-26)
+ *   (all three: StudioExtensionPosts::dueTask / report)
  *   {id: 'fs-|fl-|fa-|fc-|fx-|fm-<n>', type: 'friend_scan' | 'friend_look' | 'friend_add' | 'friend_check' | 'friend_cancel' | 'friend_self', url, ...}
  *   the friend finder (FbFriends, extension 1.8.0, 2026-12-17)
  *   {id: 'mi-|mt-|ms-|ml-<n>', type: 'mp_inbox' | 'mp_thread' | 'mp_send' | 'mp_list', url, ...}

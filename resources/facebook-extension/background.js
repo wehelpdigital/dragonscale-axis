@@ -111,6 +111,10 @@
  *   (1.17.1, 2026-12-24) mp_inbox reads only the inbox's own chat rows: never Facebook's notification
  *     pop-up ("New notification"), a dialog or an alert, and an unread chat's row (Facebook's hidden
  *     "Unread" first line) is read like any other (see marketplace.js)
+ *   (1.18.0, 2026-12-26) tiktok_post: a scheduled Studio video on TikTok (tiktok.js), on TikTok Studio's
+ *     upload page as the TikTok account DS AXIS names: the video (downloaded here), the caption, who can
+ *     watch, Comment / Duet / Stitch and the AI-generated label, then Post; once TikTok took it, the new
+ *     video's address is read from TikTok Studio's content page (or DS AXIS links your profile)
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -144,6 +148,8 @@ const TIMEOUTS = {
   profile_post: 18 * MINUTE,
   // a gallery uploads several pictures first (1.6.0)
   reddit_post: 8 * MINUTE,
+  // (1.18.0) a video of up to 200 MB downloaded, then uploaded to TikTok, which checks it before Post turns on
+  tiktok_post: 16 * MINUTE,
   // the friend finder (1.8.0): reading a group scrolls a while; the others open one profile
   friend_scan: 4 * MINUTE,
   // (1.10.0: it scrolls back through some weeks of their posts; your own friends list is long)
@@ -176,7 +182,7 @@ const FRIEND_STEPS = ['friend_scan', 'friend_look', 'friend_add', 'friend_check'
 /** The Marketplace manager's steps (1.12.0; mp_mine and mp_item 1.13.0; mp_card, mp_buyer and mp_scan 1.15.0): marketplace.js. */
 const MARKET_STEPS = ['mp_inbox', 'mp_thread', 'mp_send', 'mp_list', 'mp_mine', 'mp_item', 'mp_card', 'mp_buyer', 'mp_scan'];
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
-const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'friend_add', 'friend_cancel', 'mp_send', 'mp_list', 'mp_card'];
+const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'tiktok_post', 'friend_add', 'friend_cancel', 'mp_send', 'mp_list', 'mp_card'];
 const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request', mp_send: 'Send', mp_list: 'Publish', mp_card: 'A button on Your listings' };
 const LOG_SIZE = 40;
 const FACEBOOK = /^https:\/\/(www|web|m)\.facebook\.com\//;
@@ -185,6 +191,10 @@ const GROUP_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\/groups\/[^/?#]+/;
 const REDDIT = /^https:\/\/(old|www)\.reddit\.com\//;
 /** The new Reddit post's address in the tab once Reddit took it (Reddit opens it after Post). */
 const REDDIT_POST = /^https:\/\/(old|www)\.reddit\.com\/(r|user|u)\/[^/]+\/comments\/[a-z0-9]+/i;
+/** TikTok (1.18.0): its upload page, and the pages it opens once it took a video. */
+const TIKTOK = /^https:\/\/(www\.)?tiktok\.com\//;
+const TIKTOK_UPLOAD = /^https:\/\/(www\.)?tiktok\.com\/(tiktokstudio\/upload|upload|creator)/i;
+const TIKTOK_CONTENT = 'https://www.tiktok.com/tiktokstudio/content';
 /** old.reddit.com, only as the fallback of a Reddit post (1.7.0: Reddit closed it to most accounts). */
 const OLD_REDDIT = /^https:\/\/old\.reddit\.com\//;
 /** What www.reddit.com's submit page answered that old.reddit may still get past (nothing pressed yet). */
@@ -209,6 +219,7 @@ const WHAT = {
   group_join: 'Joining a group',
   profile_post: 'Posting on your Facebook profile',
   reddit_post: 'Posting to Reddit',
+  tiktok_post: 'Posting a video on TikTok',
   friend_scan: 'Looking for active people in a group',
   friend_look: 'Reading a profile',
   friend_add: 'Sending a friend request',
@@ -309,7 +320,7 @@ async function waitLoaded(tabId, opts = {}) {
   const started = Date.now();
   let moved = !opts.fromUrl;
   const site = opts.site || FACEBOOK;
-  const name = site === REDDIT ? 'Reddit' : 'Facebook';
+  const name = site === REDDIT ? 'Reddit' : site === TIKTOK ? 'TikTok' : 'Facebook';
   while (Date.now() - started < 45 * 1000) {
     await sleep(500);
     const t = await chrome.tabs.get(tabId).catch(() => null);
@@ -422,15 +433,16 @@ async function runInTab(tabId, task) {
   } catch (e) { /* the step still runs */ }
   // Reddit's steps live in reddit.js (1.7.0: www.reddit.com), Facebook's in facebook.js,
   // the friend finder's in friends.js on top of facebook.js's helpers (1.8.0),
-  // the Marketplace manager's in marketplace.js, also on top of them (1.12.0)
+  // the Marketplace manager's in marketplace.js, also on top of them (1.12.0), TikTok's in tiktok.js (1.18.0)
   const reddit = task.type === 'reddit_post';
+  const tiktok = task.type === 'tiktok_post';
   const friends = FRIEND_STEPS.includes(String(task.type));
   const market = MARKET_STEPS.includes(String(task.type));
-  await chrome.scripting.executeScript({ target: { tabId }, files: reddit ? ['reddit.js'] : friends ? ['facebook.js', 'friends.js'] : market ? ['facebook.js', 'marketplace.js'] : ['facebook.js'] });
+  await chrome.scripting.executeScript({ target: { tabId }, files: reddit ? ['reddit.js'] : tiktok ? ['tiktok.js'] : friends ? ['facebook.js', 'friends.js'] : market ? ['facebook.js', 'marketplace.js'] : ['facebook.js'] });
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: (t, r, f, m) => (r ? globalThis.__axisReddit : f ? globalThis.__axisFriends : m ? globalThis.__axisMarketplace : globalThis.__axisFacebook).run(t),
-    args: [task, reddit, friends, market],
+    func: (t, r, k, f, m) => (r ? globalThis.__axisReddit : k ? globalThis.__axisTiktok : f ? globalThis.__axisFriends : m ? globalThis.__axisMarketplace : globalThis.__axisFacebook).run(t),
+    args: [task, reddit, tiktok, friends, market],
   });
   return injection ? injection.result : null;
 }
@@ -602,6 +614,13 @@ function badTask(task) {
     if (task.fallbackUrl && !OLD_REDDIT.test(String(task.fallbackUrl))) return { code: 'bad_task', message: 'The old.reddit address is not an old.reddit.com one.' };
     return null;
   }
+  if (type === 'tiktok_post') {
+    if (!TIKTOK_UPLOAD.test(url)) return { code: 'bad_task', message: 'The upload address is not a TikTok one.' };
+    if (!String(task.username || '').trim()) return { code: 'bad_task', message: 'The TikTok post needs the TikTok account to post as.' };
+    const list = mediaList(task);
+    if (list.length !== 1 || list[0].mediaKind !== 'video' || !/^https?:\/\//i.test(String(list[0].mediaUrl || ''))) return { code: 'bad_task', message: 'A TikTok post needs one video to download.' };
+    return null;
+  }
   if (!GROUP_URL.test(url)) return { code: 'bad_task', message: 'The group address is not a Facebook group one.' };
   if (type === 'group_share' && !String(task.text || '').trim()) return { code: 'bad_task', message: 'There are no words to post.' };
   if (type === 'group_share' && task.mode === 'share' && (!FACEBOOK_URL.test(String(task.postUrl || '')) || !String(task.groupName || '').trim())) {
@@ -616,7 +635,7 @@ function badTask(task) {
 
 /** The file of the post running now, by task id; the tab asks for it in pieces (cmd "file"). */
 const files = {};
-const POSTS = ['profile_post', 'reddit_post'];
+const POSTS = ['profile_post', 'reddit_post', 'tiktok_post'];
 const mb = (n) => (Number(n) / 1048576).toFixed(Number(n) < 10485760 ? 1 : 0) + ' MB';
 
 /** The post's files, in order: task.media (1.6.0), else the one file at the top of the task. */
@@ -687,8 +706,9 @@ async function recoverPostTask() {
   const { postTask } = await chrome.storage.local.get('postTask');
   if (!postTask || !postTask.taskId) return;
   const reddit = postTask.type === 'reddit_post';
+  const tiktok = postTask.type === 'tiktok_post';
   const error = postTask.pressed
-    ? { code: 'unsure', message: 'Post was pressed, then Chrome or the extension stopped. Look at ' + (reddit ? 'the subreddit on Reddit.' : 'your Facebook profile.') }
+    ? { code: 'unsure', message: 'Post was pressed, then Chrome or the extension stopped. Look at ' + (reddit ? 'the subreddit on Reddit.' : tiktok ? 'your TikTok profile.' : 'your Facebook profile.') }
     : { code: 'no_tab', message: 'Chrome or the extension stopped before anything was posted.' };
   const { outbox } = await getState();
   await chrome.storage.local.set({ outbox: outbox.concat([{ taskId: postTask.taskId, ok: false, result: {}, error }]) });
@@ -712,8 +732,9 @@ async function landed(tabId, ms) {
  * after Post): Chrome never settles a script whose page went away, so waiting for it alone
  * would run into the step's time limit. null when the tab moved on.
  */
-async function runUntilMoved(tabId, task) {
+async function runUntilMoved(tabId, task, posted = REDDIT_POST) {
   const id = String(task.id);
+  const name = task.type === 'tiktok_post' ? 'TikTok' : 'Reddit';
   // (the address without its query: Reddit's own submit page rewrites ?type=IMAGE as it opens)
   const page = (t) => String((t && t.url) || '').split(/[?#]/)[0].replace(/\/+$/, '');
   const from = page(await chrome.tabs.get(tabId).catch(() => null));
@@ -725,9 +746,9 @@ async function runUntilMoved(tabId, task) {
       await sleep(1000);
       if (settled) break;
       const t = await chrome.tabs.get(tabId).catch(() => null);
-      if (!t) return { error: fail('no_tab', 'The Reddit tab was closed.') };
+      if (!t) return { error: fail('no_tab', 'The ' + name + ' tab was closed.') };
       // (before submit too: a redirect, e.g. to Reddit's sign-in, is run once more by redditRun)
-      if ((pressed[id] && REDDIT_POST.test(String(t.url || ''))) || (from && page(t) !== from)) return { moved: true };
+      if ((pressed[id] && posted.test(String(t.url || ''))) || (from && page(t) !== from)) return { moved: true };
     }
     return null;
   })();
@@ -901,6 +922,80 @@ async function redditStep(tabId, task, deadline) {
   };
 }
 
+/** tiktok.js in the tab; once more if the page moved on before Post was pressed (a redirect), never after. */
+async function tiktokRun(tabId, task) {
+  const id = String(task.id);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const answer = await runUntilMoved(tabId, task, /^https:\/\/(www\.)?tiktok\.com\/(tiktokstudio\/content|@)/i);
+      if (answer || pressed[id]) return answer;
+    } catch (e) {
+      if (pressed[id] || attempt > 0) throw e;
+    }
+    await sleep(3000);
+    for (let i = 0; i < 30; i++) {
+      const t = await chrome.tabs.get(tabId).catch(() => null);
+      if (!t) throw fail('no_tab', 'The TikTok tab was closed.');
+      if (t.status === 'complete') break;
+      await sleep(500);
+    }
+  }
+  return null;
+}
+
+/**
+ * tiktok_post (1.18.0): TikTok Studio's upload page (tiktok.js). Once TikTok took the video it may
+ * open another page (its content list), which can end the script there: a tab that left the upload
+ * page after Post counts as posted. The new video's address is then read from TikTok Studio's
+ * content page (tiktok.js, phase "link"); none found there is no failure (DS AXIS links the profile).
+ */
+async function tiktokStep(tabId, task, deadline) {
+  const id = String(task.id);
+  let answer = null;
+  let broke = null;
+  try { answer = await tiktokRun(tabId, task); } catch (e) { broke = e; }
+  const code = answer && answer.error && answer.error.code;
+  let result = null;
+  if (answer && typeof answer === 'object' && answer.ok) {
+    // a test run: nothing more to do
+    if (!answer.result || !answer.result.posted) return answer;
+    result = answer.result;
+  } else if (answer && typeof answer === 'object' && !['unsure', 'page_not_loaded', 'extension_error'].includes(code)) {
+    return answer;
+  } else if (pressed[id]) {
+    const t = await chrome.tabs.get(tabId).catch(() => null);
+    const url = String((t && t.url) || '');
+    if (TIKTOK.test(url) && !TIKTOK_UPLOAD.test(url)) {
+      const steps = ((answer && answer.result && answer.result.steps) || []).concat(['TikTok moved on to ' + url.replace(/^https:\/\/(www\.)?tiktok\.com/, '').split(/[?#]/)[0].slice(0, 60)]);
+      result = { posted: true, permalink: null, steps };
+    }
+  }
+  if (result) {
+    if (!result.permalink && deadline - Date.now() > 75000) {
+      try {
+        // TikTok lists a new video a little after it took it
+        await sleep(rand(8000, 15000));
+        await navigate(tabId, TIKTOK_CONTENT, TIKTOK);
+        const link = await runInTab(tabId, Object.assign({}, task, { phase: 'link' }));
+        if (link && link.ok && link.result) {
+          if (link.result.permalink) result.permalink = String(link.result.permalink);
+          result.steps = (result.steps || []).concat(link.result.steps || []);
+        }
+      } catch (e) {
+        result.steps = (result.steps || []).concat(['Could not read the new video\'s address (' + String((e && e.message) || e).slice(0, 100) + ')']);
+      }
+    }
+    return { ok: true, result };
+  }
+  if (broke) throw broke;
+  return answer && typeof answer === 'object' ? answer : {
+    ok: false,
+    error: pressed[id]
+      ? { code: 'unsure', message: 'Post was pressed but TikTok did not say whether it took the video. Look at your TikTok profile before pressing Retry.' }
+      : { code: 'page_not_loaded', message: 'The TikTok tab did not answer.' },
+  };
+}
+
 async function closeTab(tabId, now) {
   if (!tabId) return;
   // a few seconds first, like a person, and so Facebook's page finishes what it was sending
@@ -1017,6 +1112,7 @@ async function runTask(task) {
   const id = String(task.id);
   const type = String(task.type || '');
   const reddit = type === 'reddit_post';
+  const tiktok = type === 'tiktok_post';
   pressed[id] = false;
   runningTask = id;
   let tabId = null;
@@ -1038,9 +1134,10 @@ async function runTask(task) {
       if (type === 'mp_send' && mediaList(task).length) await download(task);
       // a group share from the Page post itself (Share > Group) starts on the post
       const first = type === 'group_share' && task.mode === 'share' ? task.postUrl : task.url;
-      await openTab(first, (t) => { tabId = t; rememberTab(t, task); }, reddit ? REDDIT : FACEBOOK);
+      await openTab(first, (t) => { tabId = t; rememberTab(t, task); }, reddit ? REDDIT : tiktok ? TIKTOK : FACEBOOK);
       if (type === 'group_check') return await groupCheck(tabId, task, deadline);
       if (reddit) return await redditStep(tabId, task, deadline);
+      if (tiktok) return await tiktokStep(tabId, task, deadline);
       if (type === 'mp_list') return await listingStep(tabId, task);
       if (type === 'mp_inbox') return await inboxStep(tabId, task, deadline);
       if (type === 'mp_scan') return await scanStep(tabId, task, deadline);
@@ -1049,7 +1146,7 @@ async function runTask(task) {
       const message = String((e && e.message) || e);
       if (e && e.tabId) tabId = e.tabId;
       // after Post was pressed nothing may be tried again: whatever broke, look at Facebook
-      if (pressed[id]) return { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step broke (' + message.slice(0, 120) + '). Look at ' + (reddit ? 'the subreddit on Reddit.' : 'Facebook.') } };
+      if (pressed[id]) return { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step broke (' + message.slice(0, 120) + '). Look at ' + (reddit ? 'the subreddit on Reddit.' : tiktok ? 'your TikTok profile.' : 'Facebook.') } };
       const code = (e && e.code) || (/Cannot access|cannot be scripted|No tab/i.test(message) ? 'no_tab' : 'extension_error');
       return { ok: false, error: { code, message } };
     }
@@ -1061,7 +1158,7 @@ async function runTask(task) {
   const timedOut = !outcome;
   if (!outcome) {
     if (pressed[id]) {
-      const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', reddit_post: 'the subreddit on Reddit.', friend_add: 'their Facebook profile.', friend_cancel: 'their Facebook profile.',
+      const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', reddit_post: 'the subreddit on Reddit.', tiktok_post: 'your TikTok profile.', friend_add: 'their Facebook profile.', friend_cancel: 'their Facebook profile.',
         mp_send: 'the chat on Facebook (DS AXIS reads it again).', mp_list: 'your Marketplace listings.', mp_card: 'Your listings on Marketplace.' }[type] || 'the Facebook group.';
       outcome = { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step ran out of time. Look at ' + lookAt } };
     } else if (SHARES.includes(type)) {
@@ -1096,6 +1193,8 @@ async function runTask(task) {
         : (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
     } else if (reddit) {
       await notify(tabId, code === 'unsure' ? 'Check Reddit' : 'Reddit post needs you', (outcome.error && outcome.error.message) || 'Finish it in the Reddit tab.');
+    } else if (tiktok) {
+      await notify(tabId, code === 'unsure' ? 'Check your TikTok profile' : 'TikTok post needs you', (outcome.error && outcome.error.message) || 'Finish it in the TikTok tab.');
     } else if (type === 'profile_post') {
       await notify(tabId, code === 'unsure' ? 'Check your Facebook profile' : 'Facebook post needs you', (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
     } else {
@@ -1135,6 +1234,8 @@ function doneText(task, outcome, label) {
       return label + ' — ' + (r.already ? 'it was already there from an earlier try' : 'posted') + (task.textOnly ? ' (words only)' : mediaList(task).length > 1 ? ' (' + mediaList(task).length + ' photos)' : '');
     case 'reddit_post':
       return label + ' — ' + (r.already ? 'it was already there from an earlier try' : 'posted') + (r.commentError ? ' (its words could not be added as a comment)' : '');
+    case 'tiktok_post':
+      return label + ' — posted' + (r.permalink ? '' : ' (TikTok had not listed it yet; DS AXIS links your profile)');
     case 'group_join':
       return label + ' — ' + (r.joined ? 'joined' : r.requested ? 'asked to join; it waits for the group’s admins' : 'Join pressed') + (r.answered ? ' (' + r.answered + ' question(s) answered)' : '');
     case 'friend_scan':
@@ -1237,8 +1338,8 @@ async function tickOnce(reason) {
       await addLog('ok', doneText(task, outcome, label));
     } else {
       await addLog('error', (task.dryRun ? 'Test' : label) + ': ' + ((outcome.error && outcome.error.message) || 'failed'));
-      // (Facebook's sign-in only: a Reddit step signed out of Reddit says nothing about Facebook)
-      if (outcome.error && ['logged_out', 'challenge'].includes(outcome.error.code) && task.type !== 'reddit_post') {
+      // (Facebook's sign-in only: a Reddit or TikTok step signed out there says nothing about Facebook)
+      if (outcome.error && ['logged_out', 'challenge'].includes(outcome.error.code) && !['reddit_post', 'tiktok_post'].includes(task.type)) {
         try { await axis(await getState(), 'POST', '/state', { state: outcome.error.code, message: outcome.error.message }); } catch (e) { /* reported with the step anyway */ }
       }
     }

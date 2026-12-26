@@ -188,7 +188,7 @@ class StudioInsights
                 return $driver->postMetrics($t);
             }
         }
-        if (StudioPlatforms::viaExtension((string) $t->platform)) {
+        if (StudioPlatforms::viaExtension((string) $t->platform) || ($acc && StudioPlatforms::viaExtensionAccount($acc))) { // 2026-12-26: TikTok through the extension
             return [[], 'Posted by the Chrome extension: this platform gives Studio no numbers.'];
         }
         if ($t->platform === 'linkedin') {
