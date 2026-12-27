@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Studio\StudioGroupCampaignController;
+use App\Http\Controllers\Studio\StudioGroupFinderController;
 use App\Http\Controllers\Studio\StudioGroupsController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,9 +16,13 @@ Route::post('/studio-groups-save', [StudioGroupsController::class, 'save'])->nam
 Route::post('/studio-groups-action', [StudioGroupsController::class, 'action'])->name('studio-groups.action')->middleware('auth');
 Route::post('/studio-groups-settings', [StudioGroupsController::class, 'settingsSave'])->name('studio-groups.settings')->middleware('auth');
 Route::post('/studio-groups-share', [StudioGroupsController::class, 'share'])->name('studio-groups.share')->middleware('auth');
-// 2026-12-08: finding and joining groups (search words per company, the joining settings)
-Route::post('/studio-groups-terms', [StudioGroupsController::class, 'terms'])->name('studio-groups.terms')->middleware('auth');
-Route::post('/studio-groups-join-settings', [StudioGroupsController::class, 'joinSettingsSave'])->name('studio-groups.join-settings')->middleware('auth');
+// 2026-12-27: Group finder: finding and joining groups in batches, each for one company with its own words and settings
+// (it was a card on the Groups page, 2026-12-08, with one set of settings for all companies)
+Route::get('/studio-group-finder', [StudioGroupFinderController::class, 'index'])->name('studio-group-finder.index')->middleware('auth');
+Route::get('/studio-group-finder-data', [StudioGroupFinderController::class, 'data'])->name('studio-group-finder.data')->middleware('auth');
+Route::post('/studio-group-finder-save', [StudioGroupFinderController::class, 'save'])->name('studio-group-finder.save')->middleware('auth');
+Route::post('/studio-group-finder-action', [StudioGroupFinderController::class, 'action'])->name('studio-group-finder.action')->middleware('auth');
+Route::post('/studio-group-finder-terms', [StudioGroupFinderController::class, 'terms'])->name('studio-group-finder.terms')->middleware('auth');
 // 2026-12-16: group campaigns: one company's Page posts shared more often into a few chosen groups (StudioGroupCampaigns)
 Route::get('/studio-group-campaign', [StudioGroupCampaignController::class, 'index'])->name('studio-group-campaign.index')->middleware('auth');
 Route::get('/studio-group-campaign-data', [StudioGroupCampaignController::class, 'data'])->name('studio-group-campaign.data')->middleware('auth');

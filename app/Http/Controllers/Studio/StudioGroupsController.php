@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Studio;
 use App\Models\StudioBrand;
 use App\Models\StudioFbGroup;
 use App\Models\StudioGroupCampaign;
+use App\Models\StudioGroupFinderBatch;
 use App\Models\StudioGroupSearch;
 use App\Models\StudioGroupShare;
 use App\Models\StudioShareSetting;
@@ -60,14 +61,14 @@ class StudioGroupsController extends StudioBaseController
             'share' => $s,
             'cfg' => $s ? StudioGroupShares::cfg($s) : null,
             'finder' => $s && StudioGroupFinder::installed(),
-            'join' => $s && StudioGroupFinder::installed() ? StudioGroupFinder::cfg($s) : null,
+            // 2026-12-27: finding and joining groups is its own page now, in batches per company (Group finder)
+            'finderOn' => $s && StudioGroupFinder::installed() ? StudioGroupFinder::running($this->uid())->count() : 0,
             'ranking' => $s && StudioGroupRank::installed(),
             // 2026-12-16: a group campaign that is on turns the regular group sharing off
             'campaign' => $s ? StudioGroupCampaigns::on($this->uid()) : null,
             'campaigns' => StudioGroupCampaigns::installed(),
             'routes' => [
-                'terms' => route('studio-groups.terms'),
-                'joinSettings' => route('studio-groups.join-settings'),
+                'finder' => route('studio-group-finder.index'),
                 'data' => route('studio-groups.data'),
                 'save' => route('studio-groups.save'),
                 'action' => route('studio-groups.action'),
@@ -116,7 +117,8 @@ class StudioGroupsController extends StudioBaseController
         $byGroup = $shares->groupBy('groupId');
         $finder = StudioGroupFinder::installed();
         $terms = $finder ? StudioGroupSearch::forUser($uid)->pluck('term', 'id') : collect();
-        $rows = $groups->map(function (StudioFbGroup $g) use ($byGroup, $clicks, $finder, $terms, $ranked, $now) {
+        $batches = $finder ? StudioGroupFinderBatch::forUser($uid)->pluck('name', 'id') : collect();
+        $rows = $groups->map(function (StudioFbGroup $g) use ($byGroup, $clicks, $finder, $terms, $batches, $ranked, $now) {
             $mine = $byGroup->get($g->id, collect());
             $measured = $mine->filter(fn ($x) => is_array($x->metrics) && (isset($x->metrics['reactions']) || isset($x->metrics['comments'])));
             $avg = fn (string $k) => $measured->isEmpty() ? null : round($measured->avg(fn ($x) => (int) ($x->metrics[$k] ?? 0)), 1);
@@ -151,6 +153,9 @@ class StudioGroupsController extends StudioBaseController
                 // found and joined by the extension (2026-12-08)
                 'source' => $finder ? (string) $g->source : 'manual',
                 'searchTerm' => $finder && $g->searchId ? $terms->get($g->searchId) : null,
+                // 2026-12-27: the Group finder batch that found it or joins it
+                'finderBatchId' => $finder ? $g->finderBatchId : null,
+                'finderBatch' => $finder && $g->finderBatchId ? $batches->get($g->finderBatchId) : null,
                 'postsWeek' => $finder ? $g->postsWeek : null,
                 'joinStatus' => $finder ? $g->joinStatus : null,
                 'joinLabel' => $finder && $g->joinStatus ? (StudioFbGroup::JOIN[$g->joinStatus] ?? $g->joinStatus) : null,
@@ -189,7 +194,7 @@ class StudioGroupsController extends StudioBaseController
                 'state' => $s->agentState,
                 'stateMessage' => $s->agentMessage,
             ],
-            'join' => $finder ? StudioGroupFinder::status($s) : null,
+            'finder' => $finder ? ['running' => StudioGroupFinder::running($uid)->count(), 'queued' => StudioGroupFinder::queued($uid)] : null,
             'today' => [
                 'shared' => StudioGroupShares::sharedToday($uid, $now),
                 'planned' => StudioGroupShare::active()->forUser($uid)->whereIn('status', ['writing', 'review', 'ready'])->whereBetween('dueAt', [$dayStart, $dayStart->copy()->addDay()])->count(),
@@ -291,9 +296,17 @@ class StudioGroupsController extends StudioBaseController
                 if (! StudioGroupFinder::installed() || ! in_array($g->joinStatus, ['skipped', 'failed', 'queued'], true) && ! ($g->joinStatus === null && $g->membership === 'not_member')) {
                     return $this->fail('This group cannot be joined from here.');
                 }
-                $g->update(['joinStatus' => 'queued', 'joinAttempts' => 0, 'joinError' => null, 'status' => 'active', 'membership' => 'not_member', 'checkedAt' => StudioGroupFinder::now()]);
+                // 2026-12-27: joined at the pace of a Group finder batch of its company (its own batch first)
+                $batch = StudioGroupFinder::batchFor($g);
+                if (! $batch) {
+                    return $this->fail('Make a Group finder batch for ' . (optional($g->brand)->name ?: 'this company') . ' first (Facebook > Group manager > Group finder): groups are joined at a batch\'s pace.');
+                }
+                $g->update(['joinStatus' => 'queued', 'joinAttempts' => 0, 'joinError' => null, 'status' => 'active', 'membership' => 'not_member', 'checkedAt' => StudioGroupFinder::now(),
+                    'finderBatchId' => $batch->id]);
 
-                return $this->ok(null, 'Queued: the extension joins it at its next join turn (inside your hours and today\'s join limit).');
+                return $this->ok(null, $batch->status === 'running'
+                    ? 'Queued: the Group finder batch "' . $batch->name . '" joins it at its next join turn (inside your hours and its join limit).'
+                    : 'Queued in the Group finder batch "' . $batch->name . '", which is not running: it is joined once you start that batch.');
             case 'nojoin':
                 if (! StudioGroupFinder::installed() || $g->joinStatus !== 'queued') {
                     return $this->fail('This group is not waiting to be joined.');
@@ -390,129 +403,6 @@ class StudioGroupsController extends StudioBaseController
                 ? 'Saved. Page posts are shared into the groups within these limits.'
                 : 'Saved. Facebook Groups are off: nothing is shared to or checked in them.'))
             . ($released ? ' The ' . $released . ' share' . ($released === 1 ? '' : 's') . ' waiting for your OK will go out on their own.' : ''));
-    }
-
-    /** Search words: {brandId, term} adds one; {id, action: delete | pause | resume} changes one. */
-    public function terms(Request $request)
-    {
-        if (! StudioGroupFinder::installed()) {
-            return $this->fail('Finding and joining groups is not installed on this server yet (php artisan migrate).');
-        }
-        $uid = $this->uid();
-        if ($request->filled('id')) {
-            $t = StudioGroupSearch::active()->forUser($uid)->find((int) $request->input('id'));
-            if (! $t) {
-                return $this->fail('Those search words were not found.', 404);
-            }
-            switch ((string) $request->input('action')) {
-                case 'delete':
-                    $t->update(['delete_status' => 'deleted']);
-
-                    return $this->ok(null, 'Removed. The groups it found stay on the list.');
-                case 'pause':
-                    $t->update(['status' => 'paused']);
-
-                    return $this->ok(null, 'Paused: Facebook is not searched for these words.');
-                case 'resume':
-                    $t->update(['status' => 'active']);
-
-                    return $this->ok(null, 'Resumed.');
-            }
-
-            return $this->fail('Unknown action.');
-        }
-        $v = Validator::make($request->all(), [
-            'brandId' => 'required|integer',
-            'term' => 'required|string|min:2|max:120',
-        ], [
-            'term.required' => 'Type the words to search Facebook groups for.',
-            'term.min' => 'Use at least 2 letters.',
-            'term.max' => 'Keep the search words under 120 characters.',
-        ]);
-        if ($v->fails()) {
-            return $this->fail($v->errors()->first());
-        }
-        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
-        if (! $brand) {
-            return $this->fail('Pick the company these words are for.');
-        }
-        $term = trim(preg_replace('/\s+/u', ' ', (string) $request->input('term')));
-        $mine = StudioGroupSearch::active()->forUser($uid)->where('brandId', $brand->id)->get(['term']);
-        if ($mine->contains(fn ($t) => mb_strtolower($t->term) === mb_strtolower($term))) {
-            return $this->fail('"' . $term . '" is already on ' . $brand->name . '\'s search words.');
-        }
-        if ($mine->count() >= StudioGroupFinder::TERMS_MAX) {
-            return $this->fail('At most ' . StudioGroupFinder::TERMS_MAX . ' search words per company. Remove one first.');
-        }
-        $t = StudioGroupSearch::create(['usersId' => $uid, 'brandId' => $brand->id, 'term' => $term, 'status' => 'active', 'delete_status' => 'active']);
-        $s = $this->settings();
-
-        return $this->ok(['id' => $t->id], 'Added. ' . (StudioGroupFinder::cfg($s)['enabled']
-            ? 'Facebook is searched for it at the extension\'s next search turn (inside your sharing hours).'
-            : 'Finding and joining groups is switched off below: switch it on to start.'));
-    }
-
-    public function joinSettingsSave(Request $request)
-    {
-        if (! StudioGroupFinder::installed()) {
-            return $this->fail('Finding and joining groups is not installed on this server yet (php artisan migrate).');
-        }
-        $v = Validator::make($request->all(), [
-            'joinEnabled' => 'nullable|boolean',
-            'joinDailyMax' => 'required|integer|min:1|max:10',
-            'joinSearchesPerDay' => 'required|integer|min:1|max:6',
-            'joinGapMin' => 'required|integer|min:20|max:600',
-            'joinGapMax' => 'required|integer|min:20|max:720',
-            'joinMinMembers' => 'required|integer|min:0|max:100000000',
-            'joinMaxMembers' => 'nullable|integer|min:1|max:2000000000',
-            'joinPrivacy' => 'required|in:any,public,private',
-            'joinMinPostsWeek' => 'required|integer|min:0|max:1000',
-            'joinSkipWords' => 'nullable|string|max:500',
-            'joinAnswer' => 'nullable|boolean',
-            'joinAbout' => 'nullable|string|max:2000',
-        ], [
-            'joinDailyMax.max' => 'Ten joins a day is the most (3 or fewer is safer).',
-            'joinDailyMax.min' => 'At least one join a day.',
-            'joinSearchesPerDay.max' => 'Six searches a day is the most.',
-            'joinSearchesPerDay.min' => 'At least one search a day.',
-            'joinGapMin.min' => 'Wait at least 20 minutes between joins.',
-            'joinGapMin.max' => 'At most 600 minutes for the shortest wait.',
-            'joinGapMax.min' => 'Wait at least 20 minutes between joins.',
-            'joinGapMax.max' => 'At most 720 minutes (12 hours) between joins.',
-            'joinMinMembers.max' => 'That member count is too big.',
-            'joinMaxMembers.min' => 'Leave "at most" empty for no upper limit.',
-            'joinPrivacy.in' => 'Pick any, public or private groups.',
-            'joinSkipWords.max' => 'Keep the words to skip under 500 characters.',
-            'joinAbout.max' => 'Keep "About me" under 2,000 characters.',
-        ]);
-        if ($v->fails()) {
-            return $this->fail($v->errors()->first());
-        }
-        if ((int) $request->input('joinGapMax') < (int) $request->input('joinGapMin')) {
-            return $this->fail('The longest wait between joins must be at least the shortest.');
-        }
-        if ($request->filled('joinMaxMembers') && (int) $request->input('joinMaxMembers') <= (int) $request->input('joinMinMembers')) {
-            return $this->fail('"At most" members must be more than "at least".');
-        }
-        $s = $this->settings();
-        $s->update([
-            'joinEnabled' => $request->boolean('joinEnabled'),
-            'joinDailyMax' => (int) $request->input('joinDailyMax'),
-            'joinSearchesPerDay' => (int) $request->input('joinSearchesPerDay'),
-            'joinGapMin' => (int) $request->input('joinGapMin'),
-            'joinGapMax' => (int) $request->input('joinGapMax'),
-            'joinMinMembers' => (int) $request->input('joinMinMembers'),
-            'joinMaxMembers' => $request->filled('joinMaxMembers') ? (int) $request->input('joinMaxMembers') : null,
-            'joinPrivacy' => (string) $request->input('joinPrivacy'),
-            'joinMinPostsWeek' => (int) $request->input('joinMinPostsWeek'),
-            'joinSkipWords' => implode(', ', StudioGroupFinder::skipWords((string) $request->input('joinSkipWords'))) ?: null,
-            'joinAnswer' => $request->boolean('joinAnswer'),
-            'joinAbout' => trim((string) $request->input('joinAbout')) ?: null,
-        ]);
-
-        return $this->ok(StudioGroupFinder::cfg($s->fresh()), $request->boolean('joinEnabled')
-            ? 'Saved. Groups are found and joined within these limits, inside your sharing hours.'
-            : 'Saved. Finding and joining groups is off.');
     }
 
     /** {id, action: approve | now | save | skip | rewrite | done, text?} on one group share. */

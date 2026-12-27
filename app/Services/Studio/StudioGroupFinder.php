@@ -4,9 +4,11 @@ namespace App\Services\Studio;
 
 use App\Models\StudioBrand;
 use App\Models\StudioFbGroup;
+use App\Models\StudioGroupFinderBatch;
 use App\Models\StudioGroupSearch;
 use App\Models\StudioShareSetting;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -17,19 +19,27 @@ use RuntimeException;
  * shares into groups (StudioGroupShares): in the admin's own signed-in Chrome,
  * one step at a time, in a background tab that is closed afterwards.
  *
- *   group_search  Facebook's group search for one of a company's search words
- *                 (studio_group_searches); the groups that fit the requirements
- *                 (members, privacy, posts a week, words to skip) and are not on
- *                 any list yet (removed ones included) are added to that
- *                 company's list as "waiting to join"
+ *   group_search  Facebook's group search for one of a batch's search words
+ *                 (studio_group_searches); the groups that fit the batch's
+ *                 requirements (members, privacy, posts a week, words to skip) and
+ *                 are not on any list yet (removed ones included) are added to the
+ *                 batch's company's list as "waiting to join"
  *   group_join    a waiting group: its page is read again (the requirements once
  *                 more), Join is pressed, and when the group asks questions the
  *                 AI answers them as the admin (POST /answers, from the tab)
  *
- * Pace: only inside the sharing hours, at most joinDailyMax joins and
- * joinSearchesPerDay searches a day, a random joinGapMin–joinGapMax minutes
- * between any two of them (joinNextAt), never within SHARE_DISTANCE minutes of
- * a share, no new requests while PENDING_MAX wait for the groups' admins.
+ * Batches (2026-12-27, Facebook > Group manager > Group finder): each batch is for
+ * one company, with its own search words and settings (studio_group_finder_batches).
+ * Several may run at once; they take turns (the one whose last step is oldest first).
+ *
+ * Pace, per batch: at most dailyMax joins and searchesPerDay searches a day, a random
+ * gapMin–gapMax minutes between its steps (nextAt; the first of a day a random while
+ * into the hours). For the account, all batches together: only inside the sharing
+ * hours, at most ACCOUNT_JOINS_MAX joins and ACCOUNT_SEARCHES_MAX searches a day,
+ * ACCOUNT_GAP_MINUTES between any two steps (studio_share_settings.joinNextAt, which
+ * also keeps the day's pause after Facebook refused a join), never within
+ * SHARE_DISTANCE minutes of a share, no new requests while PENDING_MAX wait for the
+ * groups' admins.
  *
  * Afterwards the membership checks (group_verify) follow each request: joined,
  * still waiting, or, UNJOINABLE_DAYS after the request and still not let in,
@@ -46,8 +56,14 @@ class StudioGroupFinder
     /** A requested group is checked again after this many days. */
     public const REQUEST_CHECK_DAYS = 3;
 
-    /** The same search words again after this many days. */
+    /** The same search words again after this many days, unless the batch says otherwise. */
     public const SEARCH_AGAIN_DAYS = 7;
+
+    /** A batch that searches its words once: "again" is this far off (never, in practice). */
+    public const ONCE_DAYS = 3650;
+
+    /** A failed search is tried again after this many hours. */
+    public const RETRY_HOURS = 3;
 
     /** Join requests waiting for the groups' admins: no new ones past this. */
     public const PENDING_MAX = 20;
@@ -66,11 +82,21 @@ class StudioGroupFinder
     /** Minutes between a share and a join or search. */
     public const SHARE_DISTANCE = 10;
 
-    /** Search words per company at most. */
+    /** Search words per batch at most. */
     public const TERMS_MAX = 20;
+
+    /** Batches per admin at most (not counting removed ones). */
+    public const BATCHES_MAX = 50;
 
     /** After Facebook refuses a join (limits), no joins or searches for this long. */
     public const REFUSED_PAUSE_HOURS = 24;
+
+    /** All batches together: joins and searches a day at most, and minutes between any two of their steps. */
+    public const ACCOUNT_JOINS_MAX = 10;
+
+    public const ACCOUNT_SEARCHES_MAX = 12;
+
+    public const ACCOUNT_GAP_MINUTES = 20;
 
     /** Failures where nothing was pressed: tried again later (at most MAX_ATTEMPTS). */
     public const SAFE_RETRY = ['logged_out', 'challenge', 'no_tab', 'page_not_loaded', 'timeout_before_post', 'extension_error', 'no_join_button'];
@@ -89,7 +115,8 @@ class StudioGroupFinder
         }
         try {
             return self::$installed = Schema::hasTable('studio_group_searches') && Schema::hasColumn('studio_fb_groups', 'joinStatus')
-                && Schema::hasColumn('studio_share_settings', 'joinEnabled');
+                && Schema::hasColumn('studio_share_settings', 'joinNextAt')
+                && Schema::hasTable('studio_group_finder_batches') && Schema::hasColumn('studio_fb_groups', 'finderBatchId');
         } catch (\Throwable $e) {
             return false;
         }
@@ -100,25 +127,44 @@ class StudioGroupFinder
         return Carbon::now('Asia/Manila');
     }
 
-    /** The admin's joining settings with the defaults filled in. */
-    public static function cfg(StudioShareSetting $s): array
+    /** What a new batch starts with. */
+    public static function defaults(): array
     {
-        $min = max(20, min(600, (int) ($s->joinGapMin ?? 45)));
+        return [
+            'enabled' => false, 'dailyMax' => 3, 'searchesPerDay' => 2, 'gapMin' => 45, 'gapMax' => 150, 'minMembers' => 1000, 'maxMembers' => null,
+            'privacy' => 'any', 'minPostsWeek' => 1, 'skipWords' => [], 'answer' => true, 'about' => '', 'repeatDays' => self::SEARCH_AGAIN_DAYS,
+        ];
+    }
+
+    /** A batch's settings with the limits kept (the defaults without one). */
+    public static function cfg(?StudioGroupFinderBatch $b): array
+    {
+        if (! $b) {
+            return self::defaults();
+        }
+        $min = max(20, min(600, (int) ($b->gapMin ?? 45)));
 
         return [
-            'enabled' => $s->joinEnabled === null ? true : (bool) $s->joinEnabled,
-            'dailyMax' => max(1, min(10, (int) ($s->joinDailyMax ?? 3))),
-            'searchesPerDay' => max(1, min(6, (int) ($s->joinSearchesPerDay ?? 2))),
+            'enabled' => $b->status === 'running',
+            'dailyMax' => max(1, min(10, (int) ($b->dailyMax ?? 3))),
+            'searchesPerDay' => max(1, min(6, (int) ($b->searchesPerDay ?? 2))),
             'gapMin' => $min,
-            'gapMax' => max($min, min(720, (int) ($s->joinGapMax ?? 150))),
-            'minMembers' => max(0, (int) ($s->joinMinMembers ?? 1000)),
-            'maxMembers' => $s->joinMaxMembers ? (int) $s->joinMaxMembers : null,
-            'privacy' => in_array($s->joinPrivacy, ['public', 'private'], true) ? $s->joinPrivacy : 'any',
-            'minPostsWeek' => max(0, (int) ($s->joinMinPostsWeek ?? 1)),
-            'skipWords' => self::skipWords($s->joinSkipWords),
-            'answer' => $s->joinAnswer === null ? true : (bool) $s->joinAnswer,
-            'about' => trim((string) $s->joinAbout),
+            'gapMax' => max($min, min(720, (int) ($b->gapMax ?? 150))),
+            'minMembers' => max(0, (int) ($b->minMembers ?? 1000)),
+            'maxMembers' => $b->maxMembers ? (int) $b->maxMembers : null,
+            'privacy' => in_array($b->privacy, ['public', 'private'], true) ? $b->privacy : 'any',
+            'minPostsWeek' => max(0, (int) ($b->minPostsWeek ?? 1)),
+            'skipWords' => self::skipWords($b->skipWords),
+            'answer' => $b->answer === null ? true : (bool) $b->answer,
+            'about' => trim((string) $b->about),
+            'repeatDays' => $b->repeatDays === null ? self::SEARCH_AGAIN_DAYS : max(0, min(90, (int) $b->repeatDays)),
         ];
+    }
+
+    /** Days before the same words are searched again (a batch that searches once: practically never). */
+    public static function againDays(array $c): int
+    {
+        return $c['repeatDays'] > 0 ? $c['repeatDays'] : self::ONCE_DAYS;
     }
 
     /** "buy and sell, Scam" → ['buy and sell', 'scam'] (at most 30). */
@@ -146,14 +192,18 @@ class StudioGroupFinder
         return 'https://www.facebook.com/search/groups/?q=' . rawurlencode($term);
     }
 
-    public static function joinsToday(int $uid, ?Carbon $now = null): int
+    /** Joins started today: the account's, or one batch's. */
+    public static function joinsToday(int $uid, ?Carbon $now = null, ?int $batchId = null): int
     {
-        return StudioFbGroup::forUser($uid)->where('joinStartedAt', '>=', ($now ?: self::now())->copy()->startOfDay())->count();
+        return StudioFbGroup::forUser($uid)->when($batchId, fn ($q) => $q->where('finderBatchId', $batchId))
+            ->where('joinStartedAt', '>=', ($now ?: self::now())->copy()->startOfDay())->count();
     }
 
-    public static function searchesToday(int $uid, ?Carbon $now = null): int
+    /** Searches done today: the account's, or one batch's. */
+    public static function searchesToday(int $uid, ?Carbon $now = null, ?int $batchId = null): int
     {
-        return StudioGroupSearch::forUser($uid)->where('lastSearchedAt', '>=', ($now ?: self::now())->copy()->startOfDay())->count();
+        return StudioGroupSearch::forUser($uid)->when($batchId, fn ($q) => $q->where('batchId', $batchId))
+            ->where('lastSearchedAt', '>=', ($now ?: self::now())->copy()->startOfDay())->count();
     }
 
     public static function waitingRequests(int $uid): int
@@ -161,19 +211,65 @@ class StudioGroupFinder
         return StudioFbGroup::active()->forUser($uid)->where('joinStatus', 'requested')->count();
     }
 
-    public static function queued(int $uid): int
+    /** Groups waiting to be joined: the account's, or one batch's. */
+    public static function queued(int $uid, ?int $batchId = null): int
     {
-        return StudioFbGroup::active()->forUser($uid)->where('joinStatus', 'queued')->count();
+        return StudioFbGroup::active()->forUser($uid)->when($batchId, fn ($q) => $q->where('finderBatchId', $batchId))->where('joinStatus', 'queued')->count();
     }
 
-    /** Anything to do at all: switched on, with search words or groups waiting to be joined. */
+    /** The running batches of companies that are still there, the one whose last step is oldest first. */
+    public static function running(int $uid): Collection
+    {
+        if (! self::installed()) {
+            return collect();
+        }
+
+        return StudioGroupFinderBatch::active()->forUser($uid)->where('status', 'running')
+            ->whereIn('brandId', StudioBrand::active()->pluck('id'))
+            ->orderByRaw('lastRunAt is null desc')->orderBy('lastRunAt')->orderBy('id')->get();
+    }
+
+    /** A batch is running (finding and joining is "on"). */
+    public static function on(int $uid): bool
+    {
+        return self::running($uid)->isNotEmpty();
+    }
+
+    /** Anything to do at all: a running batch with search words or groups waiting to be joined. */
     public static function hasWork(StudioShareSetting $s): bool
     {
-        if (! self::installed() || ! self::cfg($s)['enabled']) {
+        $ids = self::running((int) $s->usersId)->pluck('id');
+        if ($ids->isEmpty()) {
             return false;
         }
 
-        return StudioGroupSearch::active()->forUser($s->usersId)->where('status', 'active')->exists() || self::queued((int) $s->usersId) > 0;
+        return StudioGroupSearch::active()->whereIn('batchId', $ids)->where('status', 'active')->exists()
+            || StudioFbGroup::active()->whereIn('finderBatchId', $ids)->where('joinStatus', 'queued')->exists();
+    }
+
+    /**
+     * A batch that searches its words once is finished when each of its words was
+     * searched (a failed search is tried again first) and none of its groups waits to
+     * be joined. True when it finished just now.
+     */
+    public static function settle(StudioGroupFinderBatch $b, Carbon $now): bool
+    {
+        if ($b->status !== 'running' || (int) $b->repeatDays > 0) {
+            return false;
+        }
+        $words = StudioGroupSearch::active()->where('batchId', $b->id)->where('status', 'active');
+        if (! (clone $words)->exists()) {
+            return false; // nothing to search: it waits for words
+        }
+        // a failed search keeps lastSearchedAt far back (ONCE_DAYS ago, plus RETRY_HOURS): still to do
+        $left = (clone $words)->where(fn ($q) => $q->whereNull('lastSearchedAt')->orWhere('lastSearchedAt', '<', $now->copy()->subDays(self::ONCE_DAYS)->addDay()))->exists();
+        if ($left || StudioFbGroup::active()->where('finderBatchId', $b->id)->whereIn('joinStatus', ['queued', 'joining'])->exists()) {
+            return false;
+        }
+        $b->forceFill(['status' => 'done', 'finishedAt' => $now, 'nextAt' => null,
+            'finishReason' => 'Every search word was searched and every group that fit was handled.'])->save();
+
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -198,12 +294,106 @@ class StudioGroupFinder
             ])->save());
     }
 
+    private static function held(string $message, int $wait = 900): array
+    {
+        return ['task' => null, 'wait' => $wait, 'held' => true, 'message' => $message];
+    }
+
+    private static function label(StudioGroupFinderBatch $b): string
+    {
+        return 'Group finder "' . $b->name . '"';
+    }
+
     /**
-     * May a join or search go now? Inside the hours, away from shares and the
-     * last step, and at the random time joinNextAt (the first of a day comes a
-     * random while into the hours). Null when it may.
+     * The next join or search of the running batches: a batch's oldest group
+     * waiting to be joined first, else its words not searched for longest (while
+     * few of its groups wait). The batches take turns; each keeps its own limits
+     * and random wait, all of them the account's.
      */
-    private static function gate(StudioShareSetting $s, Carbon $now, array $c, string $what): ?array
+    public static function nextTask(StudioShareSetting $s, Carbon $now): array
+    {
+        $uid = (int) $s->usersId;
+        $batches = self::running($uid)->reject(fn (StudioGroupFinderBatch $b) => self::settle($b, $now))->values();
+        if ($batches->isEmpty()) {
+            return StudioGroupShares::none();
+        }
+        $joinsAll = self::joinsToday($uid, $now);
+        $searchesAll = self::searchesToday($uid, $now);
+        $pending = self::waitingRequests($uid);
+        $waits = [];
+        $wants = [];
+        foreach ($batches as $b) {
+            $c = self::cfg($b);
+            $g = StudioFbGroup::active()->forUser($uid)->where('finderBatchId', $b->id)->where('joinStatus', 'queued')->orderBy('id')->first();
+            if ($g) {
+                if (self::joinsToday($uid, $now, $b->id) >= $c['dailyMax']) {
+                    $waits[] = self::held(self::label($b) . ': today\'s ' . $c['dailyMax'] . ' group join(s) are done; more tomorrow.');
+                } elseif ($joinsAll >= self::ACCOUNT_JOINS_MAX) {
+                    $waits[] = self::held('Today\'s ' . self::ACCOUNT_JOINS_MAX . ' group joins (all Group finder batches together) are done; more tomorrow.');
+                } elseif ($pending >= self::PENDING_MAX) {
+                    $waits[] = self::held($pending . ' join requests are still waiting for the groups\' admins; no new ones until some are answered.');
+                } else {
+                    $wants[] = [$b, $c, $g];
+                    continue;
+                }
+            }
+            if (self::queued($uid, $b->id) >= $c['dailyMax'] * self::QUEUE_ENOUGH) {
+                continue;
+            }
+            $term = StudioGroupSearch::active()->forUser($uid)->where('batchId', $b->id)->where('status', 'active')
+                ->where(fn ($q) => $q->whereNull('lastSearchedAt')->orWhere('lastSearchedAt', '<', $now->copy()->subDays(self::againDays($c))))
+                ->orderBy('lastSearchedAt')->orderBy('id')->first();
+            if (! $term) {
+                continue;
+            }
+            if (self::searchesToday($uid, $now, $b->id) >= $c['searchesPerDay']) {
+                $waits[] = self::held(self::label($b) . ': today\'s ' . $c['searchesPerDay'] . ' group search(es) are done; more tomorrow.');
+            } elseif ($searchesAll >= self::ACCOUNT_SEARCHES_MAX) {
+                $waits[] = self::held('Today\'s ' . self::ACCOUNT_SEARCHES_MAX . ' group searches (all Group finder batches together) are done; more tomorrow.');
+            } else {
+                $wants[] = [$b, $c, $term];
+            }
+        }
+        if ($wants) {
+            $gate = self::gate($s, $now);
+            if ($gate) {
+                return $gate;
+            }
+            foreach ($wants as [$b, $c, $item]) {
+                $join = $item instanceof StudioFbGroup;
+                $hold = self::batchWait($s, $b, $c, $now, $join ? 'group join' : 'group search');
+                if ($hold) {
+                    $waits[] = $hold;
+                    continue;
+                }
+
+                return $join ? self::handJoin($s, $b, $c, $item, $now) : self::handSearch($s, $b, $item, $now);
+            }
+        }
+
+        return self::soonest($waits);
+    }
+
+    /** The wait to tell: something due but held back first, then the shortest. */
+    private static function soonest(array $waits): array
+    {
+        $held = array_filter($waits, fn ($w) => ! empty($w['held']));
+        $best = null;
+        foreach ($held ?: $waits as $w) {
+            if ($best === null || (int) $w['wait'] < (int) $best['wait']) {
+                $best = $w;
+            }
+        }
+
+        return $best ?? StudioGroupShares::none();
+    }
+
+    /**
+     * May a join or search go now, for the account? Inside the hours, away from
+     * shares and the last step, and past joinNextAt (ACCOUNT_GAP_MINUTES after the
+     * last join or search, or the day's pause after Facebook refused one). Null when it may.
+     */
+    private static function gate(StudioShareSetting $s, Carbon $now): ?array
     {
         if (! $s->inWindow($now)) {
             return StudioGroupShares::waitForHours($s, $now, 'Finding and joining groups wait for your sharing hours.');
@@ -211,59 +401,52 @@ class StudioGroupFinder
         $uid = (int) $s->usersId;
         $last = StudioGroupShares::lastShareAt($uid);
         if ($last && $last->gt($now->copy()->subMinutes(self::SHARE_DISTANCE))) {
-            return StudioGroupShares::waitUntil($last->copy()->addMinutes(self::SHARE_DISTANCE), $now, 'Next ' . $what . ' a few minutes after the last share.', true);
+            return StudioGroupShares::waitUntil($last->copy()->addMinutes(self::SHARE_DISTANCE), $now, 'Next group join or search a few minutes after the last share.', true);
         }
         $step = (int) Cache::get(StudioGroupShares::key($s, 'last'), 0);
         $left = $step + StudioGroupShares::READ_GAP_MINUTES * 60 - $now->getTimestamp();
         if ($step && $left > 0) {
-            return ['task' => null, 'wait' => max(60, $left), 'message' => 'Next ' . $what . ' in a few minutes.', 'held' => true];
+            return ['task' => null, 'wait' => max(60, $left), 'message' => 'Next group join or search in a few minutes.', 'held' => true];
         }
-        [$start] = $s->window($now);
-        $next = $s->joinNextAt ? $s->joinNextAt->copy()->timezone('Asia/Manila') : null;
-        if (! $next || $next->lt($start)) {
-            $from = $now->gt($start) ? $now : $start;
-            $next = $from->copy()->addMinutes(random_int(5, max(6, min(60, $c['gapMin']))));
-            $s->forceFill(['joinNextAt' => $next])->save();
-        }
-        if ($now->lt($next)) {
-            return StudioGroupShares::waitUntil($next, $now, 'Next ' . $what . ' around ' . $next->format('g:i A') . '.', true);
+        $hold = $s->joinNextAt ? $s->joinNextAt->copy()->timezone('Asia/Manila') : null;
+        if ($hold && $now->lt($hold)) {
+            return StudioGroupShares::waitUntil($hold, $now, $hold->gt($now->copy()->addMinutes(self::ACCOUNT_GAP_MINUTES + 1))
+                ? 'Facebook did not let you join groups; finding and joining wait until ' . $hold->format($hold->isSameDay($now) ? 'g:i A' : 'M j, g:i A') . '.'
+                : 'Next group join or search around ' . $hold->format('g:i A') . '.', true);
         }
 
         return null;
     }
 
-    /** The random wait before the next join or search. */
-    private static function pace(StudioShareSetting $s, array $c, Carbon $now): void
+    /** The batch's own random wait (the first of a day comes a random while into the hours). Null when it may go. */
+    private static function batchWait(StudioShareSetting $s, StudioGroupFinderBatch $b, array $c, Carbon $now, string $what): ?array
     {
-        $s->forceFill(['joinNextAt' => $now->copy()->addMinutes(random_int($c['gapMin'], $c['gapMax']))])->save();
+        [$start] = $s->window($now);
+        $next = $b->nextAt ? $b->nextAt->copy()->timezone('Asia/Manila') : null;
+        if (! $next || $next->lt($start)) {
+            $from = $now->gt($start) ? $now : $start;
+            $next = $from->copy()->addMinutes(random_int(5, max(6, min(60, $c['gapMin']))));
+            $b->forceFill(['nextAt' => $next])->save();
+        }
+        if ($now->lt($next)) {
+            return StudioGroupShares::waitUntil($next, $now, self::label($b) . ': next ' . $what . ' around ' . $next->format('g:i A') . '.', true);
+        }
+
+        return null;
     }
 
-    /** group_join: the oldest group waiting to be joined, within the day's joins, the waiting requests and the pace. */
-    public static function joinTask(StudioShareSetting $s, Carbon $now): array
+    /** After a step: the batch's random wait, the account's gap, and its turn taken. */
+    private static function pace(StudioShareSetting $s, StudioGroupFinderBatch $b, array $c, Carbon $now): void
     {
-        $c = self::cfg($s);
-        $uid = (int) $s->usersId;
-        if (! $c['enabled']) {
-            return StudioGroupShares::none();
-        }
-        $g = StudioFbGroup::active()->forUser($uid)->where('joinStatus', 'queued')->orderBy('id')->first();
-        if (! $g) {
-            return StudioGroupShares::none();
-        }
-        if (self::joinsToday($uid, $now) >= $c['dailyMax']) {
-            return ['task' => null, 'wait' => 900, 'held' => true, 'message' => 'Today\'s ' . $c['dailyMax'] . ' group join(s) are done; more tomorrow.'];
-        }
-        $waiting = self::waitingRequests($uid);
-        if ($waiting >= self::PENDING_MAX) {
-            return ['task' => null, 'wait' => 900, 'held' => true,
-                'message' => $waiting . ' join requests are still waiting for the groups\' admins; no new ones until some are answered.'];
-        }
-        $gate = self::gate($s, $now, $c, 'group join');
-        if ($gate) {
-            return $gate;
-        }
+        $b->forceFill(['nextAt' => $now->copy()->addMinutes(random_int($c['gapMin'], $c['gapMax'])), 'lastRunAt' => $now])->save();
+        $s->forceFill(['joinNextAt' => $now->copy()->addMinutes(self::ACCOUNT_GAP_MINUTES)])->save();
+    }
+
+    /** group_join: the batch's oldest group waiting to be joined. */
+    private static function handJoin(StudioShareSetting $s, StudioGroupFinderBatch $b, array $c, StudioFbGroup $g, Carbon $now): array
+    {
         $g->forceFill(['joinStatus' => 'joining', 'joinStartedAt' => $now, 'joinAttempts' => (int) $g->joinAttempts + 1, 'joinError' => null])->save();
-        self::pace($s, $c, $now);
+        self::pace($s, $b, $c, $now);
 
         return [
             'task' => [
@@ -272,39 +455,20 @@ class StudioGroupFinder
                 'answer' => $c['answer'] && StudioText::available(),
             ],
             'wait' => 60,
-            'message' => 'Joining ' . ($g->name ?: 'a Facebook group'),
+            'message' => 'Joining ' . ($g->name ?: 'a Facebook group') . ' (' . self::label($b) . ')',
         ];
     }
 
-    /** group_search: the search words not searched for longest, when few groups wait to be joined. */
-    public static function searchTask(StudioShareSetting $s, Carbon $now): array
+    /** group_search: the batch's words not searched for longest. */
+    private static function handSearch(StudioShareSetting $s, StudioGroupFinderBatch $b, StudioGroupSearch $term, Carbon $now): array
     {
-        $c = self::cfg($s);
-        $uid = (int) $s->usersId;
-        if (! $c['enabled'] || self::queued($uid) >= $c['dailyMax'] * self::QUEUE_ENOUGH) {
-            return StudioGroupShares::none();
-        }
-        $term = StudioGroupSearch::active()->forUser($uid)->where('status', 'active')
-            ->whereIn('brandId', StudioBrand::active()->pluck('id'))
-            ->where(fn ($q) => $q->whereNull('lastSearchedAt')->orWhere('lastSearchedAt', '<', $now->copy()->subDays(self::SEARCH_AGAIN_DAYS)))
-            ->orderBy('lastSearchedAt')->orderBy('id')->first();
-        if (! $term) {
-            return StudioGroupShares::none();
-        }
-        if (self::searchesToday($uid, $now) >= $c['searchesPerDay']) {
-            return ['task' => null, 'wait' => 900, 'held' => true, 'message' => 'Today\'s ' . $c['searchesPerDay'] . ' group search(es) are done; more tomorrow.'];
-        }
-        $gate = self::gate($s, $now, $c, 'group search');
-        if ($gate) {
-            return $gate;
-        }
         $term->forceFill(['lastSearchedAt' => $now, 'searches' => (int) $term->searches + 1, 'lastError' => null])->save();
-        self::pace($s, $c, $now);
+        self::pace($s, $b, self::cfg($b), $now);
 
         return [
             'task' => ['id' => 'gf-' . $term->id, 'type' => 'group_search', 'url' => self::searchUrl((string) $term->term), 'term' => (string) $term->term, 'max' => 40],
             'wait' => 60,
-            'message' => 'Searching Facebook for groups about "' . $term->term . '"',
+            'message' => 'Searching Facebook for groups about "' . $term->term . '" (' . self::label($b) . ')',
         ];
     }
 
@@ -366,15 +530,17 @@ class StudioGroupFinder
     private static function reportSearch(StudioShareSetting $s, StudioGroupSearch $term, bool $ok, string $code, string $said, array $result): string
     {
         $now = self::now();
+        $b = $term->batchId ? StudioGroupFinderBatch::forUser($s->usersId)->find($term->batchId) : null;
+        $c = self::cfg($b);
         if (! $ok) {
             $message = $said !== '' ? $said : 'The search could not be read.';
             // searched again in a few hours
-            $term->forceFill(['lastError' => mb_substr($message, 0, 500), 'lastSearchedAt' => $now->copy()->subDays(self::SEARCH_AGAIN_DAYS)->addHours(3)])->save();
+            $term->forceFill(['lastError' => mb_substr($message, 0, 500), 'lastSearchedAt' => $now->copy()->subDays(self::againDays($c))->addHours(self::RETRY_HOURS)])->save();
 
             return $message;
         }
-        $c = self::cfg($s);
         $uid = (int) $s->usersId;
+        $brandId = $b ? (int) $b->brandId : (int) $term->brandId;
         $items = array_slice(array_values(array_filter((array) ($result['groups'] ?? []), 'is_array')), 0, 80);
         // every group the admin has (removed ones too: a removed group is never added back)
         $known = [];
@@ -404,13 +570,13 @@ class StudioGroupFinder
         // the biggest first
         usort($fits, fn ($a, $b) => ($b['members'] ?? -1) <=> ($a['members'] ?? -1));
         $add = array_slice($fits, 0, self::ADD_PER_SEARCH);
-        $order = (int) StudioFbGroup::active()->forUser($uid)->where('brandId', $term->brandId)->max('sortOrder');
+        $order = (int) StudioFbGroup::active()->forUser($uid)->where('brandId', $brandId)->max('sortOrder');
         foreach ($add as $a) {
             StudioFbGroup::create([
-                'usersId' => $uid, 'brandId' => (int) $term->brandId, 'name' => $a['name'] ?: null, 'url' => $a['url'], 'fbGroupId' => $a['fbId'],
+                'usersId' => $uid, 'brandId' => $brandId, 'name' => $a['name'] ?: null, 'url' => $a['url'], 'fbGroupId' => $a['fbId'],
                 'status' => 'active', 'privacy' => $a['privacy'], 'memberCount' => $a['members'],
                 'postsWeek' => $a['posts'] === null ? null : (int) round($a['posts']),
-                'source' => 'finder', 'searchId' => $term->id, 'sortOrder' => ++$order, 'delete_status' => 'active',
+                'source' => 'finder', 'searchId' => $term->id, 'finderBatchId' => $b ? $b->id : null, 'sortOrder' => ++$order, 'delete_status' => 'active',
                 // already in it (found while signed in): checked at the next turn, then shared to like any joined group
                 'membership' => $a['joined'] ? 'unknown' : ($a['requested'] ? 'requested' : 'not_member'),
                 'checkedAt' => $a['joined'] ? null : $now,
@@ -477,8 +643,8 @@ class StudioGroupFinder
                 $fill += ['joinStatus' => 'failed', 'status' => 'paused', 'joinError' => mb_substr($message, 0, 500)];
                 break;
             case $code === 'fb_refused':
-                // Facebook's limits: this group later, and no joins or searches for a day
-                $fill += ['joinStatus' => 'queued', 'joinError' => mb_substr('Facebook did not let you join right now: ' . $message . ' Joining pauses for a day.', 0, 500)];
+                // Facebook's limits: this group later, and no joins or searches for a day (every batch: it is the account)
+                $fill += ['joinStatus' => 'queued', 'joinError' => mb_substr('Facebook did not let you join right now: ' . $message . ' Joining pauses for a day (every batch).', 0, 500)];
                 $s->forceFill(['joinNextAt' => $now->copy()->addHours(self::REFUSED_PAUSE_HOURS)])->save();
                 break;
             case in_array($code, ['unsure', 'needs_you'], true):
@@ -553,9 +719,10 @@ class StudioGroupFinder
         if (! $g || $g->joinStatus !== 'joining') {
             throw new RuntimeException('DS AXIS is not joining this group now.');
         }
-        $c = self::cfg($s);
+        $b = $g->finderBatchId ? StudioGroupFinderBatch::forUser($s->usersId)->find($g->finderBatchId) : null;
+        $c = self::cfg($b);
         if (! $c['answer']) {
-            return ['answers' => null, 'message' => 'AI answers to join questions are off (Studio > FB Groups > Find and join groups).'];
+            return ['answers' => null, 'message' => 'AI answers to join questions are off for ' . ($b ? self::label($b) : 'this group\'s batch') . ' (Facebook > Group manager > Group finder).'];
         }
         if (! StudioText::available()) {
             return ['answers' => null, 'message' => 'No AI key is set up (Studio > Settings > AI), so the questions were not answered.'];
@@ -685,31 +852,118 @@ class StudioGroupFinder
     }
 
     // ------------------------------------------------------------------
-    // For the page
+    // For the pages
     // ------------------------------------------------------------------
 
-    /** What the groups page shows about finding and joining. */
-    public static function status(StudioShareSetting $s): array
+    /**
+     * The batch that joins a group queued by hand (the "join" action on the Groups
+     * page): its own batch when that runs, else a running batch of its company, else
+     * its own, else the company's newest. Null when the company has none.
+     */
+    public static function batchFor(StudioFbGroup $g): ?StudioGroupFinderBatch
+    {
+        $own = $g->finderBatchId ? StudioGroupFinderBatch::active()->forUser($g->usersId)->find($g->finderBatchId) : null;
+        if ($own && $own->status === 'running') {
+            return $own;
+        }
+        $company = StudioGroupFinderBatch::active()->forUser($g->usersId)->where('brandId', $g->brandId);
+
+        return (clone $company)->where('status', 'running')->orderByDesc('id')->first() ?: ($own ?: $company->orderByDesc('id')->first());
+    }
+
+    /** The account's day (all batches together) and the extension. */
+    public static function account(StudioShareSetting $s): array
     {
         $uid = (int) $s->usersId;
         $now = self::now();
-        $c = self::cfg($s);
-        $next = $s->joinNextAt ? $s->joinNextAt->copy()->timezone('Asia/Manila') : null;
+        $hold = $s->joinNextAt ? $s->joinNextAt->copy()->timezone('Asia/Manila') : null;
 
         return [
+            'joinsToday' => self::joinsToday($uid, $now), 'joinsMax' => self::ACCOUNT_JOINS_MAX,
+            'searchesToday' => self::searchesToday($uid, $now), 'searchesMax' => self::ACCOUNT_SEARCHES_MAX,
+            'waiting' => self::waitingRequests($uid), 'pendingMax' => self::PENDING_MAX, 'queued' => self::queued($uid),
+            'gapMinutes' => self::ACCOUNT_GAP_MINUTES,
+            // after Facebook refused a join: nothing until then
+            'pausedUntil' => $hold && $hold->gt($now->copy()->addMinutes(self::ACCOUNT_GAP_MINUTES + 1)) ? $hold->format($hold->isSameDay($now) ? 'g:i A' : 'M j, g:i A') : null,
+            'agentCan' => self::agentCan($s), 'minAgent' => self::MIN_AGENT,
+        ];
+    }
+
+    private static function when(?Carbon $at): ?string
+    {
+        return $at ? $at->copy()->timezone('Asia/Manila')->format('M j, Y g:i A') : null;
+    }
+
+    /** One batch for the list: its settings, its words, how its groups are doing, today. */
+    public static function batchRow(StudioGroupFinderBatch $b, ?Collection $brands = null): array
+    {
+        $uid = (int) $b->usersId;
+        $now = self::now();
+        $c = self::cfg($b);
+        $by = StudioFbGroup::active()->forUser($uid)->where('finderBatchId', $b->id)
+            ->selectRaw('joinStatus, count(*) as n')->groupBy('joinStatus')->pluck('n', 'joinStatus')->map(fn ($n) => (int) $n);
+        $words = StudioGroupSearch::active()->forUser($uid)->where('batchId', $b->id)->get(['id', 'status', 'lastSearchedAt']);
+        $brand = $brands ? $brands->firstWhere('id', $b->brandId) : $b->brand;
+        $next = $b->nextAt ? $b->nextAt->copy()->timezone('Asia/Manila') : null;
+
+        return [
+            'id' => $b->id, 'name' => $b->name, 'brandId' => (int) $b->brandId, 'brandName' => $brand ? $brand->name : 'A removed company',
+            'brandGone' => ! $brand || $brand->delete_status !== 'active',
+            'status' => $b->status, 'statusLabel' => StudioGroupFinderBatch::STATUSES[$b->status] ?? $b->status,
+            'statusClass' => StudioGroupFinderBatch::STATUS_CLASS[$b->status] ?? 'bg-light text-dark',
             'cfg' => $c,
-            'joinsToday' => self::joinsToday($uid, $now),
-            'searchesToday' => self::searchesToday($uid, $now),
-            'waiting' => self::waitingRequests($uid),
-            'queued' => self::queued($uid),
-            'next' => $next && $next->gt($now) ? $next->format($next->isSameDay($now) ? 'g:i A' : 'M j, g:i A') : null,
-            'agentCan' => self::agentCan($s),
-            'minAgent' => self::MIN_AGENT,
-            'terms' => StudioGroupSearch::active()->forUser($uid)->orderBy('id')->get()->map(fn (StudioGroupSearch $t) => [
-                'id' => $t->id, 'brandId' => (int) $t->brandId, 'term' => $t->term, 'status' => $t->status,
-                'lastSearchedAt' => optional($t->lastSearchedAt)->diffForHumans(), 'found' => (int) $t->found, 'lastFound' => (int) $t->lastFound,
-                'lastSeen' => (int) $t->lastSeen, 'lastError' => $t->lastError,
+            'words' => $words->count(), 'wordsOn' => $words->where('status', 'active')->count(),
+            'wordsLeft' => $words->where('status', 'active')->filter(fn ($w) => ! $w->lastSearchedAt)->count(),
+            'stats' => [
+                'found' => (int) $by->sum(), 'queued' => (int) ($by['queued'] ?? 0) + (int) ($by['joining'] ?? 0), 'requested' => (int) ($by['requested'] ?? 0),
+                'unsure' => (int) ($by['unsure'] ?? 0), 'joined' => (int) ($by['joined'] ?? 0), 'skipped' => (int) ($by['skipped'] ?? 0),
+                'failed' => (int) ($by['failed'] ?? 0), 'unjoinable' => (int) ($by['unjoinable'] ?? 0),
+            ],
+            'joinsToday' => self::joinsToday($uid, $now, $b->id), 'searchesToday' => self::searchesToday($uid, $now, $b->id),
+            'next' => $b->status === 'running' && $next && $next->gt($now) ? $next->format($next->isSameDay($now) ? 'g:i A' : 'M j, g:i A') : null,
+            'createdText' => self::when($b->created_at), 'startedText' => self::when($b->startedAt), 'pausedText' => self::when($b->pausedAt),
+            'finishedText' => self::when($b->finishedAt), 'lastRunText' => $b->lastRunAt ? $b->lastRunAt->diffForHumans() : null,
+            'finishReason' => $b->finishReason,
+        ];
+    }
+
+    /** The open batch: the list's row, its search words and the groups it found or joins. */
+    public static function batchDetail(StudioGroupFinderBatch $b, ?Collection $brands = null): array
+    {
+        $uid = (int) $b->usersId;
+        $c = self::cfg($b);
+        $again = self::againDays($c);
+        $now = self::now();
+        $terms = StudioGroupSearch::active()->forUser($uid)->where('batchId', $b->id)->orderBy('id')->get();
+        $termNames = StudioGroupSearch::forUser($uid)->where('batchId', $b->id)->pluck('term', 'id');
+        $groups = StudioFbGroup::active()->forUser($uid)->where('finderBatchId', $b->id)->orderByDesc('id')->limit(300)->get();
+        $brandName = fn ($id) => optional(($brands ?: StudioBrand::all())->firstWhere('id', $id))->name;
+
+        return self::batchRow($b, $brands) + [
+            'terms' => $terms->map(function (StudioGroupSearch $t) use ($again, $now) {
+                $last = $t->lastSearchedAt ? $t->lastSearchedAt->copy()->timezone('Asia/Manila') : null;
+                // a failed search keeps lastSearchedAt far back (searched again RETRY_HOURS later); one with
+                // nothing new that is due again looks the same, and goes at the next turn too
+                $failed = $last && $t->lastError && $last->lt($now->copy()->subDays($again)->addHours(self::RETRY_HOURS)->addMinute());
+
+                return [
+                    'id' => $t->id, 'term' => $t->term, 'status' => $t->status, 'searches' => (int) $t->searches,
+                    'lastSearchedAt' => $last && ! $failed ? $last->diffForHumans() : null, 'retrying' => $failed,
+                    'found' => (int) $t->found, 'lastFound' => (int) $t->lastFound, 'lastSeen' => (int) $t->lastSeen, 'lastError' => $t->lastError,
+                ];
+            })->values(),
+            'groups' => $groups->map(fn (StudioFbGroup $g) => [
+                'id' => $g->id, 'name' => $g->name, 'url' => $g->url, 'brandId' => (int) $g->brandId, 'brandName' => $brandName($g->brandId),
+                'memberCount' => $g->memberCount, 'privacy' => $g->privacy, 'postsWeek' => $g->postsWeek,
+                'membership' => $g->membership, 'membershipLabel' => StudioFbGroup::MEMBERSHIP[$g->membership] ?? $g->membership,
+                'joinStatus' => $g->joinStatus, 'joinLabel' => $g->joinStatus ? (StudioFbGroup::JOIN[$g->joinStatus] ?? $g->joinStatus) : null,
+                'joinClass' => $g->joinStatus ? (self::JOIN_CLASS[$g->joinStatus] ?? 'bg-secondary') : null,
+                'joinError' => $g->joinError, 'joinRequestedAt' => optional($g->joinRequestedAt)->diffForHumans(),
+                'joinAnswers' => is_array($g->joinAnswers) ? $g->joinAnswers : [],
+                'searchTerm' => $g->searchId ? $termNames->get($g->searchId) : null, 'source' => (string) $g->source,
+                'addedText' => optional($g->created_at)->diffForHumans(),
             ])->values(),
+            'groupsMore' => max(0, StudioFbGroup::active()->forUser($uid)->where('finderBatchId', $b->id)->count() - $groups->count()),
         ];
     }
 }

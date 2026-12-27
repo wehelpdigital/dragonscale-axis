@@ -947,19 +947,18 @@ class StudioGroupShares
                 $waits[] = $r;
             }
         }
-        // 2026-12-08: finding and joining groups (extension 1.2.0+), after everything else
+        // 2026-12-08: finding and joining groups (extension 1.2.0+), after everything else; since 2026-12-27
+        // by the running Group finder batches, which take turns (StudioGroupFinder::nextTask)
         if ($finder && StudioGroupFinder::hasWork($s)) {
             if (! StudioGroupFinder::agentCan($s)) {
                 $waits[] = ['task' => null, 'wait' => 900, 'held' => true, 'message' => 'Download the extension again (Studio > Settings) and reload it: version ' . StudioGroupFinder::MIN_AGENT . ' is needed to find and join groups.'];
             } else {
-                foreach (['joinTask', 'searchTask'] as $step) {
-                    $r = StudioGroupFinder::$step($s, $now);
-                    if ($r['task']) {
-                        return self::handed($s, $r, $now);
-                    }
-                    if ($r['message'] !== null) {
-                        $waits[] = $r;
-                    }
+                $r = StudioGroupFinder::nextTask($s, $now);
+                if ($r['task']) {
+                    return self::handed($s, $r, $now);
+                }
+                if ($r['message'] !== null) {
+                    $waits[] = $r;
                 }
             }
         }
@@ -1064,11 +1063,11 @@ class StudioGroupShares
     {
         $finder = StudioGroupFinder::installed();
         $sharing = (bool) self::live($s)['enabled'];
-        if (! $sharing && ! ($finder && StudioGroupFinder::cfg($s)['enabled'])) {
+        if (! $sharing && ! ($finder && StudioGroupFinder::on((int) $s->usersId))) {
             return self::none();
         }
         $g = StudioFbGroup::active()->forUser($s->usersId)
-            // group sharing off, joining on: only the groups the extension found or asked to join
+            // group sharing off, a Group finder batch running: only the groups the extension found or asked to join
             ->when(! $sharing, fn ($q) => $q->whereNotNull('joinStatus'))
             ->where(function ($q) use ($now, $finder) {
                 $q->whereNull('checkedAt')

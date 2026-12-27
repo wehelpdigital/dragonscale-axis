@@ -640,7 +640,8 @@
                     </a>
                     <ul class="sub-menu {{ $fbOpen ? 'mm-show' : '' }}" aria-expanded="{{ $fbOpen ? 'true' : 'false' }}">
                         @if (Route::has('studio-groups.index') || Route::has('studio-group-campaign.index'))
-                        {{-- Group manager: the groups he is in, and the group campaign (one company's Page posts shared more often into a few groups) --}}
+                        {{-- Group manager: the groups he is in, the Group finder (2026-12-27: batches per company that find and join groups),
+                             and the group campaign (one company's Page posts shared more often into a few groups) --}}
                         <li class="{{ $fbGroupsOpen ? 'mm-active' : '' }}">
                             <a href="javascript: void(0);" class="has-arrow waves-effect {{ $fbGroupsOpen ? 'mm-active' : '' }}">
                                 <i class="bx bx-group"></i>
@@ -652,6 +653,14 @@
                                     <a href="{{ route('studio-groups.index') }}" class="waves-effect {{ request()->is('studio-groups*') ? 'active' : '' }}">
                                         <i class="bx bx-list-ul"></i>
                                         <span key="t-studio-groups">Groups</span>
+                                    </a>
+                                </li>
+                                @endif
+                                @if (Route::has('studio-group-finder.index'))
+                                <li class="{{ request()->is('studio-group-finder*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('studio-group-finder.index') }}" class="waves-effect {{ request()->is('studio-group-finder*') ? 'active' : '' }}">
+                                        <i class="bx bx-search-alt"></i>
+                                        <span key="t-studio-group-finder">Group finder</span>
                                     </a>
                                 </li>
                                 @endif

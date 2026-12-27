@@ -1,0 +1,49 @@
+/* DS AXIS Studio: Group finder page (/studio-group-finder), 2026-12-27. Loaded after studio.css; uses Bootstrap's variables so it follows the dark mode. */
+#studio.gf-page .gf-intro .card-body { padding: 1.1rem 1.25rem; }
+#studio.gf-page .gf-intro-ic { flex: none; width: 2.8rem; height: 2.8rem; border-radius: .8rem; display: grid; place-items: center; font-size: 1.4rem; background: rgba(var(--bs-primary-rgb), .12); color: var(--bs-primary); }
+#studio.gf-page .min-w-0 { min-width: 0; }
+
+/* the list */
+#studio.gf-page .gf-list { display: flex; flex-direction: column; gap: .5rem; }
+#studio.gf-page .gf-item { display: block; width: 100%; text-align: left; border: 1px solid var(--bs-border-color); border-radius: .7rem; padding: .6rem .75rem; background: var(--bs-body-bg); color: var(--bs-body-color); }
+#studio.gf-page .gf-item:hover { border-color: rgba(var(--bs-primary-rgb), .5); }
+#studio.gf-page .gf-item:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+#studio.gf-page .gf-item.is-on { border-color: var(--bs-primary); box-shadow: inset 3px 0 0 var(--bs-primary); background: rgba(var(--bs-primary-rgb), .05); }
+#studio.gf-page .gf-item b { overflow-wrap: anywhere; font-size: .9rem; }
+#studio.gf-page .gf-item small { font-size: .76rem; margin-top: .15rem; }
+#studio.gf-page #gfBrands .st-chip.is-on { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+#studio.gf-page #gfBrands .st-chip.is-on .text-secondary { color: rgba(255, 255, 255, .8) !important; }
+
+/* the batch */
+#studio.gf-page .gf-title { overflow-wrap: anywhere; }
+#studio.gf-page .gf-kpis { margin-bottom: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
+#studio.gf-page .gf-kpis .sa-kpi small, #studio.gf-page .gf-kpis .sa-kpi .sub { white-space: normal; overflow: visible; }
+#studio.gf-page .gf-kpis .sa-kpi .card-body { flex-direction: column; align-items: flex-start; gap: .45rem; padding: .85rem .95rem; }
+#studio.gf-page .gf-kpis .sa-kpi .ic { width: 2.2rem; height: 2.2rem; font-size: 1.1rem; border-radius: .65rem; }
+#studio.gf-page .gf-term-input { flex: 1 1 16rem; max-width: 28rem; }
+#studio.gf-page .gf-terms { display: flex; flex-wrap: wrap; gap: .4rem; }
+#studio.gf-page .gf-term { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .6rem; border: 1px solid var(--bs-border-color); border-radius: 2rem; background: var(--bs-tertiary-bg, var(--bs-light)); max-width: 100%; }
+#studio.gf-page .gf-term b { overflow-wrap: anywhere; }
+#studio.gf-page .gf-term.is-paused { opacity: .7; border-style: dashed; }
+#studio.gf-page .gf-term .btn-link { line-height: 1; font-size: 1.05rem; text-decoration: none; }
+#studio.gf-page .gf-table td { vertical-align: top; }
+#studio.gf-page .gf-table .gf-name { min-width: 15rem; max-width: 32rem; overflow-wrap: anywhere; }
+#studio.gf-page .gf-table .badge { white-space: normal; text-align: left; line-height: 1.25; }
+#studio.gf-page .gf-table .btn { white-space: nowrap; }
+#studio.gf-page .gf-answers summary { cursor: pointer; }
+#studio.gf-page .gf-answers > div { padding-left: .6rem; border-left: 2px solid var(--bs-border-color); }
+
+/* the editor (the modal sits outside #studio) */
+#gfModal .gf-sec { border-top: 1px solid var(--bs-border-color); margin-top: 1.1rem; padding-top: 1rem; }
+#gfModal .gf-sec > h6 { display: flex; align-items: center; gap: .5rem; margin-bottom: .7rem; }
+#gfModal .gf-step { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--bs-primary); color: #fff; font-size: .78rem; font-weight: 700; }
+#gfModal input.is-warn { border-color: var(--bs-warning); box-shadow: 0 0 0 .15rem rgba(241, 180, 76, .25); }
+@media (max-width: 575.98px) {
+  /* the groups stack: the name, then its joining badge and its button */
+  #studio.gf-page .gf-table thead { display: none; }
+  #studio.gf-page .gf-table tr { display: block; padding: .55rem 0; border-bottom: 1px solid var(--bs-border-color); }
+  #studio.gf-page .gf-table td { display: inline-block; border: 0; padding: .15rem .25rem; vertical-align: middle; }
+  #studio.gf-page .gf-table td.gf-name { display: block; min-width: 0; max-width: none; }
+  #studio.gf-page .gf-table td.text-end:empty { display: none; }
+  #studio.gf-page .gf-term-input { max-width: none; }
+}

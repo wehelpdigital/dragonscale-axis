@@ -5,10 +5,10 @@
  * numbers, clicks; edit, pause, remove), adding one by its address, and the
  * queue of group shares with their words (approve, share now, save, write
  * again, skip). Settings for all companies are a plain form below.
- * 2026-12-08: "Find and join groups": the company's search words (add, pause,
- * remove), how joining is going, the joining settings; found groups show how
- * joining them went (waiting, requested, joined, unjoinable) and the answers
- * the AI gave to the group's questions.
+ * 2026-12-08: found groups show how joining them went (waiting, requested,
+ * joined, unjoinable) and the answers the AI gave to the group's questions.
+ * Their search words and settings were a card here; since 2026-12-27 they are
+ * the batches of the Group finder page (studio-group-finder.js).
  * 2026-12-15: groups ranked by how well sharing to them works (StudioGroupRank):
  * a rank and a standing per group (Top group, Being tested, Rested, Low
  * interaction, Mixed results), how many shares went up and the interactions
@@ -48,7 +48,6 @@
         renderAgent();
         renderTabs();
         renderGroups();
-        renderJoin();
         renderQueue();
     }
 
@@ -223,7 +222,9 @@
     function joinInfo(g) {
         if (!g.joinStatus && g.source !== 'finder') return '';
         let h = '';
-        if (g.searchTerm) h += '<div class="small text-secondary"><i class="bx bx-search-alt"></i> Found by “' + esc(g.searchTerm) + '”' + (g.postsWeek !== null && g.postsWeek !== undefined ? ' · about ' + num(g.postsWeek) + ' posts a week' : '') + '</div>';
+        const batch = g.finderBatch ? ' · <a href="' + esc(C.routes.finder + '?id=' + g.finderBatchId) + '">' + esc(g.finderBatch) + '</a>' : '';
+        if (g.searchTerm) h += '<div class="small text-secondary"><i class="bx bx-search-alt"></i> Found by “' + esc(g.searchTerm) + '”' + batch + (g.postsWeek !== null && g.postsWeek !== undefined ? ' · about ' + num(g.postsWeek) + ' posts a week' : '') + '</div>';
+        else if (batch && g.joinStatus && g.joinStatus !== 'joined') h += '<div class="small text-secondary"><i class="bx bx-search-alt"></i> Joined by the Group finder' + batch + '</div>';
         if (g.joinStatus === 'requested' && g.joinRequestedAt) h += '<div class="small text-secondary">Asked to join ' + esc(g.joinRequestedAt) + '; unjoinable if not let in within 30 days.</div>';
         if (g.joinError) h += '<div class="small ' + (['failed', 'unjoinable'].includes(g.joinStatus) ? 'text-danger' : 'text-secondary') + '">' + esc(g.joinError) + '</div>';
         if (g.joinStatus === 'queued') h += '<div class="small"><button type="button" class="btn btn-link btn-sm p-0 align-baseline text-danger" data-gact="nojoin">Don’t join it</button></div>';
@@ -233,35 +234,6 @@
                 + g.joinAnswers.map((x) => '<div class="mt-1"><b class="text-dark">' + esc(x.q) + '</b><div class="text-secondary">' + esc(x.a) + '</div></div>').join('') + '</details>';
         }
         return h;
-    }
-
-    // ---------------- finding and joining ----------------
-    function renderJoin() {
-        const j = S.data.join;
-        if (!j || !document.getElementById('sgTerms')) return;
-        const c = j.cfg || {};
-        let st = '';
-        if (!c.enabled) st = '<span class="badge bg-secondary">Off</span> ';
-        else if (!j.agentCan && (S.data.agent || {}).paired) st = '<span class="badge bg-warning text-dark">Extension ' + esc(j.minAgent) + ' needed</span> ';
-        st += 'Today: <b class="text-dark">' + num(j.joinsToday) + '</b> of ' + num(c.dailyMax) + ' joins, ' + num(j.searchesToday) + ' of ' + num(c.searchesPerDay) + ' searches'
-            + ' · ' + num(j.queued) + ' waiting to join · ' + num(j.waiting) + ' request' + (j.waiting === 1 ? '' : 's') + ' waiting for admins'
-            + (j.next && c.enabled ? ' · next around ' + esc(j.next) : '');
-        $('#sgJoinStatus').html(st);
-        const terms = (j.terms || []).filter((t) => t.brandId === S.brand);
-        if (!terms.length) {
-            $('#sgTerms').html('<div class="small text-secondary"><i class="bx bx-info-circle"></i> No search words for ' + esc(brandName(S.brand)) + ' yet. Add the topics its groups are about, like “rice farming” or “agriculture Philippines”.</div>');
-            return;
-        }
-        $('#sgTerms').html(terms.map((t) => {
-            const facts = t.lastSearchedAt ? 'searched ' + t.lastSearchedAt + ' · ' + num(t.found) + ' added in all' : 'not searched yet';
-            return '<div class="sg-term' + (t.status === 'paused' ? ' is-paused' : '') + '" data-term="' + t.id + '">'
-                + '<i class="bx bx-search-alt"></i><b class="text-dark">' + esc(t.term) + '</b>'
-                + '<small class="text-secondary">' + esc(facts) + (t.status === 'paused' ? ' · paused' : '') + '</small>'
-                + (t.lastError ? '<small class="text-secondary sg-term-note" title="' + esc(t.lastError) + '"><i class="bx bx-info-circle"></i></small>' : '')
-                + '<button type="button" class="btn btn-sm btn-link p-0" data-tact="' + (t.status === 'paused' ? 'resume' : 'pause') + '" title="' + (t.status === 'paused' ? 'Resume' : 'Pause') + '"><i class="bx ' + (t.status === 'paused' ? 'bx-play' : 'bx-pause') + '"></i></button>'
-                + '<button type="button" class="btn btn-sm btn-link p-0 text-danger" data-tact="delete" title="Remove"><i class="bx bx-x"></i></button>'
-                + '</div>';
-        }).join(''));
     }
 
     function renderGroups() {
@@ -383,7 +355,7 @@
         }
         if (act === 'delete' && !(await Studio.confirm('Its planned shares are skipped; past shares and their numbers stay.', { title: 'Remove "' + g.title + '" from ' + brandName(g.brandId) + '\'s groups?', ok: 'Remove', danger: true }))) return;
         if (act === 'pause' && !(await Studio.confirm('Nothing is shared to it, and its planned shares are skipped.', { title: 'Pause "' + g.title + '"?', ok: 'Pause' }))) return;
-        if (act === 'join' && !(await Studio.confirm('It goes at its next join turn, inside your hours and today\'s limit.', { title: 'Let the extension join "' + g.title + '" with your personal Facebook?', ok: 'Join' }))) return;
+        if (act === 'join' && !(await Studio.confirm('A Group finder batch of ' + brandName(g.brandId) + ' joins it at its next join turn, inside your hours and the batch\'s limit.', { title: 'Let the extension join "' + g.title + '" with your personal Facebook?', ok: 'Join' }))) return;
         const $b = $(this).prop('disabled', true);
         try {
             const res = await Studio.api('POST', C.routes.action, { id, action: act });
@@ -460,74 +432,6 @@
         }
     });
 
-    $('#sgTermAdd').on('submit', async function (e) {
-        e.preventDefault();
-        const input = field(this, 'term');
-        const term = input.value.trim();
-        if (!term) return;
-        const $btn = $(this).find('[type=submit]').prop('disabled', true);
-        try {
-            const res = await Studio.api('POST', C.routes.terms, { brandId: S.brand, term });
-            toastr.success(res.message, 'Added');
-            input.value = '';
-            await load(true);
-        } catch (x) {
-            toastr.error(x.message, 'Error!');
-        } finally {
-            $btn.prop('disabled', false);
-        }
-    });
-
-    $('#sgTerms').on('click', '[data-tact]', async function () {
-        const act = String($(this).data('tact'));
-        const id = Number($(this).closest('[data-term]').data('term'));
-        const t = ((S.data.join || {}).terms || []).find((x) => x.id === id);
-        if (act === 'delete' && !(await Studio.confirm('The groups they found stay on the list.', { title: 'Remove the search words "' + (t ? t.term : '') + '"?', ok: 'Remove', danger: true }))) return;
-        $(this).prop('disabled', true);
-        try {
-            const res = await Studio.api('POST', C.routes.terms, { id, action: act });
-            toastr.success(res.message);
-            await load(true);
-        } catch (x) {
-            toastr.error(x.message, 'Error!');
-            $(this).prop('disabled', false);
-        }
-    });
-
-    $('#sgJoinSettings').on('submit', async function (e) {
-        e.preventDefault();
-        const f = this;
-        const $btn = $(f).find('[type=submit]');
-        const html = $btn.html();
-        $btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i> Saving…');
-        try {
-            const res = await Studio.api('POST', C.routes.joinSettings, {
-                joinEnabled: field(f, 'joinEnabled').checked ? 1 : 0,
-                joinAnswer: field(f, 'joinAnswer').checked ? 1 : 0,
-                joinDailyMax: Number(field(f, 'joinDailyMax').value),
-                joinSearchesPerDay: Number(field(f, 'joinSearchesPerDay').value),
-                joinGapMin: Number(field(f, 'joinGapMin').value),
-                joinGapMax: Number(field(f, 'joinGapMax').value),
-                joinMinMembers: Number(field(f, 'joinMinMembers').value),
-                joinMaxMembers: field(f, 'joinMaxMembers').value.trim() === '' ? '' : Number(field(f, 'joinMaxMembers').value),
-                joinPrivacy: field(f, 'joinPrivacy').value,
-                joinMinPostsWeek: Number(field(f, 'joinMinPostsWeek').value),
-                joinSkipWords: field(f, 'joinSkipWords').value.trim(),
-                joinAbout: field(f, 'joinAbout').value.trim(),
-            });
-            toastr.success(res.message, 'Saved');
-            if (res.data && Array.isArray(res.data.skipWords)) field(f, 'joinSkipWords').value = res.data.skipWords.join(', ');
-            await load(true);
-        } catch (x) {
-            toastr.error(x.message, 'Error!');
-        } finally {
-            $btn.prop('disabled', false).html(html);
-        }
-    });
-    $('#sgJoinDaily').on('input', function () {
-        $(this).toggleClass('is-warn', Number(this.value) > 3);
-    }).trigger('input');
-
     $('#sgEditForm').on('submit', async function (e) {
         e.preventDefault();
         const $btn = $(this).find('[type=submit]').prop('disabled', true);
@@ -602,7 +506,7 @@
     load();
     // live: every 30 s, but never while words are typed or a box is open
     setInterval(() => {
-        if (document.hidden || $('#sgQueue textarea:focus, #sgAdd input:focus, #sgTermAdd input:focus').length || $('#sgEditModal, #sgRankModal').hasClass('show')) return;
+        if (document.hidden || $('#sgQueue textarea:focus, #sgAdd input:focus').length || $('#sgEditModal, #sgRankModal').hasClass('show')) return;
         if ($('#sgQueue [data-text]').filter(function () { return $(this).data('dirty'); }).length) return;
         load(true);
     }, 30000);

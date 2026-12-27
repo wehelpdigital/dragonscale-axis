@@ -56,8 +56,8 @@ class StudioShareAgentController extends Controller
             // 2026-12-04 (optional): Facebook Groups
             'groupsEnabled' => $groups ? $groups['enabled'] : false,
             'groupsDailyMax' => $groups ? $groups['dailyMax'] : 0,
-            // 2026-12-08 (optional): finding and joining groups
-            'joinEnabled' => StudioGroupFinder::installed() ? StudioGroupFinder::cfg($s)['enabled'] : false,
+            // 2026-12-08 (optional): finding and joining groups (2026-12-27: a Group finder batch is running)
+            'joinEnabled' => StudioGroupFinder::installed() && StudioGroupFinder::on((int) $s->usersId),
             // 2026-12-17 (optional): Facebook > Friend finder (extension 1.8.0)
             'friendsEnabled' => FbFriends::hasWork($s),
             // 2026-12-23 (optional): Facebook > Marketplace manager (extension 1.12.0)

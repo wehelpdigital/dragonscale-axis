@@ -18,6 +18,8 @@ class StudioFbGroup extends BaseModel
         'memberCount', 'checkedAt', 'checkError', 'lastSharedAt', 'sharesCount', 'sortOrder', 'delete_status',
         // found and joined by the extension (2026-12-08, StudioGroupFinder)
         'source', 'searchId', 'postsWeek', 'joinStatus', 'joinStartedAt', 'joinRequestedAt', 'joinAttempts', 'joinError', 'joinAnswers', 'unjoinableAt',
+        // the Group finder batch that found it or joins it (2026-12-27)
+        'finderBatchId',
         // ranked by how well sharing to it works (2026-12-15, StudioGroupRank)
         'rankMode', 'rankScore', 'rankApproval', 'rankInteraction', 'rankPos', 'rankStanding', 'rankStats', 'rankAt', 'rankResetAt',
         'restedAt', 'restedUntil', 'restReason',
@@ -41,6 +43,7 @@ class StudioFbGroup extends BaseModel
         'sharesCount' => 'integer',
         'sortOrder' => 'integer',
         'searchId' => 'integer',
+        'finderBatchId' => 'integer',
         'postsWeek' => 'integer',
         'joinStartedAt' => 'datetime',
         'joinRequestedAt' => 'datetime',
@@ -76,6 +79,11 @@ class StudioFbGroup extends BaseModel
     public function search()
     {
         return $this->belongsTo(StudioGroupSearch::class, 'searchId');
+    }
+
+    public function finderBatch()
+    {
+        return $this->belongsTo(StudioGroupFinderBatch::class, 'finderBatchId');
     }
 
     public function shares()

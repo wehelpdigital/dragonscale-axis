@@ -33,6 +33,10 @@
                 <div id="sgAgent" class="d-flex flex-wrap align-items-center gap-2 small"><span class="text-secondary"><i class="bx bx-loader-alt bx-spin"></i> Loading…</span></div>
                 <div id="sgToday" class="small text-secondary"></div>
                 <div class="push d-flex flex-wrap gap-2">
+                    @if ($finder)
+                        {{-- 2026-12-27: finding and joining groups, in batches per company --}}
+                        <a class="btn btn-sm {{ $finderOn ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ $routes['finder'] }}"><i class="bx bx-search-alt me-1"></i>Group finder{!! $finderOn ? ' <span class="badge bg-light text-dark ms-1">' . (int) $finderOn . ' running</span>' : '' !!}</a>
+                    @endif
                     @if ($campaigns)
                         <a class="btn btn-sm {{ $campaign ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ $routes['campaign'] }}"><i class="bx bx-target-lock me-1"></i>Group campaign</a>
                     @endif
@@ -83,7 +87,7 @@
                 <div class="card-body">
                     <div class="st-bar mb-2">
                         <h5 class="card-title text-dark mb-0"><i class="bx bx-group me-1"></i>Groups for <span data-brand-name></span></h5>
-                        <small class="text-secondary push">Add the groups one by one. Your personal Facebook must have joined each.</small>
+                        <small class="text-secondary push">Add the groups one by one, or let the <a href="{{ $routes['finder'] }}">Group finder</a> find and join them. Your personal Facebook must have joined each.</small>
                     </div>
                     <form id="sgAdd" class="row g-2 align-items-end mb-3" autocomplete="off">
                         <div class="col-lg-5">
@@ -130,93 +134,6 @@
                     <div id="sgGroups"></div>
                 </div>
             </div>
-
-            @if ($finder && $join)
-                <div class="card" id="join">
-                    <div class="card-body">
-                        <div class="st-bar mb-2">
-                            <h5 class="card-title text-dark mb-0"><i class="bx bx-search-alt me-1"></i>Find and join groups for <span data-brand-name></span></h5>
-                            <div id="sgJoinStatus" class="small text-secondary push"></div>
-                        </div>
-                        <p class="text-secondary small mb-2">The extension searches Facebook for these words now and then, in your own Chrome. Groups that fit the requirements below are joined with your personal Facebook, one at a time at random times in your sharing hours, and added to this company's list above. When a group asks questions before it lets you in, the AI answers them for you. A request the group's admins have not accepted <b>30 days</b> later is marked <b>unjoinable</b>: it is never joined again or shared to.</p>
-                        <form id="sgTermAdd" class="d-flex flex-wrap gap-2 align-items-center mb-2" autocomplete="off">
-                            <input type="text" class="form-control form-control-sm sg-term-input" name="term" maxlength="120" placeholder="Search words, e.g. organic farming Philippines" aria-label="Search words">
-                            <button type="submit" class="btn btn-sm btn-primary"><i class="bx bx-plus me-1"></i>Add search words</button>
-                        </form>
-                        <div id="sgTerms" class="sg-terms mb-3"></div>
-
-                        <form id="sgJoinSettings" class="sg-join-settings">
-                            <h6 class="text-dark mb-2">Joining settings <small class="text-secondary fw-normal">(all companies)</small></h6>
-                            <div class="row g-3">
-                                <div class="col-lg-4">
-                                    <label class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" name="joinEnabled" value="1" @checked($join['enabled'])>
-                                        <span class="form-check-label text-dark"><b>Find and join groups automatically</b></span>
-                                    </label>
-                                    <label class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" name="joinAnswer" value="1" @checked($join['answer'])>
-                                        <span class="form-check-label text-dark"><b>Let the AI answer join questions</b> <span class="text-secondary small">(off: groups that ask are skipped)</span></span>
-                                    </label>
-                                    <label class="form-label text-dark small mb-1" for="sgJoinAbout">About me, for the answers</label>
-                                    <textarea class="form-control form-control-sm" id="sgJoinAbout" name="joinAbout" rows="4" maxlength="2000" placeholder="{{ $share->voice ? 'Empty: your sharing voice is used (' . \Illuminate\Support\Str::limit($share->voice, 80) . ')' : 'e.g. I am Ana, I run anee.io, an AI farming app for Filipino farmers. I grow rice in Nueva Ecija.' }}">{{ $join['about'] }}</textarea>
-                                    <div class="form-text text-body-secondary">The only facts the AI may use about you. It never invents others, and gives an email or phone number only if you write one here.</div>
-                                </div>
-                                <div class="col-lg-8">
-                                    <div class="row g-2">
-                                        <div class="col-sm-4">
-                                            <label class="form-label text-dark small mb-1" for="sgJoinDaily">Joins a day</label>
-                                            <input type="number" class="form-control form-control-sm" id="sgJoinDaily" name="joinDailyMax" min="1" max="10" value="{{ $join['dailyMax'] }}">
-                                            <div class="form-text text-body-secondary">All companies together. 3 or fewer is safer.</div>
-                                        </div>
-                                        <div class="col-sm-4">
-                                            <label class="form-label text-dark small mb-1" for="sgJoinSearches">Searches a day</label>
-                                            <input type="number" class="form-control form-control-sm" id="sgJoinSearches" name="joinSearchesPerDay" min="1" max="6" value="{{ $join['searchesPerDay'] }}">
-                                            <div class="form-text text-body-secondary">The same words again after {{ \App\Services\Studio\StudioGroupFinder::SEARCH_AGAIN_DAYS }} days.</div>
-                                        </div>
-                                        <div class="col-sm-4">
-                                            <label class="form-label text-dark small mb-1">Minutes between joins (random)</label>
-                                            <div class="input-group input-group-sm">
-                                                <input type="number" class="form-control" name="joinGapMin" min="20" max="600" value="{{ $join['gapMin'] }}" aria-label="Shortest wait in minutes">
-                                                <span class="input-group-text">to</span>
-                                                <input type="number" class="form-control" name="joinGapMax" min="20" max="720" value="{{ $join['gapMax'] }}" aria-label="Longest wait in minutes">
-                                            </div>
-                                            <div class="form-text text-body-secondary">Searches too. Never within {{ \App\Services\Studio\StudioGroupFinder::SHARE_DISTANCE }} minutes of a share.</div>
-                                        </div>
-                                        <div class="col-sm-4">
-                                            <label class="form-label text-dark small mb-1">Members</label>
-                                            <div class="input-group input-group-sm">
-                                                <span class="input-group-text">at least</span>
-                                                <input type="number" class="form-control" name="joinMinMembers" min="0" value="{{ $join['minMembers'] }}" aria-label="At least this many members">
-                                            </div>
-                                            <div class="input-group input-group-sm mt-1">
-                                                <span class="input-group-text">at most</span>
-                                                <input type="number" class="form-control" name="joinMaxMembers" min="1" value="{{ $join['maxMembers'] }}" placeholder="no limit" aria-label="At most this many members">
-                                            </div>
-                                        </div>
-                                        <div class="col-sm-4">
-                                            <label class="form-label text-dark small mb-1" for="sgJoinPrivacy">Privacy</label>
-                                            <select class="form-select form-select-sm" id="sgJoinPrivacy" name="joinPrivacy">
-                                                @foreach (['any' => 'Public and private', 'public' => 'Public groups only', 'private' => 'Private groups only'] as $k => $label)
-                                                    <option value="{{ $k }}" @selected($join['privacy'] === $k)>{{ $label }}</option>
-                                                @endforeach
-                                            </select>
-                                            <label class="form-label text-dark small mb-1 mt-2" for="sgJoinPosts">Posts a week, at least</label>
-                                            <input type="number" class="form-control form-control-sm" id="sgJoinPosts" name="joinMinPostsWeek" min="0" max="1000" value="{{ $join['minPostsWeek'] }}">
-                                            <div class="form-text text-body-secondary">0: any. Skips quiet groups.</div>
-                                        </div>
-                                        <div class="col-sm-4">
-                                            <label class="form-label text-dark small mb-1" for="sgJoinSkip">Skip groups that mention</label>
-                                            <textarea class="form-control form-control-sm" id="sgJoinSkip" name="joinSkipWords" rows="3" maxlength="500" placeholder="buy and sell, loan, casino">{{ implode(', ', $join['skipWords']) }}</textarea>
-                                            <div class="form-text text-body-secondary">Commas between words. Checked in the name and description.</div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <button type="submit" class="btn btn-sm btn-primary mt-3"><i class="bx bx-save me-1"></i>Save joining settings</button>
-                        </form>
-                    </div>
-                </div>
-            @endif
 
             <div class="card">
                 <div class="card-body">

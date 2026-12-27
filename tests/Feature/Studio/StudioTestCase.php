@@ -216,6 +216,7 @@ abstract class StudioTestCase extends TestCase
         (require base_path('database/migrations/2026_12_23_600000_create_studio_share_engagements.php'))->up();
         (require base_path('database/migrations/2026_12_24_700000_johntugare_facets_theme.php'))->up();
         (require base_path('database/migrations/2026_12_26_200000_studio_post_series.php'))->up();
+        (require base_path('database/migrations/2026_12_27_100000_studio_group_finder_batches.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

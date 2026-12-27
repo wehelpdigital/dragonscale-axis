@@ -3,6 +3,7 @@
 namespace Tests\Feature\Studio;
 
 use App\Models\StudioFbGroup;
+use App\Models\StudioGroupFinderBatch;
 use App\Models\StudioGroupSearch;
 use App\Models\StudioGroupShare;
 use App\Models\StudioPost;
@@ -24,6 +25,8 @@ use Illuminate\Support\Facades\Http;
  * joined more than 30 days of joining, then tag it as unjoinable".
  * The extension (1.2.0) searches Facebook (group_search) and joins (group_join)
  * in the admin's own Chrome; DS AXIS decides what, when, and writes the answers.
+ * 2026-12-27: by Group finder batches, each for one company with its own words and
+ * settings (the batches themselves: StudioGroupFinderBatchesTest).
  */
 class StudioGroupJoinTest extends StudioTestCase
 {
@@ -32,6 +35,21 @@ class StudioGroupJoinTest extends StudioTestCase
     private string $version = '1.2.0';
 
     private int $n = 0;
+
+    private ?StudioGroupFinderBatch $batch = null;
+
+    /** The running anee.io batch the words and groups belong to (made on first use). */
+    private function batch(array $over = []): StudioGroupFinderBatch
+    {
+        if (! $this->batch) {
+            $this->batch = StudioGroupFinderBatch::create(array_merge(['usersId' => $this->admin()->id, 'brandId' => $this->brand()->id, 'name' => 'Farm groups',
+                'status' => 'running', 'startedAt' => now(), 'delete_status' => 'active'], $over));
+        } elseif ($over) {
+            $this->batch->update($over);
+        }
+
+        return $this->batch->refresh();
+    }
 
     private function paired(array $over = []): StudioShareSetting
     {
@@ -67,7 +85,7 @@ class StudioGroupJoinTest extends StudioTestCase
 
     private function term(string $words = 'rice farming', array $over = []): StudioGroupSearch
     {
-        return StudioGroupSearch::create(array_merge(['usersId' => $this->admin()->id, 'brandId' => $this->brand()->id, 'term' => $words, 'status' => 'active', 'delete_status' => 'active'], $over));
+        return StudioGroupSearch::create(array_merge(['usersId' => $this->admin()->id, 'brandId' => $this->brand()->id, 'batchId' => $this->batch()->id, 'term' => $words, 'status' => 'active', 'delete_status' => 'active'], $over));
     }
 
     private function group(array $over = []): StudioFbGroup
@@ -77,19 +95,27 @@ class StudioGroupJoinTest extends StudioTestCase
         return StudioFbGroup::create(array_merge([
             'usersId' => $this->admin()->id, 'brandId' => $this->brand()->id, 'name' => 'Group ' . $id, 'url' => 'https://www.facebook.com/groups/' . $id . '/',
             'fbGroupId' => $id, 'status' => 'active', 'membership' => 'not_member', 'checkedAt' => now('Asia/Manila'), 'source' => 'finder',
-            'joinStatus' => 'queued', 'delete_status' => 'active',
+            'joinStatus' => 'queued', 'finderBatchId' => $this->batch()->id, 'delete_status' => 'active',
         ], $over));
     }
 
-    /** Past the random wait before the next join or search (and the 5 minutes between steps); the day's first wait is skipped (tested on its own). */
+    /** Past the random waits before the next join or search (the batches' and the account's, and the 5 minutes between steps); the day's first wait is skipped (tested on its own). */
     private function pastTheWait(): void
     {
-        $s = StudioShareSetting::for($this->admin()->id);
-        if (! $s->joinNextAt || $s->joinNextAt->lt(now('Asia/Manila')->setTime(8, 0))) {
-            $s->forceFill(['joinNextAt' => now()])->save();
+        $now = now('Asia/Manila');
+        $at = $now->copy();
+        foreach (StudioGroupFinderBatch::where('status', 'running')->get() as $b) {
+            if (! $b->nextAt || $b->nextAt->lt($now->copy()->setTime(8, 0))) {
+                $b->forceFill(['nextAt' => $now])->save();
+            } elseif ($b->nextAt->gt($at)) {
+                $at = $b->nextAt->copy();
+            }
         }
-        $next = $s->joinNextAt;
-        $this->travelTo($next->gt(now()) ? $next->copy()->addMinutes(6) : now()->addMinutes(6));
+        $s = StudioShareSetting::for($this->admin()->id);
+        if ($s->joinNextAt && $s->joinNextAt->gt($at)) {
+            $at = $s->joinNextAt->copy();
+        }
+        $this->travelTo($at->addMinutes(6));
     }
 
     private function claude(string ...$texts): void
@@ -109,49 +135,6 @@ class StudioGroupJoinTest extends StudioTestCase
 
     // ------------------------------------------------------------------
 
-    public function test_the_settings_have_safe_defaults_and_search_words_are_per_company(): void
-    {
-        $s = $this->paired();
-        $c = StudioGroupFinder::cfg($s);
-        $this->assertSame([true, 3, 2, 45, 150, 1000, null, 'any', 1, true], [$c['enabled'], $c['dailyMax'], $c['searchesPerDay'], $c['gapMin'], $c['gapMax'], $c['minMembers'], $c['maxMembers'], $c['privacy'], $c['minPostsWeek'], $c['answer']]);
-
-        $admin = $this->admin();
-        $this->actingAs($admin)->get(route('studio-groups.index', ['brand' => $this->brand()->id]))->assertOk()
-            ->assertSee('Find and join groups for')->assertSee('unjoinable')->assertSee('Save joining settings')->assertSee('"finder":true', false);
-
-        $terms = fn (array $body) => $this->actingAs($admin)->postJson(route('studio-groups.terms'), $body);
-        $terms(['brandId' => $this->brand()->id, 'term' => 'x'])->assertStatus(422)->assertJsonFragment(['message' => 'Use at least 2 letters.']);
-        $terms(['brandId' => 99999, 'term' => 'rice farming'])->assertStatus(422);
-        $terms(['brandId' => $this->brand()->id, 'term' => '  rice   farming '])->assertOk();
-        $terms(['brandId' => $this->brand()->id, 'term' => 'Rice Farming'])->assertStatus(422)->assertJsonFragment(['message' => '"Rice Farming" is already on anee.io\'s search words.']);
-        $terms(['brandId' => $this->brand('johntugare')->id, 'term' => 'rice farming'])->assertOk();
-        $t = StudioGroupSearch::where('brandId', $this->brand()->id)->sole();
-        $this->assertSame(['rice farming', 'active'], [$t->term, $t->status]);
-
-        $terms(['id' => $t->id, 'action' => 'pause'])->assertOk();
-        $this->assertSame('paused', $t->fresh()->status);
-        $this->actingAs($this->admin('other@example.test'))->postJson(route('studio-groups.terms'), ['id' => $t->id, 'action' => 'delete'])->assertStatus(404);
-        $terms(['id' => $t->id, 'action' => 'delete'])->assertOk();
-        $this->assertSame('deleted', $t->fresh()->delete_status);
-
-        $data = $this->actingAs($admin)->getJson(route('studio-groups.data'))->assertOk();
-        $data->assertJsonPath('data.join.cfg.dailyMax', 3)->assertJsonPath('data.join.minAgent', '1.2.0')->assertJsonCount(1, 'data.join.terms')
-            ->assertJsonPath('data.join.terms.0.brandId', $this->brand('johntugare')->id);
-
-        $save = fn (array $over) => $this->actingAs($admin)->postJson(route('studio-groups.join-settings'), array_merge([
-            'joinEnabled' => 1, 'joinDailyMax' => 2, 'joinSearchesPerDay' => 1, 'joinGapMin' => 60, 'joinGapMax' => 240, 'joinMinMembers' => 5000,
-            'joinMaxMembers' => '', 'joinPrivacy' => 'public', 'joinMinPostsWeek' => 3, 'joinSkipWords' => 'Buy and Sell, loan,, casino', 'joinAnswer' => 1,
-            'joinAbout' => 'I run anee.io, an AI farming app.',
-        ], $over));
-        $save(['joinDailyMax' => 11])->assertStatus(422)->assertJsonFragment(['message' => 'Ten joins a day is the most (3 or fewer is safer).']);
-        $save(['joinGapMin' => 10])->assertStatus(422)->assertJsonFragment(['message' => 'Wait at least 20 minutes between joins.']);
-        $save(['joinGapMax' => 50])->assertStatus(422)->assertJsonFragment(['message' => 'The longest wait between joins must be at least the shortest.']);
-        $save(['joinMaxMembers' => 4000])->assertStatus(422)->assertJsonFragment(['message' => '"At most" members must be more than "at least".']);
-        $save([])->assertOk()->assertJsonPath('data.skipWords', ['buy and sell', 'loan', 'casino']);
-        $c = StudioGroupFinder::cfg($s->fresh());
-        $this->assertSame([2, 1, 60, 240, 5000, null, 'public', 3, 'I run anee.io, an AI farming app.'], [$c['dailyMax'], $c['searchesPerDay'], $c['gapMin'], $c['gapMax'], $c['minMembers'], $c['maxMembers'], $c['privacy'], $c['minPostsWeek'], $c['about']]);
-    }
-
     public function test_searches_need_the_new_extension_wait_a_random_while_and_add_the_groups_that_fit(): void
     {
         $this->paired();
@@ -168,16 +151,18 @@ class StudioGroupJoinTest extends StudioTestCase
         $this->version = '1.2.0';
         $d = $this->next();
         $this->assertNull($d['task'], 'the first search of the day comes a random while into the hours');
-        $wait = StudioShareSetting::for($this->admin()->id)->joinNextAt;
+        $wait = $this->batch()->nextAt;
         $this->assertTrue($wait->between($this->at('2026-11-25 10:05:00'), $this->at('2026-11-25 10:45:00')), (string) $wait);
 
         $this->pastTheWait();
         $task = $this->next()['task'];
         $this->assertSame(['gf-' . $t->id, 'group_search', 'https://www.facebook.com/search/groups/?q=rice%20farming', 'rice farming'], [$task['id'], $task['type'], $task['url'], $task['term']]);
         $this->assertSame(1, $t->fresh()->searches);
-        $paced = StudioShareSetting::for($this->admin()->id)->joinNextAt;
+        $paced = $this->batch()->nextAt;
         $minutes = now()->diffInMinutes($paced);
-        $this->assertTrue($minutes >= 45 && $minutes <= 150, 'a random 45–150 minutes until the next join or search: ' . $minutes);
+        $this->assertTrue($minutes >= 45 && $minutes <= 150, 'a random 45–150 minutes until the batch\'s next join or search: ' . $minutes);
+        $this->assertEqualsWithDelta(StudioGroupFinder::ACCOUNT_GAP_MINUTES, now()->diffInMinutes(StudioShareSetting::for($this->admin()->id)->joinNextAt), 1, 'and the account\'s gap');
+        $this->assertNotNull($this->batch()->lastRunAt);
 
         $groups = [
             $this->hit('https://www.facebook.com/groups/ricefarmersph/?ref=search', 'Rice Farmers PH', 52000),
@@ -196,8 +181,8 @@ class StudioGroupJoinTest extends StudioTestCase
         $added = StudioFbGroup::active()->where('source', 'finder')->orderBy('id')->get();
         $this->assertSame(['ricefarmersph', 'palay', 'mine', 'unknownsize'], $added->pluck('fbGroupId')->all(), 'the biggest first; size unknown last');
         $first = $added[0];
-        $this->assertSame([$this->brand()->id, 'Rice Farmers PH', 52000, 20, 'not_member', 'queued', $t->id, 'https://www.facebook.com/groups/ricefarmersph/'],
-            [$first->brandId, $first->name, $first->memberCount, $first->postsWeek, $first->membership, $first->joinStatus, $first->searchId, $first->url]);
+        $this->assertSame([$this->brand()->id, 'Rice Farmers PH', 52000, 20, 'not_member', 'queued', $t->id, 'https://www.facebook.com/groups/ricefarmersph/', $this->batch()->id],
+            [$first->brandId, $first->name, $first->memberCount, $first->postsWeek, $first->membership, $first->joinStatus, $first->searchId, $first->url, $first->finderBatchId]);
         $this->assertSame(['requested', 'requested'], [$added[1]->membership, $added[1]->joinStatus]);
         $this->assertNotNull($added[1]->joinRequestedAt);
         $this->assertSame(['unknown', 'joined', null], [$added[2]->membership, $added[2]->joinStatus, $added[2]->checkedAt], 'already in it: checked at the next turn');
@@ -216,7 +201,8 @@ class StudioGroupJoinTest extends StudioTestCase
 
     public function test_joins_keep_to_the_day_limit_the_waiting_requests_and_report_what_facebook_did(): void
     {
-        $this->paired(['joinDailyMax' => 2]);
+        $this->paired();
+        $this->batch(['dailyMax' => 2]);
         $this->claude('[{"i": 0, "text": "Nagtatanim po ako ng palay sa Nueva Ecija at gusto kong matuto pa."}, {"i": 1, "choose": [1]}]');
         $a = $this->group(['name' => 'Rice Farmers PH', 'memberCount' => 52000]);
         $b = $this->group(['name' => 'Palay growers']);
@@ -265,7 +251,7 @@ class StudioGroupJoinTest extends StudioTestCase
         $this->pastTheWait();
         $d = $this->next();
         $this->assertNull($d['task']);
-        $this->assertSame('Today\'s 2 group join(s) are done; more tomorrow.', $d['message']);
+        $this->assertSame('Group finder "Farm groups": today\'s 2 group join(s) are done; more tomorrow.', $d['message']);
         $this->assertSame('queued', $c->fresh()->joinStatus);
 
         // tomorrow, but 20 requests are still waiting for their admins: no new ones
@@ -280,7 +266,8 @@ class StudioGroupJoinTest extends StudioTestCase
 
     public function test_each_failed_join_is_handled_safely(): void
     {
-        $s = $this->paired(['joinDailyMax' => 10, 'joinGapMin' => 20, 'joinGapMax' => 20]);
+        $s = $this->paired();
+        $this->batch(['dailyMax' => 10, 'gapMin' => 20, 'gapMax' => 20]);
         $run = function (StudioFbGroup $g, string $code, string $message = 'Something.') {
             $this->pastTheWait();
             $task = $this->next()['task'];
@@ -396,19 +383,23 @@ class StudioGroupJoinTest extends StudioTestCase
         $act($queued, 'join')->assertOk();
         $this->assertSame(['queued', 0], [$queued->fresh()->joinStatus, $queued->fresh()->joinAttempts]);
 
-        $manual = $this->group(['source' => 'manual', 'joinStatus' => null, 'membership' => 'not_member']);
-        $act($manual, 'join')->assertOk();
-        $this->assertSame('queued', $manual->fresh()->joinStatus);
+        $manual = $this->group(['source' => 'manual', 'joinStatus' => null, 'membership' => 'not_member', 'finderBatchId' => null]);
+        $act($manual, 'join')->assertOk()->assertJsonFragment(['message' => 'Queued: the Group finder batch "Farm groups" joins it at its next join turn (inside your hours and its join limit).']);
+        $this->assertSame(['queued', $this->batch()->id], [$manual->fresh()->joinStatus, $manual->fresh()->finderBatchId], 'joined at the pace of its company\'s running batch');
+        // a company with no batch: one is made first
+        $jt = $this->group(['source' => 'manual', 'joinStatus' => null, 'membership' => 'not_member', 'finderBatchId' => null, 'brandId' => $this->brand('johntugare')->id]);
+        $act($jt, 'join')->assertStatus(422)->assertJsonFragment(['message' => 'Make a Group finder batch for John Tugare first (Facebook > Group manager > Group finder): groups are joined at a batch\'s pace.']);
+        $this->assertNull($jt->fresh()->joinStatus);
         $member = $this->group(['source' => 'manual', 'joinStatus' => null, 'membership' => 'member']);
         $act($member, 'join')->assertStatus(422);
 
         $data = $this->actingAs($admin)->getJson(route('studio-groups.data'))->assertOk();
         $row = collect($data->json('data.groups'))->firstWhere('id', $queued->id);
-        $this->assertSame(['finder', 'queued', 'Waiting to join', 'bg-info text-white'], [$row['source'], $row['joinStatus'], $row['joinLabel'], $row['joinClass']]);
-        $this->assertSame(2, $data->json('data.join.queued'));
+        $this->assertSame(['finder', 'queued', 'Waiting to join', 'bg-info text-white', 'Farm groups'], [$row['source'], $row['joinStatus'], $row['joinLabel'], $row['joinClass'], $row['finderBatch']]);
+        $this->assertSame(['running' => 1, 'queued' => 2], $data->json('data.finder'));
     }
 
-    public function test_switched_off_nothing_is_searched_or_joined_and_group_sharing_off_still_follows_requests(): void
+    public function test_paused_nothing_is_searched_or_joined_and_group_sharing_off_still_follows_requests(): void
     {
         $s = $this->paired(['groupsEnabled' => false]);
         $this->term();
@@ -421,7 +412,7 @@ class StudioGroupJoinTest extends StudioTestCase
         $this->assertSame('gv-' . $asked->id, $task['id'], 'group sharing off: only the groups the extension asked to join are checked');
         $this->report($task['id'], true, ['member' => true, 'canPost' => true])->assertOk();
 
-        $s->update(['joinEnabled' => false]);
+        $this->batch(['status' => 'paused']);
         $this->pastTheWait();
         $d = $this->next();
         $this->assertNull($d['task']);
