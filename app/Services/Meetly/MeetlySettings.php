@@ -3,8 +3,8 @@
 namespace App\Services\Meetly;
 
 use App\Models\MeetlySetting;
-use App\Services\Games\GamesSiteSettings;
-use Illuminate\Support\Facades\Storage;
+use App\Models\PayAccount;
+use App\Services\Payments\PaySettings;
 
 /**
  * The Meetly module's settings (Meetly > Settings), on the meetly_settings shelf:
@@ -16,11 +16,11 @@ use Illuminate\Support\Facades\Storage;
  *             (defaults config('meetly.hour_pack'))
  *   storage   extra storage: the price of each pack, by its key
  *             (defaults config('meetly.storage_packs'))
- *   pay       the GCash account buyers send money to (name, number, the name as
- *             receipts print it, QR on the public disk, a note for the buyer),
- *             the AI receipt check (on, may approve on its own, review hours,
- *             more for the AI to know), PayPal on/off, testing it with PayPal's
- *             Sandbox (fake money), the support email
+ *   pay       the support email shown in Meetly. How buyers pay (the GCash and bank
+ *             accounts, the AI receipt check, PayPal and its Sandbox test) moved to
+ *             Settings > Payments on 2026-12-29, shared by every business
+ *             (App\Services\Payments\PaySettings); pay() and savePay() still read
+ *             and write them under their old keys, for older callers and tests
  *   ai        AI clips in Meetly's video editor (2026-12-26): on/off, the Claude model and
  *             the US dollars it may spend in one cycle of the Claude credits (from the day
  *             they renew to that day a month later), then the Gemini model it falls back to
@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Storage;
  * Amounts are always computed from these, never from what Meetly sends.
  * PayPal's credentials are never stored here: MEETLY_PAYPAL_* in the
  * environment (MEETLY_PAYPAL_*_SANDBOX for the Sandbox test), else the company
- * account of Games > Website > Payments.
+ * account of Games > Website > Payments (PaySettings::paypalAccount).
  * Nor are the AI keys: ANTHROPIC_API_KEY and GEMINI_API_KEY live in Meetly's
  * own environment, and Meetly only reports whether they are set.
  */
@@ -44,6 +44,10 @@ final class MeetlySettings
     /** What Settings may change about webinar time. */
     private const HOUR_PACK_FIELDS = ['enabled' => 1, 'hours' => 1, 'price' => 1, 'validDays' => 1];
 
+    /**
+     * LemonJuice's view of Settings > Payments, under the keys it had here: the main
+     * GCash account (gcash*), the shared switches, and its own support email.
+     */
     public const PAY_DEFAULTS = [
         'gcashEnabled' => true,
         'gcashName' => '',
@@ -228,25 +232,81 @@ final class MeetlySettings
     // ------------------------------------------------------------------
     // Payments
 
+    /** The keys of PAY_DEFAULTS that are Settings > Payments' shared switches. */
+    private const SHARED_PAY = ['aiCheck', 'aiAutoApprove', 'reviewHours', 'receiptGuide', 'paypalEnabled', 'paypalSandbox'];
+
+    /** The keys of PAY_DEFAULTS that are the main GCash account's (gcashEnabled: it is switched on). */
+    private const GCASH_FIELDS = ['gcashName' => 'accountName', 'gcashNumber' => 'accountNumber', 'gcashNameOnReceipt' => 'nameOnReceipt',
+        'gcashQr' => 'qrPath', 'gcashNote' => 'note'];
+
+    /** LemonJuice's view of Settings > Payments (PAY_DEFAULTS' keys). */
     public static function pay(): array
     {
-        $s = array_replace(self::PAY_DEFAULTS, array_intersect_key(self::json('pay'), self::PAY_DEFAULTS));
-        foreach (self::PAY_DEFAULTS as $key => $default) {
-            if (is_string($default)) {
-                $s[$key] = trim((string) $s[$key]);
-            } elseif (is_bool($default)) {
-                $s[$key] = filter_var($s[$key], FILTER_VALIDATE_BOOLEAN);
+        $shared = PaySettings::settings();
+        $account = self::gcashAccount();
+        $s = self::PAY_DEFAULTS;
+        foreach (self::SHARED_PAY as $key) {
+            $s[$key] = $shared[$key];
+        }
+        if ($account) {
+            $s['gcashEnabled'] = (bool) $account->isEnabled;
+            foreach (self::GCASH_FIELDS as $key => $column) {
+                $s[$key] = trim((string) $account->{$column});
             }
         }
         $s['gcashNumber'] = (string) preg_replace('/\D/', '', $s['gcashNumber']);
-        $s['reviewHours'] = max(1, min(168, (int) $s['reviewHours']));
+        $s['supportEmail'] = trim((string) (self::json('pay')['supportEmail'] ?? ''));
 
         return $s;
     }
 
+    /**
+     * Save under the old keys: the support email here, the shared switches in
+     * Settings > Payments, the gcash* fields on its main GCash account (made when
+     * there is none and a number and name are given).
+     */
     public static function savePay(array $values, ?int $by = null): void
     {
-        MeetlySetting::setJson('pay', array_intersect_key(array_replace(self::pay(), $values), self::PAY_DEFAULTS), $by);
+        if (array_key_exists('supportEmail', $values)) {
+            MeetlySetting::setJson('pay', array_replace(self::json('pay'), ['supportEmail' => trim((string) $values['supportEmail'])]), $by);
+        }
+        $shared = array_intersect_key($values, array_flip(self::SHARED_PAY));
+        if ($shared !== []) {
+            PaySettings::save($shared, $by);
+        }
+
+        $fields = [];
+        foreach (self::GCASH_FIELDS as $key => $column) {
+            if (array_key_exists($key, $values)) {
+                $fields[$column] = trim((string) $values[$key]);
+            }
+        }
+        if (array_key_exists('gcashEnabled', $values)) {
+            $fields['isEnabled'] = filter_var($values['gcashEnabled'], FILTER_VALIDATE_BOOLEAN);
+        }
+        if ($fields === [] || ! PaySettings::installed()) {
+            return;
+        }
+        if (isset($fields['accountNumber'])) {
+            $fields['accountNumber'] = (string) preg_replace('/\D/', '', (string) preg_replace('/^\+63/', '0', $fields['accountNumber']));
+        }
+        foreach (['nameOnReceipt', 'qrPath', 'note'] as $column) {
+            if (array_key_exists($column, $fields) && $fields[$column] === '') {
+                $fields[$column] = null;
+            }
+        }
+        $account = self::gcashAccount();
+        if ($account) {
+            $account->update($fields + ['updatedBy' => $by]);
+        } elseif (($fields['accountNumber'] ?? '') !== '' && ($fields['accountName'] ?? '') !== '') {
+            PayAccount::create($fields + ['method' => PayAccount::GCASH, 'sortOrder' => 1, 'updatedBy' => $by, 'delete_status' => 'active']);
+        }
+    }
+
+    /** The GCash account LemonJuice shows first: the main (first ready) one, else the first one listed. */
+    private static function gcashAccount(): ?PayAccount
+    {
+        return PaySettings::main(PayAccount::GCASH) ?? PaySettings::accounts(PayAccount::GCASH)->first();
     }
 
     // ------------------------------------------------------------------
@@ -288,52 +348,46 @@ final class MeetlySettings
 
     // ------------------------------------------------------------------
 
-    /** GCash can be paid: switched on, an 11-digit number and the account name. */
+    /** GCash can be paid: a GCash account in Settings > Payments is switched on and complete. */
     public static function gcashReady(): bool
     {
-        $s = self::pay();
-
-        return $s['gcashEnabled'] && strlen($s['gcashNumber']) === 11 && $s['gcashName'] !== '';
+        return PaySettings::hasReady(PayAccount::GCASH);
     }
 
-    /** The GCash block of a Payment / of GET /site: null while GCash is not ready. */
+    /** A bank account in Settings > Payments is switched on and complete. */
+    public static function bankReady(): bool
+    {
+        return PaySettings::hasReady(PayAccount::BANK);
+    }
+
+    /**
+     * The main GCash account as older Meetly pages read it (a Payment's / GET /site's
+     * "gcash" block): null while no GCash account is ready. The full lists are "accounts".
+     */
     public static function gcash(): ?array
     {
-        if (! self::gcashReady()) {
+        $account = PaySettings::main(PayAccount::GCASH);
+        if (! $account) {
             return null;
         }
-        $s = self::pay();
 
         return [
-            'accountName' => $s['gcashName'],
-            'accountNumber' => $s['gcashNumber'],
-            'qrUrl' => self::qrUrl(),
-            'note' => $s['gcashNote'] !== '' ? $s['gcashNote'] : null,
+            'accountName' => trim((string) $account->accountName),
+            'accountNumber' => $account->digits(),
+            'qrUrl' => PaySettings::qrUrl($account->qrPath),
+            'note' => trim((string) $account->note) ?: null,
         ];
     }
 
-    /** The name the receipt should show for our account (masked as GCash prints it, else the account name). */
+    /** The name the receipt should show for the main GCash account (masked as GCash prints it, else the account name). */
     public static function receiptName(): string
     {
-        $s = self::pay();
-
-        return $s['gcashNameOnReceipt'] !== '' ? $s['gcashNameOnReceipt'] : $s['gcashName'];
+        return (string) self::gcashAccount()?->receiptName();
     }
 
     public static function qrUrl(): ?string
     {
-        $qr = trim((string) self::pay()['gcashQr']);
-        if ($qr === '') {
-            return null;
-        }
-        if (preg_match('#^https?://#i', $qr)) {
-            return $qr;
-        }
-        try {
-            return Storage::disk('public')->url($qr);
-        } catch (\Throwable $e) {
-            return null;
-        }
+        return PaySettings::qrUrl(self::gcashAccount()?->qrPath);
     }
 
     /** '09569044144' -> '0956 904 4144'. */
@@ -344,90 +398,22 @@ final class MeetlySettings
         return strlen($d) === 11 ? substr($d, 0, 4).' '.substr($d, 4, 3).' '.substr($d, 7) : $d;
     }
 
-    /**
-     * The PayPal account checkouts use now (for MeetlyPaypal only; the secret is
-     * never shown or sent anywhere else):
-     *
-     *   Sandbox test on   MEETLY_PAYPAL_CLIENT_ID_SANDBOX / _SECRET_SANDBOX (else
-     *                     a sandbox account below); none: PayPal stays off, never
-     *                     the live account
-     *   otherwise         MEETLY_PAYPAL_CLIENT_ID / _SECRET / _MODE when both are
-     *                     set, else the company account of Games > Website > Payments
-     *
-     * Given a mode ($payment->paypalMode), the account of that mode, so an order
-     * is looked up and captured where it was made after the switch is flipped.
-     * Source: env-sandbox, env, games or none.
-     */
+    /** The PayPal account checkouts use now, or the one of a payment's mode (Settings > Payments). */
     public static function paypalAccount(?string $mode = null): array
     {
-        $accounts = self::paypalAccounts();
-        $sandbox = self::pay()['paypalSandbox'];
-        $current = $sandbox
-            ? self::firstPaypal($accounts, 'sandbox')
-            : ($accounts['env'] ?? $accounts['games'] ?? null);
-
-        if ($mode !== 'live' && $mode !== 'sandbox') {
-            return $current ?? ['clientId' => '', 'secret' => '', 'mode' => 'sandbox', 'source' => 'none'];
-        }
-        if ($current !== null && $current['mode'] === $mode) {
-            return $current;
-        }
-
-        return self::firstPaypal($accounts, $mode) ?? ['clientId' => '', 'secret' => '', 'mode' => $mode, 'source' => 'none'];
+        return PaySettings::paypalAccount($mode);
     }
 
     /** MEETLY_PAYPAL_CLIENT_ID_SANDBOX and _SECRET_SANDBOX are both set. */
     public static function paypalSandboxSet(): bool
     {
-        return isset(self::paypalAccounts()['env-sandbox']);
+        return PaySettings::paypalSandboxSet();
     }
 
-    /** Every PayPal account with a client ID and a secret, the Sandbox test's first. */
-    private static function paypalAccounts(): array
-    {
-        $accounts = [];
-        $pair = fn (string $id, string $secret) => [trim((string) config('meetly.paypal.'.$id, '')), trim((string) config('meetly.paypal.'.$secret, ''))];
-
-        [$id, $secret] = $pair('sandbox_client_id', 'sandbox_secret');
-        if ($id !== '' && $secret !== '') {
-            $accounts['env-sandbox'] = ['clientId' => $id, 'secret' => $secret, 'mode' => 'sandbox', 'source' => 'env-sandbox'];
-        }
-        [$id, $secret] = $pair('client_id', 'secret');
-        if ($id !== '' && $secret !== '') {
-            $accounts['env'] = ['clientId' => $id, 'secret' => $secret, 'mode' => config('meetly.paypal.mode') === 'live' ? 'live' : 'sandbox', 'source' => 'env'];
-        }
-        try {
-            $pp = GamesSiteSettings::paypal();
-            if ((string) $pp['clientId'] !== '' && (string) $pp['secret'] !== '') {
-                $accounts['games'] = ['clientId' => (string) $pp['clientId'], 'secret' => (string) $pp['secret'], 'mode' => $pp['mode'] === 'live' ? 'live' : 'sandbox', 'source' => 'games'];
-            }
-        } catch (\Throwable $e) {
-            // No games settings: no company account.
-        }
-
-        return $accounts;
-    }
-
-    private static function firstPaypal(array $accounts, string $mode): ?array
-    {
-        foreach ($accounts as $account) {
-            if ($account['mode'] === $mode) {
-                return $account;
-            }
-        }
-
-        return null;
-    }
-
-    /** PayPal can be paid: switched on here, with a client ID and a secret. */
+    /** PayPal can be paid: switched on in Settings > Payments, with a client ID and a secret. */
     public static function paypalReady(): bool
     {
-        if (! self::pay()['paypalEnabled']) {
-            return false;
-        }
-        $pp = self::paypalAccount();
-
-        return $pp['clientId'] !== '' && $pp['secret'] !== '';
+        return PaySettings::paypalReady();
     }
 
     /** GET /api/meetly/v1/site. */
@@ -435,6 +421,7 @@ final class MeetlySettings
     {
         $s = self::pay();
         $gcash = self::gcash();
+        $options = PaySettings::options();
         $email = $s['supportEmail'];
 
         return [
@@ -442,6 +429,7 @@ final class MeetlySettings
             'plans' => self::plans(),
             'hourPack' => self::hourPack(),
             'storagePacks' => self::storagePacks(),
+            // The main GCash account, as Meetly read it before there were several.
             'gcash' => [
                 'enabled' => $gcash !== null,
                 'accountName' => $gcash['accountName'] ?? ($s['gcashName'] !== '' ? $s['gcashName'] : null),
@@ -449,7 +437,10 @@ final class MeetlySettings
                 'qrUrl' => $gcash['qrUrl'] ?? null,
                 'note' => $gcash['note'] ?? null,
             ],
-            'paypal' => ['enabled' => self::paypalReady(), 'mode' => self::paypalAccount()['mode']],
+            'bank' => ['enabled' => $options['bank'] !== []],
+            // Every ready account the buyer may pay into (Settings > Payments), GCash and bank.
+            'accounts' => ['gcash' => $options['gcash'], 'bank' => $options['bank']],
+            'paypal' => $options['paypal'],
             'supportEmail' => $email !== '' ? $email : null,
             'ai' => self::ai(),
         ];

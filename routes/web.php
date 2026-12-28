@@ -1246,5 +1246,10 @@ require __DIR__ . '/mail-flows.php';
 // Meetly, 2026-12-07: the video-meeting SaaS's clients, plans, payments and support (routes/meetly.php).
 require __DIR__ . '/meetly.php';
 
+// Settings (2026-12-29): Payments, shared by every business's web sales (routes/settings.php).
+require __DIR__ . '/settings.php';
+// Sales & Orders (2026-12-29): every business's sales, its report and exports (routes/sales.php).
+require __DIR__ . '/sales.php';
+
 // Catch-all route - must be last
 Route::get('{any}', [App\Http\Controllers\HomeController::class, 'index'])->name('index');

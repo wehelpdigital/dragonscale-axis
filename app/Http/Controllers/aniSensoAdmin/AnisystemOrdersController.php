@@ -4,6 +4,7 @@ namespace App\Http\Controllers\aniSensoAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AsSiteSetting;
+use App\Services\Anee\AneeOrderActions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -174,36 +175,9 @@ class AnisystemOrdersController extends Controller
     {
         $id = (int) $request->query('id', $request->input('id'));
         $action = (string) $request->query('action', $request->input('action'));
-        if (! in_array($action, ['approve', 'reject', 'revoke', 'recheck'], true)) {
-            return response()->json(['success' => false, 'message' => 'Unknown action.'], 422);
-        }
-        $token = (string) config('services.anisystem_media.token');
-        $base = rtrim((string) config('anisystem.url'), '/');
-        if ($token === '' || $base === '') {
-            return response()->json(['success' => false, 'message' => 'This app is not linked to anee.io (ANISYSTEM_URL / ANISYSTEM_MEDIA_TOKEN).'], 422);
-        }
-        try {
-            $res = Http::timeout($action === 'recheck' ? 150 : 45)->acceptJson()
-                ->withHeaders(['X-Anee-Token' => $token])
-                ->post($base . '/mother-api/orders/' . $id . '/' . $action, [
-                    'admin' => mb_substr((string) (auth()->user()->name ?? 'an admin'), 0, 60),
-                    'reason' => (string) $request->input('reason', ''),
-                ]);
-        } catch (\Throwable $e) {
-            return response()->json(['success' => false, 'message' => 'anee.io could not be reached: ' . $e->getMessage()], 502);
-        }
-        $json = $res->json() ?? [];
-        if (! $res->successful() || empty($json['success'])) {
-            return response()->json(['success' => false, 'message' => $json['message'] ?? ('anee.io answered ' . $res->status() . '.')], 422);
-        }
-        $said = [
-            'approve' => 'Approved. The purchase is applied and the buyer was told.',
-            'reject' => 'Rejected. The buyer was told.',
-            'revoke' => 'Revoked. What it gave was taken back and the buyer was told.',
-            'recheck' => 'Anee read the receipt again.',
-        ][$action];
+        $done = AneeOrderActions::act($id, $action, (string) (auth()->user()->name ?? 'an admin'), (string) $request->input('reason', ''));
 
-        return response()->json(['success' => true, 'message' => $said]);
+        return response()->json(['success' => $done['ok'], 'message' => $done['message']], $done['ok'] ? 200 : $done['status']);
     }
 
     /** The payment settings anee.io reads: pay.manual and pay.receiptGuide. */

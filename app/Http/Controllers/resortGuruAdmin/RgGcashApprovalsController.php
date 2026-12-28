@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Services\TouristGuide\GoldPointTopups;
 use App\Support\RgDb;
 
 class RgGcashApprovalsController extends Controller
@@ -43,44 +44,23 @@ class RgGcashApprovalsController extends Controller
 
     public function approve(Request $request)
     {
-        $id = (int) $request->input('id');
-        $topup = RgDb::table('rg_gp_topups')->where('id', $id)->first();
-        if (!$topup) abort(404);
-        if ($topup->status !== 'pending') {
-            return response()->json(['ok' => false, 'message' => 'Already reviewed.'], 422);
+        $done = GoldPointTopups::approve((int) $request->input('id'), Auth::id());
+        if (! $done['ok'] && $done['status'] === 404) {
+            abort(404);
         }
-        RgDb::transaction(function () use ($topup) {
-            RgDb::table('rg_gp_topups')->where('id', $topup->id)->update([
-                'status' => 'approved',
-                'reviewed_by' => Auth::id(),
-                'reviewed_at' => now(),
-                'updated_at' => now(),
-            ]);
-            RgDb::table('rg_gp_ledger')->insert([
-                'owner_id' => $topup->owner_id,
-                'amount' => (int) $topup->gp_amount,
-                'reason' => 'topup',
-                'ref_type' => 'rg_gp_topups',
-                'ref_id' => $topup->id,
-                'status' => 'posted',
-                'meta_json' => json_encode(['php_amount' => $topup->php_amount, 'gcash_ref' => $topup->gcash_ref_number]),
-                'created_at' => now(),
-            ]);
-        });
-        return response()->json(['ok' => true]);
+
+        return $done['ok']
+            ? response()->json(['ok' => true])
+            : response()->json(['ok' => false, 'message' => $done['message']], $done['status']);
     }
 
     public function reject(Request $request)
     {
-        $id = (int) $request->input('id');
         $data = $request->validate(['rejection_reason' => 'required|string|max:500']);
-        RgDb::table('rg_gp_topups')->where('id', $id)->update([
-            'status' => 'rejected',
-            'reviewed_by' => Auth::id(),
-            'reviewed_at' => now(),
-            'rejection_reason' => $data['rejection_reason'],
-            'updated_at' => now(),
-        ]);
-        return response()->json(['ok' => true]);
+        $done = GoldPointTopups::reject((int) $request->input('id'), Auth::id(), $data['rejection_reason']);
+
+        return $done['ok']
+            ? response()->json(['ok' => true])
+            : response()->json(['ok' => false, 'message' => $done['message']], $done['status']);
     }
 }

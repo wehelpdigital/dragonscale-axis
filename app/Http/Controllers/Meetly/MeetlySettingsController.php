@@ -7,10 +7,10 @@ use App\Services\Meetly\MeetlyApp;
 use App\Services\Meetly\MeetlyCallbacks;
 use App\Services\Meetly\MeetlyPlanReminders;
 use App\Services\Meetly\MeetlySettings;
+use App\Services\Payments\PaySettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -18,9 +18,8 @@ use Illuminate\Validation\Rule;
  * Meetly > Settings: the plan table (prices, limits, on sale or not), webinar
  * time (on sale, hours and price of a pack, days valid) and the storage packs'
  * prices, which GET /site answers and every checkout is priced from; the
- * GCash account (name, number, the name as receipts print it, QR, a note for
- * the buyer), the AI receipt check, PayPal on/off (its credentials stay in the
- * environment or Games > Website > Payments), the support email; and the
+ * support email (how buyers pay, the GCash and bank accounts, the AI receipt
+ * check and PayPal, is Settings > Payments since 2026-12-29); and the
  * connection to Meetly (MEETLY_APP_URL, whether MEETLY_API_TOKEN is set, and
  * a Test connection that asks Meetly's /health); and the reminder e-mails
  * before a plan ends (MeetlyPlanReminders: on/off, the days, the sender, the
@@ -37,17 +36,14 @@ class MeetlySettingsController extends MeetlyController
             return $this->notInstalled('Settings');
         }
 
-        $pp = MeetlySettings::paypalAccount();
-
         return view('meetly.settings', [
             'plans' => MeetlySettings::plans(),
             'hourPack' => MeetlySettings::hourPack(),
             'storagePacks' => MeetlySettings::storagePacks(),
             'pay' => MeetlySettings::pay(),
-            'qrUrl' => MeetlySettings::qrUrl(),
-            'gcashReady' => MeetlySettings::gcashReady(),
-            'paypal' => ['source' => $pp['source'], 'mode' => $pp['mode'], 'hasCredentials' => $pp['clientId'] !== '' && $pp['secret'] !== '', 'ready' => MeetlySettings::paypalReady(),
-                'sandboxSet' => MeetlySettings::paypalSandboxSet()],
+            // How buyers pay, as Settings > Payments has it (shared by every business).
+            'payOptions' => PaySettings::options(),
+            'paySettings' => PaySettings::settings(),
             'appUrl' => (string) config('meetly.app_url', ''),
             'tokenSet' => trim((string) config('meetly.api_token', '')) !== '',
             'lastHealth' => MeetlyApp::lastHealth(),
@@ -162,62 +158,21 @@ class MeetlySettingsController extends MeetlyController
         return redirect()->route('meetly-settings.index')->with('success', 'Plans and prices saved. Meetly reads them from GET /site, and new checkouts are priced from them.');
     }
 
+    /**
+     * LemonJuice's support email (shown in Meetly). How buyers pay moved to
+     * Settings > Payments on 2026-12-29 (PaymentSettingsController), shared by every business.
+     */
     public function savePay(Request $request)
     {
-        $request->merge(['gcashNumber' => preg_replace('/[\s\-]+/', '', (string) $request->input('gcashNumber'))]);
         $validator = Validator::make($request->all(), [
-            'gcashName' => ['nullable', 'required_if:gcashEnabled,1', 'string', 'max:80'],
-            'gcashNumber' => ['nullable', 'required_if:gcashEnabled,1', 'regex:/^(09|\+639)\d{9}$/'],
-            'gcashNameOnReceipt' => ['nullable', 'string', 'max:80'],
-            'gcashNote' => ['nullable', 'string', 'max:500'],
-            'gcashQrFile' => ['nullable', 'image', 'max:4096'],
-            'reviewHours' => ['required', 'integer', 'min:1', 'max:168'],
-            'receiptGuide' => ['nullable', 'string', 'max:4000'],
             'supportEmail' => ['nullable', 'email', 'max:191'],
-        ], [
-            'gcashNumber.regex' => 'The GCash number looks like 09XXXXXXXXX.',
-            'gcashNumber.required_if' => 'GCash needs the account number.',
-            'gcashName.required_if' => 'GCash needs the account name.',
         ]);
         if ($validator->fails()) {
             return redirect()->route('meetly-settings.index')->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
         }
+        MeetlySettings::savePay(['supportEmail' => trim((string) $request->input('supportEmail', ''))], (int) Auth::id());
 
-        $old = MeetlySettings::pay();
-        $values = [
-            'gcashEnabled' => $request->boolean('gcashEnabled'),
-            'gcashName' => trim((string) $request->input('gcashName', '')),
-            'gcashNumber' => (string) preg_replace('/^\+63/', '0', (string) $request->input('gcashNumber', '')),
-            'gcashNameOnReceipt' => trim((string) $request->input('gcashNameOnReceipt', '')),
-            'gcashNote' => trim((string) $request->input('gcashNote', '')),
-            'gcashQr' => $old['gcashQr'],
-            'aiCheck' => $request->boolean('aiCheck'),
-            'aiAutoApprove' => $request->boolean('aiAutoApprove'),
-            'reviewHours' => (int) $request->input('reviewHours'),
-            'receiptGuide' => trim((string) $request->input('receiptGuide', '')),
-            'paypalEnabled' => $request->boolean('paypalEnabled'),
-            'paypalSandbox' => $request->boolean('paypalSandbox'),
-            'supportEmail' => trim((string) $request->input('supportEmail', '')),
-        ];
-        if ($request->hasFile('gcashQrFile')) {
-            $values['gcashQr'] = (string) $request->file('gcashQrFile')->store('meetly/pay', 'public');
-        } elseif ($request->boolean('gcashQrReset')) {
-            $values['gcashQr'] = '';
-        }
-        if ($old['gcashQr'] !== $values['gcashQr'] && str_starts_with((string) $old['gcashQr'], 'meetly/pay/')) {
-            Storage::disk('public')->delete($old['gcashQr']);
-        }
-        MeetlySettings::savePay($values, (int) Auth::id());
-
-        $note = match (true) {
-            ! $values['paypalEnabled'] => '',
-            $values['paypalSandbox'] && ! MeetlySettings::paypalReady() => ' PayPal stays off in Meetly: the Sandbox test is on, but MEETLY_PAYPAL_CLIENT_ID_SANDBOX / MEETLY_PAYPAL_SECRET_SANDBOX are not set (the live account is never used for it).',
-            ! MeetlySettings::paypalReady() => ' PayPal stays off in Meetly until a PayPal account is set (MEETLY_PAYPAL_* or Games > Website > Payments).',
-            $values['paypalSandbox'] => ' PayPal now takes fake money from PayPal\'s Sandbox only: real buyers cannot pay with PayPal until you switch the test off.',
-            default => '',
-        };
-
-        return redirect()->route('meetly-settings.index')->with('success', 'Payment settings saved. Meetly reads them from GET /site.'.$note);
+        return redirect()->route('meetly-settings.index')->with('success', 'Support email saved. Meetly reads it from GET /site.');
     }
 
     /** Reminder e-mails: on/off, which days before the end, the day it ended, the sender, the subjects and texts. */

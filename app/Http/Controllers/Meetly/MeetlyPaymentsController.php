@@ -95,7 +95,7 @@ class MeetlyPaymentsController extends MeetlyController
                 'approve' => in_array($payment->status, [MeetlyPayment::REVIEW, MeetlyPayment::REJECTED], true)
                     || ($payment->status === MeetlyPayment::PENDING && ($payment->proofPath || $payment->paypalCaptureId)),
                 'reject' => in_array($payment->status, [MeetlyPayment::PENDING, MeetlyPayment::REVIEW], true),
-                'recheck' => $payment->status === MeetlyPayment::REVIEW && $payment->method === 'gcash' && $payment->proofPath,
+                'recheck' => $payment->status === MeetlyPayment::REVIEW && in_array($payment->method, MeetlyPayment::TRANSFERS, true) && $payment->proofPath,
                 'resend' => in_array($payment->status, MeetlyPayment::NOTIFY, true),
             ],
         ]);

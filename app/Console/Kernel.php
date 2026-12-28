@@ -108,6 +108,9 @@ class Kernel extends ConsoleKernel
         // Meetly: unpaid checkouts expire after 72 h, PayPal orders are followed up,
         // and events Meetly did not take are sent again (1 min, 5 min, 30 min, 2 h, 12 h).
         $schedule->command('meetly:run')->everyMinute()->withoutOverlapping(10);
+        // Sales & Orders: every business's sales that changed are read into the one ledger
+        // (App\Services\Sales\SalesLedger); LemonJuice's and the web games' payments also as they change.
+        $schedule->command('sales:sync')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
         // SEO Manager: queued checks (Check now, daily) run here, two at most a minute, and
         // Ubersuggest jobs the helper extension never finished are closed. seo:daily queues
         // the morning check of every site whose owner has "Check every day" on.

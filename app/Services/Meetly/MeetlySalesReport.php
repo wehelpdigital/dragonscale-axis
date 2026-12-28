@@ -138,7 +138,7 @@ class MeetlySalesReport
             $rows[$cursor->format($format)] = [
                 'period' => $cursor->format($format),
                 'label' => $cursor->format($group === 'month' ? 'M Y' : 'M j'),
-                'count' => 0, 'amount' => 0.0, 'plans' => 0.0, 'extras' => 0.0, 'gcash' => 0.0, 'paypal' => 0.0,
+                'count' => 0, 'amount' => 0.0, 'plans' => 0.0, 'extras' => 0.0, 'gcash' => 0.0, 'bank' => 0.0, 'paypal' => 0.0,
             ];
             $group === 'month' ? $cursor->addMonthNoOverflow() : $cursor->addDay();
         }
@@ -152,13 +152,13 @@ class MeetlySalesReport
             $rows[$key]['count']++;
             $rows[$key]['amount'] += $amount;
             $rows[$key][$payment->itemType === 'plan' ? 'plans' : 'extras'] += $amount;
-            if (in_array($payment->method, ['gcash', 'paypal'], true)) {
+            if (in_array($payment->method, ['gcash', 'bank', 'paypal'], true)) {
                 $rows[$key][$payment->method] += $amount;
             }
         }
 
         return array_values(array_map(function (array $row) {
-            foreach (['amount', 'plans', 'extras', 'gcash', 'paypal'] as $money) {
+            foreach (['amount', 'plans', 'extras', 'gcash', 'bank', 'paypal'] as $money) {
                 $row[$money] = round($row[$money], 2);
             }
 

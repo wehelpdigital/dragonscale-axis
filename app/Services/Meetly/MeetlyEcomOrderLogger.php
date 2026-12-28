@@ -89,7 +89,6 @@ class MeetlyEcomOrderLogger
         $amount = round((float) $payment->amount, 2);
         $name = mb_substr(trim((string) $payment->name) ?: 'Meetly user '.$payment->ref, 0, 100);
         $email = $payment->email ? mb_substr((string) $payment->email, 0, 255) : null;
-        $gcash = $payment->method === 'gcash';
         $variant = match ($payment->itemType) {
             'credits' => number_format((int) $payment->credits).' credits (valid '.(int) $payment->validDays.' days)',
             'hours' => MeetlyPayments::hoursText((int) $payment->hours).' of webinar time (valid '.(int) $payment->validDays.' days)',
@@ -122,7 +121,11 @@ class MeetlyEcomOrderLogger
                 .'. Meetly account '.$payment->ref.'. Paid with '.($payment->methodLabel() ?? 'unknown')
                 .($payment->reference ? ' (ref '.$payment->reference.')' : '').'. Payment '.$payment->token.'.', 0, 2000),
             'isPackage' => false,
-            'paymentMethod' => $gcash ? 'manual_gcash' : 'online_payment',
+            'paymentMethod' => match ($payment->method) {
+                'gcash' => 'manual_gcash',
+                'bank' => 'manual_bank',
+                default => 'online_payment',
+            },
             'paymentVerificationStatus' => 'not_required',
             'paymentPayerName' => $payment->senderName ? mb_substr((string) $payment->senderName, 0, 255) : null,
             'paymentAmountSent' => $amount,

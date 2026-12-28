@@ -952,6 +952,37 @@
 
                 <li class="menu-title sb-section">Sales</li>
 
+                <!-- Sales & Orders (2026-12-29): every business's sales in one list (SalesLedger), its report with charts,
+                     exports, and approve / reject for the GCash and bank receipts a person checks. URLs start /sales-. -->
+                @if (\Illuminate\Support\Facades\Route::has('sales-orders.index'))
+                @php
+                    $soWaiting = \App\Services\Sales\SalesLedger::waitingCount();
+                    $soOn = request()->is('sales-order*') || request()->is('sales-report*');
+                @endphp
+                <li class="{{ $soOn ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ $soOn ? 'mm-active' : '' }}">
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/sales-orders.svg') }}" alt=""></i>
+                        <span key="t-sales-orders">Sales &amp; Orders</span>
+                        @if ($soWaiting)<span class="badge rounded-pill bg-danger float-end ms-auto me-2" title="Sales waiting for a person to check">{{ $soWaiting > 99 ? '99+' : $soWaiting }}</span>@endif
+                    </a>
+                    <ul class="sub-menu {{ $soOn ? 'mm-show' : '' }}" aria-expanded="{{ $soOn ? 'true' : 'false' }}">
+                        <li class="{{ request()->is('sales-order*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('sales-orders.index') }}" class="waves-effect {{ request()->is('sales-order*') ? 'active' : '' }}">
+                                <i class="bx bx-receipt"></i>
+                                <span key="t-sales-orders-list">Orders</span>
+                                @if ($soWaiting)<span class="badge rounded-pill bg-danger float-end ms-auto" title="Sales waiting for a person to check">{{ $soWaiting > 99 ? '99+' : $soWaiting }}</span>@endif
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('sales-report*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('sales-orders.report') }}" class="waves-effect {{ request()->is('sales-report*') ? 'active' : '' }}">
+                                <i class="bx bx-bar-chart-alt-2"></i>
+                                <span key="t-sales-orders-report">Report</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
+
                 <!-- Mailbox (2026-12-23, out of Lead Finder): the one Inbox every module hands its conversations to
                      (Services/Inbox/MailboxInbox; Lead Finder's flows today), and its Settings: the main mailbox, the
                      company mailboxes, DNS & DMARC, the webhook. URLs start /mailbox. -->
@@ -1113,6 +1144,25 @@
                         </li>
                     </ul>
                 </li>
+
+                <!-- Settings (2026-12-29): what every business shares. Payments: the GCash and bank accounts, the AI receipt
+                     check and PayPal for every web sale (out of LemonJuice > Settings). URLs start /settings-. -->
+                @if (\Illuminate\Support\Facades\Route::has('settings-payments.index'))
+                <li class="{{ request()->is('settings-*') ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('settings-*') ? 'mm-active' : '' }}">
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/settings.svg') }}" alt=""></i>
+                        <span key="t-settings">Settings</span>
+                    </a>
+                    <ul class="sub-menu {{ request()->is('settings-*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('settings-*') ? 'true' : 'false' }}">
+                        <li class="{{ request()->is('settings-payments*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('settings-payments.index') }}" class="waves-effect {{ request()->is('settings-payments*') ? 'active' : '' }}">
+                                <i class="bx bx-wallet"></i>
+                                <span key="t-settings-payments">Payments</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
 
                 <!-- Admin Users Navigation -->
                 <li class="{{ request()->is('users*') ? 'mm-active' : '' }}">

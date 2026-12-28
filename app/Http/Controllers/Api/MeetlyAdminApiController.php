@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\Validator;
  *   GET  /admin/overview                    counts for Meetly's admin dashboard
  *   GET  /admin/payments                    ?status&method&q&from&to&ref&page
  *   GET  /admin/payments/{token}            one checkout, the AI's reading, its events
- *   GET  /admin/payments/{token}/proof      the GCash receipt (image)
+ *   GET  /admin/payments/{token}/proof      the GCash or bank transfer receipt (image)
  *   POST /admin/payments/{token}/approve    {note?, adminNote?, by}
  *   POST /admin/payments/{token}/reject     {note, adminNote?, by}
  *   POST /admin/payments/{token}/recheck    {by}
@@ -331,6 +331,9 @@ class MeetlyAdminApiController extends Controller
         return self::paymentItem($payment) + [
             'senderNumber' => $payment->senderNumber,
             'senderName' => $payment->senderName,
+            // The GCash or bank account it was sent to (Settings > Payments), as it was then.
+            'payAccount' => in_array($payment->method, MeetlyPayment::TRANSFERS, true) ? array_intersect_key(\App\Services\Meetly\MeetlyReceiptCheck::account($payment),
+                array_flip(['method', 'bankName', 'accountName', 'accountNumber'])) : null,
             'paypalPayer' => $payment->paypalPayer,
             'note' => $payment->note,
             'adminNote' => $payment->adminNote,
@@ -353,7 +356,7 @@ class MeetlyAdminApiController extends Controller
                 'approve' => in_array($payment->status, [MeetlyPayment::REVIEW, MeetlyPayment::REJECTED], true)
                     || ($payment->status === MeetlyPayment::PENDING && ($hasProof || $payment->paypalCaptureId)),
                 'reject' => in_array($payment->status, [MeetlyPayment::PENDING, MeetlyPayment::REVIEW], true),
-                'recheck' => $payment->status === MeetlyPayment::REVIEW && $payment->method === 'gcash' && $hasProof,
+                'recheck' => $payment->status === MeetlyPayment::REVIEW && in_array($payment->method, MeetlyPayment::TRANSFERS, true) && $hasProof,
             ],
         ];
     }

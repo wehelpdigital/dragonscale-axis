@@ -85,6 +85,14 @@ class GamePayment extends BaseModel
 
     protected $hidden = ['checkoutToken'];
 
+    /** Sales & Orders shows each change at once (the ledger row is read again once the change is committed). */
+    protected static function booted(): void
+    {
+        static::saved(function (self $payment) {
+            \Illuminate\Support\Facades\DB::afterCommit(fn () => \App\Services\Sales\SalesLedger::touch('salpakan_web', (int) $payment->id));
+        });
+    }
+
     public function scopeActive($query)
     {
         return $query->where('delete_status', 'active');

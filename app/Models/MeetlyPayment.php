@@ -5,8 +5,9 @@ namespace App\Models;
 /**
  * One Meetly checkout (meetly_payments): a plan (1 or 12 months), webinar time
  * (itemType hours) or extra storage (itemType storage; credits are retired),
- * priced by AXIS from Meetly > Settings (never by Meetly), paid with GCash (a receipt the AI and/or a person checks) or PayPal (an order
- * captured here). Found by its 40-character token. Every change of status to
+ * priced by AXIS from Meetly > Settings (never by Meetly), paid with GCash or a bank transfer (a receipt the AI and/or a person
+ * checks, judged against the account the buyer picked in Settings > Payments: payAccountId, and payAccount, what that
+ * account said then) or PayPal (an order captured here). Found by its 40-character token. Every change of status to
  * paid, rejected or review is sent to Meetly as a payment.updated event
  * (App\Services\Meetly\MeetlyPayments, MeetlyCallbacks).
  *
@@ -50,15 +51,19 @@ class MeetlyPayment extends BaseModel
 
     public const METHODS = [
         'gcash' => 'GCash',
+        'bank' => 'Bank transfer',
         'paypal' => 'PayPal',
     ];
+
+    /** Paid by sending money to one of our accounts, with a receipt the AI and/or a person checks. */
+    public const TRANSFERS = ['gcash', 'bank'];
 
     /** The statuses Meetly hears about (payment.updated). */
     public const NOTIFY = [self::PAID, self::REJECTED, self::REVIEW];
 
     protected $fillable = [
         'token', 'clientId', 'ref', 'name', 'email', 'itemType', 'plan', 'months', 'packs', 'hours', 'credits', 'storagePack', 'storageMb', 'validDays', 'title', 'amount',
-        'currency', 'status', 'method', 'reference', 'referenceKey', 'senderNumber', 'senderName', 'proofPath', 'proofMime', 'proofSha',
+        'currency', 'status', 'method', 'payAccountId', 'payAccount', 'reference', 'referenceKey', 'senderNumber', 'senderName', 'proofPath', 'proofMime', 'proofSha',
         'aiVerdict', 'aiStatus', 'note', 'adminNote', 'paypalOrderId', 'paypalMode', 'paypalCaptureId', 'paypalPayer', 'paypalCheckedAt', 'ip', 'isTest',
         'paidAt', 'reviewedAt', 'reviewedBy', 'expiresAt', 'callbackStatus', 'callbackAttempts', 'callbackLastError', 'callbackNextAt',
         'ecomOrderId', 'ecomError', 'delete_status',
@@ -74,6 +79,8 @@ class MeetlyPayment extends BaseModel
         'validDays' => 'integer',
         'amount' => 'decimal:2',
         'aiVerdict' => 'array',
+        'payAccountId' => 'integer',
+        'payAccount' => 'array',
         'paypalCheckedAt' => 'datetime',
         'isTest' => 'boolean',
         'paidAt' => 'datetime',
@@ -86,6 +93,14 @@ class MeetlyPayment extends BaseModel
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
+
+    /** Sales & Orders shows each change at once (the ledger row is read again once the change is committed). */
+    protected static function booted(): void
+    {
+        static::saved(function (self $payment) {
+            \Illuminate\Support\Facades\DB::afterCommit(fn () => \App\Services\Sales\SalesLedger::touch('lemonjuice', (int) $payment->id));
+        });
+    }
 
     public function scopeActive($query)
     {

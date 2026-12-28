@@ -15,10 +15,11 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * The AI reads a Meetly GCash receipt; the code decides. The twin of
- * App\Services\Games\GamesReceiptCheck (same approach, same AI and the same
- * reading guide, GamesReceipt::GUIDE), judged against a MeetlyPayment and
- * Meetly's own GCash account (MeetlySettings).
+ * The AI reads a Meetly receipt (GCash or a bank transfer); the code decides. The
+ * twin of App\Services\Games\GamesReceiptCheck (same approach, same AI and the
+ * same reading guide, GamesReceipt::GUIDE), judged against a MeetlyPayment and the
+ * account the buyer sent the money to (its payAccount, from Settings > Payments;
+ * a payment made before 2026-12-29 has none: the main GCash account).
  *
  * The AI is never told what the payment expects; it only READS the picture.
  * Then every check is made here:
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Storage;
  *   a receipt of GCash, Maya or a bank app, sent/successful; no editing seen;
  *   the AI is sure of it; the amount is the payment's to the centavo; the
  *   recipient is our account (its number, or when no number shows, our masked
- *   name); a reference never used on another payment (Meetly's, the web
+ *   name; for a bank account, its number's digits and our bank); a reference never used on another payment (Meetly's, the web
  *   games' or anee.io's: a GCash reference is one transaction) and matching
  *   the one the buyer typed; the same file never sent before; paid after the
  *   checkout was opened. A sender number that differs is for a person.
@@ -88,7 +89,9 @@ class MeetlyReceiptCheck
     /** Compare what the AI read with the payment. Pure apart from the duplicate lookups. */
     public function judge(MeetlyPayment $payment, array $read): array
     {
-        $pay = MeetlySettings::pay();
+        $account = self::account($payment);
+        $toBank = ($account['method'] ?? 'gcash') === 'bank';
+        $ourNumber = (string) preg_replace('/\D/', '', (string) ($account['accountNumber'] ?? ''));
         $checks = [];
         $add = function (string $key, string $label, ?bool $ok, string $detail, bool $hard = true) use (&$checks) {
             $checks[] = ['key' => $key, 'label' => $label, 'ok' => $ok, 'detail' => $detail, 'hard' => $hard];
@@ -120,19 +123,32 @@ class MeetlyReceiptCheck
         $add('amount', 'The amount is ₱'.number_format($want, 2), $amount === null ? null : abs($amount - $want) < 0.01,
             $amount === null ? 'No amount could be read.' : 'The receipt shows ₱'.number_format($amount, 2).'.');
 
-        // 4. The recipient: our number, or (when hidden) our masked name.
-        $numOk = GamesReceipt::numberMatches($read['recipientNumber'] ?? null, (string) $pay['gcashNumber']);
+        // 4. The recipient: our number, or (when hidden) our masked name; for a bank, also our bank.
+        $numOk = GamesReceipt::numberMatches($read['recipientNumber'] ?? null, $ourNumber);
         $nameRead = $read['recipientName'] ?? null;
-        $nameOk = GamesReceipt::nameMatches($nameRead, MeetlySettings::receiptName(), $isGcash);
+        $nameOk = GamesReceipt::nameMatches($nameRead, (string) ($account['nameOnReceipt'] ?? ''), $isGcash && ! $toBank);
         $toGcash = (bool) preg_match('/g\s*cash|g\s*xchange/i', $txt($read['recipientBank'] ?? ''));
-        if ($numOk === false) {
-            $recipOk = false;
-        } elseif ($numOk === true) {
-            $recipOk = $nameOk === false ? ($isGcash ? false : null) : true;
+        if ($toBank) {
+            $bankOk = self::bankMatches($txt($read['recipientBank'] ?? ''), (string) ($account['bankName'] ?? ''));
+            if ($numOk === false) {
+                $recipOk = false;
+            } elseif ($numOk === true) {
+                $recipOk = $nameOk === false ? null : true;
+            } else {
+                $recipOk = $nameOk === true && $bankOk === true ? true : ($nameOk === false ? false : null);
+            }
+            $ourLabel = trim((string) ($account['bankName'] ?? 'bank')).' '.(strlen($ourNumber) > 4 ? '···· '.substr($ourNumber, -4) : $ourNumber);
         } else {
-            $recipOk = $nameOk === true ? ($isGcash || $toGcash ? true : null) : ($nameOk === false ? false : null);
+            if ($numOk === false) {
+                $recipOk = false;
+            } elseif ($numOk === true) {
+                $recipOk = $nameOk === false ? ($isGcash ? false : null) : true;
+            } else {
+                $recipOk = $nameOk === true ? ($isGcash || $toGcash ? true : null) : ($nameOk === false ? false : null);
+            }
+            $ourLabel = 'GCash '.MeetlySettings::spacedNumber($ourNumber);
         }
-        $add('recipient', 'Sent to our account (GCash '.MeetlySettings::spacedNumber().')', $recipOk,
+        $add('recipient', 'Sent to our account ('.$ourLabel.')', $recipOk,
             'Read: '.($txt($nameRead) ?: 'no name').', '.($txt($read['recipientNumber'] ?? '') ?: 'no number')
             .($txt($read['recipientBank'] ?? '') !== '' ? ', at '.$txt($read['recipientBank']) : '').'.');
 
@@ -151,7 +167,7 @@ class MeetlyReceiptCheck
 
         // 5b. The sender, when the receipt shows a mobile number: the one the buyer said they paid from.
         $senderRead = $txt($read['senderNumber'] ?? '');
-        if ($senderRead !== '' && $payment->senderNumber && preg_match('/^\s*(\+?\s*63|0)\s*9/', $senderRead)) {
+        if ($senderRead !== '' && $payment->senderNumber && MeetlyPayments::mobile($payment->senderNumber) !== null && preg_match('/^\s*(\+?\s*63|0)\s*9/', $senderRead)) {
             $senderOk = GamesReceipt::numberMatches($senderRead, (string) $payment->senderNumber);
             if ($senderOk !== null) {
                 $add('sender', 'Sent from the number the buyer gave ('.MeetlySettings::spacedNumber($payment->senderNumber).')', $senderOk ? true : null,
@@ -188,6 +204,71 @@ class MeetlyReceiptCheck
             'ref' => $ref, 'dateTime' => $when?->toDateTimeString(), 'authenticity' => $score,
             'notes' => mb_substr($txt($read['notes'] ?? ''), 0, 500),
         ]);
+    }
+
+    /**
+     * The account a payment was judged against: what it kept when the buyer sent the
+     * receipt (payAccount), else (a payment from before Settings > Payments) the main
+     * GCash account now.
+     *
+     * @return array{method: string, bankName: ?string, accountName: string, accountNumber: string, nameOnReceipt: string}
+     */
+    public static function account(MeetlyPayment $payment): array
+    {
+        $kept = is_array($payment->payAccount) ? $payment->payAccount : [];
+        if (($kept['accountNumber'] ?? '') !== '') {
+            return [
+                'method' => ($kept['method'] ?? 'gcash') === 'bank' ? 'bank' : 'gcash',
+                'bankName' => $kept['bankName'] ?? null,
+                'accountName' => (string) ($kept['accountName'] ?? ''),
+                'accountNumber' => (string) $kept['accountNumber'],
+                'nameOnReceipt' => (string) (($kept['nameOnReceipt'] ?? '') !== '' ? $kept['nameOnReceipt'] : ($kept['accountName'] ?? '')),
+            ];
+        }
+        $pay = MeetlySettings::pay();
+
+        return ['method' => 'gcash', 'bankName' => null, 'accountName' => $pay['gcashName'], 'accountNumber' => $pay['gcashNumber'],
+            'nameOnReceipt' => MeetlySettings::receiptName()];
+    }
+
+    /**
+     * Does the bank a receipt names agree with ours? Words of three letters or more of
+     * our bank's name, or its initials either way ("Banco de Oro" / BDO, "Bank of the
+     * Philippine Islands" / BPI), in what was read: true. Anything else is null, never
+     * false (receipts spell banks many ways): the number and the name decide, and a
+     * person looks when they cannot.
+     */
+    public static function bankMatches(string $read, string $ours): ?bool
+    {
+        $norm = fn (string $s) => trim((string) preg_replace('/[^a-z0-9]+/', ' ', strtolower($s)));
+        $read = $norm($read);
+        $ours = $norm($ours);
+        if ($read === '' || $ours === '') {
+            return null;
+        }
+        $stop = ['bank', 'the', 'and', 'inc', 'corp', 'corporation', 'philippines', 'philippine', 'savings', 'of', 'de', 'ng'];
+        $words = array_values(array_diff(explode(' ', $ours), $stop));
+        $initials = implode('', array_map(fn ($w) => $w[0], array_filter(explode(' ', $ours), fn ($w) => ! in_array($w, ['the', 'and', 'of', 'ng'], true))));
+        $readCompact = str_replace(' ', '', $read);
+        foreach ($words as $word) {
+            if (strlen($word) >= 3 && preg_match('/\b'.preg_quote($word, '/').'\b/', $read)) {
+                return true;
+            }
+        }
+        if (strlen($initials) >= 2 && preg_match('/\b'.preg_quote($initials, '/').'\b/', $read)) {
+            return true;
+        }
+        if ($words !== [] && str_contains($readCompact, str_replace(' ', '', implode(' ', $words)))) {
+            return true;
+        }
+        $readInitials = implode('', array_map(fn ($w) => $w[0], array_filter(explode(' ', $read), fn ($w) => ! in_array($w, ['the', 'and', 'of', 'ng'], true))));
+        foreach ($words as $word) {
+            if (strlen($word) >= 2 && strlen($word) <= 5 && str_contains($readInitials, $word)) {
+                return true;
+            }
+        }
+
+        return null;
     }
 
     /**

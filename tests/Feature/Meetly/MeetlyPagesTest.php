@@ -165,14 +165,20 @@ class MeetlyPagesTest extends MeetlyTestCase
 
         $this->actingAs($admin)->post(route('meetly-settings.plans'), ['plans' => ['pro' => ['price' => 'lots']]])->assertSessionHas('error');
 
-        $this->actingAs($admin)->post(route('meetly-settings.pay'), [
-            'gcashEnabled' => '1', 'gcashName' => 'Dragon Scale', 'gcashNumber' => '0917-555-1234', 'gcashNameOnReceipt' => 'DR****N S.',
-            'gcashNote' => 'Send the exact amount.', 'aiCheck' => '1', 'reviewHours' => 12, 'paypalEnabled' => '1', 'supportEmail' => 'billing@meetly.test',
-            'gcashQrFile' => \Illuminate\Http\UploadedFile::fake()->image('qr.png', 300, 300),
-        ])->assertRedirect(route('meetly-settings.index'))->assertSessionHas('success');
+        // How buyers pay is in Settings > Payments now (shared by every business); LemonJuice keeps its support email.
+        $this->actingAs($admin)->get(route('meetly-settings.index'))->assertOk()->assertSee(route('settings-payments.index'), false)->assertDontSee('name="gcashNumber"', false);
+        $gcash = \App\Services\Payments\PaySettings::main('gcash');
+        $this->actingAs($admin)->post(route('settings-payments.account'), [
+            'id' => $gcash->id, 'accountName' => 'Dragon Scale', 'accountNumber' => '0917-555-1234', 'nameOnReceipt' => 'DR****N S.',
+            'note' => 'Send the exact amount.', 'isEnabled' => '1', 'qrFile' => \Illuminate\Http\UploadedFile::fake()->image('qr.png', 300, 300),
+        ])->assertRedirect(route('settings-payments.index'))->assertSessionHas('success');
+        $this->actingAs($admin)->post(route('settings-payments.save'), ['aiCheck' => '1', 'reviewHours' => 12, 'paypalEnabled' => '1'])
+            ->assertRedirect(route('settings-payments.index'))->assertSessionHas('success');
+        $this->actingAs($admin)->post(route('meetly-settings.pay'), ['supportEmail' => 'billing@meetly.test'])
+            ->assertRedirect(route('meetly-settings.index'))->assertSessionHas('success');
         $pay = MeetlySettings::pay();
         $this->assertSame(['Dragon Scale', '09175551234', false, 12, true], [$pay['gcashName'], $pay['gcashNumber'], $pay['aiAutoApprove'], $pay['reviewHours'], $pay['paypalEnabled']]);
-        $this->assertStringStartsWith('meetly/pay/', $pay['gcashQr']);
+        $this->assertStringStartsWith('payments/qr/', $pay['gcashQr']);
         $site = $this->signedGet('/api/meetly/v1/site')->json('data');
         $this->assertSame('09175551234', $site['gcash']['accountNumber']);
         $this->assertNotNull($site['gcash']['qrUrl']);
@@ -180,8 +186,8 @@ class MeetlyPagesTest extends MeetlyTestCase
         $this->assertTrue($site['paypal']['enabled']);
         $this->assertSame('billing@meetly.test', $site['supportEmail']);
 
-        $this->actingAs($admin)->post(route('meetly-settings.pay'), ['gcashEnabled' => '1', 'gcashName' => 'X', 'gcashNumber' => '12345', 'reviewHours' => 12])
-            ->assertSessionHas('error', 'The GCash number looks like 09XXXXXXXXX.');
+        $this->actingAs($admin)->post(route('settings-payments.account'), ['id' => $gcash->id, 'accountName' => 'X', 'accountNumber' => '12345'])
+            ->assertSessionHas('error', 'A GCash number looks like 09XXXXXXXXX.');
 
         // Test connection: Meetly's /health, signed.
         $this->actingAs($admin)->postJson(route('meetly-settings.test'))->assertOk()

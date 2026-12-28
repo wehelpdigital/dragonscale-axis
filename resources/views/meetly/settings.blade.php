@@ -104,104 +104,33 @@
                 <div class="card h-100">
                     <div class="card-body">
                         <h4 class="card-title text-dark mb-1">Payments</h4>
-                        <p class="text-secondary small mb-3">How Meetly buyers pay. Every GCash receipt is read by the AI set in anee.io &rsaquo; anee.io AI and judged against these details.</p>
-                        <form method="POST" action="{{ route('meetly-settings.pay') }}" enctype="multipart/form-data">
-                            @csrf
-                            <div class="form-check form-switch mb-3">
-                                <input class="form-check-input" type="checkbox" id="gcashEnabled" name="gcashEnabled" value="1" @checked(old('gcashEnabled', $pay['gcashEnabled']))>
-                                <label class="form-check-label text-dark" for="gcashEnabled">GCash on @if ($gcashReady)<span class="badge bg-success ms-1">ready</span>@else<span class="badge bg-warning text-dark ms-1">not ready</span>@endif</label>
-                            </div>
-                            <div class="row g-2">
-                                <div class="col-md-6">
-                                    <label class="form-label text-dark" for="gcashName">Account name</label>
-                                    <input type="text" class="form-control @error('gcashName') is-invalid @enderror" id="gcashName" name="gcashName" value="{{ old('gcashName', $pay['gcashName']) }}" maxlength="80">
-                                    <div class="invalid-feedback">@error('gcashName'){{ $message }}@enderror</div>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label text-dark" for="gcashNumber">GCash number</label>
-                                    <input type="text" class="form-control @error('gcashNumber') is-invalid @enderror" id="gcashNumber" name="gcashNumber" value="{{ old('gcashNumber', $pay['gcashNumber']) }}" placeholder="09XXXXXXXXX">
-                                    <div class="invalid-feedback">@error('gcashNumber'){{ $message }}@enderror</div>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label text-dark" for="gcashNameOnReceipt">Name, as GCash prints it on receipts</label>
-                                    <input type="text" class="form-control" id="gcashNameOnReceipt" name="gcashNameOnReceipt" value="{{ old('gcashNameOnReceipt', $pay['gcashNameOnReceipt']) }}" maxlength="80" placeholder="e.g. JU•••N D.">
-                                    <small class="text-body-secondary">Blank: the account name. Used by the AI check when the receipt hides the number.</small>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label text-dark" for="gcashNote">Note for the buyer</label>
-                                    <input type="text" class="form-control" id="gcashNote" name="gcashNote" value="{{ old('gcashNote', $pay['gcashNote']) }}" maxlength="500" placeholder="e.g. Send the exact amount.">
-                                </div>
-                                <div class="col-12 d-flex align-items-center gap-3 mt-2">
-                                    @if ($qrUrl)<img src="{{ $qrUrl }}" alt="GCash QR" class="qr-preview">@endif
-                                    <div class="flex-fill">
-                                        <label class="form-label text-dark" for="gcashQrFile">QR code (picture)</label>
-                                        <input type="file" class="form-control" id="gcashQrFile" name="gcashQrFile" accept="image/*">
-                                        @if ($qrUrl)
-                                            <div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="gcashQrReset" name="gcashQrReset" value="1"><label class="form-check-label text-dark" for="gcashQrReset">Remove the QR</label></div>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
-
-                            <hr>
-                            <div class="form-check form-switch mb-2">
-                                <input class="form-check-input" type="checkbox" id="aiCheck" name="aiCheck" value="1" @checked(old('aiCheck', $pay['aiCheck']))>
-                                <label class="form-check-label text-dark" for="aiCheck">The AI reads every GCash receipt</label>
-                            </div>
-                            <div class="form-check form-switch mb-3">
-                                <input class="form-check-input" type="checkbox" id="aiAutoApprove" name="aiAutoApprove" value="1" @checked(old('aiAutoApprove', $pay['aiAutoApprove']))>
-                                <label class="form-check-label text-dark" for="aiAutoApprove">When every check passes, the AI marks it paid (otherwise a person reviews every payment)</label>
-                            </div>
-                            <div class="row g-2">
-                                <div class="col-md-4">
-                                    <label class="form-label text-dark" for="reviewHours">Review within (hours)</label>
-                                    <input type="number" min="1" max="168" class="form-control" id="reviewHours" name="reviewHours" value="{{ old('reviewHours', $pay['reviewHours']) }}" required>
-                                </div>
-                                <div class="col-md-8">
-                                    <label class="form-label text-dark" for="supportEmail">Support email (shown in Meetly)</label>
-                                    <input type="email" class="form-control" id="supportEmail" name="supportEmail" value="{{ old('supportEmail', $pay['supportEmail']) }}" maxlength="191">
-                                </div>
-                                <div class="col-12">
-                                    <label class="form-label text-dark" for="receiptGuide">More for the AI to know about genuine receipts (optional)</label>
-                                    <textarea class="form-control" id="receiptGuide" name="receiptGuide" rows="2" maxlength="4000">{{ old('receiptGuide', $pay['receiptGuide']) }}</textarea>
-                                </div>
-                            </div>
-
-                            <hr>
-                            <div class="form-check form-switch mb-1">
-                                <input class="form-check-input" type="checkbox" id="paypalEnabled" name="paypalEnabled" value="1" @checked(old('paypalEnabled', $pay['paypalEnabled']))>
-                                <label class="form-check-label text-dark" for="paypalEnabled">PayPal on
-                                    @if ($paypal['ready'] && $pay['paypalSandbox'])<span class="badge bg-warning text-dark ms-1">ready · sandbox test</span>
-                                    @elseif ($paypal['ready'])<span class="badge bg-success ms-1">ready · {{ $paypal['mode'] }}</span>
-                                    @endif
-                                </label>
-                            </div>
-                            <p class="text-secondary small mb-0">
-                                @if ($paypal['source'] === 'env-sandbox') Account: MEETLY_PAYPAL_CLIENT_ID_SANDBOX / MEETLY_PAYPAL_SECRET_SANDBOX (PayPal's Sandbox).
-                                @elseif ($paypal['source'] === 'env') Account: MEETLY_PAYPAL_CLIENT_ID / MEETLY_PAYPAL_SECRET ({{ $paypal['mode'] }}).
-                                @elseif ($paypal['hasCredentials']) Account: the company PayPal saved in Games &rsaquo; Website &rsaquo; Payments ({{ $paypal['mode'] }}).
-                                @elseif ($pay['paypalSandbox']) <span class="text-danger">No Sandbox account:</span> set MEETLY_PAYPAL_CLIENT_ID_SANDBOX / MEETLY_PAYPAL_SECRET_SANDBOX (a Sandbox app's, from developer.paypal.com). The test never uses the live account.
-                                @else <span class="text-danger">No PayPal account yet:</span> set MEETLY_PAYPAL_CLIENT_ID / MEETLY_PAYPAL_SECRET / MEETLY_PAYPAL_MODE, or save the company account in Games &rsaquo; Website &rsaquo; Payments.
-                                @endif
-                                Charged in pesos (PHP).
-                            </p>
-
-                            <div class="form-check form-switch mt-3 mb-1">
-                                <input class="form-check-input" type="checkbox" id="paypalSandbox" name="paypalSandbox" value="1" @checked(old('paypalSandbox', $pay['paypalSandbox']))>
-                                <label class="form-check-label text-dark" for="paypalSandbox">Test with PayPal's Sandbox (fake money)</label>
-                            </div>
-                            <p class="text-secondary small mb-0">
-                                Pay with a Sandbox buyer account (developer.paypal.com &rsaquo; Testing Tools &rsaquo; Sandbox Accounts) or a test card.
-                                A test payment gives the plan or hours like a real one, is marked <span class="badge bg-warning text-dark">Test</span> in Payments, never goes into /ecom-orders and is left out of every money total.
-                                @if (! $paypal['sandboxSet']) Needs MEETLY_PAYPAL_CLIENT_ID_SANDBOX / MEETLY_PAYPAL_SECRET_SANDBOX in the environment. @endif
-                            </p>
-                            @if ($pay['paypalSandbox'])
-                                <div class="alert alert-warning small py-2 mt-2 mb-0" role="alert">
-                                    <i class="bx bx-test-tube me-1"></i>Testing: PayPal takes fake money from PayPal's Sandbox only. Real buyers cannot pay with PayPal until you switch the test off.
-                                </div>
+                        <p class="text-secondary small mb-3">How LemonJuice buyers pay is set in <a href="{{ route('settings-payments.index') }}">Settings &rsaquo; Payments</a>, shared by every business that sells on the web: the GCash and bank accounts (each with its QR code), PayPal and its Sandbox test, and the AI that reads every receipt. Meetly reads them from GET /site and each checkout.</p>
+                        @php
+                            $pmGcash = count($payOptions['gcash']);
+                            $pmBank = count($payOptions['bank']);
+                        @endphp
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <span class="badge {{ $pmGcash ? 'bg-success' : 'bg-warning text-dark' }}"><i class="bx {{ $pmGcash ? 'bx-check' : 'bx-error' }} me-1"></i>GCash: {{ $pmGcash ? $pmGcash.' account'.($pmGcash === 1 ? '' : 's') : 'none ready' }}</span>
+                            <span class="badge {{ $pmBank ? 'bg-success' : 'bg-light text-dark' }}"><i class="bx {{ $pmBank ? 'bx-check' : 'bx-minus' }} me-1"></i>Bank transfer: {{ $pmBank ? $pmBank.' account'.($pmBank === 1 ? '' : 's') : 'none' }}</span>
+                            @if ($payOptions['paypal']['enabled'] && $paySettings['paypalSandbox'])
+                                <span class="badge bg-warning text-dark"><i class="bx bx-test-tube me-1"></i>PayPal: Sandbox test</span>
+                            @elseif ($payOptions['paypal']['enabled'])
+                                <span class="badge bg-success"><i class="bx bx-check me-1"></i>PayPal: on</span>
+                            @else
+                                <span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>PayPal: off</span>
                             @endif
+                            <span class="badge {{ $paySettings['aiCheck'] ? 'bg-success' : 'bg-light text-dark' }}"><i class="bx {{ $paySettings['aiCheck'] ? 'bx-check' : 'bx-minus' }} me-1"></i>AI receipt check: {{ $paySettings['aiCheck'] ? ($paySettings['aiAutoApprove'] ? 'on, approves by itself' : 'on, a person approves') : 'off' }}</span>
+                        </div>
+                        <a href="{{ route('settings-payments.index') }}" class="btn btn-outline-primary btn-sm mb-4"><i class="bx bx-wallet me-1"></i>Open Settings &rsaquo; Payments</a>
 
-                            <button type="submit" class="btn btn-primary mt-3"><i class="bx bx-save me-1"></i>Save payment settings</button>
+                        <form method="POST" action="{{ route('meetly-settings.pay') }}">
+                            @csrf
+                            <label class="form-label text-dark" for="supportEmail">Support email (shown in Meetly)</label>
+                            <div class="d-flex gap-2">
+                                <input type="email" class="form-control @error('supportEmail') is-invalid @enderror" id="supportEmail" name="supportEmail" value="{{ old('supportEmail', $pay['supportEmail']) }}" maxlength="191" style="max-width: 360px;">
+                                <button type="submit" class="btn btn-primary flex-shrink-0"><i class="bx bx-save me-1"></i>Save</button>
+                            </div>
+                            <div class="invalid-feedback d-block">@error('supportEmail'){{ $message }}@enderror</div>
                         </form>
                     </div>
                 </div>

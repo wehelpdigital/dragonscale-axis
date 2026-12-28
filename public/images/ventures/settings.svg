@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Settings">
+  <!-- Settings: a gear (what every business shares, such as how buyers pay). -->
+  <defs>
+    <linearGradient id="st" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#CBD5E1"/>
+      <stop offset=".55" stop-color="#64748B"/>
+      <stop offset="1" stop-color="#334155"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#st)"/>
+  <path fill="#fff" fill-rule="evenodd" d="M28.6 11h6.8l1.2 6.1a15.5 15.5 0 0 1 4 2.3l5.9-2 3.4 5.9-4.7 4.1a15.6 15.6 0 0 1 0 4.6l4.7 4.1-3.4 5.9-5.9-2a15.5 15.5 0 0 1-4 2.3L35.4 53h-6.8l-1.2-6.1a15.5 15.5 0 0 1-4-2.3l-5.9 2-3.4-5.9 4.7-4.1a15.6 15.6 0 0 1 0-4.6l-4.7-4.1 3.4-5.9 5.9 2a15.5 15.5 0 0 1 4-2.3zM32 24a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/>
+  <circle cx="32" cy="32" r="3.5" fill="#FFD166"/>
+</svg>

@@ -75,9 +75,10 @@ class MeetlyPaypalSandboxTest extends MeetlyTestCase
             ->assertSee('PayPal is in test mode')->assertSee('>Test</span>', false)->assertSee('₱0.00');
         $this->actingAs($admin)->get(route('meetly-payments.show', ['id' => $payment->id]))->assertOk()
             ->assertSee('PayPal&#039;s Sandbox (test, fake money)', false);
-        $this->actingAs($admin)->get(route('meetly-settings.index'))->assertOk()
-            ->assertSee('ready · sandbox test')->assertSee('MEETLY_PAYPAL_CLIENT_ID_SANDBOX / MEETLY_PAYPAL_SECRET_SANDBOX (PayPal\'s Sandbox)', false)
-            ->assertSee('Real buyers cannot pay with PayPal until you switch the test off.');
+        $this->actingAs($admin)->get(route('settings-payments.index'))->assertOk()
+            ->assertSee('ready · Sandbox test')->assertSee('MEETLY_PAYPAL_CLIENT_ID_SANDBOX / MEETLY_PAYPAL_SECRET_SANDBOX (PayPal\'s Sandbox)', false)
+            ->assertSee('real buyers cannot pay with PayPal until you switch the test off');
+        $this->actingAs($admin)->get(route('meetly-settings.index'))->assertOk()->assertSee('PayPal: Sandbox test');
 
         $overview = $this->signedGet('/api/meetly/v1/admin/overview')->assertOk()->json('data');
         $this->assertEquals(['count' => 0, 'amount' => 0], $overview['paidThisMonth']);
@@ -97,7 +98,7 @@ class MeetlyPaypalSandboxTest extends MeetlyTestCase
         $this->start($token)->assertStatus(503);
         $this->assertSame([], $this->paypalCalls);   // never the live account instead
 
-        $this->actingAs($this->admin())->get(route('meetly-settings.index'))->assertOk()
+        $this->actingAs($this->admin())->get(route('settings-payments.index'))->assertOk()
             ->assertSee('No Sandbox account:')->assertSee('The test never uses the live account.');
     }
 
@@ -105,19 +106,19 @@ class MeetlyPaypalSandboxTest extends MeetlyTestCase
     {
         $this->sandboxPair();
         $admin = $this->admin();
-        $form = ['gcashEnabled' => '1', 'gcashName' => 'Dragon Scale', 'gcashNumber' => '09175551234', 'reviewHours' => 12, 'paypalEnabled' => '1'];
+        $form = ['aiCheck' => '1', 'reviewHours' => 12, 'paypalEnabled' => '1'];
 
-        $this->actingAs($admin)->post(route('meetly-settings.pay'), $form + ['paypalSandbox' => '1'])
-            ->assertRedirect(route('meetly-settings.index'))
+        $this->actingAs($admin)->post(route('settings-payments.save'), $form + ['paypalSandbox' => '1'])
+            ->assertRedirect(route('settings-payments.index'))
             ->assertSessionHas('success', fn ($m) => str_contains($m, 'fake money from PayPal\'s Sandbox only'));
         $this->assertTrue(MeetlySettings::pay()['paypalSandbox']);
 
-        $this->actingAs($admin)->post(route('meetly-settings.pay'), $form)->assertSessionHas('success', 'Payment settings saved. Meetly reads them from GET /site.');
+        $this->actingAs($admin)->post(route('settings-payments.save'), $form)->assertSessionHas('success', 'Payment settings saved.');
         $this->assertFalse(MeetlySettings::pay()['paypalSandbox']);
         $this->assertSame('live', MeetlySettings::paypalAccount()['mode']);
 
         config(['meetly.paypal.sandbox_client_id' => null]);
-        $this->actingAs($admin)->post(route('meetly-settings.pay'), $form + ['paypalSandbox' => '1'])
+        $this->actingAs($admin)->post(route('settings-payments.save'), $form + ['paypalSandbox' => '1'])
             ->assertSessionHas('success', fn ($m) => str_contains($m, 'the Sandbox test is on, but MEETLY_PAYPAL_CLIENT_ID_SANDBOX'));
     }
 

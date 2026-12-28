@@ -455,6 +455,9 @@ abstract class MeetlyTestCase extends TestCase
         (require base_path('database/migrations/2026_12_22_100000_meetly_webinar_time_and_storage.php'))->up();
         (require base_path('database/migrations/2026_12_22_230000_create_meetly_plan_reminders_table.php'))->up();
         (require base_path('database/migrations/2026_12_29_100000_meetly_paypal_sandbox.php'))->up();
+        // Settings > Payments (the accounts and switches every business shares) and Sales & Orders' ledger.
+        (require base_path('database/migrations/2026_12_29_200000_create_pay_settings.php'))->up();
+        (require base_path('database/migrations/2026_12_29_300000_create_sales_orders.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

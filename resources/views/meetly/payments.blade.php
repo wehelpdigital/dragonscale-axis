@@ -19,7 +19,7 @@
 
         @if ($paypalSandbox)
             <div class="alert alert-warning" role="alert">
-                <i class="bx bx-test-tube me-1"></i>PayPal is in test mode: it takes fake money from PayPal's Sandbox only, and real buyers cannot pay with PayPal. Switch the test off in <a href="{{ route('meetly-settings.index') }}" class="alert-link">Settings</a>.
+                <i class="bx bx-test-tube me-1"></i>PayPal is in test mode: it takes fake money from PayPal's Sandbox only, and real buyers cannot pay with PayPal. Switch the test off in <a href="{{ route('settings-payments.index') }}" class="alert-link">Settings &rsaquo; Payments</a>.
             </div>
         @endif
 

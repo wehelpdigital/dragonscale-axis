@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sales &amp; Orders">
+  <!-- Sales & Orders: a receipt with rising bars (every business's sales in one list, with its report). -->
+  <defs>
+    <linearGradient id="so" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#93C5FD"/>
+      <stop offset=".55" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#1D4ED8"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#so)"/>
+  <path d="M17 12h30v40l-5-3.5-5 3.5-5-3.5-5 3.5-5-3.5-5 3.5z" fill="#fff"/>
+  <rect x="22" y="34" width="5" height="9" rx="1.5" fill="#3B82F6"/>
+  <rect x="29.5" y="28" width="5" height="15" rx="1.5" fill="#3B82F6"/>
+  <rect x="37" y="22" width="5" height="21" rx="1.5" fill="#1D4ED8"/>
+  <path d="M22 19h11" stroke="#93C5FD" stroke-width="3" stroke-linecap="round"/>
+</svg>

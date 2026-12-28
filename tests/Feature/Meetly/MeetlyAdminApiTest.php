@@ -246,7 +246,7 @@ class MeetlyAdminApiTest extends MeetlyTestCase
         $this->assertEquals(['paidCount' => 3, 'paidAmount' => 1599.0, 'averageOrder' => 533.0, 'rejectedCount' => 1,
             'rejectedAmount' => 200.0, 'refundedCount' => 0, 'refundedAmount' => 0.0], $data['totals']);
         $this->assertCount(1, $data['rows']);
-        $this->assertEquals(['period' => $today, 'count' => 3, 'amount' => 1599.0, 'plans' => 200.0, 'extras' => 1399.0, 'gcash' => 599.0, 'paypal' => 1000.0],
+        $this->assertEquals(['period' => $today, 'count' => 3, 'amount' => 1599.0, 'plans' => 200.0, 'extras' => 1399.0, 'gcash' => 599.0, 'paypal' => 1000.0, 'bank' => 0.0],
             array_diff_key($data['rows'][0], ['label' => true]));
         $this->assertEquals([
             ['key' => 'credits', 'label' => 'Credits (retired)', 'count' => 1, 'amount' => 1000.0],

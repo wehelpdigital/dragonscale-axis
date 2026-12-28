@@ -3,7 +3,9 @@
 namespace App\Services\Meetly;
 
 use App\Models\MeetlyPayment;
+use App\Models\PayAccount;
 use App\Services\Games\GamesReceipt;
+use App\Services\Payments\PaySettings;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -20,9 +22,10 @@ use Illuminate\Support\Str;
  *                        (never from what Meetly sends); the payment is
  *                        "pending" for 72 hours under a 40-character token.
  *
- *   GCash
- *   2. submitGcash()     the receipt, the reference and the number that paid.
- *                        A reference already used elsewhere is refused (422).
+ *   GCash or a bank transfer (Settings > Payments: several accounts of each)
+ *   2. submitProof()     the account the buyer sent the money to, the receipt's
+ *                        screenshot, the reference and (GCash) the number that
+ *                        paid. A reference already used elsewhere is refused (422).
  *   3. check()           the AI reads the receipt (MeetlyReceiptCheck): every
  *                        check passed and auto-approve on → "paid"; otherwise
  *                        "review" for a person, who approves or rejects.
@@ -48,6 +51,9 @@ use Illuminate\Support\Str;
  */
 class MeetlyPayments
 {
+    /** What a buyer sees of the account a payment was sent to. */
+    private const BUYER_ACCOUNT = ['id', 'method', 'bankName', 'accountName', 'accountNumber', 'accountNumberShown', 'branch', 'qrUrl', 'note'];
+
     public function __construct(
         private MeetlyReceiptCheck $receipts,
         private MeetlyPaypal $paypal,
@@ -149,19 +155,35 @@ class MeetlyPayments
         return $payment ? $this->expireIfDue($payment) : null;
     }
 
+    /** The buyer's GCash receipt (the main GCash account, or the one given), then the AI check. */
+    public function submitGcash(MeetlyPayment $payment, UploadedFile $file, string $reference, string $senderNumber, ?string $senderName, ?string $ip, ?int $accountId = null): MeetlyPayment
+    {
+        return $this->submitProof($payment, PayAccount::GCASH, $accountId, $file, $reference, $senderNumber, $senderName, $ip);
+    }
+
     /**
-     * The buyer's GCash receipt, then the AI check (in this request: the answer
-     * is already "paid" or "review").
+     * The buyer's receipt of a GCash payment or a bank transfer to one of our
+     * accounts (Settings > Payments: the one picked, else the main one of that
+     * kind), then the AI check (in this request: the answer is already "paid" or
+     * "review"). The payment keeps the account as it was (payAccount).
      *
      * @throws MeetlyPaymentException
      */
-    public function submitGcash(MeetlyPayment $payment, UploadedFile $file, string $reference, string $senderNumber, ?string $senderName, ?string $ip): MeetlyPayment
+    public function submitProof(MeetlyPayment $payment, string $method, ?int $accountId, UploadedFile $file, string $reference, ?string $senderNumber, ?string $senderName, ?string $ip): MeetlyPayment
     {
-        $payment = Cache::lock('meetly-payment-'.$payment->id, 120)->block(30, function () use ($payment, $file, $reference, $senderNumber, $senderName, $ip) {
+        $payment = Cache::lock('meetly-payment-'.$payment->id, 120)->block(30, function () use ($payment, $method, $accountId, $file, $reference, $senderNumber, $senderName, $ip) {
             $payment = $this->expireIfDue($payment->fresh());
             $this->assertPending($payment);
-            if (! MeetlySettings::gcashReady()) {
-                throw new MeetlyPaymentException('GCash payments are not open just now. Please try again later or pay with PayPal.', 503);
+            $method = $method === PayAccount::BANK ? PayAccount::BANK : PayAccount::GCASH;
+            $account = $accountId ? PaySettings::readyAccount($accountId, $method) : PaySettings::main($method);
+            if (! $account) {
+                if ($accountId && PaySettings::hasReady($method)) {
+                    throw new MeetlyPaymentException('That account no longer takes payments. Reload the page and choose one of the accounts shown.', 422,
+                        ['accountId' => ['That account no longer takes payments.']]);
+                }
+                throw new MeetlyPaymentException($method === PayAccount::BANK
+                    ? 'Bank transfers are not open just now. Please try again later or choose another way to pay.'
+                    : 'GCash payments are not open just now. Please try again later or choose another way to pay.', 503);
             }
 
             $key = GamesReceipt::refKey($reference);
@@ -183,11 +205,14 @@ class MeetlyPayments
             $path = 'meetly/payments/'.now()->format('Y/m').'/'.Str::random(40).'.'.$ext;
             Storage::disk('public')->put($path, $bytes);
 
+            $sender = trim((string) $senderNumber);
             $payment->update([
-                'method' => 'gcash',
+                'method' => $method,
+                'payAccountId' => $account->id,
+                'payAccount' => PaySettings::snapshot($account),
                 'reference' => mb_substr(trim($reference), 0, 64),
                 'referenceKey' => mb_substr($key, 0, 64),
-                'senderNumber' => self::mobile($senderNumber) ?? mb_substr(trim($senderNumber), 0, 20),
+                'senderNumber' => $sender === '' ? null : (self::mobile($sender) ?? mb_substr($sender, 0, 20)),
                 'senderName' => $senderName !== null && trim($senderName) !== '' ? mb_substr(trim($senderName), 0, 100) : null,
                 'proofPath' => $path,
                 'proofMime' => $mime,
@@ -206,7 +231,7 @@ class MeetlyPayments
     /** The AI reads the receipt; the payment becomes paid (all passed, auto-approve on) or review. */
     public function check(MeetlyPayment $payment, bool $defer = false, ?int $by = null): MeetlyPayment
     {
-        $pay = MeetlySettings::pay();
+        $pay = PaySettings::settings();
         try {
             $report = $pay['aiCheck']
                 ? $this->receipts->run($payment)
@@ -435,7 +460,7 @@ class MeetlyPayments
     public function recheck(MeetlyPayment $payment, int $by, bool $defer = false): MeetlyPayment
     {
         $payment = $payment->fresh();
-        if ($payment->status !== MeetlyPayment::REVIEW || $payment->method !== 'gcash' || ! $payment->proofPath) {
+        if ($payment->status !== MeetlyPayment::REVIEW || ! in_array($payment->method, MeetlyPayment::TRANSFERS, true) || ! $payment->proofPath) {
             throw new MeetlyPaymentException('Only a GCash payment waiting for a person can be read again.', 409);
         }
 
@@ -451,7 +476,7 @@ class MeetlyPayments
             ->whereNotNull('expiresAt')->where('expiresAt', '<', MeetlyTime::now())
             ->update(['status' => MeetlyPayment::EXPIRED, 'updated_at' => MeetlyTime::now()]);
 
-        if (! MeetlySettings::pay()['paypalEnabled']) {
+        if (! PaySettings::settings()['paypalEnabled']) {
             return $done;
         }
 
@@ -484,9 +509,13 @@ class MeetlyPayments
     /**
      * The Payment object of the contract:
      * {token, ref, status, item, title, amount, currency, method, reference, note,
-     *  gcash|null, paypalEnabled, gcashOnly, createdAt, paidAt|null, reviewedAt|null, expiresAt|null}
+     *  gcash|null, accounts {gcash: [], bank: []}, bankEnabled, payAccount|null, paypalEnabled, gcashOnly,
+     *  createdAt, paidAt|null, reviewedAt|null, expiresAt|null}
      *
-     * gcashOnly: a small storage pack PayPal is not offered for (its fee is more than the pack costs).
+     * method: gcash | bank | paypal. accounts: every ready account of Settings > Payments, each
+     * {id, method, bankName, accountName, accountNumber, accountNumberShown, branch, qrUrl, note}; payAccount:
+     * the one this payment was sent to. gcashOnly: a small storage pack PayPal is not offered for (its fee
+     * is more than the pack costs): GCash or a bank transfer only.
      *
      * item: {type: plan, plan, months} | {type: hours, packs, hours, validDays} (webinar time)
      *     | {type: storage, pack, mb, validDays} | {type: credits, credits, validDays} (retired)
@@ -500,6 +529,8 @@ class MeetlyPayments
             default => ['type' => 'plan', 'plan' => (string) $payment->plan, 'months' => (int) $payment->months],
         };
 
+        $options = PaySettings::options(! self::gcashOnly($payment));
+
         return [
             'token' => $payment->token,
             'ref' => $payment->ref,
@@ -512,7 +543,11 @@ class MeetlyPayments
             'reference' => $payment->reference,
             'note' => $payment->note,
             'gcash' => MeetlySettings::gcash(),
-            'paypalEnabled' => MeetlySettings::paypalReady() && ! self::gcashOnly($payment),
+            // Every ready account the buyer may pay into (Settings > Payments); "gcash" above is the main GCash one.
+            'accounts' => ['gcash' => $options['gcash'], 'bank' => $options['bank']],
+            'bankEnabled' => $options['bank'] !== [],
+            'payAccount' => $payment->payAccount ? array_intersect_key((array) $payment->payAccount, array_flip(self::BUYER_ACCOUNT)) : null,
+            'paypalEnabled' => $options['paypal']['enabled'],
             'gcashOnly' => self::gcashOnly($payment),
             'createdAt' => MeetlyTime::iso($payment->created_at),
             'paidAt' => MeetlyTime::iso($payment->paidAt),

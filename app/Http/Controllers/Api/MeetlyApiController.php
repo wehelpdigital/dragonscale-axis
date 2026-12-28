@@ -20,11 +20,14 @@ use Illuminate\Support\Facades\Validator;
  * v1, Meetly → AXIS), signed (MeetlyApiToken). Answers {"data": …} on success
  * and {"message": "...", "errors"?: {...}} on failure.
  *
- *   GET  /site                              plans, webinar time, storage packs, GCash, PayPal, support email
+ *   GET  /site                              plans, webinar time, storage packs, the GCash and bank accounts, PayPal, support email
  *   POST /clients                           upsert one client → {ref, status, note}
  *   POST /checkouts                         a plan, webinar time or storage, priced here → Payment
  *   GET  /checkouts/{token}                 the Payment as it stands
- *   POST /checkouts/{token}/gcash           multipart: proof + payload {reference, senderNumber, senderName, ip}
+ *   POST /checkouts/{token}/gcash           multipart: proof + payload {method?, accountId?, reference, senderNumber, senderName, ip}
+ *                                           (method gcash (default) or bank: the account in Settings > Payments the buyer
+ *                                           sent the money to, accountId one of the checkout's accounts, else the main one;
+ *                                           senderNumber, the GCash number paid from, for GCash only)
  *   POST /checkouts/{token}/paypal          {returnUrl, cancelUrl, ip} → Payment + approveUrl
  *   POST /checkouts/{token}/paypal/capture  {orderId} → Payment
  *   POST /checkouts/{token}/cancel          pending only → Payment (cancelled)
@@ -118,11 +121,15 @@ class MeetlyApiController extends Controller
             return response()->json(['message' => 'Send the payment details as the "payload" field (JSON).', 'errors' => ['payload' => ['The payload field must be JSON.']]], 422);
         }
 
+        $payload['method'] = (string) ($payload['method'] ?? 'gcash');
+        $bank = $payload['method'] === 'bank';
         $validator = Validator::make(['proof' => $request->file('proof')] + $payload, [
             'proof' => ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:'.(int) config('meetly.proof_max_kb', 8192)],
+            'method' => ['required', 'in:gcash,bank'],
+            'accountId' => ['nullable', 'integer', 'min:1'],
             'reference' => ['required', 'string', 'max:64'],
-            'senderNumber' => ['required', 'string', 'max:20', function ($attribute, $value, $fail) {
-                if (MeetlyPayments::mobile((string) $value) === null) {
+            'senderNumber' => [$bank ? 'nullable' : 'required', 'string', 'max:20', function ($attribute, $value, $fail) use ($bank) {
+                if (! $bank && MeetlyPayments::mobile((string) $value) === null) {
                     $fail('The number you paid from looks like 09XX XXX XXXX.');
                 }
             }],
@@ -134,6 +141,7 @@ class MeetlyApiController extends Controller
             'proof.max' => 'That picture is too big (8 MB at most). A screenshot is enough.',
             'reference.required' => 'Type the reference number from your receipt.',
             'senderNumber.required' => 'Type the GCash number you paid from.',
+            'method.in' => 'Choose GCash or a bank transfer.',
         ]);
         if ($validator->fails()) {
             return $this->invalid($validator);
@@ -144,11 +152,13 @@ class MeetlyApiController extends Controller
             return $this->notFound();
         }
 
-        return $this->answer(fn () => $this->payments->submitGcash(
+        return $this->answer(fn () => $this->payments->submitProof(
             $payment,
+            $payload['method'],
+            isset($payload['accountId']) ? (int) $payload['accountId'] : null,
             $request->file('proof'),
             (string) $payload['reference'],
-            (string) $payload['senderNumber'],
+            isset($payload['senderNumber']) ? (string) $payload['senderNumber'] : null,
             isset($payload['senderName']) ? (string) $payload['senderName'] : null,
             $this->ip($payload['ip'] ?? null)
         ));

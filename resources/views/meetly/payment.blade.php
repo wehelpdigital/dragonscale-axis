@@ -50,14 +50,15 @@
                     </div>
                 </div>
 
-                @if ($payment->method === 'gcash' || $payment->proofPath)
+                @if (in_array($payment->method, \App\Models\MeetlyPayment::TRANSFERS, true) || $payment->proofPath)
+                    @php $sentTo = \App\Services\Meetly\MeetlyReceiptCheck::account($payment); @endphp
                     <div class="card">
                         <div class="card-body">
-                            <div class="sec-title">GCash receipt</div>
+                            <div class="sec-title">{{ $payment->method === 'bank' ? 'Bank transfer receipt' : 'GCash receipt' }}</div>
                             <div class="row g-3">
                                 <div class="col-md-6 proof">
                                     @if ($payment->proofPath)
-                                        <img src="{{ route('meetly-payments.proof', ['id' => $payment->id]) }}" alt="The buyer's GCash receipt" id="mlProof">
+                                        <img src="{{ route('meetly-payments.proof', ['id' => $payment->id]) }}" alt="The buyer's receipt" id="mlProof">
                                         <div class="sub mt-1">Click to zoom.</div>
                                     @else
                                         <p class="text-secondary mb-0">No receipt uploaded.</p>
@@ -65,6 +66,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="facts" style="grid-template-columns: 1fr;">
+                                        <div><span>Sent to</span><b>{{ $sentTo['method'] === 'bank' ? trim(($sentTo['bankName'] ?? 'Bank').' · '.$sentTo['accountName']) : 'GCash · '.$sentTo['accountName'] }} <span class="mono">{{ \App\Models\PayAccount::spaced($sentTo['accountNumber'], $sentTo['method'] !== 'bank') }}</span>@if (! $payment->payAccount) <small class="text-secondary">(the main GCash account: paid before Settings › Payments)</small>@endif</b></div>
                                         <div><span>Reference the buyer typed</span><b class="mono">{{ $payment->reference ?: '—' }}</b></div>
                                         <div><span>Paid from (number)</span><b class="mono">{{ $payment->senderNumber ? \App\Services\Meetly\MeetlySettings::spacedNumber($payment->senderNumber) : '—' }}</b></div>
                                         <div><span>Sender name</span><b>{{ $payment->senderName ?: '—' }}</b></div>
