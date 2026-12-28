@@ -315,6 +315,9 @@ Route::post('/anisenso-learned-product-act', [App\Http\Controllers\aniSensoAdmin
 
 Route::get('/anisenso-seo', [App\Http\Controllers\aniSensoAdmin\AnisystemSeoController::class, 'index'])->name('anisenso-seo.index')->middleware('auth');
 Route::post('/anisenso-seo', [App\Http\Controllers\aniSensoAdmin\AnisystemSeoController::class, 'save'])->name('anisenso-seo.save')->middleware('auth');
+// The keys anee.io's phone app is built with.
+Route::get('/anisenso-phone-app', [App\Http\Controllers\aniSensoAdmin\AnisystemPhoneAppController::class, 'index'])->name('anisenso-phone-app.index')->middleware('auth');
+Route::post('/anisenso-phone-app', [App\Http\Controllers\aniSensoAdmin\AnisystemPhoneAppController::class, 'save'])->name('anisenso-phone-app.save')->middleware('auth');
 // anee.io's ads landing page (/start): every word and picture, edited here.
 Route::get('/anisenso-landing', [App\Http\Controllers\aniSensoAdmin\AnisystemLandingController::class, 'index'])->name('anisenso-landing.index')->middleware('auth');
 Route::post('/anisenso-landing', [App\Http\Controllers\aniSensoAdmin\AnisystemLandingController::class, 'save'])->name('anisenso-landing.save')->middleware('auth');

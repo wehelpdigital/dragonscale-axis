@@ -94,6 +94,12 @@
                                 <span key="t-anisenso-seo">Search indexing</span>
                             </a>
                         </li>
+                        <li class="{{ request()->is('anisenso-phone-app*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('anisenso-phone-app.index') }}" class="waves-effect {{ request()->is('anisenso-phone-app*') ? 'active' : '' }}">
+                                <i class="bx bx-mobile-alt"></i>
+                                <span key="t-anisenso-phone-app">Phone app keys</span>
+                            </a>
+                        </li>
                         <li class="{{ request()->is('anisenso-mail-settings*') ? 'mm-active' : '' }}">
                             <a href="{{ route('anisenso-mail-settings.index') }}" class="waves-effect {{ request()->is('anisenso-mail-settings*') ? 'active' : '' }}">
                                 <i class="bx bx-envelope"></i>
