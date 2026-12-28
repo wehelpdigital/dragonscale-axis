@@ -42,7 +42,7 @@ class MeetlyDashboardController extends MeetlyController
         }
         $otherPaying = array_sum(array_diff_key($byPlan, $plans));
 
-        $paid = MeetlyPayment::active()->where('status', MeetlyPayment::PAID);
+        $paid = MeetlyPayment::active()->real()->where('status', MeetlyPayment::PAID);
         $webinarMonth = (clone $paid)->where('itemType', 'hours')->where('paidAt', '>=', $now->copy()->startOfMonth());
         $lastEvent = MeetlyEvent::active()->orderByDesc('id')->first();
         $lastDelivered = MeetlyEvent::active()->where('status', MeetlyEvent::DELIVERED)->orderByDesc('deliveredAt')->first();

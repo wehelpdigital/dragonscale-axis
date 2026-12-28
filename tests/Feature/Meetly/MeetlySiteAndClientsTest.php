@@ -43,7 +43,7 @@ class MeetlySiteAndClientsTest extends MeetlyTestCase
             array_map(fn ($p) => [$p['key'], $p['mb'], $p['price'], $p['gcashOnly']], $data['storagePacks']));
         $this->assertArrayNotHasKey('credits', $data);
         $this->assertSame(['enabled' => true, 'accountName' => self::GCASH_NAME, 'accountNumber' => self::GCASH_NUMBER, 'qrUrl' => null, 'note' => null], $data['gcash']);
-        $this->assertSame(['enabled' => false, 'mode' => 'sandbox'], $data['paypal']);
+        $this->assertSame(['enabled' => false, 'mode' => 'live'], $data['paypal']);
         $this->assertSame('help@meetly.test', $data['supportEmail']);
         $this->assertIsBool($data['plans']['pro']['aiClips']);
         $this->assertIsInt($data['plans']['pro']['maxParticipants']);

@@ -28,11 +28,15 @@ use Illuminate\Support\Str;
  *                        "review" for a person, who approves or rejects.
  *
  *   PayPal
- *   2. startPaypal()     a PayPal order (company account, PHP) and its page.
+ *   2. startPaypal()     a PayPal order (company account, PHP) and its page;
+ *                        the payment keeps the account's mode (paypalMode), and
+ *                        every later call about it goes to that account.
  *   3. capturePaypal()   the buyer came back: the order must be this payment's,
  *                        it is captured, and a completed capture of the right
  *                        amount makes the payment "paid". PayPal holding the
- *                        money, or a wrong amount, goes to "review".
+ *                        money, or a wrong amount, goes to "review". PayPal's
+ *                        Sandbox (Settings' test switch) took it: isTest, not
+ *                        logged into /ecom-orders, in no money total.
  *
  *   cancel()             a pending payment Meetly gives up ("cancelled").
  *   sweep()              meetly:run: pending payments past 72 h → "expired";
@@ -248,8 +252,10 @@ class MeetlyPayments
             throw new MeetlyPaymentException('PayPal payments are not open just now. Please pay with GCash, or try again later.', 503);
         }
 
+        // The account checkouts use now, kept on the payment: the order is captured there even if Settings change meanwhile.
+        $paypal = $this->paypal->on($this->paypal->mode());
         $money = ['currency_code' => (string) $payment->currency, 'value' => number_format((float) $payment->amount, 2, '.', '')];
-        $answer = $this->paypal->createOrder([
+        $answer = $paypal->createOrder([
             'intent' => 'CAPTURE',
             'purchase_units' => [[
                 'reference_id' => 'meetly',
@@ -285,6 +291,7 @@ class MeetlyPayments
 
         $payment->update([
             'paypalOrderId' => mb_substr((string) $answer['json']['id'], 0, 40),
+            'paypalMode' => $paypal->mode(),
             'paypalCheckedAt' => null,
             'ip' => $ip ?? $payment->ip,
         ]);
@@ -310,8 +317,10 @@ class MeetlyPayments
             if ($payment->status === MeetlyPayment::PAID) {
                 return $payment;
             }
+            // The account the order was made on (none kept: made before 2026-12-29, the account in use now).
+            $paypal = $this->paypal->on($payment->paypalMode);
 
-            $read = $this->paypal->order($orderId);
+            $read = $paypal->order($orderId);
             if (! $read['ok']) {
                 if ($read['status'] === 404) {
                     throw new MeetlyPaymentException('That PayPal payment was not found.', 404);
@@ -328,7 +337,7 @@ class MeetlyPayments
             if ($status === 'APPROVED') {
                 $payment = $this->expireIfDue($payment);
                 $this->assertPending($payment);
-                $captured = $this->paypal->capture($orderId);
+                $captured = $paypal->capture($orderId);
                 if (! $captured['ok'] && $captured['issue'] !== 'ORDER_ALREADY_CAPTURED') {
                     if (in_array($captured['issue'], ['INSTRUMENT_DECLINED', 'PAYER_ACTION_REQUIRED', 'PAYER_CANNOT_PAY', 'TRANSACTION_REFUSED'], true)) {
                         throw new MeetlyPaymentException('PayPal declined that way of paying. Choose PayPal again and pick another card or balance, or pay with GCash.', 402);
@@ -340,12 +349,12 @@ class MeetlyPayments
 
                     throw new MeetlyPaymentException('PayPal could not finish the payment just now. If you were charged, it will show here in a few minutes.', 503);
                 }
-                $order = $captured['ok'] && isset($captured['json']['status']) ? $captured['json'] : ($this->paypal->order($orderId)['json'] ?: $order);
+                $order = $captured['ok'] && isset($captured['json']['status']) ? $captured['json'] : ($paypal->order($orderId)['json'] ?: $order);
                 $status = (string) ($order['status'] ?? '');
             }
 
             return match ($status) {
-                'COMPLETED' => $this->settlePaypal($payment, $order, $defer),
+                'COMPLETED' => $this->settlePaypal($payment, $order, $defer, $paypal->mode() === 'sandbox'),
                 'VOIDED' => throw new MeetlyPaymentException('That PayPal payment was cancelled. Choose a way to pay again.', 410),
                 default => throw new MeetlyPaymentException('The payment is not approved on PayPal yet. Finish it there, or choose a way to pay again.', 409),
             };
@@ -442,12 +451,12 @@ class MeetlyPayments
             ->whereNotNull('expiresAt')->where('expiresAt', '<', MeetlyTime::now())
             ->update(['status' => MeetlyPayment::EXPIRED, 'updated_at' => MeetlyTime::now()]);
 
-        if (! MeetlySettings::paypalReady()) {
+        if (! MeetlySettings::pay()['paypalEnabled']) {
             return $done;
         }
 
         // Orders a buyer approved but never came back from, and payments PayPal was holding:
-        // asked about at most every two minutes.
+        // asked about at most every two minutes, each on the account its order was made on.
         MeetlyPayment::active()->whereNotNull('paypalOrderId')
             ->where(fn ($q) => $q->where(fn ($q) => $q->where('status', MeetlyPayment::PENDING)->where('updated_at', '>', MeetlyTime::now()->subHours(6)))
                 ->orWhere(fn ($q) => $q->where('status', MeetlyPayment::REVIEW)->where('aiStatus', 'paypal_hold')->where('updated_at', '>', MeetlyTime::now()->subDays(30))))
@@ -455,6 +464,9 @@ class MeetlyPayments
             ->orderBy('id')->limit(10)->get()
             ->each(function (MeetlyPayment $p) use (&$done) {
                 MeetlyPayment::whereKey($p->id)->toBase()->update(['paypalCheckedAt' => MeetlyTime::now()->format('Y-m-d H:i:s')]);
+                if (MeetlySettings::paypalAccount($p->paypalMode)['clientId'] === '') {
+                    return;  // That account's credentials are gone: nothing to ask.
+                }
                 try {
                     if ($this->capturePaypal($p, (string) $p->paypalOrderId, false)->status === MeetlyPayment::PAID) {
                         $done['paypal']++;
@@ -595,7 +607,7 @@ class MeetlyPayments
     // ------------------------------------------------------------------
 
     /** A completed PayPal order: its capture decides. */
-    private function settlePaypal(MeetlyPayment $payment, array $order, bool $defer): MeetlyPayment
+    private function settlePaypal(MeetlyPayment $payment, array $order, bool $defer, bool $sandbox): MeetlyPayment
     {
         $captures = (array) ($order['purchase_units'][0]['payments']['captures'] ?? []);
         $capture = (array) (end($captures) ?: []);
@@ -612,7 +624,10 @@ class MeetlyPayments
             'paypalPayer' => $payer !== '' ? mb_substr($payer.($name !== '' ? ' ('.$name.')' : ''), 0, 255) : $payment->paypalPayer,
             'reference' => isset($capture['id']) ? mb_substr((string) $capture['id'], 0, 64) : $payment->reference,
             'paypalCheckedAt' => MeetlyTime::now(),
+            // PayPal's Sandbox took it: fake money, a test (never a sale).
+            'isTest' => $sandbox,
         ];
+        $test = $sandbox ? ' Test: PayPal\'s Sandbox, fake money.' : '';
 
         if ($state === 'PENDING') {
             $reason = (string) ($capture['status_details']['reason'] ?? 'PENDING_REVIEW');
@@ -621,7 +636,7 @@ class MeetlyPayments
                 'status' => MeetlyPayment::REVIEW,
                 'aiStatus' => 'paypal_hold',
                 'note' => 'PayPal is still confirming your payment. It shows here as soon as PayPal releases it.',
-                'adminNote' => 'PayPal is holding this payment ('.$reason.'). It is asked again every few minutes.',
+                'adminNote' => 'PayPal is holding this payment ('.$reason.'). It is asked again every few minutes.'.$test,
             ], $defer);
         }
         if ($state !== 'COMPLETED') {
@@ -637,7 +652,7 @@ class MeetlyPayments
                 'aiStatus' => null,
                 'note' => 'Thank you! A person is checking your payment.',
                 'adminNote' => 'PayPal took '.$currency.' '.number_format($amount, 2).', the checkout asked '
-                    .$payment->currency.' '.number_format($want, 2).'. Check it in PayPal before approving.',
+                    .$payment->currency.' '.number_format($want, 2).'. Check it in PayPal before approving.'.$test,
             ], $defer);
         }
 
@@ -648,7 +663,7 @@ class MeetlyPayments
                 'aiStatus' => null,
                 'note' => 'Thank you! A person is checking your payment.',
                 'adminNote' => 'PayPal took the money ('.$currency.' '.number_format($amount, 2).') after this checkout was '
-                    .strtolower($payment->statusLabel()).'. Approve it, or refund it in PayPal and reject it.',
+                    .strtolower($payment->statusLabel()).'. Approve it, or refund it in PayPal and reject it.'.$test,
             ], $defer);
         }
 
@@ -657,7 +672,7 @@ class MeetlyPayments
             'aiStatus' => null,
             'paidAt' => MeetlyTime::now(),
             'note' => null,
-            'adminNote' => 'Paid with PayPal: '.$currency.' '.number_format($amount, 2).($payer !== '' ? ' from '.$payer : '').'.',
+            'adminNote' => 'Paid with PayPal: '.$currency.' '.number_format($amount, 2).($payer !== '' ? ' from '.$payer : '').'.'.$test,
         ], $defer);
     }
 

@@ -9,6 +9,10 @@ namespace App\Models;
  * captured here). Found by its 40-character token. Every change of status to
  * paid, rejected or review is sent to Meetly as a payment.updated event
  * (App\Services\Meetly\MeetlyPayments, MeetlyCallbacks).
+ *
+ * paypalMode: the PayPal account (live / sandbox) its order was made on; isTest:
+ * PayPal's Sandbox took it (fake money): never logged into /ecom-orders and left
+ * out of every money total (scopeReal).
  */
 class MeetlyPayment extends BaseModel
 {
@@ -55,7 +59,7 @@ class MeetlyPayment extends BaseModel
     protected $fillable = [
         'token', 'clientId', 'ref', 'name', 'email', 'itemType', 'plan', 'months', 'packs', 'hours', 'credits', 'storagePack', 'storageMb', 'validDays', 'title', 'amount',
         'currency', 'status', 'method', 'reference', 'referenceKey', 'senderNumber', 'senderName', 'proofPath', 'proofMime', 'proofSha',
-        'aiVerdict', 'aiStatus', 'note', 'adminNote', 'paypalOrderId', 'paypalCaptureId', 'paypalPayer', 'paypalCheckedAt', 'ip',
+        'aiVerdict', 'aiStatus', 'note', 'adminNote', 'paypalOrderId', 'paypalMode', 'paypalCaptureId', 'paypalPayer', 'paypalCheckedAt', 'ip', 'isTest',
         'paidAt', 'reviewedAt', 'reviewedBy', 'expiresAt', 'callbackStatus', 'callbackAttempts', 'callbackLastError', 'callbackNextAt',
         'ecomOrderId', 'ecomError', 'delete_status',
     ];
@@ -71,6 +75,7 @@ class MeetlyPayment extends BaseModel
         'amount' => 'decimal:2',
         'aiVerdict' => 'array',
         'paypalCheckedAt' => 'datetime',
+        'isTest' => 'boolean',
         'paidAt' => 'datetime',
         'reviewedAt' => 'datetime',
         'reviewedBy' => 'integer',
@@ -90,6 +95,12 @@ class MeetlyPayment extends BaseModel
     public function scopeForRef($query, string $ref)
     {
         return $query->where('ref', $ref);
+    }
+
+    /** Real money only: not a test PayPal's Sandbox took. */
+    public function scopeReal($query)
+    {
+        return $query->where('isTest', false);
     }
 
     public function client()

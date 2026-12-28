@@ -136,10 +136,10 @@ class MeetlyClients
         return $this->callbacks->clientHours($client->ref, $hours, $validDays, $reason, $by);
     }
 
-    /** What a client has paid in total (paid payments). */
+    /** What a client has paid in total (paid payments, tests left out). */
     public static function lifetimePaid(string $ref): float
     {
-        return (float) MeetlyPayment::active()->where('ref', $ref)->where('status', MeetlyPayment::PAID)->sum('amount');
+        return (float) MeetlyPayment::active()->real()->where('ref', $ref)->where('status', MeetlyPayment::PAID)->sum('amount');
     }
 
     private static function short($value, int $max): ?string

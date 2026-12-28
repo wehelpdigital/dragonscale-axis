@@ -57,7 +57,7 @@ class MeetlyClientsController extends MeetlyController
         }
 
         $paid = DB::table('meetly_payments')->select('ref', DB::raw('SUM(amount) as lifetimePaid'))
-            ->where('delete_status', 'active')->where('status', MeetlyPayment::PAID)->groupBy('ref');
+            ->where('delete_status', 'active')->where('status', MeetlyPayment::PAID)->where('isTest', false)->groupBy('ref');
 
         $query = MeetlyClient::query()
             ->from('meetly_clients')

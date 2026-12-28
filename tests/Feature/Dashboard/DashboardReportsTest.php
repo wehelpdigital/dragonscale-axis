@@ -70,6 +70,7 @@ class DashboardReportsTest extends DashboardTestCase
         $this->meetlyPayment(399, $this->ago(2));
         $this->meetlyPayment(3990, $this->ago(8));
         $this->meetlyPayment(399, null);                                                     // in review
+        $this->meetlyPayment(5000, $this->ago(2), ['method' => 'paypal', 'isTest' => 1]);     // PayPal Sandbox test: no money
         $this->meetlyClient($this->ago(2), ['plan' => 'pro']);
         $this->meetlyClient($this->ago(6));
 

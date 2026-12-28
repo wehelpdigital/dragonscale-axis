@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * POST /checkouts/{token}/paypal and …/paypal/capture against a faked PayPal
- * sandbox: the order is the payment's amount in pesos, the approve link is
+ * (the live account; the Sandbox test: MeetlyPaypalSandboxTest): the order is
+ * the payment's amount in pesos, the approve link is
  * only ever paypal.com, a completed capture of the right amount is "paid",
  * PayPal holding the money or a wrong amount is "review".
  */

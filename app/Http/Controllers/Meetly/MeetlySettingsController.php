@@ -46,7 +46,8 @@ class MeetlySettingsController extends MeetlyController
             'pay' => MeetlySettings::pay(),
             'qrUrl' => MeetlySettings::qrUrl(),
             'gcashReady' => MeetlySettings::gcashReady(),
-            'paypal' => ['source' => $pp['source'], 'mode' => $pp['mode'], 'hasCredentials' => $pp['clientId'] !== '' && $pp['secret'] !== '', 'ready' => MeetlySettings::paypalReady()],
+            'paypal' => ['source' => $pp['source'], 'mode' => $pp['mode'], 'hasCredentials' => $pp['clientId'] !== '' && $pp['secret'] !== '', 'ready' => MeetlySettings::paypalReady(),
+                'sandboxSet' => MeetlySettings::paypalSandboxSet()],
             'appUrl' => (string) config('meetly.app_url', ''),
             'tokenSet' => trim((string) config('meetly.api_token', '')) !== '',
             'lastHealth' => MeetlyApp::lastHealth(),
@@ -195,6 +196,7 @@ class MeetlySettingsController extends MeetlyController
             'reviewHours' => (int) $request->input('reviewHours'),
             'receiptGuide' => trim((string) $request->input('receiptGuide', '')),
             'paypalEnabled' => $request->boolean('paypalEnabled'),
+            'paypalSandbox' => $request->boolean('paypalSandbox'),
             'supportEmail' => trim((string) $request->input('supportEmail', '')),
         ];
         if ($request->hasFile('gcashQrFile')) {
@@ -207,7 +209,13 @@ class MeetlySettingsController extends MeetlyController
         }
         MeetlySettings::savePay($values, (int) Auth::id());
 
-        $note = $values['paypalEnabled'] && ! MeetlySettings::paypalReady() ? ' PayPal stays off in Meetly until a PayPal account is set (MEETLY_PAYPAL_* or Games > Website > Payments).' : '';
+        $note = match (true) {
+            ! $values['paypalEnabled'] => '',
+            $values['paypalSandbox'] && ! MeetlySettings::paypalReady() => ' PayPal stays off in Meetly: the Sandbox test is on, but MEETLY_PAYPAL_CLIENT_ID_SANDBOX / MEETLY_PAYPAL_SECRET_SANDBOX are not set (the live account is never used for it).',
+            ! MeetlySettings::paypalReady() => ' PayPal stays off in Meetly until a PayPal account is set (MEETLY_PAYPAL_* or Games > Website > Payments).',
+            $values['paypalSandbox'] => ' PayPal now takes fake money from PayPal\'s Sandbox only: real buyers cannot pay with PayPal until you switch the test off.',
+            default => '',
+        };
 
         return redirect()->route('meetly-settings.index')->with('success', 'Payment settings saved. Meetly reads them from GET /site.'.$note);
     }

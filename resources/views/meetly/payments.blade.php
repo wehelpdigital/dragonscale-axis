@@ -17,12 +17,18 @@
     <div id="ml">
         @include('meetly._flash')
 
+        @if ($paypalSandbox)
+            <div class="alert alert-warning" role="alert">
+                <i class="bx bx-test-tube me-1"></i>PayPal is in test mode: it takes fake money from PayPal's Sandbox only, and real buyers cannot pay with PayPal. Switch the test off in <a href="{{ route('meetly-settings.index') }}" class="alert-link">Settings</a>.
+            </div>
+        @endif
+
         <div class="card">
             <div class="card-body">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                     <div>
                         <h4 class="card-title mb-1 text-dark">Payments</h4>
-                        <p class="text-secondary small mb-0">Every Meetly checkout. Payments that need a person come first. Paid so far: <b class="text-dark">₱{{ number_format($paidTotal, 2) }}</b>. Times are Philippine time.</p>
+                        <p class="text-secondary small mb-0">Every Meetly checkout. Payments that need a person come first. Paid so far: <b class="text-dark">₱{{ number_format($paidTotal, 2) }}</b> (tests with PayPal's Sandbox left out). Times are Philippine time.</p>
                     </div>
                 </div>
 
@@ -80,7 +86,7 @@
                             <tbody>
                                 @foreach ($payments as $p)
                                     <tr class="{{ $p->status === 'review' ? 'is-review' : '' }}">
-                                        <td><a href="{{ route('meetly-payments.show', ['id' => $p->id]) }}" class="fw-semibold text-dark">{{ $p->title }}</a><div class="sub mono">{{ \Illuminate\Support\Str::limit($p->token, 12, '…') }}</div></td>
+                                        <td><a href="{{ route('meetly-payments.show', ['id' => $p->id]) }}" class="fw-semibold text-dark">{{ $p->title }}</a>@if ($p->isTest) <span class="badge bg-warning text-dark" title="PayPal's Sandbox: fake money">Test</span>@endif<div class="sub mono">{{ \Illuminate\Support\Str::limit($p->token, 12, '…') }}</div></td>
                                         <td class="text-dark">{{ $p->name ?: $p->ref }}<div class="sub">{{ $p->email }}</div></td>
                                         <td class="text-end text-dark">₱{{ number_format((float) $p->amount, 2) }}</td>
                                         <td class="text-dark">{{ $p->methodLabel() ?? '—' }}</td>

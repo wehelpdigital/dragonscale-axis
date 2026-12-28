@@ -1107,16 +1107,18 @@ Responses are `{data: …}` on success and `{message, errors?}` on failure. The 
 - `MeetlyPayments` handles the whole checkout:
   - Create: validates and prices from settings; 12 months costs `yearlyPrice`, or 12 × monthly when that is 0. A suspended client gets 403. Pending payments expire after 72 h.
   - GCash: a lock, then a duplicate-reference check (`MeetlyReceiptCheck::referenceUsed` across `meetly_payments`, `games_payments` and `as_orders`), then the proof is stored on the public disk at `meetly/payments/Y/m/`. The AI check follows: pass with auto-approve → paid, else review with a note.
-  - PayPal: an order in PHP, with custom_id `meetly_payments:{id}` and invoice `MEETLY-{token}`. The approve link must be paypal.com, else 502. A completed capture of the right amount → paid, with reference = capture id. PayPal holding the money or a wrong amount → review.
+  - PayPal: an order in PHP, with custom_id `meetly_payments:{id}` and invoice `MEETLY-{token}`. The approve link must be paypal.com, else 502. A completed capture of the right amount → paid, with reference = capture id. PayPal holding the money or a wrong amount → review. The payment keeps the mode of the account its order was made on (`paypalMode` live / sandbox), and the capture, the look-ups and `sweep` always go to that account (`MeetlyPaypal::on`), so flipping the Sandbox switch never strands an order; payments without a mode (before 2026-12-29) use the account in use now.
   - Also `cancel` (pending only, idempotent), admin `approve` / `reject` / `recheck`, and `sweep`.
 - `MeetlyReceiptCheck` is the twin of `GamesReceiptCheck` (same guide, `GamesReceiptAi`, `AniSensoAiClient`).
 - `MeetlyPaypal` is the twin of `GamesPaypal`. Credentials come from `MEETLY_PAYPAL_*`, else the Games > Website company account.
+  - **Sandbox test switch** (2026-12-29, LemonJuice > Settings "Test with PayPal's Sandbox", `pay.paypalSandbox`): on, checkouts use `MEETLY_PAYPAL_CLIENT_ID_SANDBOX` / `_SECRET_SANDBOX` (else another sandbox account; none → PayPal stays off, never the live account). `MeetlySettings::paypalAccount(?mode)` picks the account (source `env-sandbox`, `env`, `games` or `none`).
+  - A payment the Sandbox took is a test (`isTest`, migration `2026_12_29_100000_meetly_paypal_sandbox`): it gives what was bought (Meetly is told as usual), is marked Test in Payments and in the admin API's items (`test`), is never logged into /ecom-orders and is left out of every money total (`MeetlyPayment::real()`: the Meetly dashboard, Payments' paid total, clients' lifetime paid, the sales report, the admin API overview, the home Reports tab). Payments and Settings warn while the switch is on that real buyers cannot pay with PayPal.
 - `MeetlyCallbacks` sends signed `POST /api/axis/v1/events`: payment.updated (on paid/rejected/review), client.plan, client.status, client.hours.
   - Every event is a row first.
   - Events triggered by Meetly's own requests go out after the response; admin actions send them at once.
   - Retries at 1, 5, 30, 120, 720 min, then `failed`. A retry keeps the same id. Resend creates a new event.
 - `MeetlyApp` makes signed `GET /health` and `GET /clients/{ref}` calls (Test connection, live usage).
-- `MeetlyClients`, `MeetlySettings` (plans, hour pack, GCash, AI, PayPal on/off, support email), `MeetlyEcomOrderLogger` (query-builder inserts; the "Meetly" store row is made if missing), `MeetlyBadges`, `MeetlyApiLog`, `MeetlyTime`.
+- `MeetlyClients`, `MeetlySettings` (plans, hour pack, GCash, AI, PayPal on/off and its Sandbox test, support email), `MeetlyEcomOrderLogger` (query-builder inserts; the "Meetly" store row is made if missing), `MeetlyBadges`, `MeetlyApiLog`, `MeetlyTime`.
 
 **Pages** (`App\Http\Controllers\Meetly\*`, all `->middleware('auth')`, in `routes/meetly.php`, which is required from `routes/web.php` before the catch-all). URLs start with `/saas-meetly`, never `/meetly`, because Meet's sidebar matches `meet*`. They use single segments, with ids after `?`:
 - `/saas-meetly` (dashboard)
@@ -1133,11 +1135,12 @@ Views are in `resources/views/meetly/` (styles scoped under `#ml`). The sidebar 
 - `MEETLY_API_TOKEN` (empty → the API answers 503 and no event is sent)
 - `MEETLY_APP_URL`
 - optional `MEETLY_STORE_NAME` (default `Meetly`, a permanent match key)
-- optional `MEETLY_PAYPAL_CLIENT_ID` / `_SECRET` / `_MODE`
+- optional `MEETLY_PAYPAL_CLIENT_ID` / `_SECRET` / `_MODE` (`live` for a live app; anything else is the sandbox API)
+- optional `MEETLY_PAYPAL_CLIENT_ID_SANDBOX` / `MEETLY_PAYPAL_SECRET_SANDBOX` (a Sandbox app's, for the Sandbox test switch)
 
 Secrets live only in the environment.
 
-**Tests**: `tests/Feature/Meetly/*` with `phpunit.meetly.xml`. They run on in-memory SQLite with the real migration. Meetly (`meetly.test`), PayPal's sandbox and the AI (`api.anthropic.com`) are faked with one `Http::fake`, and stray requests are refused. `MeetlyTestCase` refuses to run on anything but SQLite in memory. Run: `vendor/bin/phpunit -c phpunit.meetly.xml`. Never run the default suite, migrations or tinker against `.env` (production).
+**Tests**: `tests/Feature/Meetly/*` with `phpunit.meetly.xml`. They run on in-memory SQLite with the real migration. Meetly (`meetly.test`), PayPal (live and Sandbox APIs, each with its own account and its own orders; the `MEETLY_PAYPAL_*` account is a live one there, `sandboxPair()` sets the `_SANDBOX` one) and the AI (`api.anthropic.com`) are faked with one `Http::fake`, and stray requests are refused. `MeetlyTestCase` refuses to run on anything but SQLite in memory. Run: `vendor/bin/phpunit -c phpunit.meetly.xml`. Never run the default suite, migrations or tinker against `.env` (production).
 
 ### 10.11 Lead Finder Flows (2026-12-14; the Email Flow folded in 2026-12-15)
 

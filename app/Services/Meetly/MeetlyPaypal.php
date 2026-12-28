@@ -9,9 +9,10 @@ use Illuminate\Support\Facades\Http;
 /**
  * PayPal's Orders API (v2) for Meetly checkouts: the twin of
  * App\Services\Games\GamesPaypal, reading the account from
- * MeetlySettings::paypalAccount() (MEETLY_PAYPAL_* or the company account of
- * Games > Website > Payments). Only the calls: MeetlyPayments decides what an
- * answer means.
+ * MeetlySettings::paypalAccount() (MEETLY_PAYPAL_*, the _SANDBOX pair while
+ * Settings test with PayPal's Sandbox, or the company account of Games >
+ * Website > Payments); on('live' | 'sandbox') pins one mode's account, a
+ * payment's own. Only the calls: MeetlyPayments decides what an answer means.
  *
  * Every call answers ['ok' => bool, 'status' => int, 'json' => array,
  * 'issue' => ?string]: the HTTP status (0 when PayPal could not be reached)
@@ -23,6 +24,24 @@ class MeetlyPaypal
         'sandbox' => 'https://api-m.sandbox.paypal.com',
         'live' => 'https://api-m.paypal.com',
     ];
+
+    /** null: the account checkouts use now. */
+    private ?string $mode = null;
+
+    /** The same calls on one mode's account (a payment's own, whatever Settings use now); null: now's. */
+    public function on(?string $mode): self
+    {
+        $pinned = clone $this;
+        $pinned->mode = in_array($mode, ['live', 'sandbox'], true) ? $mode : null;
+
+        return $pinned;
+    }
+
+    /** The mode these calls go to. */
+    public function mode(): string
+    {
+        return $this->account()['mode'];
+    }
 
     public function createOrder(array $body, string $requestId): array
     {
@@ -111,7 +130,7 @@ class MeetlyPaypal
             return ['ok' => true, 'status' => 200, 'token' => $cached, 'issue' => null];
         }
 
-        $pp = MeetlySettings::paypalAccount();
+        $pp = $this->account();
         if ($pp['clientId'] === '' || $pp['secret'] === '') {
             return ['ok' => false, 'status' => 0, 'token' => null, 'issue' => 'NOT_SET_UP'];
         }
@@ -135,13 +154,18 @@ class MeetlyPaypal
 
     private function tokenKey(): string
     {
-        $pp = MeetlySettings::paypalAccount();
+        $pp = $this->account();
 
         return 'meetly.paypal.token.'.md5($pp['mode'].'|'.$pp['clientId'].'|'.$pp['secret']);
     }
 
     private function base(): string
     {
-        return self::BASES[MeetlySettings::paypalAccount()['mode']] ?? self::BASES['sandbox'];
+        return self::BASES[$this->account()['mode']] ?? self::BASES['sandbox'];
+    }
+
+    private function account(): array
+    {
+        return MeetlySettings::paypalAccount($this->mode);
     }
 }

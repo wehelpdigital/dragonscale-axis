@@ -23,7 +23,7 @@
 
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
             <div>
-                <h4 class="text-dark mb-1">{{ $payment->title }} <span class="badge {{ $payment->statusBadge() }} align-middle">{{ $payment->statusLabel() }}</span></h4>
+                <h4 class="text-dark mb-1">{{ $payment->title }} <span class="badge {{ $payment->statusBadge() }} align-middle">{{ $payment->statusLabel() }}</span>@if ($payment->isTest) <span class="badge bg-warning text-dark align-middle" title="PayPal's Sandbox: fake money, not a sale">Test</span>@endif</h4>
                 <div class="text-secondary"><span class="text-dark fw-semibold">₱{{ number_format((float) $payment->amount, 2) }}</span> · {{ $payment->methodLabel() ?? 'no method chosen yet' }} · <span class="mono">{{ $payment->token }}</span></div>
             </div>
             <a href="{{ route('meetly-payments.index') }}" class="btn btn-outline-secondary"><i class="bx bx-arrow-back me-1"></i>All payments</a>
@@ -104,6 +104,7 @@
                             <div class="sec-title">PayPal</div>
                             <div class="facts">
                                 <div><span>Order</span><b class="mono">{{ $payment->paypalOrderId }}</b></div>
+                                <div><span>Account</span><b>{{ $payment->paypalMode === 'sandbox' ? 'PayPal\'s Sandbox (test, fake money)' : ($payment->paypalMode === 'live' ? 'Live' : '—') }}</b></div>
                                 <div><span>Capture</span><b class="mono">{{ $payment->paypalCaptureId ?: '—' }}</b></div>
                                 <div><span>Payer</span><b>{{ $payment->paypalPayer ?: '—' }}</b></div>
                                 <div><span>Last asked</span><b>{{ MeetlyTime::show($payment->paypalCheckedAt) }}</b></div>

@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Storage;
  *   pay       the GCash account buyers send money to (name, number, the name as
  *             receipts print it, QR on the public disk, a note for the buyer),
  *             the AI receipt check (on, may approve on its own, review hours,
- *             more for the AI to know), PayPal on/off, the support email
+ *             more for the AI to know), PayPal on/off, testing it with PayPal's
+ *             Sandbox (fake money), the support email
  *   ai        AI clips in Meetly's video editor (2026-12-26): on/off, the Claude model and
  *             the US dollars it may spend in one cycle of the Claude credits (from the day
  *             they renew to that day a month later), then the Gemini model it falls back to
@@ -27,7 +28,8 @@ use Illuminate\Support\Facades\Storage;
  *
  * Amounts are always computed from these, never from what Meetly sends.
  * PayPal's credentials are never stored here: MEETLY_PAYPAL_* in the
- * environment, else the company account of Games > Website > Payments.
+ * environment (MEETLY_PAYPAL_*_SANDBOX for the Sandbox test), else the company
+ * account of Games > Website > Payments.
  * Nor are the AI keys: ANTHROPIC_API_KEY and GEMINI_API_KEY live in Meetly's
  * own environment, and Meetly only reports whether they are set.
  */
@@ -56,6 +58,8 @@ final class MeetlySettings
         'reviewHours' => 24,
         'receiptGuide' => '',
         'paypalEnabled' => false,
+        // Test with PayPal's Sandbox (fake money): MEETLY_PAYPAL_CLIENT_ID_SANDBOX / _SECRET_SANDBOX.
+        'paypalSandbox' => false,
         'supportEmail' => '',
     ];
 
@@ -341,25 +345,78 @@ final class MeetlySettings
     }
 
     /**
-     * The PayPal account (for MeetlyPaypal only; the secret is never shown or
-     * sent anywhere else): MEETLY_PAYPAL_CLIENT_ID / _SECRET / _MODE when both
-     * are set, else the company account saved in Games > Website > Payments.
+     * The PayPal account checkouts use now (for MeetlyPaypal only; the secret is
+     * never shown or sent anywhere else):
+     *
+     *   Sandbox test on   MEETLY_PAYPAL_CLIENT_ID_SANDBOX / _SECRET_SANDBOX (else
+     *                     a sandbox account below); none: PayPal stays off, never
+     *                     the live account
+     *   otherwise         MEETLY_PAYPAL_CLIENT_ID / _SECRET / _MODE when both are
+     *                     set, else the company account of Games > Website > Payments
+     *
+     * Given a mode ($payment->paypalMode), the account of that mode, so an order
+     * is looked up and captured where it was made after the switch is flipped.
+     * Source: env-sandbox, env, games or none.
      */
-    public static function paypalAccount(): array
+    public static function paypalAccount(?string $mode = null): array
     {
-        $id = trim((string) config('meetly.paypal.client_id', ''));
-        $secret = trim((string) config('meetly.paypal.secret', ''));
-        if ($id !== '' && $secret !== '') {
-            return ['clientId' => $id, 'secret' => $secret, 'mode' => config('meetly.paypal.mode') === 'live' ? 'live' : 'sandbox', 'source' => 'env'];
+        $accounts = self::paypalAccounts();
+        $sandbox = self::pay()['paypalSandbox'];
+        $current = $sandbox
+            ? self::firstPaypal($accounts, 'sandbox')
+            : ($accounts['env'] ?? $accounts['games'] ?? null);
+
+        if ($mode !== 'live' && $mode !== 'sandbox') {
+            return $current ?? ['clientId' => '', 'secret' => '', 'mode' => 'sandbox', 'source' => 'none'];
+        }
+        if ($current !== null && $current['mode'] === $mode) {
+            return $current;
         }
 
+        return self::firstPaypal($accounts, $mode) ?? ['clientId' => '', 'secret' => '', 'mode' => $mode, 'source' => 'none'];
+    }
+
+    /** MEETLY_PAYPAL_CLIENT_ID_SANDBOX and _SECRET_SANDBOX are both set. */
+    public static function paypalSandboxSet(): bool
+    {
+        return isset(self::paypalAccounts()['env-sandbox']);
+    }
+
+    /** Every PayPal account with a client ID and a secret, the Sandbox test's first. */
+    private static function paypalAccounts(): array
+    {
+        $accounts = [];
+        $pair = fn (string $id, string $secret) => [trim((string) config('meetly.paypal.'.$id, '')), trim((string) config('meetly.paypal.'.$secret, ''))];
+
+        [$id, $secret] = $pair('sandbox_client_id', 'sandbox_secret');
+        if ($id !== '' && $secret !== '') {
+            $accounts['env-sandbox'] = ['clientId' => $id, 'secret' => $secret, 'mode' => 'sandbox', 'source' => 'env-sandbox'];
+        }
+        [$id, $secret] = $pair('client_id', 'secret');
+        if ($id !== '' && $secret !== '') {
+            $accounts['env'] = ['clientId' => $id, 'secret' => $secret, 'mode' => config('meetly.paypal.mode') === 'live' ? 'live' : 'sandbox', 'source' => 'env'];
+        }
         try {
             $pp = GamesSiteSettings::paypal();
-
-            return ['clientId' => (string) $pp['clientId'], 'secret' => (string) $pp['secret'], 'mode' => $pp['mode'] === 'live' ? 'live' : 'sandbox', 'source' => 'games'];
+            if ((string) $pp['clientId'] !== '' && (string) $pp['secret'] !== '') {
+                $accounts['games'] = ['clientId' => (string) $pp['clientId'], 'secret' => (string) $pp['secret'], 'mode' => $pp['mode'] === 'live' ? 'live' : 'sandbox', 'source' => 'games'];
+            }
         } catch (\Throwable $e) {
-            return ['clientId' => '', 'secret' => '', 'mode' => 'sandbox', 'source' => 'none'];
+            // No games settings: no company account.
         }
+
+        return $accounts;
+    }
+
+    private static function firstPaypal(array $accounts, string $mode): ?array
+    {
+        foreach ($accounts as $account) {
+            if ($account['mode'] === $mode) {
+                return $account;
+            }
+        }
+
+        return null;
     }
 
     /** PayPal can be paid: switched on here, with a client ID and a secret. */

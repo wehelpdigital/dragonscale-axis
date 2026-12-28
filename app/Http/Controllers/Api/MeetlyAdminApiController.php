@@ -55,7 +55,8 @@ class MeetlyAdminApiController extends Controller
     public function overview(): JsonResponse
     {
         $count = fn (string $status) => MeetlyPayment::active()->where('status', $status)->count();
-        $paid = fn ($from, $to) => MeetlyPayment::active()->where('status', MeetlyPayment::PAID)
+        // Real money only (PayPal Sandbox tests left out).
+        $paid = fn ($from, $to) => MeetlyPayment::active()->real()->where('status', MeetlyPayment::PAID)
             ->whereBetween('paidAt', [$from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s')]);
         $month = MeetlyTime::now()->startOfMonth();
         $lastMonth = $month->copy()->subMonthNoOverflow();
@@ -314,6 +315,8 @@ class MeetlyAdminApiController extends Controller
             'status' => $payment->status,
             'method' => $payment->method,
             'reference' => $payment->reference,
+            // PayPal's Sandbox took it (fake money): no sale, in no money total.
+            'test' => (bool) $payment->isTest,
             'createdAt' => MeetlyTime::iso($payment->created_at),
             'paidAt' => MeetlyTime::iso($payment->paidAt),
         ];

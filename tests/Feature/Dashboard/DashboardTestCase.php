@@ -237,6 +237,7 @@ abstract class DashboardTestCase extends TestCase
         (require base_path('database/migrations/2026_12_01_120000_add_paypal_and_sender_to_games_payments.php'))->up();
         (require base_path('database/migrations/2026_12_07_200000_create_meetly_tables.php'))->up();
         (require base_path('database/migrations/2026_12_08_120000_add_credits_to_meetly_payments_table.php'))->up();
+        (require base_path('database/migrations/2026_12_29_100000_meetly_paypal_sandbox.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

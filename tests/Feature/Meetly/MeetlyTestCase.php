@@ -28,9 +28,10 @@ use Tests\TestCase;
  * tables these tests need are made: this module's own migration, plus the
  * users, e-commerce and AI-settings tables built here to mirror production.
  *
- * Meetly (meetly.test), PayPal's sandbox and the AI (api.anthropic.com) are
- * faked with one Http::fake whose answers the tests steer through properties;
- * any other request fails the test.
+ * Meetly (meetly.test), PayPal (its live and Sandbox APIs, each with its own
+ * account and its own orders) and the AI (api.anthropic.com) are faked with one
+ * Http::fake whose answers the tests steer through properties; any other
+ * request fails the test. The MEETLY_PAYPAL_* account is a live one here.
  *
  * Run with: vendor/bin/phpunit -c phpunit.meetly.xml
  */
@@ -50,6 +51,11 @@ abstract class MeetlyTestCase extends TestCase
 
     public const PAYPAL_SECRET = 'test-paypal-secret';
 
+    /** MEETLY_PAYPAL_CLIENT_ID_SANDBOX / _SECRET_SANDBOX, when a test sets them (sandboxPair()). */
+    public const SANDBOX_CLIENT = 'test-sandbox-client';
+
+    public const SANDBOX_SECRET = 'test-sandbox-secret';
+
     /** What Meetly's /api/axis/v1/events answers. */
     protected int $meetlyStatus = 200;
 
@@ -59,7 +65,7 @@ abstract class MeetlyTestCase extends TestCase
     /** What the faked AI says it read on the next receipt. */
     protected array $reading = [];
 
-    /** PayPal's sandbox as the tests see it. */
+    /** PayPal as the tests see it: each order keeps the API (live / sandbox) it was made on. */
     protected array $paypalOrders = [];
 
     protected array $paypalCalls = [];
@@ -109,7 +115,8 @@ abstract class MeetlyTestCase extends TestCase
         $config->set('meetly.app_url', self::MEETLY);
         $config->set('meetly.api_token', self::SECRET);
         $config->set('meetly.store_name', 'Meetly');
-        $config->set('meetly.paypal', ['client_id' => self::PAYPAL_CLIENT, 'secret' => self::PAYPAL_SECRET, 'mode' => 'sandbox']);
+        $config->set('meetly.paypal', ['client_id' => self::PAYPAL_CLIENT, 'secret' => self::PAYPAL_SECRET, 'mode' => 'live',
+            'sandbox_client_id' => null, 'sandbox_secret' => null]);
         $config->set('anisystem.ai_key_secret', 'test-ai-secret');
         // Most tests here sell Pro and Business as two more paid plans; config/meetly.php retires them for good
         // (MeetlyWebinarTimeTest and MeetlyRetiredPlansTest check the real defaults).
@@ -146,7 +153,8 @@ abstract class MeetlyTestCase extends TestCase
                 'content' => [['type' => 'text', 'text' => json_encode($this->reading)]],
                 'usage' => ['input_tokens' => 1500, 'output_tokens' => 200],
             ]),
-            'api-m.sandbox.paypal.com/*' => fn ($request) => $this->paypalAnswer($request),
+            'api-m.sandbox.paypal.com/*' => fn ($request) => $this->paypalAnswer($request, 'sandbox'),
+            'api-m.paypal.com/*' => fn ($request) => $this->paypalAnswer($request, 'live'),
         ]);
     }
 
@@ -375,29 +383,35 @@ abstract class MeetlyTestCase extends TestCase
     // The faked PayPal sandbox
     // ------------------------------------------------------------------
 
-    private function paypalAnswer($request)
+    /** Live takes the MEETLY_PAYPAL_* pair; the Sandbox takes the _SANDBOX pair (or that one, as a sandbox account). */
+    private function paypalAnswer($request, string $api)
     {
         $path = (string) parse_url($request->url(), PHP_URL_PATH);
-        $this->paypalCalls[] = [$request->method(), $path, $request->data()];
+        $this->paypalCalls[] = [$request->method(), $path, $request->data(), $api];
         if ($path === '/v1/oauth2/token') {
-            return $request->hasHeader('Authorization', 'Basic '.base64_encode(self::PAYPAL_CLIENT.':'.self::PAYPAL_SECRET))
-                ? Http::response(['access_token' => 'A21-token', 'expires_in' => 32400])
-                : Http::response(['error' => 'invalid_client'], 401);
+            $pairs = $api === 'live' ? [[self::PAYPAL_CLIENT, self::PAYPAL_SECRET]] : [[self::SANDBOX_CLIENT, self::SANDBOX_SECRET], [self::PAYPAL_CLIENT, self::PAYPAL_SECRET]];
+            foreach ($pairs as [$id, $secret]) {
+                if ($request->hasHeader('Authorization', 'Basic '.base64_encode($id.':'.$secret))) {
+                    return Http::response(['access_token' => 'A21-'.$api, 'expires_in' => 32400]);
+                }
+            }
+
+            return Http::response(['error' => 'invalid_client'], 401);
         }
-        if (! $request->hasHeader('Authorization', 'Bearer A21-token')) {
+        if (! $request->hasHeader('Authorization', 'Bearer A21-'.$api)) {
             return Http::response(['error' => 'invalid_token'], 401);
         }
         if ($request->method() === 'POST' && $path === '/v2/checkout/orders') {
             $id = 'ORDER'.(count($this->paypalOrders) + 1).'XYZ';
             $unit = $request->data()['purchase_units'][0];
-            $this->paypalOrders[$id] = ['id' => $id, 'status' => 'PAYER_ACTION_REQUIRED',
+            $this->paypalOrders[$id] = ['id' => $id, 'status' => 'PAYER_ACTION_REQUIRED', 'api' => $api,
                 'purchase_units' => [['custom_id' => $unit['custom_id'], 'invoice_id' => $unit['invoice_id'], 'amount' => $unit['amount']]]];
 
-            return Http::response($this->paypalOrders[$id] + ['links' => [['rel' => 'payer-action', 'href' => $this->paypalApproveBase.$id]]], 200);
+            return Http::response(array_diff_key($this->paypalOrders[$id], ['api' => 1]) + ['links' => [['rel' => 'payer-action', 'href' => $this->paypalApproveBase.$id]]], 200);
         }
         if (preg_match('#^/v2/checkout/orders/([A-Z0-9]+)(/capture)?$#', $path, $m)) {
             $order = $this->paypalOrders[$m[1]] ?? null;
-            if (! $order) {
+            if (! $order || $order['api'] !== $api) {
                 return Http::response(['name' => 'RESOURCE_NOT_FOUND', 'details' => [['issue' => 'INVALID_RESOURCE_ID']]], 404);
             }
             if (! empty($m[2])) {
@@ -412,10 +426,16 @@ abstract class MeetlyTestCase extends TestCase
                 $this->paypalOrders[$m[1]] = $order;
             }
 
-            return Http::response($order, ! empty($m[2]) ? 201 : 200);
+            return Http::response(array_diff_key($order, ['api' => 1]), ! empty($m[2]) ? 201 : 200);
         }
 
         return Http::response(['name' => 'NOT_FOUND'], 404);
+    }
+
+    /** MEETLY_PAYPAL_CLIENT_ID_SANDBOX / _SECRET_SANDBOX set, as on production. */
+    protected function sandboxPair(): void
+    {
+        config(['meetly.paypal.sandbox_client_id' => self::SANDBOX_CLIENT, 'meetly.paypal.sandbox_secret' => self::SANDBOX_SECRET]);
     }
 
     protected function approveOnPaypal(string $orderId): void
@@ -434,6 +454,7 @@ abstract class MeetlyTestCase extends TestCase
         (require base_path('database/migrations/2026_12_08_120000_add_credits_to_meetly_payments_table.php'))->up();
         (require base_path('database/migrations/2026_12_22_100000_meetly_webinar_time_and_storage.php'))->up();
         (require base_path('database/migrations/2026_12_22_230000_create_meetly_plan_reminders_table.php'))->up();
+        (require base_path('database/migrations/2026_12_29_100000_meetly_paypal_sandbox.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

@@ -24,7 +24,7 @@ use Throwable;
  *                  its own payments instead), ANI- (anee.io's old checkout) and STR- (Streamr's, removed
  *                  2026-12-22: its old orders are counted nowhere, they were never store sales);
  *      Games       ecom_orders SAL- (the game orders, already in pesos at the saved rate);
- *      Meetly      meetly_payments status paid, amount, by paidAt (PHP);
+ *      Meetly      meetly_payments status paid, amount, by paidAt (PHP; PayPal Sandbox tests, isTest, left out);
  *      anee.io     as_orders status approved, total, by approvedAt (PHP only; USD orders are left out
  *                  and said so: no peso value is stored for them), plus the old ANI- e-commerce orders;
  *      TouristGuidePh  rg_gp_topups approved (php_amount, by reviewed_at);
@@ -202,7 +202,7 @@ final class DashboardReports
             'as_orders' => ["SELECT MIN(approvedAt) AS d FROM as_orders WHERE status = 'approved'", []],
             'anisystem_users' => ['SELECT MIN(created_at) AS d FROM anisystem_users WHERE deleteStatus = 1', []],
             'games_players' => ["SELECT MIN(registeredAt) AS d FROM games_players WHERE delete_status = 'active'", []],
-            'meetly_payments' => ["SELECT MIN(paidAt) AS d FROM meetly_payments WHERE delete_status = 'active' AND status = 'paid'", []],
+            'meetly_payments' => ["SELECT MIN(paidAt) AS d FROM meetly_payments WHERE delete_status = 'active' AND status = 'paid' AND isTest = 0", []],
             'meetly_clients' => ["SELECT MIN(registeredAt) AS d FROM meetly_clients WHERE delete_status = 'active'", []],
             'linkedin_flow_runs' => ["SELECT MIN(invitedAt) AS d FROM linkedin_flow_runs WHERE usersId = ? AND delete_status = 'active'", [$uid]],
             'studio_posts' => ["SELECT MIN(publishedAt) AS d FROM studio_posts WHERE usersId = ? AND delete_status = 'active'", [$uid]],
@@ -586,7 +586,8 @@ final class DashboardReports
         $this->need(['meetly_payments', 'meetly_clients']);
         $money = [];
         $paid = [];
-        $rows = DB::table('meetly_payments')->where('delete_status', 'active')->where('status', 'paid')->whereBetween('paidAt', $this->window())
+        // PayPal Sandbox tests (isTest) are fake money: left out.
+        $rows = DB::table('meetly_payments')->where('delete_status', 'active')->where('status', 'paid')->where('isTest', false)->whereBetween('paidAt', $this->window())
             ->selectRaw('DATE(paidAt) as d, currency as c, COUNT(*) as n, SUM(amount) as amt')->groupBy('d', 'c')->get();
         $other = 0;
         foreach ($rows as $r) {

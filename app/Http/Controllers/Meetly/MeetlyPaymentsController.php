@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Meetly\MeetlyCallbacks;
 use App\Services\Meetly\MeetlyPaymentException;
 use App\Services\Meetly\MeetlyPayments;
+use App\Services\Meetly\MeetlySettings;
 use App\Services\Meetly\MeetlyTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -68,7 +69,8 @@ class MeetlyPaymentsController extends MeetlyController
         return view('meetly.payments', [
             'payments' => $query->paginate(self::PER_PAGE)->withQueryString(),
             'counts' => $counts,
-            'paidTotal' => (float) MeetlyPayment::active()->where('status', MeetlyPayment::PAID)->sum('amount'),
+            'paidTotal' => (float) MeetlyPayment::active()->real()->where('status', MeetlyPayment::PAID)->sum('amount'),
+            'paypalSandbox' => MeetlySettings::pay()['paypalSandbox'],
             'filters' => compact('status', 'method', 'from', 'to', 'search', 'ref'),
         ]);
     }

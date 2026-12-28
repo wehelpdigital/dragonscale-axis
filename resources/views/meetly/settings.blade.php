@@ -170,15 +170,36 @@
                             <hr>
                             <div class="form-check form-switch mb-1">
                                 <input class="form-check-input" type="checkbox" id="paypalEnabled" name="paypalEnabled" value="1" @checked(old('paypalEnabled', $pay['paypalEnabled']))>
-                                <label class="form-check-label text-dark" for="paypalEnabled">PayPal on @if ($paypal['ready'])<span class="badge bg-success ms-1">ready · {{ $paypal['mode'] }}</span>@endif</label>
+                                <label class="form-check-label text-dark" for="paypalEnabled">PayPal on
+                                    @if ($paypal['ready'] && $pay['paypalSandbox'])<span class="badge bg-warning text-dark ms-1">ready · sandbox test</span>
+                                    @elseif ($paypal['ready'])<span class="badge bg-success ms-1">ready · {{ $paypal['mode'] }}</span>
+                                    @endif
+                                </label>
                             </div>
                             <p class="text-secondary small mb-0">
-                                @if ($paypal['source'] === 'env') Account: MEETLY_PAYPAL_CLIENT_ID / MEETLY_PAYPAL_SECRET ({{ $paypal['mode'] }}).
+                                @if ($paypal['source'] === 'env-sandbox') Account: MEETLY_PAYPAL_CLIENT_ID_SANDBOX / MEETLY_PAYPAL_SECRET_SANDBOX (PayPal's Sandbox).
+                                @elseif ($paypal['source'] === 'env') Account: MEETLY_PAYPAL_CLIENT_ID / MEETLY_PAYPAL_SECRET ({{ $paypal['mode'] }}).
                                 @elseif ($paypal['hasCredentials']) Account: the company PayPal saved in Games &rsaquo; Website &rsaquo; Payments ({{ $paypal['mode'] }}).
+                                @elseif ($pay['paypalSandbox']) <span class="text-danger">No Sandbox account:</span> set MEETLY_PAYPAL_CLIENT_ID_SANDBOX / MEETLY_PAYPAL_SECRET_SANDBOX (a Sandbox app's, from developer.paypal.com). The test never uses the live account.
                                 @else <span class="text-danger">No PayPal account yet:</span> set MEETLY_PAYPAL_CLIENT_ID / MEETLY_PAYPAL_SECRET / MEETLY_PAYPAL_MODE, or save the company account in Games &rsaquo; Website &rsaquo; Payments.
                                 @endif
                                 Charged in pesos (PHP).
                             </p>
+
+                            <div class="form-check form-switch mt-3 mb-1">
+                                <input class="form-check-input" type="checkbox" id="paypalSandbox" name="paypalSandbox" value="1" @checked(old('paypalSandbox', $pay['paypalSandbox']))>
+                                <label class="form-check-label text-dark" for="paypalSandbox">Test with PayPal's Sandbox (fake money)</label>
+                            </div>
+                            <p class="text-secondary small mb-0">
+                                Pay with a Sandbox buyer account (developer.paypal.com &rsaquo; Testing Tools &rsaquo; Sandbox Accounts) or a test card.
+                                A test payment gives the plan or hours like a real one, is marked <span class="badge bg-warning text-dark">Test</span> in Payments, never goes into /ecom-orders and is left out of every money total.
+                                @if (! $paypal['sandboxSet']) Needs MEETLY_PAYPAL_CLIENT_ID_SANDBOX / MEETLY_PAYPAL_SECRET_SANDBOX in the environment. @endif
+                            </p>
+                            @if ($pay['paypalSandbox'])
+                                <div class="alert alert-warning small py-2 mt-2 mb-0" role="alert">
+                                    <i class="bx bx-test-tube me-1"></i>Testing: PayPal takes fake money from PayPal's Sandbox only. Real buyers cannot pay with PayPal until you switch the test off.
+                                </div>
+                            @endif
 
                             <button type="submit" class="btn btn-primary mt-3"><i class="bx bx-save me-1"></i>Save payment settings</button>
                         </form>

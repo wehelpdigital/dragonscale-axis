@@ -71,12 +71,13 @@ class MeetlySalesReport
         $group = in_array($group, self::GROUPS, true) ? $group : 'day';
         $window = [$from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s')];
 
-        $sold = MeetlyPayment::active()->whereIn('status', [MeetlyPayment::PAID, 'refunded'])
+        // Real money only: a test PayPal's Sandbox took is no sale.
+        $sold = MeetlyPayment::active()->real()->whereIn('status', [MeetlyPayment::PAID, 'refunded'])
             ->whereNotNull('paidAt')->whereBetween('paidAt', $window)
             ->orderByDesc('paidAt')->orderByDesc('id')->get();
         $paid = $sold->where('status', MeetlyPayment::PAID);
         $refunded = $sold->where('status', 'refunded');
-        $rejected = MeetlyPayment::active()->where('status', MeetlyPayment::REJECTED)
+        $rejected = MeetlyPayment::active()->real()->where('status', MeetlyPayment::REJECTED)
             ->whereNotNull('reviewedAt')->whereBetween('reviewedAt', $window)->get(['id', 'amount']);
 
         $paidAmount = self::sum($paid);

@@ -112,10 +112,14 @@ return [
     ],
 
     // PayPal: the company account. Leave these empty to use the account saved in Games > Website > Payments.
+    // The _SANDBOX pair is a PayPal Sandbox app's, used while LemonJuice > Settings has "Test with
+    // PayPal's Sandbox" on (fake money; 2026-12-29).
     'paypal' => [
         'client_id' => env('MEETLY_PAYPAL_CLIENT_ID'),
         'secret' => env('MEETLY_PAYPAL_SECRET'),
         'mode' => env('MEETLY_PAYPAL_MODE'),
+        'sandbox_client_id' => env('MEETLY_PAYPAL_CLIENT_ID_SANDBOX'),
+        'sandbox_secret' => env('MEETLY_PAYPAL_SECRET_SANDBOX'),
     ],
 
     'support_categories' => [

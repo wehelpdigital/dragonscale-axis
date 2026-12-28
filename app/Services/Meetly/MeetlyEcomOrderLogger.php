@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\Schema;
  *
  * Written with the query builder: no model events (no other venture's order
  * hook is rung). Never throws: a failure is kept on the payment (ecomError)
- * and never undoes the payment.
+ * and never undoes the payment. A test payment (PayPal's Sandbox, isTest) is
+ * never a sale: skipped.
  */
 class MeetlyEcomOrderLogger
 {
@@ -41,7 +42,7 @@ class MeetlyEcomOrderLogger
     /** @return string created | exists | skipped | failed */
     public function log(MeetlyPayment $payment): string
     {
-        if ($payment->status !== MeetlyPayment::PAID) {
+        if ($payment->status !== MeetlyPayment::PAID || $payment->isTest) {
             return 'skipped';
         }
 
