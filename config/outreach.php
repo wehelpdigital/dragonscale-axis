@@ -59,10 +59,12 @@ return [
             'aliases' => ['touristguide', 'tourist guide ph', 'resort guru', 'resortguru', 'resortguruph'],
         ],
         'meetly' => [
-            'name' => 'Meetly',
+            'name' => 'LemonJuice.io',
             'website_config' => 'meetly.app_url',
-            'color' => '#5b45f2',
-            'icon' => 'images/ventures/meetly.svg',
+            'color' => '#2f9e44',
+            'icon' => 'images/ventures/lemonjuice.svg',
+            // Meetly became LemonJuice.io on 2026-12-28 (the key stays meetly).
+            'aliases' => ['lemonjuice', 'lemon juice', 'meetly'],
         ],
         // Streamr was taken off on 2026-12-22 (the business stopped): a company or website
         // still keyed 'streamr' keeps its own name and works, it just cannot be picked again.

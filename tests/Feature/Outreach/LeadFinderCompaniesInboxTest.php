@@ -829,7 +829,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->assertSame($id, $listed['touristguideph']['companyId']);
         $this->assertNull($listed['meetly']['companyId']);
         $this->assertSame('main', $listed['johntugare']['mailboxMode']);
-        $this->assertStringEndsWith('/images/ventures/meetly.svg', $listed['meetly']['icon']);
+        $this->assertStringEndsWith('/images/ventures/lemonjuice.svg', $listed['meetly']['icon']);
         $this->postJson(route('outreach.companies.save'), array_merge($base, ['id' => $id, 'smtpPassword' => '', 'dailySendCap' => 30]))->assertOk();
         $this->assertSame('tg-app-password', $company->fresh()->smtpPassword);
         $this->assertSame(30, $company->fresh()->dailySendCap);
@@ -877,6 +877,8 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->assertSame('johntugare', Businesses::guess('Cold email', 'https://www.johntugare.com/contact'));
         $this->assertSame('anee', Businesses::guess('Anee', null));
         $this->assertSame('dragonscalegames', Businesses::guess('DSG', null));
+        $this->assertSame('meetly', Businesses::guess('LemonJuice', null));
+        $this->assertSame('meetly', Businesses::guess('Meetly', null));
         $this->assertNull(Businesses::guess('Acme Hotels', 'https://acme.test'));
         $this->assertNull(Businesses::guess('', null));
 
@@ -894,7 +896,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
             'dailySendCap' => 20, 'warmupStartCap' => 5, 'warmupIncrementPerDay' => 1,
         ])->assertOk();
         $this->assertSame('meetly', $old->fresh()->businessKey);
-        $this->assertSame('Meetly', $old->fresh()->name);
+        $this->assertSame('LemonJuice.io', $old->fresh()->name);
     }
 
     // ==================== the spam scorer ====================
