@@ -2,7 +2,7 @@
 
 @php use App\Models\MeetlySupportTicket; use App\Services\Meetly\MeetlyTime; @endphp
 
-@section('title') {{ $ticket->number }} · Meetly Support @endsection
+@section('title') {{ $ticket->number }} · LemonJuice.io Support @endsection
 
 @section('css')
 @include('meetly._styles', ['tables' => false])
@@ -17,7 +17,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Meetly Support @endslot
+        @slot('li_1') LemonJuice.io Support @endslot
         @slot('title') {{ $ticket->number }} @endslot
     @endcomponent
 
@@ -45,7 +45,7 @@
                             @foreach ($messages as $m)
                                 <div class="msg {{ $m->isStaff() ? 'is-staff' : 'is-customer' }}">
                                     <div class="who">{{ $m->authorName ?: ($m->isStaff() ? 'Support' : $ticket->name) }}
-                                        <span class="sub">· {{ $m->isStaff() ? 'Staff' . ($m->via === 'meetly' ? ', from Meetly admin' : '') : 'Client' }} · {{ MeetlyTime::show($m->created_at) }}</span></div>
+                                        <span class="sub">· {{ $m->isStaff() ? 'Staff' . ($m->via === 'meetly' ? ', from LemonJuice admin' : '') : 'Client' }} · {{ MeetlyTime::show($m->created_at) }}</span></div>
                                     <pre class="notes">{{ $m->body }}</pre>
                                 </div>
                             @endforeach

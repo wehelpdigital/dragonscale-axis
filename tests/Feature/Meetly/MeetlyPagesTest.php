@@ -79,15 +79,15 @@ class MeetlyPagesTest extends MeetlyTestCase
         $admin = $this->admin();
 
         $pages = [
-            route('meetly.dashboard') => ['Meetly Dashboard', 'Paying clients by plan', 'Link status', 'Recent payments'],
-            route('meetly-clients.index') => ['Meetly Clients', 'Clients'],
-            route('meetly-clients.show', ['ref' => 'u_123']) => ['u_123', 'lia@example.ph', 'Meetly Pro — 1 month'],
-            route('meetly-payments.index') => ['Meetly Payments', 'Meetly Pro — 1 month', 'Meetly webinar time — 2 hours'],
-            route('meetly-payments.index', ['status' => 'review']) => ['Meetly webinar time — 2 hours'],
-            route('meetly-payments.index', ['q' => '0917']) => ['Meetly Pro — 1 month'],
+            route('meetly.dashboard') => ['LemonJuice.io Dashboard', 'Paying clients by plan', 'Link status', 'Recent payments'],
+            route('meetly-clients.index') => ['LemonJuice.io Clients', 'Clients'],
+            route('meetly-clients.show', ['ref' => 'u_123']) => ['u_123', 'lia@example.ph', 'LemonJuice Pro — 1 month'],
+            route('meetly-payments.index') => ['LemonJuice.io Payments', 'LemonJuice Pro — 1 month', 'LemonJuice webinar time — 2 hours'],
+            route('meetly-payments.index', ['status' => 'review']) => ['LemonJuice webinar time — 2 hours'],
+            route('meetly-payments.index', ['q' => '0917']) => ['LemonJuice Pro — 1 month'],
             route('meetly-payments.show', ['id' => $f['paid']->id]) => ['Payment #'.$f['paid']->id, self::REF_NO, 'Delivered'],
             route('meetly-payments.show', ['id' => $f['review']->id]) => ['Payment #'.$f['review']->id, '2023 796 539709'],
-            route('meetly-settings.index') => ['Meetly Settings', 'Plans', 'Connection', 'meetly.test', 'MEETLY_API_TOKEN'],
+            route('meetly-settings.index') => ['LemonJuice.io Settings', 'Plans', 'Connection', 'meetly.test', 'MEETLY_API_TOKEN'],
             route('meetly-support.index') => ['Support tickets', $f['ticket']->number],
             route('meetly-support.show', ['id' => $f['ticket']->id]) => [$f['ticket']->number, 'lia@example.ph'],
         ];

@@ -1,6 +1,6 @@
 @extends('layouts.master')
 
-@section('title') Meetly Settings @endsection
+@section('title') LemonJuice.io Settings @endsection
 
 @section('css')
 @include('meetly._styles', ['tables' => false])
@@ -8,7 +8,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Meetly @endslot
+        @slot('li_1') LemonJuice.io @endslot
         @slot('title') Settings @endslot
     @endcomponent
 
@@ -324,7 +324,7 @@
                             <div class="row g-3 mb-3">
                                 <div class="col-md-7">
                                     <label class="form-label text-dark" for="rmFrom">Sender</label>
-                                    <input type="text" class="form-control @error('from') is-invalid @enderror" id="rmFrom" name="from" value="{{ $rmForm ? old('from') : $reminders['from'] }}" maxlength="191" placeholder="Meetly <billing@your-domain.com>">
+                                    <input type="text" class="form-control @error('from') is-invalid @enderror" id="rmFrom" name="from" value="{{ $rmForm ? old('from') : $reminders['from'] }}" maxlength="191" placeholder="LemonJuice.io <billing@your-domain.com>">
                                     @error('from')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                     <div class="form-text">An address on a domain your Resend account has verified. Replies go to the support email above.</div>
                                 </div>

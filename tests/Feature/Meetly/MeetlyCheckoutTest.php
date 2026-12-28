@@ -26,7 +26,7 @@ class MeetlyCheckoutTest extends MeetlyTestCase
         $this->assertSame('u_123', $data['ref']);
         $this->assertSame('pending', $data['status']);
         $this->assertSame(['type' => 'plan', 'plan' => 'pro', 'months' => 1], $data['item']);
-        $this->assertSame('Meetly Pro — 1 month', $data['title']);
+        $this->assertSame('LemonJuice Pro — 1 month', $data['title']);
         $this->assertEquals(899, $data['amount']);   // the amount Meetly sent is ignored
         $this->assertSame('PHP', $data['currency']);
         $this->assertNull($data['method']);
@@ -46,7 +46,7 @@ class MeetlyCheckoutTest extends MeetlyTestCase
         $this->assertSame(['Lia Santos', 'lia@example.ph', 'free'], [$client->name, $client->email, $client->plan]);
         $this->assertSame('203.0.113.9', MeetlyPayment::first()->ip);
 
-        foreach ([['starter', 199, 'Meetly Starter — 1 month'], ['business', 2499, 'Meetly Business — 1 month']] as [$plan, $amount, $title]) {
+        foreach ([['starter', 199, 'LemonJuice Starter — 1 month'], ['business', 2499, 'LemonJuice Business — 1 month']] as [$plan, $amount, $title]) {
             $this->postCheckout(['type' => 'plan', 'plan' => $plan, 'months' => 1])->assertOk()
                 ->assertJsonPath('data.amount', fn ($a) => (float) $a === (float) $amount)->assertJsonPath('data.title', $title);
         }
@@ -58,7 +58,7 @@ class MeetlyCheckoutTest extends MeetlyTestCase
             $this->postCheckout(['type' => 'plan', 'plan' => $plan, 'months' => 12])->assertOk()
                 ->assertJsonPath('data.amount', fn ($a) => (float) $a === (float) $amount)
                 ->assertJsonPath('data.item', ['type' => 'plan', 'plan' => $plan, 'months' => 12])
-                ->assertJsonPath('data.title', 'Meetly '.ucfirst($plan).' — 1 year');
+                ->assertJsonPath('data.title', 'LemonJuice '.ucfirst($plan).' — 1 year');
         }
 
         // Prices changed in Settings apply to the next checkout; no yearly price: 12 × monthly.
@@ -91,7 +91,7 @@ class MeetlyCheckoutTest extends MeetlyTestCase
         $this->upsertClient('u_123', 'pro')->assertOk();
         MeetlyClient::where('ref', 'u_123')->update(['status' => 'suspended', 'statusReason' => 'Abuse.']);
 
-        $this->postCheckout()->assertStatus(403)->assertJsonPath('message', 'This account is suspended. Please contact Meetly support.');
+        $this->postCheckout()->assertStatus(403)->assertJsonPath('message', 'This account is suspended. Please contact LemonJuice support.');
         $this->assertSame(0, MeetlyPayment::count());
     }
 
@@ -100,7 +100,7 @@ class MeetlyCheckoutTest extends MeetlyTestCase
         $token = $this->checkoutToken();
 
         $this->signedGet('/api/meetly/v1/checkouts/'.$token)->assertOk()
-            ->assertJsonPath('data.token', $token)->assertJsonPath('data.status', 'pending')->assertJsonPath('data.title', 'Meetly Pro — 1 month');
+            ->assertJsonPath('data.token', $token)->assertJsonPath('data.status', 'pending')->assertJsonPath('data.title', 'LemonJuice Pro — 1 month');
         $this->signedGet('/api/meetly/v1/checkouts/'.str_repeat('A', 40))->assertStatus(404)->assertExactJson(['message' => 'That checkout was not found.']);
     }
 }

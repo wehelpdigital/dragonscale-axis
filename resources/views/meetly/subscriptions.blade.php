@@ -5,7 +5,7 @@
     use App\Services\Meetly\MeetlyTime;
 @endphp
 
-@section('title') Meetly Subscriptions @endsection
+@section('title') LemonJuice.io Subscriptions @endsection
 
 @section('css')
 @include('meetly._styles', ['tables' => false])
@@ -13,7 +13,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Meetly @endslot
+        @slot('li_1') LemonJuice.io @endslot
         @slot('title') Subscriptions @endslot
     @endcomponent
 

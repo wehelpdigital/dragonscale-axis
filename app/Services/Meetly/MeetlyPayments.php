@@ -62,7 +62,7 @@ class MeetlyPayments
     {
         $client = $this->clients->ensure($ref, $name, $email);
         if ($client->isSuspended()) {
-            throw new MeetlyPaymentException('This account is suspended. Please contact Meetly support.', 403);
+            throw new MeetlyPaymentException('This account is suspended. Please contact LemonJuice support.', 403);
         }
 
         $type = (string) ($item['type'] ?? '');
@@ -267,7 +267,7 @@ class MeetlyPayments
                 ]],
             ]],
             'payment_source' => ['paypal' => ['experience_context' => [
-                'brand_name' => 'Meetly',
+                'brand_name' => 'LemonJuice.io',
                 'shipping_preference' => 'NO_SHIPPING',
                 'user_action' => 'PAY_NOW',
                 'landing_page' => 'NO_PREFERENCE',
@@ -518,19 +518,19 @@ class MeetlyPayments
 
     public static function planTitle(string $planName, int $months): string
     {
-        return 'Meetly '.$planName.' — '.($months === 12 ? '1 year' : $months.' month'.($months === 1 ? '' : 's'));
+        return 'LemonJuice '.$planName.' — '.($months === 12 ? '1 year' : $months.' month'.($months === 1 ? '' : 's'));
     }
 
-    /** "Meetly webinar time — 4 hours". */
+    /** "LemonJuice webinar time — 4 hours". */
     public static function hoursTitle(int $hours): string
     {
-        return 'Meetly webinar time — '.self::hoursText($hours);
+        return 'LemonJuice webinar time — '.self::hoursText($hours);
     }
 
-    /** "Meetly extra storage — 20 GB for 30 days". */
+    /** "LemonJuice extra storage — 20 GB for 30 days". */
     public static function storageTitle(string $label, int $validDays): string
     {
-        return 'Meetly extra storage — '.$label.' for '.$validDays.' days';
+        return 'LemonJuice extra storage — '.$label.' for '.$validDays.' days';
     }
 
     public static function hoursText(int $hours): string
@@ -693,9 +693,9 @@ class MeetlyPayments
         throw new MeetlyPaymentException(match ($payment->status) {
             MeetlyPayment::PAID => 'This checkout is already paid.',
             MeetlyPayment::REVIEW => 'A person is already checking the payment for this checkout.',
-            MeetlyPayment::EXPIRED => 'This checkout has run out. Start a new one in Meetly.',
-            MeetlyPayment::CANCELLED => 'This checkout was cancelled. Start a new one in Meetly.',
-            MeetlyPayment::REJECTED => 'This payment was not accepted. Start a new checkout in Meetly.',
+            MeetlyPayment::EXPIRED => 'This checkout has run out. Start a new one in LemonJuice.',
+            MeetlyPayment::CANCELLED => 'This checkout was cancelled. Start a new one in LemonJuice.',
+            MeetlyPayment::REJECTED => 'This payment was not accepted. Start a new checkout in LemonJuice.',
             default => 'This checkout does not take a payment now.',
         }, 409);
     }

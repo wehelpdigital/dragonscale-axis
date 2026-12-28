@@ -105,7 +105,7 @@ class MeetlySupportController extends MeetlyController
         }
 
         $user = Auth::user();
-        $event = $support->staffReply($ticket, (string) $request->input('body'), (string) ($user->name ?? 'Meetly support'), $user->email ?? null, (int) Auth::id())['event'];
+        $event = $support->staffReply($ticket, (string) $request->input('body'), (string) ($user->name ?? 'LemonJuice support'), $user->email ?? null, (int) Auth::id())['event'];
 
         if ($event && $event->status === MeetlyEvent::DELIVERED) {
             return $back->with('success', 'Reply sent. The client sees it in Meetly and gets an e-mail.');

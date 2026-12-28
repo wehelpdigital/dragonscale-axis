@@ -56,8 +56,8 @@ class MeetlyPlanRemindersTest extends MeetlyTestCase
 
         $mail = $this->resendCalls[0];
         $this->assertSame('Bearer re_test_key', $mail['authorization']);
-        $this->assertSame(['Meetly <billing@meetly.test>', ['u_1@example.ph'], 'help@meetly.test'], [$mail['from'], $mail['to'], $mail['reply_to']]);
-        $this->assertSame('Your Meetly Starter plan ends in 5 days', $mail['subject']);
+        $this->assertSame(['LemonJuice.io <billing@meetly.test>', ['u_1@example.ph'], 'help@meetly.test'], [$mail['from'], $mail['to'], $mail['reply_to']]);
+        $this->assertSame('Your LemonJuice Starter plan ends in 5 days', $mail['subject']);
         $this->assertStringContainsString('Hi Lia,', $mail['html']);
         $this->assertStringContainsString('December 15, 2026', $mail['html']);
         $this->assertStringContainsString('href="'.self::MEETLY.'/billing?plan=starter#plans"', $mail['html']);
@@ -76,7 +76,7 @@ class MeetlyPlanRemindersTest extends MeetlyTestCase
         $this->assertSame(2, $this->sendDue()['sent']);
         $this->assertSame(['before:1'], MeetlyPlanReminder::where('clientId', $soon->id)->pluck('kind')->all(), 'not the 7-day one too');
         $this->assertSame(['before:7'], MeetlyPlanReminder::where('clientId', $later->id)->pluck('kind')->all());
-        $this->assertSame('Your Meetly Starter plan ends in 1 day', $this->resendCalls[0]['subject']);
+        $this->assertSame('Your LemonJuice Starter plan ends in 1 day', $this->resendCalls[0]['subject']);
 
         $this->assertSame(0, $this->sendDue()['sent'], 'once');
 
@@ -102,7 +102,7 @@ class MeetlyPlanRemindersTest extends MeetlyTestCase
 
         $this->travel(11)->hours();
         $this->assertSame(1, $this->sendDue()['sent']);
-        $this->assertSame('Your Meetly Starter plan has ended', end($this->resendCalls)['subject']);
+        $this->assertSame('Your LemonJuice Starter plan has ended', end($this->resendCalls)['subject']);
         $this->assertStringContainsString('Get my plan back', end($this->resendCalls)['html']);
         $this->assertSame(0, $this->sendDue()['sent'], 'once');
 
@@ -189,7 +189,7 @@ class MeetlyPlanRemindersTest extends MeetlyTestCase
             ->assertRedirect(route('meetly-settings.index').'#reminders')->assertSessionHas('success');
 
         $saved = MeetlyPlanReminders::settings();
-        $this->assertSame([true, [14, 1], true, 'Meetly <billing@meetly.test>', 'Ends in {days}'],
+        $this->assertSame([true, [14, 1], true, 'LemonJuice.io <billing@meetly.test>', 'Ends in {days}'],
             [$saved['enabled'], $saved['days'], $saved['ended'], $saved['from'], $saved['beforeSubject']]);
 
         foreach ([
@@ -219,7 +219,7 @@ class MeetlyPlanRemindersTest extends MeetlyTestCase
         $this->actingAs($admin)->post(route('meetly-settings.reminders-test'), ['to' => 'boss@example.ph', 'which' => 'ended'])
             ->assertRedirect(route('meetly-settings.index').'#reminders')->assertSessionHas('success', 'Test e-mail sent to boss@example.ph.');
         $this->assertSame(['boss@example.ph'], $this->resendCalls[0]['to']);
-        $this->assertSame('Your Meetly Starter plan has ended', $this->resendCalls[0]['subject']);
+        $this->assertSame('Your LemonJuice Starter plan has ended', $this->resendCalls[0]['subject']);
         $this->assertStringContainsString('Hi Juan,', $this->resendCalls[0]['html']);
         $this->assertSame(0, MeetlyPlanReminder::count(), 'a test is not a reminder');
 

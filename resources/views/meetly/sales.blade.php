@@ -6,7 +6,7 @@
     $maxRow = max(1, collect($report['rows'])->max('amount') ?: 1);
 @endphp
 
-@section('title') Meetly Sales report @endsection
+@section('title') LemonJuice.io Sales report @endsection
 
 @section('css')
 @include('meetly._styles', ['tables' => false])
@@ -17,7 +17,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Meetly @endslot
+        @slot('li_1') LemonJuice.io @endslot
         @slot('title') Sales report @endslot
     @endcomponent
 

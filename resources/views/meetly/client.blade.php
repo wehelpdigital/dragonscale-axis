@@ -6,7 +6,7 @@
     $effective = $client->effectivePlan();
 @endphp
 
-@section('title') {{ $client->name ?: $client->ref }} · Meetly @endsection
+@section('title') {{ $client->name ?: $client->ref }} · LemonJuice.io @endsection
 
 @section('css')
 @include('meetly._styles', ['tables' => false])
@@ -14,7 +14,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Meetly Clients @endslot
+        @slot('li_1') LemonJuice.io Clients @endslot
         @slot('title') {{ $client->name ?: $client->ref }} @endslot
     @endcomponent
 

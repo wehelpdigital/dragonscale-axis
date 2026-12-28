@@ -36,7 +36,7 @@ class MeetlyWebinarTimeTest extends MeetlyTestCase
 
         $data = $this->postCheckout(['type' => 'hours', 'packs' => 2], 'u_free', ['amount' => 1])->assertOk()->json('data');
         $this->assertSame(['type' => 'hours', 'packs' => 2, 'hours' => 4, 'validDays' => 365], $data['item']);
-        $this->assertSame('Meetly webinar time — 4 hours', $data['title']);
+        $this->assertSame('LemonJuice webinar time — 4 hours', $data['title']);
         $this->assertEquals(300, $data['amount']);   // what Meetly sent is ignored
 
         $this->postCheckout(['type' => 'hours', 'packs' => 1], 'u_starter')->assertOk()->assertJsonPath('data.amount', fn ($a) => (float) $a === 150.0);
@@ -59,7 +59,7 @@ class MeetlyWebinarTimeTest extends MeetlyTestCase
     {
         $data = $this->postCheckout(['type' => 'storage', 'pack' => '20gb'])->assertOk()->json('data');
         $this->assertSame(['type' => 'storage', 'pack' => '20gb', 'mb' => 20480, 'validDays' => 30], $data['item']);
-        $this->assertSame('Meetly extra storage — 20 GB for 30 days', $data['title']);
+        $this->assertSame('LemonJuice extra storage — 20 GB for 30 days', $data['title']);
         $this->assertEquals(26, $data['amount']);
 
         $this->postCheckout(['type' => 'storage', 'pack' => '1tb'])->assertStatus(422)->assertJsonPath('message', 'That storage pack is not on sale just now.');
@@ -82,7 +82,7 @@ class MeetlyWebinarTimeTest extends MeetlyTestCase
 
         $order = DB::table('ecom_orders')->first();
         $this->assertEquals(300, $order->grandTotal);
-        $this->assertStringContainsString('Meetly webinar time checkout. Meetly webinar time — 4 hours', $order->orderNotes);
+        $this->assertStringContainsString('Meetly webinar time checkout. LemonJuice webinar time — 4 hours', $order->orderNotes);
         $item = DB::table('ecom_order_items')->first();
         $this->assertSame('4 hours of webinar time (valid 365 days)', $item->variantName);
         $this->assertSame('meetly:webinar:4h', $item->variantSku);

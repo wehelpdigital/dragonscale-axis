@@ -24,7 +24,7 @@ class MeetlyCancelExpiryTest extends MeetlyTestCase
         // Again: the same answer.
         $this->cancel($token)->assertOk()->assertJsonPath('data.status', 'cancelled');
         // A cancelled checkout takes no payment.
-        $this->payGcash($token)->assertStatus(409)->assertJsonPath('message', 'This checkout was cancelled. Start a new one in Meetly.');
+        $this->payGcash($token)->assertStatus(409)->assertJsonPath('message', 'This checkout was cancelled. Start a new one in LemonJuice.');
         $this->cancel(str_repeat('C', 40))->assertStatus(404);
         // Nothing is sent to Meetly for a cancellation (it asked for it).
         $this->assertSame([], $this->meetlyEvents());
@@ -50,7 +50,7 @@ class MeetlyCancelExpiryTest extends MeetlyTestCase
 
         $this->travel(2)->hours();
         $this->signedGet('/api/meetly/v1/checkouts/'.$token)->assertOk()->assertJsonPath('data.status', 'expired');
-        $this->payGcash($token)->assertStatus(409)->assertJsonPath('message', 'This checkout has run out. Start a new one in Meetly.');
+        $this->payGcash($token)->assertStatus(409)->assertJsonPath('message', 'This checkout has run out. Start a new one in LemonJuice.');
         $this->cancel($token)->assertStatus(409);
         $this->assertSame([], $this->meetlyEvents());
     }

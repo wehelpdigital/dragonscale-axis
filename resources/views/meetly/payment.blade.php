@@ -6,7 +6,7 @@
     $verdictLabels = ['pass' => 'Every check passed', 'fail' => 'Something does not match', 'unsure' => 'Could not confirm everything', 'error' => 'Could not read it', 'skipped' => 'Not checked by the AI', 'running' => 'Checking…'];
 @endphp
 
-@section('title') {{ $payment->title }} · Meetly @endsection
+@section('title') {{ $payment->title }} · LemonJuice.io @endsection
 
 @section('css')
 @include('meetly._styles', ['tables' => false])
@@ -14,7 +14,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Meetly Payments @endslot
+        @slot('li_1') LemonJuice.io Payments @endslot
         @slot('title') Payment #{{ $payment->id }} @endslot
     @endcomponent
 

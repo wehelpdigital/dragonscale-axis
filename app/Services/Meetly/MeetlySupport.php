@@ -49,7 +49,7 @@ class MeetlySupport
         $message = MeetlySupportMessage::create([
             'ticketId' => $ticket->id,
             'author' => MeetlySupportMessage::STAFF,
-            'authorName' => self::short($name, 150) ?? 'Meetly support',
+            'authorName' => self::short($name, 150) ?? 'LemonJuice support',
             'authorEmail' => self::short($email, 191),
             'body' => trim($body),
             'via' => $via,
@@ -212,7 +212,7 @@ class MeetlySupport
     {
         $first = trim(explode(' ', trim((string) $name))[0] ?? '');
 
-        return $first !== '' ? $first : 'Meetly support';
+        return $first !== '' ? $first : 'LemonJuice support';
     }
 
     private static function short($value, int $max): ?string

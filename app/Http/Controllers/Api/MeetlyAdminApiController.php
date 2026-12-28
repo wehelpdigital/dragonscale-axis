@@ -344,7 +344,7 @@ class MeetlyAdminApiController extends Controller
             ] : null,
             'hasProof' => $hasProof,
             'reviewedAt' => MeetlyTime::iso($payment->reviewedAt),
-            'reviewedBy' => $payment->reviewedBy ? User::find($payment->reviewedBy)?->name : ($payment->reviewedAt ? 'Meetly admin' : null),
+            'reviewedBy' => $payment->reviewedBy ? User::find($payment->reviewedBy)?->name : ($payment->reviewedAt ? 'LemonJuice admin' : null),
             'callbackStatus' => $payment->callbackStatus,
             'can' => [
                 'approve' => in_array($payment->status, [MeetlyPayment::REVIEW, MeetlyPayment::REJECTED], true)
@@ -382,7 +382,7 @@ class MeetlyAdminApiController extends Controller
         $lines = array_filter([
             trim((string) $payment->adminNote),
             trim((string) $request->input('adminNote', '')),
-            $did.' from Meetly admin by '.$who.' on '.MeetlyTime::now()->format('M j, Y g:i A').'.',
+            $did.' from LemonJuice admin by '.$who.' on '.MeetlyTime::now()->format('M j, Y g:i A').'.',
         ], fn ($line) => $line !== '');
 
         return mb_substr(implode("\n", $lines), -5000);

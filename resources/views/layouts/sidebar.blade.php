@@ -414,7 +414,7 @@
                 <li class="{{ request()->is('saas-meetly*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('saas-meetly*') ? 'mm-active' : '' }}">
                         <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/meetly.svg') }}" alt=""></i>
-                        <span key="t-meetly">Meetly</span>
+                        <span key="t-meetly">LemonJuice.io</span>
                         @if ($meetlyBadges['total'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $meetlyBadges['total'] }}</span>@endif
                     </a>
                     <ul class="sub-menu {{ request()->is('saas-meetly*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('saas-meetly*') ? 'true' : 'false' }}">

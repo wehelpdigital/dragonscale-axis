@@ -120,12 +120,12 @@ class MeetlyAdminApiTest extends MeetlyTestCase
         $before = count($this->meetlyEvents('payment.updated'));
 
         $this->signedJson('POST', '/api/meetly/v1/admin/payments/'.$payment->token.'/approve', ['note' => null, 'adminNote' => 'Called the buyer.', 'by' => self::BY])
-            ->assertOk()->assertJsonPath('data.status', 'paid')->assertJsonPath('data.reviewedBy', 'Meetly admin');
+            ->assertOk()->assertJsonPath('data.status', 'paid')->assertJsonPath('data.reviewedBy', 'LemonJuice admin');
 
         $payment->refresh();
         $this->assertSame(['paid', 0], [$payment->status, (int) $payment->reviewedBy]);
         $this->assertStringContainsString('Called the buyer.', (string) $payment->adminNote);
-        $this->assertStringContainsString('Approved from Meetly admin by Mia Reyes (mia@meetly.test)', (string) $payment->adminNote);
+        $this->assertStringContainsString('Approved from LemonJuice admin by Mia Reyes (mia@meetly.test)', (string) $payment->adminNote);
 
         $events = $this->meetlyEvents('payment.updated');
         $this->assertCount($before + 1, $events);

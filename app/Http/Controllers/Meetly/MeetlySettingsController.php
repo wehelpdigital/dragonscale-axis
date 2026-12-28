@@ -220,7 +220,7 @@ class MeetlySettingsController extends MeetlyController
             'days.*' => ['integer', Rule::in(MeetlyPlanReminders::DAY_CHOICES)],
             'from' => ['nullable', 'required_if:enabled,1', 'string', 'max:191', function (string $attribute, $value, \Closure $fail) {
                 if (! MeetlyPlanReminders::validSender((string) $value)) {
-                    $fail('The sender looks like "Meetly <billing@your-domain.com>" or just the e-mail address.');
+                    $fail('The sender looks like "LemonJuice.io <billing@your-domain.com>" or just the e-mail address.');
                 }
             }],
             'beforeSubject' => ['required', 'string', 'max:200'],

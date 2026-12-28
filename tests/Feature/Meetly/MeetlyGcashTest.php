@@ -63,7 +63,7 @@ class MeetlyGcashTest extends MeetlyTestCase
             [$order->orderStatus, $order->shippingStatus, $order->paymentMethod, $order->paymentVerificationStatus]);
         $this->assertEquals(899, $order->grandTotal);
         $item = DB::table('ecom_order_items')->first();
-        $this->assertSame(['Meetly Pro — 1 month', 'Meetly', 'access'], [$item->productName, $item->productStore, $item->productType]);
+        $this->assertSame(['LemonJuice Pro — 1 month', 'Meetly', 'access'], [$item->productName, $item->productStore, $item->productType]);
         $this->assertSame(1, DB::table('ecom_product_stores')->where('storeName', 'Meetly')->count());
         $this->assertSame((int) $order->id, (int) $payment->fresh()->ecomOrderId);
 

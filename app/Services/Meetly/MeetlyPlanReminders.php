@@ -46,6 +46,17 @@ final class MeetlyPlanReminders
         'days' => [7, 1],
         'ended' => true,
         'from' => '',
+        'beforeSubject' => 'Your LemonJuice {plan} plan ends in {days}',
+        'beforeBody' => "Hi {first_name},\n\nYour LemonJuice {plan} plan ends on {ends}. Plans don't renew by themselves, so renew before then to keep your meetings of up to 10 people and everything else your plan gives you.\n\nIf it ends, your account stays, on the Free plan.",
+        'endedSubject' => 'Your LemonJuice {plan} plan has ended',
+        'endedBody' => "Hi {first_name},\n\nYour LemonJuice {plan} plan ended on {ends}, so your account is on the Free plan now.\n\nRenew any time to get your plan back.",
+    ];
+
+    /**
+     * Meetly became LemonJuice.io on 2026-12-28. Saved settings that still hold the old default texts get
+     * the new ones, and a sender named just "Meetly" is sent as "LemonJuice.io" (the address stays).
+     */
+    private const OLD_DEFAULTS = [
         'beforeSubject' => 'Your Meetly {plan} plan ends in {days}',
         'beforeBody' => "Hi {first_name},\n\nYour Meetly {plan} plan ends on {ends}. Plans don't renew by themselves, so renew before then to keep your meetings of up to 10 people and everything else your plan gives you.\n\nIf it ends, your account stays, on the Free plan.",
         'endedSubject' => 'Your Meetly {plan} plan has ended',
@@ -70,6 +81,12 @@ final class MeetlyPlanReminders
         foreach (['from', 'beforeSubject', 'beforeBody', 'endedSubject', 'endedBody'] as $key) {
             $s[$key] = trim((string) $s[$key]);
         }
+        foreach (self::OLD_DEFAULTS as $key => $old) {
+            if (str_replace("\r\n", "\n", $s[$key]) === $old) {
+                $s[$key] = self::DEFAULTS[$key];
+            }
+        }
+        $s['from'] = (string) preg_replace('/^Meetly(\s*<)/', 'LemonJuice.io$1', $s['from']);
 
         return $s;
     }
@@ -79,7 +96,7 @@ final class MeetlyPlanReminders
         MeetlySetting::setJson('reminders', array_intersect_key(array_replace(self::settings(), $values), self::DEFAULTS), $by);
     }
 
-    /** "billing@example.com" or "Meetly <billing@example.com>", as Resend takes it. */
+    /** "billing@example.com" or "LemonJuice.io <billing@example.com>", as Resend takes it. */
     public static function validSender(string $from): bool
     {
         $from = trim($from);
@@ -273,14 +290,14 @@ final class MeetlyPlanReminders
         $paragraphs = preg_split('/\R{2,}/', trim($body)) ?: [];
         $html = '';
         foreach ($paragraphs as $p) {
-            $html .= '<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#2b2e4a;">'.nl2br($fill(e($p), true)).'</p>';
+            $html .= '<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#33342a;">'.nl2br($fill(e($p), true)).'</p>';
         }
-        $html = '<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f4f4fb;font-family:Arial,Helvetica,sans-serif;">'
+        $html = '<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#fffdf5;font-family:Arial,Helvetica,sans-serif;">'
             .'<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;padding:32px;">'
-            .'<div style="font-size:22px;font-weight:800;color:#6e5bff;margin-bottom:24px;">Meetly</div>'
+            .'<div style="font-size:22px;font-weight:800;color:#1c1d16;margin-bottom:24px;">LemonJuice<span style="color:#2f9e44;">.io</span></div>'
             .$html
-            .'<p style="margin:24px 0;"><a href="'.e($link).'" style="display:inline-block;background:#6e5bff;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">'.($which === 'ended' ? 'Get my plan back' : 'Renew my plan').'</a></p>'
-            .'<p style="margin:0;font-size:12px;line-height:1.6;color:#8a8fb0;">Pay with GCash or PayPal on your Billing page. You get this e-mail because you have a Meetly account.</p>'
+            .'<p style="margin:24px 0;"><a href="'.e($link).'" style="display:inline-block;background:#ffd43b;color:#1c1d16;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">'.($which === 'ended' ? 'Get my plan back' : 'Renew my plan').'</a></p>'
+            .'<p style="margin:0;font-size:12px;line-height:1.6;color:#8a8772;">Pay with GCash or PayPal on your Billing page. You get this e-mail because you have a LemonJuice account.</p>'
             .'</div></body></html>';
         $text = $fill(trim($body), false)."\n\n".($which === 'ended' ? 'Get my plan back' : 'Renew my plan').': '.$link;
 

@@ -66,7 +66,7 @@ final class DashboardReports
     public const MONEY = ['anee', 'tgph', 'games', 'meetly', 'store'];
 
     public const NAMES = [
-        'anee' => 'anee.io', 'tgph' => 'TouristGuidePh', 'games' => 'Games', 'meetly' => 'Meetly',
+        'anee' => 'anee.io', 'tgph' => 'TouristGuidePh', 'games' => 'Games', 'meetly' => 'LemonJuice.io',
         'linkedin' => 'LinkedIn', 'studio' => 'Studio', 'leadfinder' => 'Lead Finder', 'store' => 'E-commerce',
     ];
 
@@ -611,11 +611,11 @@ final class DashboardReports
                 $this->moneyTile('money', 'Payments', $money, $this->sum($paid), 'payment'),
                 ['key' => 'paying', 'label' => 'Paying clients', 'value' => (int) $now->paying, 'format' => 'count', 'note' => 'On a paid plan now'],
                 ['key' => 'clients', 'label' => 'New clients', 'value' => $this->cur($new), 'format' => 'count',
-                    'change' => $this->changeOf($new), 'note' => 'Registered on Meetly'],
+                    'change' => $this->changeOf($new), 'note' => 'Registered on LemonJuice'],
                 $this->waitTile('review', 'Payments to check', $review, 'receipts the AI passed to you', 'No receipts waiting'),
             ],
             'chart' => $this->chart('Payments', 'Plans and hour packs paid', 'money', $money, 'bx-receipt',
-                'Payments show here once a Meetly checkout is paid.'),
+                'Payments show here once a LemonJuice checkout is paid.'),
         ];
     }
 

@@ -2,7 +2,7 @@
 
 @php use App\Models\MeetlyPayment; use App\Services\Meetly\MeetlyTime; @endphp
 
-@section('title') Meetly Payments @endsection
+@section('title') LemonJuice.io Payments @endsection
 
 @section('css')
 @include('meetly._styles', ['tables' => false])
@@ -10,7 +10,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Meetly @endslot
+        @slot('li_1') LemonJuice.io @endslot
         @slot('title') Payments @endslot
     @endcomponent
 

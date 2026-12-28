@@ -1,6 +1,6 @@
 @extends('layouts.master')
 
-@section('title') Meetly {{ $page ?? '' }} @endsection
+@section('title') LemonJuice.io {{ $page ?? '' }} @endsection
 
 @section('css')
 @include('meetly._styles', ['tables' => false])
@@ -8,8 +8,8 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Meetly @endslot
-        @slot('title') {{ $page ?? 'Meetly' }} @endslot
+        @slot('li_1') LemonJuice.io @endslot
+        @slot('title') {{ $page ?? 'LemonJuice.io' }} @endslot
     @endcomponent
 
     <div id="ml">
