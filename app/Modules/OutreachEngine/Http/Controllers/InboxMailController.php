@@ -121,92 +121,30 @@ class InboxMailController extends Controller
                 return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
             }
 
-            $boxes = new Mailboxes($this->resolver->forUser($userId));
-            $mailbox = $boxes->byKey((string) $request->input('mailbox'));
-            $to = strtolower(trim((string) $request->input('to')));
-
-            $why = $this->cannotSend($mailbox, $to, $userId);
-            if ($why !== null) {
-                return response()->json(['success' => false, 'message' => $why], 422);
-            }
-
-            [$cc, $ccError] = InboxController::copies((string) $request->input('cc', ''), $userId);
-            if ($ccError !== null) {
-                return response()->json(['success' => false, 'message' => $ccError], 422);
-            }
-
-            $lead = null;
-            if ($request->filled('leadId')) {
-                $lead = OutreachLead::query()->active()->forUser($userId)->where('id', (int) $request->input('leadId'))->first();
-                $lead = $lead && strtolower(trim((string) $lead->email)) === $to ? $lead : null;
-            }
-            $lead = $lead ?: $this->leadByEmail($userId, $to);
-
-            if ($lead && in_array($lead->outreachStatus, [OutreachLead::OUTREACH_UNSUBSCRIBED, OutreachLead::OUTREACH_BOUNCED], true)) {
-                return response()->json(['success' => false, 'message' => 'They are on the do-not-email list (they unsubscribed, asked to stop, or the address bounced).'], 422);
-            }
-
-            $subject = trim((string) $request->input('subject'));
-            $text = trim(str_replace(["\r\n", "\r"], "\n", (string) $request->input('body')));
-            $html = SpamScore::toHtml($text);
-            $toName = trim((string) $request->input('toName', '')) ?: ($lead ? (string) $lead->businessName : '');
-
-            $mailer = app()->makeWith(SmtpMailerService::class, ['settings' => $mailbox->settings]);
-            $sent = $mailer->withCc($cc)->send($to, $toName, $subject, $html);
-
-            if (empty($sent['success'])) {
-                return response()->json(['success' => false, 'message' => $this->notSent($sent, $mailbox)], 422);
-            }
-
-            $now = Carbon::now('Asia/Manila');
-            $created = false;
-
-            if (!$lead) {
-                $lead = $this->contactLead($userId, $to, $toName, OutreachLead::OUTREACH_CONTACTED);
-                $created = true;
-            } elseif (in_array($lead->outreachStatus, [OutreachLead::OUTREACH_UNCONTACTED, OutreachLead::OUTREACH_QUEUED, OutreachLead::OUTREACH_FAILED], true)) {
-                // written to by hand: no flow starts on them with a first email now
-                $lead->update(['outreachStatus' => OutreachLead::OUTREACH_CONTACTED, 'lastContactedAt' => $now]);
-            }
-
-            OutreachInboundMessage::create([
-                'usersId' => $userId,
-                'leadId' => $lead->id,
-                'messageUid' => null,
-                'messageId' => $sent['messageId'] ?? null,
-                'senderEmail' => $mailbox->address(),
-                'senderName' => $mailbox->fromName(),
-                'ccEmails' => $cc ? implode(', ', $cc) : null,
-                'subject' => $subject,
-                'bodyText' => $text,
-                'bodyHtml' => $html,
-                'direction' => OutreachInboundMessage::DIRECTION_OUTBOUND,
-                'outKind' => OutreachInboundMessage::OUT_NEW,
-                'isBounce' => false,
-                'readAt' => $now,
-                'isReplied' => false,
-                'receivedAt' => $now,
-                'mailbox' => $mailbox->key,
-                'companyId' => $mailbox->companyId(),
-                'delete_status' => 'active',
+            // the sending itself is the Mailbox's (MailboxInbox::compose), so other modules write the same way
+            $result = MailboxInbox::compose($userId, [
+                'mailbox' => (string) $request->input('mailbox'),
+                'to' => (string) $request->input('to'),
+                'toName' => (string) $request->input('toName', ''),
+                'leadId' => $request->filled('leadId') ? (int) $request->input('leadId') : null,
+                'cc' => (string) $request->input('cc', ''),
+                'subject' => (string) $request->input('subject'),
+                'body' => (string) $request->input('body'),
+                'module' => MailboxInbox::MODULE_MAILBOX,
             ]);
 
-            $conversation = Conversations::open($userId, (int) $lead->id, $mailbox->key, $mailbox->companyId(), OutreachConversation::SOURCE_COMPOSED, ['module' => MailboxInbox::MODULE_MAILBOX, 'at' => $now]);
-            if ($conversation) {
-                Conversations::touched($conversation, $now);
+            if (!$result['ok']) {
+                return response()->json(['success' => false, 'message' => $result['message']], 422);
             }
-
-            $live = OutreachFlowRun::query()->active()->forUser($userId)->where('activeLeadId', $lead->id)->first();
-            $liveFlow = $live ? OutreachFlow::query()->find($live->flowId, ['id', 'name']) : null;
 
             return response()->json([
                 'success' => true,
-                'message' => 'Sent to ' . $to . ' from ' . $mailbox->address() . '.'
-                    . ($created ? ' They are now a contact in your leads.' : '')
-                    // 2026-12-17: answers to a mailbox nothing reads never come in; say so now
-                    . (!$mailbox->imapReady() ? ' Their answer will not show here: ' . $mailbox->address() . ' has no IMAP (reading) details yet (Mailbox > Settings).' : '')
-                    . ($liveFlow ? ' Note: they are in the flow "' . $liveFlow->name . '" too.' : ''),
-                'data' => ['conversationId' => $conversation ? (int) $conversation->id : null, 'leadId' => (int) $lead->id, 'newContact' => $created],
+                'message' => $result['message'],
+                'data' => [
+                    'conversationId' => $result['conversation'] ? (int) $result['conversation']->id : null,
+                    'leadId' => (int) $result['lead']->id,
+                    'newContact' => $result['newContact'],
+                ],
             ]);
         } catch (\Throwable $e) {
             Log::error('[OutreachEngine] Sending a new Inbox email failed: ' . $e->getMessage());
@@ -938,36 +876,17 @@ class InboxMailController extends Controller
     /** Why this mailbox may not send to this address now, or null. */
     protected function cannotSend(?Mailbox $mailbox, string $to, int $userId): ?string
     {
-        if (!$mailbox) {
-            return 'That mailbox was not found.';
-        }
-
-        if ($mailbox->company && $mailbox->company->delete_status !== 'active') {
-            return $mailbox->company->name . ' was deleted, so its mailbox cannot send.';
-        }
-
-        if (!$mailbox->smtpReady()) {
-            return $mailbox->label() . ' cannot send yet. Add its SMTP details in Mailbox > Settings.';
-        }
-
-        if (OutreachSuppression::blocks($userId, $to)) {
-            return $to . ' is on the do-not-email list (they unsubscribed, asked to stop, or the address bounced).';
-        }
-
-        return null;
+        return MailboxInbox::cannotSend($mailbox, $to, $userId);
     }
 
     protected function notSent(array $sent, Mailbox $mailbox): string
     {
-        $why = trim((string) ($sent['error'] ?? ''));
-
-        return 'Not sent: ' . ($why !== '' ? mb_substr($why, 0, 250) : 'the mail server did not take it.')
-            . ' Check the sending details of ' . ($mailbox->isMain() ? 'the main mailbox (Mailbox > Settings > Sending)' : ($mailbox->company ? $mailbox->company->name : 'this company') . ' (Mailbox > Settings > Company mailboxes)') . ', then send again.';
+        return MailboxInbox::notSent($sent, $mailbox);
     }
 
     protected function leadByEmail(int $userId, string $email): ?OutreachLead
     {
-        return OutreachLead::query()->active()->forUser($userId)->whereRaw('LOWER(email) = ?', [strtolower(trim($email))])->orderBy('id')->first();
+        return MailboxInbox::leadByEmail($userId, $email);
     }
 
     /**

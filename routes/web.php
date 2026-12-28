@@ -886,6 +886,9 @@ Route::get('/resort-guru-inquiries', [App\Http\Controllers\resortGuruAdmin\RgBus
 Route::get('/resort-guru-inquiries-show', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'show'])->name('resort-guru-inquiries.show')->middleware('auth');
 Route::post('/resort-guru-inquiries-update', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'update'])->name('resort-guru-inquiries.update')->middleware('auth');
 Route::delete('/resort-guru-inquiries-delete', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'destroy'])->name('resort-guru-inquiries.destroy')->middleware('auth');
+// Email an inquiry from TouristGuide.ph's mailbox (through the Mailbox), and the emails with them so far
+Route::get('/resort-guru-inquiries-emails', [App\Http\Controllers\resortGuruAdmin\RgInquiryEmailController::class, 'history'])->name('resort-guru-inquiries.emails')->middleware('auth');
+Route::post('/resort-guru-inquiries-email', [App\Http\Controllers\resortGuruAdmin\RgInquiryEmailController::class, 'send'])->name('resort-guru-inquiries.email')->middleware(['auth', 'throttle:20,1']);
 
 // TouristGuidePh visitor behavior moved to SEO Manager > Visitor behavior on 2026-12-23 (/seo-behavior*, for every
 // website, App\Modules\SeoManager\Routes\behavior.php). The old addresses send to the same tab there (302, query

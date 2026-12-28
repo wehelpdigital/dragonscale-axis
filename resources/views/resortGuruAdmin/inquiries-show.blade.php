@@ -16,6 +16,9 @@
 @php
     [$label, $color] = $statuses[$row->status] ?? [ucfirst($row->status), 'secondary'];
     $site = $row->website ? (preg_match('~^https?://~i', $row->website) ? $row->website : 'https://' . ltrim($row->website, '/')) : null;
+    // opens the email window (_inquiry-email); the mailto: is only for when its script could not run
+    $mailAttrs = 'data-id="' . e($row->id) . '" data-name="' . e($row->contact_name) . '" data-email="' . e($row->email) . '" data-business="' . e($row->business_name) . '"';
+    $mailto = 'mailto:' . $row->email . '?subject=' . rawurlencode('Your listing on Tourist Guide PH: ' . $row->business_name);
 @endphp
 
 <div class="mb-3">
@@ -31,13 +34,13 @@
                         <h4 class="mb-1">{{ $row->business_name }}</h4>
                         <p class="text-muted mb-0">{{ $types[$row->business_type] ?? $row->business_type }} &middot; {{ $row->town }}@if($row->town && $row->province), @endif{{ $row->province }}</p>
                     </div>
-                    <span class="badge bg-{{ $color }} fs-6">{{ $label }}</span>
+                    <span class="badge bg-{{ $color }} fs-6" id="inqStatusBadge">{{ $label }}</span>
                 </div>
 
                 <table class="table table-sm mb-4">
                     <tbody>
                         <tr><th style="width:12rem">Contact person</th><td>{{ $row->contact_name }}</td></tr>
-                        <tr><th>Email</th><td><a href="mailto:{{ $row->email }}">{{ $row->email }}</a></td></tr>
+                        <tr><th>Email</th><td><a href="{{ $mailto }}" class="inq-email" {!! $mailAttrs !!} title="Write to {{ $row->contact_name }} from TouristGuide.ph's mailbox">{{ $row->email }}</a></td></tr>
                         <tr><th>Phone</th><td>@if($row->phone)<a href="tel:{{ preg_replace('~[^0-9+]~', '', $row->phone) }}">{{ $row->phone }}</a>@else<span class="text-muted">Not given</span>@endif</td></tr>
                         <tr><th>Website / Facebook</th><td>@if($site)<a href="{{ $site }}" target="_blank" rel="noopener nofollow">{{ $row->website }}</a>@else<span class="text-muted">Not given</span>@endif</td></tr>
                         <tr><th>Agreed to be contacted</th><td>{{ $row->consent ? 'Yes' : 'No' }}</td></tr>
@@ -48,6 +51,17 @@
 
                 <h6 class="text-uppercase text-muted small fw-bold">Their message</h6>
                 <div class="p-3 rounded bg-light" style="white-space:pre-wrap">{{ $row->message ?: 'No message.' }}</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                    <h5 class="card-title mb-0"><i class="bx bx-history me-1"></i>Emails with {{ $row->contact_name }}</h5>
+                    <a href="{{ $mailto }}" class="btn btn-primary btn-sm text-nowrap inq-email" {!! $mailAttrs !!}><i class="bx bx-edit me-1"></i>Write an email</a>
+                </div>
+                <small class="text-secondary d-block mb-3">What was written to them from here or the Mailbox, what they wrote back, and the Email flows' emails. Newest first.</small>
+                <div class="ie-history ie-page" data-inq-history="{{ $row->id }}" id="inqHistory"></div>
             </div>
         </div>
     </div>
@@ -78,7 +92,7 @@
         </div>
         <div class="card">
             <div class="card-body">
-                <a href="mailto:{{ $row->email }}?subject={{ rawurlencode('Your listing on Tourist Guide PH: ' . $row->business_name) }}" class="btn btn-outline-primary w-100 mb-2"><i class="bx bx-envelope"></i> Email {{ $row->contact_name }}</a>
+                <a href="{{ $mailto }}" class="btn btn-outline-primary w-100 mb-2 inq-email" {!! $mailAttrs !!}><i class="bx bx-envelope"></i> Email {{ $row->contact_name }}</a>
                 <button type="button" class="btn btn-outline-danger w-100" onclick="inqDelete()"><i class="bx bx-trash"></i> Delete inquiry</button>
             </div>
         </div>
@@ -89,7 +103,15 @@
 @section('script')
 <script src="{{ URL::asset('build/libs/sweetalert2/sweetalert2.min.js') }}"></script>
 <script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
+@include('resortGuruAdmin._inquiry-email')
 <script>
+// the emails so far, and after a send: the new list (_inquiry-email fills it) and the status
+InqEmail.render($('#inqHistory'), @json($emails));
+$(document).on('inq-email:sent', function (e, id, d) {
+    if (id !== {{ (int) $row->id }} || !d.status) return;
+    $('#inqStatusBadge').attr('class', 'badge fs-6 bg-' + d.statusColor).text(d.statusLabel);
+    $('#inqStatus').val(d.status);
+});
 document.getElementById('inqForm').addEventListener('submit', function (e) {
     e.preventDefault();
     $.post('{{ route("resort-guru-inquiries.update") }}', {

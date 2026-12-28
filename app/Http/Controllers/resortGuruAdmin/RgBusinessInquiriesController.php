@@ -157,6 +157,8 @@ class RgBusinessInquiriesController extends Controller
             'handler' => $handler,
             'statuses' => self::STATUSES,
             'types' => self::TYPES,
+            // every email with them so far (RgInquiryEmailController writes the new ones)
+            'emails' => \App\Services\TouristGuide\InquiryMail::history((int) Auth::id(), (string) $row->email),
         ]);
     }
 

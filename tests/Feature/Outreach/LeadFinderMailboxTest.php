@@ -181,7 +181,8 @@ class LeadFinderMailboxTest extends OutreachTestCase
         $threads = collect($this->getJson(route('mailbox.threads', ['mailbox' => 'all', 'status' => 'all']))->assertOk()->json('data.threads'))->keyBy('id');
         $this->assertSame('lead_finder', $threads[$first->id]['module']);
         $this->assertSame('Lead Finder', $threads[$first->id]['moduleLabel']);
-        $this->assertSame('Touristguide', $threads[$viaMain->id]['moduleLabel']);
+        $this->assertSame('TouristGuide.ph', $threads[$viaMain->id]['moduleLabel']);
+        $this->assertSame('My module', MailboxInbox::moduleLabel('my_module'), 'a module not listed: its key in words');
         $this->getJson(route('mailbox.thread', ['conversationId' => $viaMain->id]))->assertOk()->assertJsonPath('data.conversation.module', 'touristguide');
         $this->get(route('mailbox.index', ['c' => $viaMain->id]))->assertOk();
     }
