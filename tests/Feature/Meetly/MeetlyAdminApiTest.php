@@ -57,7 +57,8 @@ class MeetlyAdminApiTest extends MeetlyTestCase
     public function test_every_admin_endpoint_needs_the_signature(): void
     {
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_starts_with((string) $r->getName(), 'meetly-api.admin.'));
-        $this->assertCount(13, $routes);
+        // with LemonJuice's video editor sending a video into Studio and scheduling it (2026-12-30, MeetlyStudioApiController)
+        $this->assertCount(19, $routes);
 
         $token = str_repeat('a', 40);
         $calls = [
@@ -66,6 +67,8 @@ class MeetlyAdminApiTest extends MeetlyTestCase
             ['POST', '/api/meetly/v1/admin/payments/'.$token.'/reject'], ['POST', '/api/meetly/v1/admin/payments/'.$token.'/recheck'],
             ['GET', '/api/meetly/v1/admin/tickets'], ['GET', '/api/meetly/v1/admin/tickets/1'], ['POST', '/api/meetly/v1/admin/tickets/1/reply'],
             ['POST', '/api/meetly/v1/admin/tickets/1/status'], ['GET', '/api/meetly/v1/admin/sales'], ['POST', '/api/meetly/v1/admin/clients/u_123/status'],
+            ['GET', '/api/meetly/v1/admin/studio'], ['POST', '/api/meetly/v1/admin/studio/uploads'], ['POST', '/api/meetly/v1/admin/studio/uploads/chunk'],
+            ['POST', '/api/meetly/v1/admin/studio/uploads/finish'], ['POST', '/api/meetly/v1/admin/studio/uploads/abort'], ['POST', '/api/meetly/v1/admin/studio/posts'],
         ];
         foreach ($calls as [$method, $uri]) {
             $this->json($method, $uri, ['by' => self::BY])->assertStatus(401);

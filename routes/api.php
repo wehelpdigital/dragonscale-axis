@@ -157,6 +157,16 @@ Route::middleware([App\Http\Middleware\MeetlyApiToken::class, 'throttle:240,1,me
             Route::get('/sales', 'sales')->name('sales');
             Route::post('/clients/{ref}/status', 'clientStatus')->name('clients.status')->where('ref', '[A-Za-z0-9_.:\-]{1,64}');
         });
+
+        // LemonJuice's video editor, for its admins (2026-12-30): a finished video into Studio, scheduled with the Scheduler's own save.
+        Route::prefix('admin/studio')->name('admin.studio.')->controller(App\Http\Controllers\Api\MeetlyStudioApiController::class)->group(function () {
+            Route::get('/', 'overview')->name('overview');
+            Route::post('/uploads', 'start')->name('uploads.start');
+            Route::post('/uploads/chunk', 'chunk')->name('uploads.chunk');
+            Route::post('/uploads/finish', 'finish')->name('uploads.finish');
+            Route::post('/uploads/abort', 'abort')->name('uploads.abort');
+            Route::post('/posts', 'schedule')->name('posts');
+        });
     });
 
 /*
