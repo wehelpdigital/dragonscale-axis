@@ -25,7 +25,7 @@
                         <table class="table table-sm align-middle plan-table">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Plan</th><th>Name</th><th>₱ / month</th><th>₱ / year</th><th>Max people</th><th>Longest meeting</th>
+                                    <th>Plan</th><th>Name</th><th>₱ / month</th><th>₱ / year</th><th>US$ / month</th><th>US$ / year</th><th>Max people</th><th>Longest meeting</th>
                                     <th>Minutes / month</th><th>Storage (MB)</th><th>AI clips (min)</th><th>AI clips</th><th>Watermark</th><th>On sale</th>
                                 </tr>
                             </thead>
@@ -36,10 +36,12 @@
                                         <td class="mono text-dark">{{ $key }}</td>
                                         <td><input type="text" class="form-control form-control-sm" name="plans[{{ $key }}][name]" value="{{ old("plans.$key.name", $plan['name']) }}" maxlength="40" required></td>
                                         @if ($key === 'free')
-                                            <td class="text-secondary">₱0</td><td class="text-secondary">₱0</td>
+                                            <td class="text-secondary">₱0</td><td class="text-secondary">₱0</td><td class="text-secondary">US$0</td><td class="text-secondary">US$0</td>
                                         @else
                                             <td><input type="number" step="0.01" min="0" class="form-control form-control-sm" name="plans[{{ $key }}][price]" value="{{ old("plans.$key.price", $plan['price']) }}" required></td>
                                             <td><input type="number" step="0.01" min="0" class="form-control form-control-sm" name="plans[{{ $key }}][yearlyPrice]" value="{{ old("plans.$key.yearlyPrice", $plan['yearlyPrice']) }}" required></td>
+                                            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm" name="plans[{{ $key }}][priceUsd]" value="{{ old("plans.$key.priceUsd", $plan['priceUsd']) }}" required aria-label="US dollars a month for {{ $plan['name'] }}"></td>
+                                            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm" name="plans[{{ $key }}][yearlyPriceUsd]" value="{{ old("plans.$key.yearlyPriceUsd", $plan['yearlyPriceUsd']) }}" required aria-label="US dollars a year for {{ $plan['name'] }}"></td>
                                         @endif
                                         @foreach (\App\Services\Meetly\MeetlySettings::PLAN_INTS as $field)
                                             <td><input type="number" min="0" class="form-control form-control-sm" name="plans[{{ $key }}][{{ $field }}]" value="{{ old("plans.$key.$field", $plan[$field]) }}" required></td>
@@ -58,6 +60,7 @@
                             </tbody>
                         </table>
                     </div>
+                    <p class="text-secondary small mb-0">US$: what buyers outside the Philippines see and pay, with PayPal only (GCash and bank transfers are for pesos). 0 = not sold in US dollars.</p>
 
                     <h5 class="text-dark mt-4 mb-1" id="webinar-time">Webinar time</h5>
                     <p class="text-secondary small mb-2">Needed only while an audience watches a webinar inside Meetly: its length comes off the client's balance, whatever the number of viewers (up to 200). Anyone can buy it, on Free too. What is left over stays until it expires.</p>
@@ -76,6 +79,10 @@
                             <input type="number" step="0.01" min="1" class="form-control @error('hourPack.price') is-invalid @enderror" id="wtPrice" name="hourPack[price]" value="{{ old('hourPack.price', $hourPack['price']) }}" required>
                         </div>
                         <div class="col-6 col-md-3">
+                            <label class="form-label text-dark" for="wtPriceUsd">US$ per pack</label>
+                            <input type="number" step="0.01" min="0" class="form-control @error('hourPack.priceUsd') is-invalid @enderror" id="wtPriceUsd" name="hourPack[priceUsd]" value="{{ old('hourPack.priceUsd', $hourPack['priceUsd']) }}" required>
+                        </div>
+                        <div class="col-6 col-md-3">
                             <label class="form-label text-dark" for="wtDays">Valid (days)</label>
                             <input type="number" min="1" max="3650" class="form-control @error('hourPack.validDays') is-invalid @enderror" id="wtDays" name="hourPack[validDays]" value="{{ old('hourPack.validDays', $hourPack['validDays']) }}" required>
                         </div>
@@ -89,7 +96,10 @@
                                 <label class="form-label text-dark" for="st{{ $pack['key'] }}">₱ for {{ $pack['label'] }}</label>
                                 <input type="number" step="0.01" min="0" class="form-control @error('storage.'.$pack['key']) is-invalid @enderror" id="st{{ $pack['key'] }}" name="storage[{{ $pack['key'] }}]" value="{{ old('storage.'.$pack['key'], $pack['price']) }}" required>
                                 @if ($pack['gcashOnly'])
-                                    <div class="form-text">GCash only: PayPal's fee is more than this pack costs.</div>
+                                    <div class="form-text">GCash only: PayPal's fee is more than this pack costs, so it is not sold in US dollars.</div>
+                                @else
+                                    <label class="form-label text-dark mt-2" for="stUsd{{ $pack['key'] }}">US$ for {{ $pack['label'] }}</label>
+                                    <input type="number" step="0.01" min="0" class="form-control @error('storageUsd.'.$pack['key']) is-invalid @enderror" id="stUsd{{ $pack['key'] }}" name="storageUsd[{{ $pack['key'] }}]" value="{{ old('storageUsd.'.$pack['key'], $pack['priceUsd']) }}" required>
                                 @endif
                             </div>
                         @endforeach

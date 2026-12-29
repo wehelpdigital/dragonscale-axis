@@ -10,11 +10,12 @@ use App\Services\Payments\PaySettings;
  * The Meetly module's settings (Meetly > Settings), on the meetly_settings shelf:
  *
  *   plans     per plan key, overrides of config('meetly.plans'): name, price, yearlyPrice,
+ *             priceUsd, yearlyPriceUsd (US dollars, for buyers outside the Philippines),
  *             maxParticipants, maxMeetingMinutes, monthlyMinutes, storageMb,
  *             transcriptionMinutes, aiClips, watermark, active
- *   hourPack  webinar time: enabled, hours (per pack), price, validDays
+ *   hourPack  webinar time: enabled, hours (per pack), price, priceUsd, validDays
  *             (defaults config('meetly.hour_pack'))
- *   storage   extra storage: the price of each pack, by its key
+ *   storage   extra storage: the price of each pack, by its key (storageUsd: in US dollars)
  *             (defaults config('meetly.storage_packs'))
  *   pay       the support email shown in Meetly. How buyers pay (the GCash and bank
  *             accounts, the AI receipt check, PayPal and its Sandbox test) moved to
@@ -42,7 +43,10 @@ final class MeetlySettings
     public const PLAN_BOOLS = ['aiClips', 'watermark', 'active'];
 
     /** What Settings may change about webinar time. */
-    private const HOUR_PACK_FIELDS = ['enabled' => 1, 'hours' => 1, 'price' => 1, 'validDays' => 1];
+    private const HOUR_PACK_FIELDS = ['enabled' => 1, 'hours' => 1, 'price' => 1, 'priceUsd' => 1, 'validDays' => 1];
+
+    /** The currencies a checkout may be in: pesos, or US dollars (PayPal only) for buyers outside the Philippines. */
+    public const CURRENCIES = ['PHP', 'USD'];
 
     /**
      * LemonJuice's view of Settings > Payments, under the keys it had here: the main
@@ -100,6 +104,8 @@ final class MeetlySettings
             $plan = ['key' => $key, 'name' => trim((string) ($p['name'] ?? '')) ?: ucfirst($key)];
             $plan['price'] = $key === 'free' ? 0.0 : max(0, round((float) ($p['price'] ?? 0), 2));
             $plan['yearlyPrice'] = $key === 'free' ? 0.0 : max(0, round((float) ($p['yearlyPrice'] ?? 0), 2));
+            $plan['priceUsd'] = $key === 'free' ? 0.0 : max(0, round((float) ($p['priceUsd'] ?? 0), 2));
+            $plan['yearlyPriceUsd'] = $key === 'free' ? 0.0 : max(0, round((float) ($p['yearlyPriceUsd'] ?? 0), 2));
             foreach (self::PLAN_INTS as $field) {
                 $plan[$field] = max(0, (int) ($p[$field] ?? 0));
             }
@@ -135,14 +141,21 @@ final class MeetlySettings
         return self::plans()[(string) $key] ?? null;
     }
 
-    /** What a plan costs for 1 or 12 months: the yearly price for 12 (12 × monthly when no yearly price is set). */
-    public static function planAmount(array $plan, int $months): float
+    /**
+     * What a plan costs for 1 or 12 months, in pesos or (USD) US dollars: the yearly price for 12
+     * (12 × monthly when no yearly price is set). 0: not sold in that currency.
+     */
+    public static function planAmount(array $plan, int $months, string $currency = 'PHP'): float
     {
+        $usd = $currency === 'USD' ? 'Usd' : '';
+        $monthly = (float) ($plan['price'.$usd] ?? 0);
         if ($months === 12) {
-            return (float) $plan['yearlyPrice'] > 0 ? (float) $plan['yearlyPrice'] : round((float) $plan['price'] * 12, 2);
+            $yearly = (float) ($plan['yearlyPrice'.$usd] ?? 0);
+
+            return $yearly > 0 ? $yearly : round($monthly * 12, 2);
         }
 
-        return round((float) $plan['price'] * max(1, $months), 2);
+        return round($monthly * max(1, $months), 2);
     }
 
     public static function savePlans(array $plans, ?int $by = null): void
@@ -163,7 +176,7 @@ final class MeetlySettings
     /**
      * Webinar time as it is sold: packs of hours an audience may watch inside Meetly.
      *
-     * @return array{enabled: bool, hours: int, price: float, validDays: int, maxPacks: int}
+     * @return array{enabled: bool, hours: int, price: float, priceUsd: float, validDays: int, maxPacks: int}
      */
     public static function hourPack(): array
     {
@@ -174,6 +187,7 @@ final class MeetlySettings
             'enabled' => filter_var($p['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN),
             'hours' => max(1, (int) ($p['hours'] ?? 2)),
             'price' => max(0, round((float) ($p['price'] ?? 0), 2)),
+            'priceUsd' => max(0, round((float) ($p['priceUsd'] ?? 0), 2)),
             'validDays' => max(1, (int) ($p['validDays'] ?? 365)),
             'maxPacks' => self::maxPacks(),
         ];
@@ -193,13 +207,15 @@ final class MeetlySettings
     // Extra storage
 
     /**
-     * The storage packs on sale. One without a price is not sold; a gcashOnly one is not paid with PayPal.
+     * The storage packs on sale. One without a price is not sold; a gcashOnly one is not paid with PayPal
+     * (so never in US dollars, whatever its priceUsd).
      *
-     * @return list<array{key: string, label: string, mb: int, price: float, validDays: int, gcashOnly: bool}>
+     * @return list<array{key: string, label: string, mb: int, price: float, priceUsd: float, validDays: int, gcashOnly: bool}>
      */
     public static function storagePacks(): array
     {
         $saved = self::json('storage');
+        $savedUsd = self::json('storageUsd');
         $days = max(1, (int) config('meetly.storage_packs.validDays', 30));
         $packs = [];
         foreach ((array) config('meetly.storage_packs.packs', []) as $key => $pack) {
@@ -208,6 +224,7 @@ final class MeetlySettings
                 'label' => (string) $pack['label'],
                 'mb' => (int) $pack['mb'],
                 'price' => max(0, round((float) ($saved[$key] ?? $pack['price']), 2)),
+                'priceUsd' => ($pack['gcashOnly'] ?? false) ? 0.0 : max(0, round((float) ($savedUsd[$key] ?? $pack['priceUsd'] ?? 0), 2)),
                 'validDays' => $days,
                 'gcashOnly' => (bool) ($pack['gcashOnly'] ?? false),
             ];
@@ -216,7 +233,7 @@ final class MeetlySettings
         return $packs;
     }
 
-    /** @return array{key: string, label: string, mb: int, price: float, validDays: int, gcashOnly: bool}|null */
+    /** @return array{key: string, label: string, mb: int, price: float, priceUsd: float, validDays: int, gcashOnly: bool}|null */
     public static function storagePack(string $key): ?array
     {
         return collect(self::storagePacks())->firstWhere('key', $key);
@@ -227,6 +244,13 @@ final class MeetlySettings
     {
         $known = (array) config('meetly.storage_packs.packs', []);
         MeetlySetting::setJson('storage', array_replace(self::json('storage'), array_intersect_key($prices, $known)), $by);
+    }
+
+    /** @param  array<string, float>  $prices  by pack key, in US dollars (0 = not sold in dollars) */
+    public static function saveStoragePricesUsd(array $prices, ?int $by = null): void
+    {
+        $known = (array) config('meetly.storage_packs.packs', []);
+        MeetlySetting::setJson('storageUsd', array_replace(self::json('storageUsd'), array_intersect_key($prices, $known)), $by);
     }
 
     // ------------------------------------------------------------------
@@ -426,6 +450,8 @@ final class MeetlySettings
 
         return [
             'currency' => (string) config('meetly.currency', 'PHP'),
+            // Outside the Philippines: priceUsd / yearlyPriceUsd, paid with PayPal only.
+            'currencies' => self::CURRENCIES,
             'plans' => self::plans(),
             'hourPack' => self::hourPack(),
             'storagePacks' => self::storagePacks(),

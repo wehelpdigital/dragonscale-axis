@@ -31,14 +31,14 @@ class MeetlySiteAndClientsTest extends MeetlyTestCase
         $this->assertSame('PHP', $data['currency']);
         $this->assertSame(['free', 'starter', 'pro', 'business'], array_keys($data['plans']));
         $this->assertEquals(['key' => 'free', 'name' => 'Free', 'price' => 0, 'yearlyPrice' => 0, 'maxParticipants' => 2, 'maxMeetingMinutes' => 1440,
-            'monthlyMinutes' => 600, 'storageMb' => 500, 'transcriptionMinutes' => 30, 'aiClips' => false, 'watermark' => true, 'active' => true], $data['plans']['free']);
+            'monthlyMinutes' => 600, 'storageMb' => 500, 'transcriptionMinutes' => 30, 'aiClips' => false, 'watermark' => true, 'active' => true, 'priceUsd' => 0, 'yearlyPriceUsd' => 0], $data['plans']['free']);
         $this->assertEquals(['key' => 'starter', 'name' => 'Starter', 'price' => 199, 'yearlyPrice' => 1990, 'maxParticipants' => 10, 'maxMeetingMinutes' => 1440,
-            'monthlyMinutes' => 0, 'storageMb' => 1024, 'transcriptionMinutes' => 120, 'aiClips' => true, 'watermark' => false, 'active' => true], $data['plans']['starter']);
+            'monthlyMinutes' => 0, 'storageMb' => 1024, 'transcriptionMinutes' => 120, 'aiClips' => true, 'watermark' => false, 'active' => true, 'priceUsd' => 6.99, 'yearlyPriceUsd' => 69.99], $data['plans']['starter']);
         $this->assertEquals(['key' => 'pro', 'name' => 'Pro', 'price' => 899, 'yearlyPrice' => 8990, 'maxParticipants' => 50, 'maxMeetingMinutes' => 480,
-            'monthlyMinutes' => 0, 'storageMb' => 51200, 'transcriptionMinutes' => 600, 'aiClips' => true, 'watermark' => false, 'active' => true], $data['plans']['pro']);
+            'monthlyMinutes' => 0, 'storageMb' => 51200, 'transcriptionMinutes' => 600, 'aiClips' => true, 'watermark' => false, 'active' => true, 'priceUsd' => 0, 'yearlyPriceUsd' => 0], $data['plans']['pro']);
         $this->assertEquals(['key' => 'business', 'name' => 'Business', 'price' => 2499, 'yearlyPrice' => 24990, 'maxParticipants' => 100, 'maxMeetingMinutes' => 720,
-            'monthlyMinutes' => 0, 'storageMb' => 204800, 'transcriptionMinutes' => 1500, 'aiClips' => true, 'watermark' => false, 'active' => true], $data['plans']['business']);
-        $this->assertEquals(['enabled' => true, 'hours' => 2, 'price' => 150, 'validDays' => 365, 'maxPacks' => 50], $data['hourPack']);
+            'monthlyMinutes' => 0, 'storageMb' => 204800, 'transcriptionMinutes' => 1500, 'aiClips' => true, 'watermark' => false, 'active' => true, 'priceUsd' => 0, 'yearlyPriceUsd' => 0], $data['plans']['business']);
+        $this->assertEquals(['enabled' => true, 'hours' => 2, 'price' => 150, 'validDays' => 365, 'maxPacks' => 50, 'priceUsd' => 4.99], $data['hourPack']);
         $this->assertEquals([['5gb', 5120, 7, true], ['20gb', 20480, 26, true], ['50gb', 51200, 65, false], ['100gb', 102400, 129, false], ['250gb', 256000, 322, false]],
             array_map(fn ($p) => [$p['key'], $p['mb'], $p['price'], $p['gcashOnly']], $data['storagePacks']));
         $this->assertArrayNotHasKey('credits', $data);

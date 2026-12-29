@@ -9,6 +9,7 @@ use App\Models\MeetlySupportTicket;
 use App\Services\Meetly\MeetlyApp;
 use App\Services\Meetly\MeetlySettings;
 use App\Services\Meetly\MeetlyTime;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Meetly > Dashboard: paying clients by plan (retired plans only while someone
@@ -52,11 +53,11 @@ class MeetlyDashboardController extends MeetlyController
             'otherPaying' => $otherPaying,
             'payingTotal' => array_sum($byPlan),
             'mrr' => $mrr,
-            'revenueMonth' => (float) (clone $paid)->where('paidAt', '>=', $now->copy()->startOfMonth())->sum('amount'),
+            'revenueMonth' => (float) (clone $paid)->where('paidAt', '>=', $now->copy()->startOfMonth())->sum(DB::raw(MeetlyPayment::PESOS)),
             'paidMonth' => (clone $paid)->where('paidAt', '>=', $now->copy()->startOfMonth())->count(),
-            'revenueAll' => (float) (clone $paid)->sum('amount'),
+            'revenueAll' => (float) (clone $paid)->sum(DB::raw(MeetlyPayment::PESOS)),
             'webinarHoursMonth' => (int) (clone $webinarMonth)->sum('hours'),
-            'webinarRevenueMonth' => (float) (clone $webinarMonth)->sum('amount'),
+            'webinarRevenueMonth' => (float) (clone $webinarMonth)->sum(DB::raw(MeetlyPayment::PESOS)),
             'reviews' => MeetlyPayment::active()->where('status', MeetlyPayment::REVIEW)->count(),
             'pending' => MeetlyPayment::active()->where('status', MeetlyPayment::PENDING)->count(),
             'clients' => MeetlyClient::active()->count(),

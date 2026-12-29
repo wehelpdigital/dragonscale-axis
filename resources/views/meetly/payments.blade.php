@@ -88,7 +88,7 @@
                                     <tr class="{{ $p->status === 'review' ? 'is-review' : '' }}">
                                         <td><a href="{{ route('meetly-payments.show', ['id' => $p->id]) }}" class="fw-semibold text-dark">{{ $p->title }}</a>@if ($p->isTest) <span class="badge bg-warning text-dark" title="PayPal's Sandbox: fake money">Test</span>@endif<div class="sub mono">{{ \Illuminate\Support\Str::limit($p->token, 12, '…') }}</div></td>
                                         <td class="text-dark">{{ $p->name ?: $p->ref }}<div class="sub">{{ $p->email }}</div></td>
-                                        <td class="text-end text-dark">₱{{ number_format((float) $p->amount, 2) }}</td>
+                                        <td class="text-end text-dark">{{ $p->amountLabel() }}</td>
                                         <td class="text-dark">{{ $p->methodLabel() ?? '—' }}</td>
                                         <td class="text-dark mono">{{ $p->reference ?: '—' }}@if ($p->senderNumber)<div class="sub">{{ $p->senderNumber }}</div>@endif</td>
                                         <td>

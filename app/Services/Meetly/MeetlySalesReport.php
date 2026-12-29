@@ -78,7 +78,7 @@ class MeetlySalesReport
         $paid = $sold->where('status', MeetlyPayment::PAID);
         $refunded = $sold->where('status', 'refunded');
         $rejected = MeetlyPayment::active()->real()->where('status', MeetlyPayment::REJECTED)
-            ->whereNotNull('reviewedAt')->whereBetween('reviewedAt', $window)->get(['id', 'amount']);
+            ->whereNotNull('reviewedAt')->whereBetween('reviewedAt', $window)->get(['id', 'amount', 'amountPhp']);
 
         $paidAmount = self::sum($paid);
 
@@ -148,7 +148,7 @@ class MeetlySalesReport
             if ($key === null || ! isset($rows[$key])) {
                 continue;
             }
-            $amount = (float) $payment->amount;
+            $amount = $payment->pesos();
             $rows[$key]['count']++;
             $rows[$key]['amount'] += $amount;
             $rows[$key][$payment->itemType === 'plan' ? 'plans' : 'extras'] += $amount;
@@ -199,6 +199,6 @@ class MeetlySalesReport
 
     private static function sum(Collection $payments): float
     {
-        return round((float) $payments->sum(fn ($p) => (float) $p->amount), 2);
+        return round((float) $payments->sum(fn ($p) => $p instanceof MeetlyPayment ? $p->pesos() : (float) $p->amount), 2);
     }
 }

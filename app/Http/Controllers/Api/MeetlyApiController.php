@@ -87,9 +87,12 @@ class MeetlyApiController extends Controller
             'item.months' => ['required_if:item.type,plan', 'nullable', 'integer', 'in:1,12'],
             'item.packs' => ['required_if:item.type,hours', 'nullable', 'integer', 'min:1', 'max:'.MeetlySettings::maxPacks()],
             'item.pack' => ['required_if:item.type,storage', 'nullable', 'string', 'max:20'],
+            // USD: a buyer outside the Philippines (PayPal only). Left out: pesos, as before.
+            'item.currency' => ['nullable', 'string', 'in:'.implode(',', MeetlySettings::CURRENCIES)],
             'ip' => ['nullable', 'string', 'max:45'],
         ], [
             'item.type.in' => 'Choose a plan, webinar time or storage.',
+            'item.currency.in' => 'A checkout is in PHP or USD.',
             'item.packs.required_if' => 'Say how many packs of webinar time.',
             'item.pack.required_if' => 'Choose a storage pack.',
             'item.months.in' => 'A plan is bought for 1 or 12 months.',

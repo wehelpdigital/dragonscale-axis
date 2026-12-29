@@ -78,7 +78,8 @@ class LemonJuiceSales extends SaleSource
             'buyerRef' => self::cut($p->ref, 100),
             'amount' => round((float) $p->amount, 2),
             'currency' => strtoupper((string) ($p->currency ?: 'PHP')),
-            'amountPhp' => strtoupper((string) ($p->currency ?: 'PHP')) === 'PHP' ? round((float) $p->amount, 2) : null,
+            // A payment in US dollars keeps its worth in pesos at that day's rate (meetly_payments.amountPhp).
+            'amountPhp' => strtoupper((string) ($p->currency ?: 'PHP')) === 'PHP' ? round((float) $p->amount, 2) : ($p->amountPhp !== null ? round((float) $p->amountPhp, 2) : null),
             'method' => self::cut($p->method, 20),
             'payAccountId' => $p->payAccountId ?: null,
             'payAccountLabel' => self::cut($accountLabel, 120),

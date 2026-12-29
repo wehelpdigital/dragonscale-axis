@@ -77,7 +77,7 @@
                                         <td class="text-dark">{{ $plans[$c->plan]['name'] ?? ucfirst((string) $c->plan) }}</td>
                                         <td class="text-dark">{{ $c->planEndsAt ? MeetlyTime::show($c->planEndsAt, '', 'M j, Y') : 'No end date' }}
                                             @if ($c->planEndsAt)<div class="sub">{{ MeetlyTime::parse($c->planEndsAt)->diffForHumans() }}</div>@endif</td>
-                                        <td>@if ($last)<a href="{{ route('meetly-payments.show', ['id' => $last->id]) }}" class="text-dark">₱{{ number_format((float) $last->amount, 2) }}</a><div class="sub">{{ $last->title }} · {{ MeetlyTime::show($last->paidAt, '', 'M j, Y') }}</div>@else<span class="text-secondary">None here (comped or set by an admin)</span>@endif</td>
+                                        <td>@if ($last)<a href="{{ route('meetly-payments.show', ['id' => $last->id]) }}" class="text-dark">{{ $last->amountLabel() }}</a><div class="sub">{{ $last->title }} · {{ MeetlyTime::show($last->paidAt, '', 'M j, Y') }}</div>@else<span class="text-secondary">None here (comped or set by an admin)</span>@endif</td>
                                         <td><span class="badge {{ \App\Models\MeetlyClient::STATUS_BADGES[$c->status] ?? 'bg-secondary' }}">{{ \App\Models\MeetlyClient::STATUSES[$c->status] ?? $c->status }}</span></td>
                                     </tr>
                                 @endforeach

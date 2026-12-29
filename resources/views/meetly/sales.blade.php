@@ -128,7 +128,7 @@
                                         <td>@if ($line['ref'])<a href="{{ route('meetly-clients.show', ['ref' => $line['ref']]) }}" class="text-dark">{{ $line['name'] ?: $line['ref'] }}</a>@else{{ $line['name'] }}@endif<div class="sub">{{ $line['email'] }}</div></td>
                                         <td class="text-dark">{{ $line['method'] ?: '—' }}</td>
                                         <td class="mono">{{ $line['reference'] ?: '—' }}</td>
-                                        <td class="text-end text-dark">{{ $peso($line['amount']) }}</td>
+                                        <td class="text-end text-dark">{{ \App\Models\MeetlyPayment::money($line['amount'], $line['currency']) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

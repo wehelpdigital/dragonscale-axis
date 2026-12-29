@@ -17,6 +17,7 @@ use App\Services\Meetly\MeetlySupport;
 use App\Services\Meetly\MeetlyTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -69,8 +70,8 @@ class MeetlyAdminApiController extends Controller
             'clients' => MeetlyClient::active()->count(),
             'paying' => MeetlyClient::active()->paying()->count(),
             'suspended' => MeetlyClient::active()->where('status', MeetlyClient::SUSPENDED)->count(),
-            'paidThisMonth' => ['count' => $paid($month, MeetlyTime::now())->count(), 'amount' => round((float) $paid($month, MeetlyTime::now())->sum('amount'), 2)],
-            'paidLastMonth' => ['count' => $paid($lastMonth, $month->copy()->subSecond())->count(), 'amount' => round((float) $paid($lastMonth, $month->copy()->subSecond())->sum('amount'), 2)],
+            'paidThisMonth' => ['count' => $paid($month, MeetlyTime::now())->count(), 'amount' => round((float) $paid($month, MeetlyTime::now())->sum(DB::raw(MeetlyPayment::PESOS)), 2)],
+            'paidLastMonth' => ['count' => $paid($lastMonth, $month->copy()->subSecond())->count(), 'amount' => round((float) $paid($lastMonth, $month->copy()->subSecond())->sum(DB::raw(MeetlyPayment::PESOS)), 2)],
             'failedEvents' => MeetlyEvent::active()->where('status', MeetlyEvent::FAILED)->count(),
         ]]);
     }

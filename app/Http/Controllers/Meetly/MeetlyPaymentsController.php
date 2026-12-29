@@ -13,6 +13,7 @@ use App\Services\Meetly\MeetlySettings;
 use App\Services\Meetly\MeetlyTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -69,7 +70,7 @@ class MeetlyPaymentsController extends MeetlyController
         return view('meetly.payments', [
             'payments' => $query->paginate(self::PER_PAGE)->withQueryString(),
             'counts' => $counts,
-            'paidTotal' => (float) MeetlyPayment::active()->real()->where('status', MeetlyPayment::PAID)->sum('amount'),
+            'paidTotal' => (float) MeetlyPayment::active()->real()->where('status', MeetlyPayment::PAID)->sum(DB::raw(MeetlyPayment::PESOS)),
             'paypalSandbox' => MeetlySettings::pay()['paypalSandbox'],
             'filters' => compact('status', 'method', 'from', 'to', 'search', 'ref'),
         ]);

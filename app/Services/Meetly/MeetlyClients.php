@@ -7,6 +7,7 @@ use App\Models\MeetlyEvent;
 use App\Models\MeetlyPayment;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The client registry (meetly_clients) and the admin's client actions.
@@ -139,7 +140,7 @@ class MeetlyClients
     /** What a client has paid in total (paid payments, tests left out). */
     public static function lifetimePaid(string $ref): float
     {
-        return (float) MeetlyPayment::active()->real()->where('ref', $ref)->where('status', MeetlyPayment::PAID)->sum('amount');
+        return (float) MeetlyPayment::active()->real()->where('ref', $ref)->where('status', MeetlyPayment::PAID)->sum(DB::raw(MeetlyPayment::PESOS));
     }
 
     private static function short($value, int $max): ?string

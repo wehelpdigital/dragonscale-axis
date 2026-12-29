@@ -129,7 +129,7 @@
                                     <tr class="{{ $p->status === 'review' ? 'is-review' : '' }}">
                                         <td><a href="{{ route('meetly-payments.show', ['id' => $p->id]) }}" class="fw-semibold text-dark">{{ $p->title }}</a></td>
                                         <td class="text-dark">{{ $p->name ?: $p->ref }}<div class="sub">{{ $p->email }}</div></td>
-                                        <td class="text-end text-dark">₱{{ number_format((float) $p->amount, 2) }}</td>
+                                        <td class="text-end text-dark">{{ $p->amountLabel() }}</td>
                                         <td class="text-dark">{{ $p->methodLabel() ?? '—' }}</td>
                                         <td><span class="badge {{ $p->statusBadge() }}">{{ $p->statusLabel() }}</span></td>
                                         <td class="text-secondary">{{ \App\Services\Meetly\MeetlyTime::show($p->created_at) }}</td>

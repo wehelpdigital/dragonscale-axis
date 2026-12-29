@@ -86,7 +86,8 @@ class MeetlyEcomOrderLogger
         $this->ensureStore($store);
         $at = ($payment->paidAt ?? now())->timezone(config('app.timezone'))->format('Y-m-d H:i:s');
         $now = now()->format('Y-m-d H:i:s');
-        $amount = round((float) $payment->amount, 2);
+        // The store's books are in pesos: a payment in US dollars counts at its worth in pesos (amountPhp).
+        $amount = $payment->pesos();
         $name = mb_substr(trim((string) $payment->name) ?: 'Meetly user '.$payment->ref, 0, 100);
         $email = $payment->email ? mb_substr((string) $payment->email, 0, 255) : null;
         $variant = match ($payment->itemType) {
@@ -165,6 +166,7 @@ class MeetlyEcomOrderLogger
                 'userName' => 'System',
                 'actionType' => 'order_created',
                 'description' => mb_substr("Order #{$number} logged from {$store}: {$payment->title}, ₱".number_format($amount, 2)
+                    .(MeetlyPayments::inDollars($payment) ? ' (US$'.number_format((float) $payment->amount, 2).')' : '')
                     .' paid with '.($payment->methodLabel() ?? 'unknown').'.', 0, 2000),
                 'deleteStatus' => 1,
                 'created_at' => $now,

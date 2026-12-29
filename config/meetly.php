@@ -37,30 +37,35 @@ return [
 
     'currency' => 'PHP',
 
+    // Buyers outside the Philippines pay in US dollars (2026-12-30), with PayPal only: the priceUsd / yearlyPriceUsd
+    // below (0 = not sold in dollars). Each payment also keeps its worth in pesos (amountPhp) at the day's rate
+    // (AI settings' USD rate), or this one when that can't be read.
+    'usd_php_rate' => 58.0,
+
     // Plans no longer sold (an audience of more than 10 people uses webinar time). Always off, whatever Settings
     // say; hidden from Settings and the client page; clients who still hold one keep it until it ends.
     'retired_plans' => ['pro', 'business'],
 
-    // Plan defaults (Meetly's config/plans.php). Prices in pesos; storage in MB.
+    // Plan defaults (Meetly's config/plans.php). Prices in pesos (priceUsd / yearlyPriceUsd: in US dollars); storage in MB.
     //   maxMeetingMinutes  the longest one meeting may run; 1440 (a whole day) is shown as "no time limit"
     //   monthlyMinutes     minutes of meeting a month while two or more people are in; 0 = no limit
     'plans' => [
         'free' => [
-            'name' => 'Free', 'price' => 0, 'yearlyPrice' => 0, 'maxParticipants' => 2, 'maxMeetingMinutes' => 1440,
+            'name' => 'Free', 'price' => 0, 'yearlyPrice' => 0, 'priceUsd' => 0, 'yearlyPriceUsd' => 0, 'maxParticipants' => 2, 'maxMeetingMinutes' => 1440,
             'monthlyMinutes' => 600, 'storageMb' => 500, 'transcriptionMinutes' => 30, 'aiClips' => false, 'watermark' => true, 'active' => true,
         ],
         'starter' => [
-            'name' => 'Starter', 'price' => 199, 'yearlyPrice' => 1990, 'maxParticipants' => 10, 'maxMeetingMinutes' => 1440,
+            'name' => 'Starter', 'price' => 199, 'yearlyPrice' => 1990, 'priceUsd' => 6.99, 'yearlyPriceUsd' => 69.99, 'maxParticipants' => 10, 'maxMeetingMinutes' => 1440,
             'monthlyMinutes' => 0, 'storageMb' => 1024, 'transcriptionMinutes' => 120, 'aiClips' => true, 'watermark' => false, 'active' => true,
         ],
         // Retired.
         'pro' => [
-            'name' => 'Pro', 'price' => 899, 'yearlyPrice' => 8990, 'maxParticipants' => 50, 'maxMeetingMinutes' => 480,
+            'name' => 'Pro', 'price' => 899, 'yearlyPrice' => 8990, 'priceUsd' => 0, 'yearlyPriceUsd' => 0, 'maxParticipants' => 50, 'maxMeetingMinutes' => 480,
             'monthlyMinutes' => 0, 'storageMb' => 51200, 'transcriptionMinutes' => 600, 'aiClips' => true, 'watermark' => false, 'active' => false,
         ],
         // Retired.
         'business' => [
-            'name' => 'Business', 'price' => 2499, 'yearlyPrice' => 24990, 'maxParticipants' => 100, 'maxMeetingMinutes' => 720,
+            'name' => 'Business', 'price' => 2499, 'yearlyPrice' => 24990, 'priceUsd' => 0, 'yearlyPriceUsd' => 0, 'maxParticipants' => 100, 'maxMeetingMinutes' => 720,
             'monthlyMinutes' => 0, 'storageMb' => 204800, 'transcriptionMinutes' => 1500, 'aiClips' => true, 'watermark' => false, 'active' => false,
         ],
     ],
@@ -71,21 +76,23 @@ return [
         'enabled' => true,
         'hours' => 2,
         'price' => 150,
+        'priceUsd' => 4.99,
         'validDays' => 365,
         'maxPacks' => 50,
     ],
 
     // Extra storage for Meetly's library (the "storage" item), each pack for validDays days. Priced about 10%
     // over what the storage costs Meetly (about $0.02 per GB a month, PHP 1.17, so PHP 1.29 per GB).
-    // gcashOnly: PayPal's fee (about PHP 17 a payment) is more than these packs cost, so they are paid with GCash only.
+    // gcashOnly: PayPal's fee (about PHP 17 a payment) is more than these packs cost, so they are paid with GCash only
+    // (and never sold in US dollars). priceUsd: scaled like Starter (PHP 199 → US$6.99), rounded to .49 / .99.
     'storage_packs' => [
         'validDays' => 30,
         'packs' => [
-            '5gb' => ['label' => '5 GB', 'mb' => 5120, 'price' => 7, 'gcashOnly' => true],
-            '20gb' => ['label' => '20 GB', 'mb' => 20480, 'price' => 26, 'gcashOnly' => true],
-            '50gb' => ['label' => '50 GB', 'mb' => 51200, 'price' => 65],
-            '100gb' => ['label' => '100 GB', 'mb' => 102400, 'price' => 129],
-            '250gb' => ['label' => '250 GB', 'mb' => 256000, 'price' => 322],
+            '5gb' => ['label' => '5 GB', 'mb' => 5120, 'price' => 7, 'priceUsd' => 0, 'gcashOnly' => true],
+            '20gb' => ['label' => '20 GB', 'mb' => 20480, 'price' => 26, 'priceUsd' => 0, 'gcashOnly' => true],
+            '50gb' => ['label' => '50 GB', 'mb' => 51200, 'price' => 65, 'priceUsd' => 2.49],
+            '100gb' => ['label' => '100 GB', 'mb' => 102400, 'price' => 129, 'priceUsd' => 4.49],
+            '250gb' => ['label' => '250 GB', 'mb' => 256000, 'price' => 322, 'priceUsd' => 10.99],
         ],
     ],
 

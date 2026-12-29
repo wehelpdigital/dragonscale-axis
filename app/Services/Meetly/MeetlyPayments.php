@@ -2,6 +2,7 @@
 
 namespace App\Services\Meetly;
 
+use App\Models\AiCurrencySetting;
 use App\Models\MeetlyPayment;
 use App\Models\PayAccount;
 use App\Services\Games\GamesReceipt;
@@ -76,6 +77,13 @@ class MeetlyPayments
         }
 
         $type = (string) ($item['type'] ?? '');
+        // Outside the Philippines: US dollars, paid with PayPal only (priceUsd; 0 = not sold in dollars).
+        $currency = strtoupper((string) ($item['currency'] ?? '')) === 'USD' ? 'USD' : 'PHP';
+        $usd = $currency === 'USD';
+        $noUsd = fn (string $field, string $what) => new MeetlyPaymentException($what.' is not sold in US dollars just now.', 422, [$field => [$what.' is not sold in US dollars just now.']]);
+        if ($usd && ! MeetlySettings::paypalReady()) {
+            throw new MeetlyPaymentException('Paying in US dollars is done with PayPal, which is not open just now. Please try again later.', 503);
+        }
         if ($type === 'plan') {
             $plan = MeetlySettings::plan((string) ($item['plan'] ?? ''));
             $months = (int) ($item['months'] ?? 0);
@@ -88,7 +96,10 @@ class MeetlyPayments
             if (! in_array($months, [1, 12], true)) {
                 throw new MeetlyPaymentException('A plan is bought for 1 or 12 months.', 422, ['item.months' => ['A plan is bought for 1 or 12 months.']]);
             }
-            $amount = MeetlySettings::planAmount($plan, $months);
+            $amount = MeetlySettings::planAmount($plan, $months, $currency);
+            if ($amount <= 0 && $usd) {
+                throw $noUsd('item.plan', 'The '.$plan['name'].' plan');
+            }
             if ($amount <= 0) {
                 throw new MeetlyPaymentException('The '.$plan['name'].' plan has no price set.', 422, ['item.plan' => ['That plan has no price set.']]);
             }
@@ -103,15 +114,21 @@ class MeetlyPayments
                 $range = 'Choose 1 to '.$pack['maxPacks'].' packs of webinar time.';
                 throw new MeetlyPaymentException($range, 422, ['item.packs' => [$range]]);
             }
+            if ($usd && $pack['priceUsd'] <= 0) {
+                throw $noUsd('item.type', 'Webinar time');
+            }
             $hours = $packs * $pack['hours'];
-            $amount = round($packs * $pack['price'], 2);
+            $amount = round($packs * ($usd ? $pack['priceUsd'] : $pack['price']), 2);
             $fields = ['itemType' => 'hours', 'packs' => $packs, 'hours' => $hours, 'validDays' => $pack['validDays'], 'title' => self::hoursTitle($hours)];
         } elseif ($type === 'storage') {
             $pack = MeetlySettings::storagePack((string) ($item['pack'] ?? ''));
             if (! $pack || $pack['price'] <= 0) {
                 throw new MeetlyPaymentException('That storage pack is not on sale just now.', 422, ['item.pack' => ['That storage pack is not on sale just now.']]);
             }
-            $amount = $pack['price'];
+            if ($usd && $pack['priceUsd'] <= 0) {
+                throw $noUsd('item.pack', 'That storage pack');
+            }
+            $amount = $usd ? $pack['priceUsd'] : $pack['price'];
             $fields = ['itemType' => 'storage', 'storagePack' => $pack['key'], 'storageMb' => $pack['mb'], 'validDays' => $pack['validDays'],
                 'title' => self::storageTitle($pack['label'], $pack['validDays'])];
         } else {
@@ -127,7 +144,8 @@ class MeetlyPayments
                     'name' => $name !== null && trim($name) !== '' ? mb_substr(trim($name), 0, 150) : $client->name,
                     'email' => $email !== null && trim($email) !== '' ? mb_substr(trim($email), 0, 191) : $client->email,
                     'amount' => $amount,
-                    'currency' => (string) config('meetly.currency', 'PHP'),
+                    'amountPhp' => $usd ? round($amount * self::phpPerUsd(), 2) : null,
+                    'currency' => $usd ? 'USD' : (string) config('meetly.currency', 'PHP'),
                     'status' => MeetlyPayment::PENDING,
                     'ip' => $ip,
                     'expiresAt' => MeetlyTime::now()->addHours(max(1, (int) config('meetly.pending_expiry_hours', 72))),
@@ -174,6 +192,9 @@ class MeetlyPayments
         $payment = Cache::lock('meetly-payment-'.$payment->id, 120)->block(30, function () use ($payment, $method, $accountId, $file, $reference, $senderNumber, $senderName, $ip) {
             $payment = $this->expireIfDue($payment->fresh());
             $this->assertPending($payment);
+            if (self::inDollars($payment)) {
+                throw new MeetlyPaymentException('This payment is in US dollars: pay it with PayPal.', 422);
+            }
             $method = $method === PayAccount::BANK ? PayAccount::BANK : PayAccount::GCASH;
             $account = $accountId ? PaySettings::readyAccount($accountId, $method) : PaySettings::main($method);
             if (! $account) {
@@ -259,7 +280,7 @@ class MeetlyPayments
     }
 
     /**
-     * PayPal: an order for this payment's amount (pesos) and the paypal.com page
+     * PayPal: an order for this payment's amount (in its currency: pesos, or US dollars) and the paypal.com page
      * the buyer approves it on.
      *
      * @return array{payment: MeetlyPayment, approveUrl: string}
@@ -274,7 +295,9 @@ class MeetlyPayments
             throw new MeetlyPaymentException('This storage pack is paid with GCash only: PayPal\'s fee is more than the pack costs.', 422);
         }
         if (! MeetlySettings::paypalReady()) {
-            throw new MeetlyPaymentException('PayPal payments are not open just now. Please pay with GCash, or try again later.', 503);
+            throw new MeetlyPaymentException(self::inDollars($payment)
+                ? 'PayPal payments are not open just now. Please try again later.'
+                : 'PayPal payments are not open just now. Please pay with GCash, or try again later.', 503);
         }
 
         // The account checkouts use now, kept on the payment: the order is captured there even if Settings change meanwhile.
@@ -515,7 +538,8 @@ class MeetlyPayments
      * method: gcash | bank | paypal. accounts: every ready account of Settings > Payments, each
      * {id, method, bankName, accountName, accountNumber, accountNumberShown, branch, qrUrl, note}; payAccount:
      * the one this payment was sent to. gcashOnly: a small storage pack PayPal is not offered for (its fee
-     * is more than the pack costs): GCash or a bank transfer only.
+     * is more than the pack costs): GCash or a bank transfer only. A payment in US dollars (currency USD, a
+     * buyer outside the Philippines) is paid with PayPal only: gcash is null and there are no accounts.
      *
      * item: {type: plan, plan, months} | {type: hours, packs, hours, validDays} (webinar time)
      *     | {type: storage, pack, mb, validDays} | {type: credits, credits, validDays} (retired)
@@ -530,6 +554,7 @@ class MeetlyPayments
         };
 
         $options = PaySettings::options(! self::gcashOnly($payment));
+        $dollars = self::inDollars($payment);
 
         return [
             'token' => $payment->token,
@@ -542,10 +567,10 @@ class MeetlyPayments
             'method' => $payment->method,
             'reference' => $payment->reference,
             'note' => $payment->note,
-            'gcash' => MeetlySettings::gcash(),
+            'gcash' => $dollars ? null : MeetlySettings::gcash(),
             // Every ready account the buyer may pay into (Settings > Payments); "gcash" above is the main GCash one.
-            'accounts' => ['gcash' => $options['gcash'], 'bank' => $options['bank']],
-            'bankEnabled' => $options['bank'] !== [],
+            'accounts' => $dollars ? ['gcash' => [], 'bank' => []] : ['gcash' => $options['gcash'], 'bank' => $options['bank']],
+            'bankEnabled' => ! $dollars && $options['bank'] !== [],
             'payAccount' => $payment->payAccount ? array_intersect_key((array) $payment->payAccount, array_flip(self::BUYER_ACCOUNT)) : null,
             'paypalEnabled' => $options['paypal']['enabled'],
             'gcashOnly' => self::gcashOnly($payment),
@@ -554,6 +579,24 @@ class MeetlyPayments
             'reviewedAt' => MeetlyTime::iso($payment->reviewedAt),
             'expiresAt' => MeetlyTime::iso($payment->expiresAt),
         ];
+    }
+
+    /** A payment in US dollars (a buyer outside the Philippines): PayPal only. */
+    public static function inDollars(MeetlyPayment $payment): bool
+    {
+        return strtoupper((string) $payment->currency) === 'USD';
+    }
+
+    /** Pesos per US dollar today (AI settings' rate, refreshed daily), else config meetly.usd_php_rate. */
+    public static function phpPerUsd(): float
+    {
+        try {
+            $rate = (float) AiCurrencySetting::getOrCreate()->getRate();
+        } catch (\Throwable $e) {
+            $rate = 0.0;
+        }
+
+        return $rate > 1 && $rate < 1000 ? $rate : (float) config('meetly.usd_php_rate', 58.0);
     }
 
     /** A storage pack that is paid with GCash only (config meetly.storage_packs, gcashOnly). */

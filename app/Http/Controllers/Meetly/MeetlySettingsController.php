@@ -102,15 +102,20 @@ class MeetlySettingsController extends MeetlyController
             'hourPack' => ['sometimes', 'array'],
             'hourPack.hours' => ['required_with:hourPack', 'integer', 'min:1', 'max:10000'],
             'hourPack.price' => ['required_with:hourPack', 'numeric', 'min:1', 'max:1000000'],
+            'hourPack.priceUsd' => ['sometimes', 'numeric', 'min:0', 'max:100000'],
             'hourPack.validDays' => ['required_with:hourPack', 'integer', 'min:1', 'max:3650'],
             'storage' => ['sometimes', 'array'],
             'storage.*' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'storageUsd' => ['sometimes', 'array'],
+            'storageUsd.*' => ['required', 'numeric', 'min:0', 'max:100000'],
         ];
         foreach (MeetlySettings::PLAN_KEYS as $key) {
             $rules["plans.$key.name"] = ['required', 'string', 'max:40'];
             if ($key !== 'free') {
                 $rules["plans.$key.price"] = ['required', 'numeric', 'min:0', 'max:1000000'];
                 $rules["plans.$key.yearlyPrice"] = ['required', 'numeric', 'min:0', 'max:10000000'];
+                $rules["plans.$key.priceUsd"] = ['sometimes', 'numeric', 'min:0', 'max:100000'];
+                $rules["plans.$key.yearlyPriceUsd"] = ['sometimes', 'numeric', 'min:0', 'max:1000000'];
             }
             foreach (MeetlySettings::PLAN_INTS as $field) {
                 $rules["plans.$key.$field"] = ['required', 'integer', 'min:0', 'max:100000000'];
@@ -119,8 +124,8 @@ class MeetlySettingsController extends MeetlyController
         $validator = Validator::make($request->all(), $rules, [
             'storage.*.required' => 'Every storage pack needs a price (0 takes it off sale).',
         ], [
-            'hourPack.hours' => 'hours per pack', 'hourPack.price' => 'webinar time price', 'hourPack.validDays' => 'days valid',
-            'storage.*' => 'storage price',
+            'hourPack.hours' => 'hours per pack', 'hourPack.price' => 'webinar time price', 'hourPack.priceUsd' => 'webinar time price in US dollars',
+            'hourPack.validDays' => 'days valid', 'storage.*' => 'storage price', 'storageUsd.*' => 'storage price in US dollars',
         ]);
         if ($validator->fails()) {
             return redirect()->route('meetly-settings.index')->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
@@ -133,6 +138,11 @@ class MeetlySettingsController extends MeetlyController
             if ($key !== 'free') {
                 $plan['price'] = round((float) ($in['price'] ?? 0), 2);
                 $plan['yearlyPrice'] = round((float) ($in['yearlyPrice'] ?? 0), 2);
+                foreach (['priceUsd', 'yearlyPriceUsd'] as $usd) {
+                    if (array_key_exists($usd, $in)) {
+                        $plan[$usd] = round((float) $in[$usd], 2);
+                    }
+                }
             }
             foreach (MeetlySettings::PLAN_INTS as $field) {
                 $plan[$field] = (int) ($in[$field] ?? 0);
@@ -149,10 +159,13 @@ class MeetlySettingsController extends MeetlyController
                 'hours' => (int) $request->input('hourPack.hours'),
                 'price' => round((float) $request->input('hourPack.price'), 2),
                 'validDays' => (int) $request->input('hourPack.validDays'),
-            ], (int) Auth::id());
+            ] + ($request->has('hourPack.priceUsd') ? ['priceUsd' => round((float) $request->input('hourPack.priceUsd'), 2)] : []), (int) Auth::id());
         }
         if ($request->has('storage')) {
             MeetlySettings::saveStoragePrices(array_map(fn ($price) => round((float) $price, 2), (array) $request->input('storage')), (int) Auth::id());
+        }
+        if ($request->has('storageUsd')) {
+            MeetlySettings::saveStoragePricesUsd(array_map(fn ($price) => round((float) $price, 2), (array) $request->input('storageUsd')), (int) Auth::id());
         }
 
         return redirect()->route('meetly-settings.index')->with('success', 'Plans and prices saved. Meetly reads them from GET /site, and new checkouts are priced from them.');

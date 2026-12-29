@@ -24,7 +24,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
             <div>
                 <h4 class="text-dark mb-1">{{ $payment->title }} <span class="badge {{ $payment->statusBadge() }} align-middle">{{ $payment->statusLabel() }}</span>@if ($payment->isTest) <span class="badge bg-warning text-dark align-middle" title="PayPal's Sandbox: fake money, not a sale">Test</span>@endif</h4>
-                <div class="text-secondary"><span class="text-dark fw-semibold">₱{{ number_format((float) $payment->amount, 2) }}</span> · {{ $payment->methodLabel() ?? 'no method chosen yet' }} · <span class="mono">{{ $payment->token }}</span></div>
+                <div class="text-secondary"><span class="text-dark fw-semibold">{{ $payment->amountLabel() }}</span> · {{ $payment->methodLabel() ?? 'no method chosen yet' }} · <span class="mono">{{ $payment->token }}</span></div>
             </div>
             <a href="{{ route('meetly-payments.index') }}" class="btn btn-outline-secondary"><i class="bx bx-arrow-back me-1"></i>All payments</a>
         </div>
@@ -39,7 +39,7 @@
                             <div><span>Email</span><b>{{ $payment->email ?: '—' }}</b></div>
                             <div><span>Meetly ref</span><b class="mono">{{ $payment->ref }}</b></div>
                             <div><span>Item</span><b>{{ \App\Services\Meetly\MeetlyPayments::itemLabel($payment) }}</b></div>
-                            <div><span>Amount</span><b>₱{{ number_format((float) $payment->amount, 2) }} {{ $payment->currency }}</b></div>
+                            <div><span>Amount</span><b>{{ $payment->amountLabel() }} {{ $payment->currency }}@if ($payment->amountPhp !== null && strtoupper((string) $payment->currency) !== 'PHP') <span class="text-secondary fw-normal">(about ₱{{ number_format($payment->pesos(), 2) }})</span>@endif</b></div>
                             <div><span>Created</span><b>{{ MeetlyTime::show($payment->created_at) }}</b></div>
                             <div><span>Expires</span><b>{{ MeetlyTime::show($payment->expiresAt) }}</b></div>
                             <div><span>Paid</span><b>{{ MeetlyTime::show($payment->paidAt) }}</b></div>
@@ -168,7 +168,7 @@
                         <div class="card-body">
                             <div class="sec-title">Approve</div>
                             <p class="text-secondary small">The payment becomes paid, is logged in /ecom-orders, and Meetly applies it (the plan, the webinar time or the storage).</p>
-                            <form method="POST" action="{{ route('meetly-payments.approve') }}" onsubmit="return confirm('Approve this payment of ₱{{ number_format((float) $payment->amount, 2) }}?');">
+                            <form method="POST" action="{{ route('meetly-payments.approve') }}" onsubmit="return confirm('Approve this payment of {{ $payment->amountLabel() }}?');">
                                 @csrf
                                 <input type="hidden" name="id" value="{{ $payment->id }}">
                                 <label class="form-label text-dark" for="mlApproveNote">Note for the buyer (optional)</label>

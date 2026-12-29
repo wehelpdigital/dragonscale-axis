@@ -58,11 +58,14 @@ class MeetlyPayment extends BaseModel
     /** Paid by sending money to one of our accounts, with a receipt the AI and/or a person checks. */
     public const TRANSFERS = ['gcash', 'bank'];
 
+    /** What a payment is worth in pesos, for money totals: amountPhp for a dollar payment (at that day's rate), else its amount. */
+    public const PESOS = 'COALESCE(amountPhp, amount)';
+
     /** The statuses Meetly hears about (payment.updated). */
     public const NOTIFY = [self::PAID, self::REJECTED, self::REVIEW];
 
     protected $fillable = [
-        'token', 'clientId', 'ref', 'name', 'email', 'itemType', 'plan', 'months', 'packs', 'hours', 'credits', 'storagePack', 'storageMb', 'validDays', 'title', 'amount',
+        'token', 'clientId', 'ref', 'name', 'email', 'itemType', 'plan', 'months', 'packs', 'hours', 'credits', 'storagePack', 'storageMb', 'validDays', 'title', 'amount', 'amountPhp',
         'currency', 'status', 'method', 'payAccountId', 'payAccount', 'reference', 'referenceKey', 'senderNumber', 'senderName', 'proofPath', 'proofMime', 'proofSha',
         'aiVerdict', 'aiStatus', 'note', 'adminNote', 'paypalOrderId', 'paypalMode', 'paypalCaptureId', 'paypalPayer', 'paypalCheckedAt', 'ip', 'isTest',
         'paidAt', 'reviewedAt', 'reviewedBy', 'expiresAt', 'callbackStatus', 'callbackAttempts', 'callbackLastError', 'callbackNextAt',
@@ -78,6 +81,7 @@ class MeetlyPayment extends BaseModel
         'storageMb' => 'integer',
         'validDays' => 'integer',
         'amount' => 'decimal:2',
+        'amountPhp' => 'decimal:2',
         'aiVerdict' => 'array',
         'payAccountId' => 'integer',
         'payAccount' => 'array',
@@ -93,6 +97,26 @@ class MeetlyPayment extends BaseModel
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
+
+    /** An amount as buyers see it: "US$6.99" for dollars, "₱199.00" for pesos. */
+    public static function money($amount, ?string $currency = 'PHP'): string
+    {
+        return strtoupper((string) $currency) === 'USD'
+            ? 'US$'.number_format((float) $amount, 2)
+            : '₱'.number_format((float) $amount, 2);
+    }
+
+    /** This payment's amount in the currency it was charged in. */
+    public function amountLabel(): string
+    {
+        return self::money($this->amount, $this->currency);
+    }
+
+    /** What this payment is worth in pesos (see PESOS). */
+    public function pesos(): float
+    {
+        return round((float) ($this->amountPhp ?? $this->amount), 2);
+    }
 
     /** Sales & Orders shows each change at once (the ledger row is read again once the change is committed). */
     protected static function booted(): void
