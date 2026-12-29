@@ -247,6 +247,12 @@
                                 <span key="t-rg-clients">Clients</span>
                             </a>
                         </li>
+                        <li class="{{ request()->is('resort-guru-store-traffic*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('resort-guru-store-traffic.index') }}" class="waves-effect {{ request()->is('resort-guru-store-traffic*') ? 'active' : '' }}">
+                                <i class="bx bx-line-chart"></i>
+                                <span key="t-rg-store-traffic">Store traffic</span>
+                            </a>
+                        </li>
                         <li class="{{ request()->is('resort-guru-resorts*') ? 'mm-active' : '' }}">
                             <a href="{{ route('resort-guru-resorts.index') }}" class="waves-effect {{ request()->is('resort-guru-resorts*') ? 'active' : '' }}">
                                 <i class="bx bx-building-house"></i>

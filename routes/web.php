@@ -859,6 +859,11 @@ Route::get('/resort-guru-owners-show', [App\Http\Controllers\resortGuruAdmin\RgO
 Route::post('/resort-guru-owners-update', [App\Http\Controllers\resortGuruAdmin\RgOwnersController::class, 'update'])->name('resort-guru-owners.update')->middleware('auth');
 Route::post('/resort-guru-owners-role', [App\Http\Controllers\resortGuruAdmin\RgOwnersController::class, 'role'])->name('resort-guru-owners.role')->middleware('auth');
 Route::post('/resort-guru-owners-reset-password', [App\Http\Controllers\resortGuruAdmin\RgOwnersController::class, 'resetPassword'])->name('resort-guru-owners.reset-password')->middleware('auth');
+// TouristGuidePh > Store traffic: the store owners' business pages, read from the site's own recording (/bh/api/stores, /bh/api/store)
+Route::get('/resort-guru-store-traffic', [App\Http\Controllers\resortGuruAdmin\RgStoreTrafficController::class, 'index'])->name('resort-guru-store-traffic.index')->middleware('auth');
+Route::get('/resort-guru-store-traffic-show', [App\Http\Controllers\resortGuruAdmin\RgStoreTrafficController::class, 'show'])->name('resort-guru-store-traffic.show')->middleware('auth');
+Route::get('/resort-guru-store-traffic-heatmap', [App\Http\Controllers\resortGuruAdmin\RgStoreTrafficController::class, 'heatmapData'])->name('resort-guru-store-traffic.heatmap')->middleware('auth');
+Route::get('/resort-guru-store-traffic-visit', [App\Http\Controllers\resortGuruAdmin\RgStoreTrafficController::class, 'visit'])->name('resort-guru-store-traffic.visit')->middleware('auth');
 
 // Resorts
 Route::get('/resort-guru-resorts', [App\Http\Controllers\resortGuruAdmin\RgResortsController::class, 'index'])->name('resort-guru-resorts.index')->middleware('auth');

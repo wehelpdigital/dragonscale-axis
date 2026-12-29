@@ -180,7 +180,12 @@
 
         <div class="card">
             <div class="card-body">
-                <h5 class="card-title text-dark"><i class="bx bx-store me-1"></i>Businesses ({{ count($businessList) }})</h5>
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <h5 class="card-title text-dark mb-0"><i class="bx bx-store me-1"></i>Businesses ({{ count($businessList) }})</h5>
+                    @if(!empty($businessList))
+                        <a href="{{ count($businessList) === 1 ? route('resort-guru-store-traffic.show', ['id' => $businessList[0]['id']]) : route('resort-guru-store-traffic.index', ['owner' => $owner['id']]) }}" class="btn btn-sm btn-outline-primary"><i class="bx bx-line-chart me-1"></i>Store traffic</a>
+                    @endif
+                </div>
                 @if(empty($businessList))
                     <p class="text-secondary small mb-0">No businesses yet. A store owner adds them on the site under My businesses.</p>
                 @else
@@ -199,7 +204,10 @@
                                         <div class="small text-secondary">Hidden: {{ $b['hiddenReason'] }}</div>
                                     @endif
                                 </div>
-                                <span class="badge {{ $bc }}">{{ $b['status'] === 'published' ? 'Live' : ucfirst($b['status']) }}</span>
+                                <div class="text-end">
+                                    <span class="badge {{ $bc }}">{{ $b['status'] === 'published' ? 'Live' : ucfirst($b['status']) }}</span>
+                                    <div><a href="{{ route('resort-guru-store-traffic.show', ['id' => $b['id']]) }}" class="small text-primary text-nowrap" title="Who visits this store's page, the heatmaps and the visits"><i class="bx bx-line-chart"></i> Traffic</a></div>
+                                </div>
                             </li>
                         @endforeach
                     </ul>

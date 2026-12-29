@@ -132,7 +132,7 @@
                                         <td><span class="badge {{ $statusBadges[$a['status']] ?? 'bg-secondary' }}">{{ ucfirst($a['status']) }}</span></td>
                                         <td class="text-center text-dark">
                                             {{ $a['businesses'] }}
-                                            @if($a['businesses'] > 0)<div class="small text-secondary">{{ $a['published'] }} live</div>@endif
+                                            @if($a['businesses'] > 0)<div class="small text-secondary">{{ $a['published'] }} live · <a href="{{ route('resort-guru-store-traffic.index', ['owner' => $a['id']]) }}" class="text-primary" title="Who visits this client's store pages">traffic</a></div>@endif
                                         </td>
                                         <td class="text-center text-dark">{{ $a['trips'] }}</td>
                                         <td class="text-secondary small">{{ \App\Support\RgAccounts::when($a['lastLoginAt'], true) }}</td>
