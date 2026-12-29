@@ -76,6 +76,10 @@
                         </a>
                     @endforeach
                 </div>
+                @if (! empty($waitingElsewhere))
+                    <p class="sub mt-n2 mb-3 text-dark" id="soWaitingElsewhere"><i class="bx bx-info-circle me-1"></i>{{ $waitingElsewhere }} more {{ $waitingElsewhere === 1 ? 'sale needs' : 'sales need' }} a person but {{ $waitingElsewhere === 1 ? 'is' : 'are' }} not in this view (an older date or another filter). The sidebar's number counts {{ $waitingElsewhere === 1 ? 'it' : 'them' }} too.
+                        <a href="{{ route('sales-orders.index', ['status' => [SalesOrder::REVIEW], 'range' => 'all']) }}" class="fw-semibold">Show every sale that needs a person</a>.</p>
+                @endif
                 @if ($f['ignored'])
                     <p class="sub mt-n2 mb-3"><i class="bx bx-hide me-1"></i>Ignored sales: left out of every other tab, the tiles, the report, the sidebar's number and the sales flows. Nothing changed in their business. One comes back by itself when it is paid, or when a new receipt comes in and needs a person.</p>
                 @endif

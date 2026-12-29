@@ -192,6 +192,20 @@ final class SalesReport
      * ignored sales left out of them and given their own last line (key "ignored").
      * Each line has the query that lists it (query: status, ignored).
      */
+    /**
+     * Sales that need a person (the sidebar's number) but are not in this view: ordered
+     * before its dates, or left out by another filter. The list says so, with a link.
+     */
+    public static function waitingElsewhere(array $f): int
+    {
+        if ($f['ignored']) {
+            return 0;
+        }
+        $here = self::base(self::counted($f), false)->where('status', SalesOrder::REVIEW)->where('isTest', false)->count();
+
+        return max(0, SalesLedger::waiting()->count() - $here);
+    }
+
     public static function byStatus(array $f): array
     {
         $counted = self::counted($f);

@@ -383,8 +383,17 @@ final class SalesLedger
             return 0;
         }
 
-        return (int) Cache::remember('sales-ledger-waiting', 60, fn () => SalesOrder::active()->where('status', SalesOrder::REVIEW)
-            ->when(self::canIgnore(), fn ($q) => $q->whereNull('ignoredAt'))->count());
+        return (int) Cache::remember('sales-ledger-waiting', 60, fn () => self::waiting()->count());
+    }
+
+    /**
+     * The sales that need a person, as the sidebar counts them: waiting for a person to
+     * check, not ignored and not a test (the list leaves tests out unless asked).
+     */
+    public static function waiting()
+    {
+        return SalesOrder::active()->where('status', SalesOrder::REVIEW)->where('isTest', false)
+            ->when(self::canIgnore(), fn ($q) => $q->whereNull('ignoredAt'));
     }
 
     /** The ignore columns are there (their migration ran): a yes is remembered. */
@@ -403,5 +412,7 @@ final class SalesLedger
     public static function forgetCounts(): void
     {
         Cache::forget('sales-ledger-waiting');
+        // LemonJuice's own badge leaves out the payments ignored here
+        \App\Services\Meetly\MeetlyBadges::forget();
     }
 }

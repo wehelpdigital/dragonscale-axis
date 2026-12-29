@@ -38,6 +38,7 @@ class SalesOrdersController extends Controller
             'orders' => $orders,
             'kpis' => SalesReport::kpis($f),
             'statuses' => SalesReport::byStatus($f),
+            'waitingElsewhere' => SalesReport::waitingElsewhere($f),
             'states' => SalesLedger::states(),
             'options' => SalesReport::options(),
             'narrowed' => SalesReport::narrowed($f),

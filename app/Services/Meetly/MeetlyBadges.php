@@ -6,8 +6,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The sidebar's Meetly badges: payments waiting for a person, and open
- * support tickets. Kept for a minute. Any error (the tables not made yet on
+ * The sidebar's Meetly badges: payments waiting for a person (less the ones
+ * ignored in Sales & Orders), and open support tickets. Kept for a minute. Any error (the tables not made yet on
  * this host, the database busy) gives zeros, so the sidebar always renders.
  */
 final class MeetlyBadges
@@ -45,7 +45,10 @@ final class MeetlyBadges
     private static function fresh(): array
     {
         try {
-            $reviews = (int) DB::table('meetly_payments')->where('delete_status', 'active')->where('status', 'review')->count();
+            $reviews = (int) DB::table('meetly_payments as p')->where('p.delete_status', 'active')->where('p.status', 'review')
+                ->when(\App\Services\Sales\SalesLedger::canIgnore(), fn ($q) => $q->whereNotExists(fn ($s) => $s->select(DB::raw(1))
+                    ->from('sales_orders as s')->where('s.source', 'lemonjuice')->whereColumn('s.sourceId', 'p.id')->whereNotNull('s.ignoredAt')))
+                ->count();
         } catch (\Throwable $e) {
             $reviews = 0;
         }

@@ -124,4 +124,38 @@ class SalesIgnoreTest extends SalesTestCase
         $this->actingAs($admin)->postJson(route('sales-orders.ignore'), ['id' => $paid->id])->assertStatus(409);
         $this->actingAs($admin)->get(route('sales-orders.show', ['id' => $paid->id]))->assertOk()->assertDontSee('Ignore this sale', false);
     }
+
+    /**
+     * The user (2026-12-29): "i already ignored all payments in sales and orders > orders but
+     * still has 3 in the notification number". The sidebar's numbers count only what the list
+     * can show: no test payments, nothing ignored (LemonJuice's own number too), and the list
+     * says when some that need a person are outside its dates.
+     */
+    public function test_the_sidebar_numbers_match_what_was_ignored(): void
+    {
+        $admin = $this->admin();
+        $recent = $this->sale(MeetlyPayment::REVIEW);
+        $this->sale(MeetlyPayment::REVIEW, ['isTest' => true]);
+        $oldId = $this->meetlyPayment(499, MeetlyPayment::REVIEW, $this->ago(45));
+        SalesLedger::sync(null, true);
+        $old = SalesOrder::where('source', 'lemonjuice')->where('sourceId', $oldId)->firstOrFail();
+
+        $this->assertSame(2, SalesLedger::waitingCount(), 'a test payment is not counted');
+        $this->assertSame(3, \App\Services\Meetly\MeetlyBadges::counts()['reviews']);
+
+        // ignoring what the default list (last 30 days) shows leaves the older one, and the list says so
+        $this->actingAs($admin)->postJson(route('sales-orders.ignore'), ['ids' => [$recent->id]])->assertOk();
+        $this->assertSame(1, SalesLedger::waitingCount());
+        $this->assertSame(2, \App\Services\Meetly\MeetlyBadges::counts()['reviews'], 'LemonJuice leaves out what was ignored');
+        $this->actingAs($admin)->get(route('sales-orders.index'))->assertOk()
+            ->assertSee('1 more sale needs a person but is not in this view', false)
+            ->assertSee('Show every sale that needs a person', false);
+        $this->actingAs($admin)->get(route('sales-orders.index', ['status' => ['review'], 'range' => 'all']))->assertOk()
+            ->assertSee($old->orderNo, false)->assertDontSee('not in this view', false);
+
+        $this->actingAs($admin)->postJson(route('sales-orders.ignore'), ['ids' => [$old->id]])->assertOk();
+        $this->assertSame(0, SalesLedger::waitingCount());
+        $this->actingAs($admin)->get(route('sales-orders.index'))->assertOk()->assertDontSee('not in this view', false);
+        $this->actingAs($admin)->get(route('sales-orders.index'))->assertOk()->assertDontSee('title="Sales waiting for a person to check"', false);
+    }
 }
