@@ -22,6 +22,11 @@
     #so .chip .n { font-size: .72rem; padding: 0 .45rem; border-radius: 999px; background: var(--bs-secondary-bg); color: var(--bs-body-color); }
     #so .chip.is-on .n { background: rgb(255 255 255 / .25); color: #fff; }
     #so .chip.is-hot .n { background: var(--bs-danger); color: #fff; }
+    #so .chip.is-aside { border-style: dashed; }
+    #so .chip.is-aside.is-on { border-style: solid; background: var(--bs-dark); border-color: var(--bs-dark); }
+    #so .so-tick { width: 2.25rem; }
+    #so .so-bulk { position: sticky; top: 70px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+        padding: .5rem .75rem; margin-bottom: .5rem; border-radius: .5rem; background: var(--bs-primary-bg-subtle); border: 1px solid var(--bs-primary-border-subtle); }
     #so .empty { text-align: center; color: var(--bs-secondary-color); padding: 2.5rem 1rem; border: 1px dashed var(--bs-border-color); border-radius: .75rem; }
     #so .empty i { font-size: 2.2rem; display: block; margin-bottom: .4rem; }
     #so .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .6rem 1rem; }

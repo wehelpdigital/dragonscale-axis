@@ -97,6 +97,18 @@ class TouristGuideSales extends SaleSource
         ];
     }
 
+    /** TouristGuide.ph: the Gold Points top-up page; why a top-up was rejected. */
+    public function forBuyer(SalesOrder $order): array
+    {
+        $t = RgDb::table('rg_gp_topups')->where('id', $order->sourceId)->first();
+        $site = \App\Services\MailFlows\MailFlows::audience('touristguide')['site'];
+
+        return array_filter([
+            'pay_link' => $site.'/dashboard/gold-points/topup',
+            'reason' => $order->status === SalesOrder::REJECTED ? trim((string) ($t->rejection_reason ?? '')) : null,
+        ]);
+    }
+
     public function detail(SalesOrder $order): array
     {
         $t = RgDb::table('rg_gp_topups')->where('id', $order->sourceId)->first();

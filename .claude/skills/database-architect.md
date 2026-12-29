@@ -953,6 +953,13 @@ Migration `2026_12_23_800000_create_mailflow_tables` (guarded; models `MailFlow`
 - `mailflow_sends`: runId, flowId, contactId, audience, stepId, toEmail, subject, html, status, error, via, messageId, token char (open / click / unsubscribe links), sentAt, openedAt, clickedAt, opens, clicks, delete_status.
 - `mailflow_events`: audience, type, uuid (once per event, e.g. `rg:<uuid>` from TouristGuide.ph), email, payload json, receivedAt, handledAt, note.
 - `mailflow_settings`: audience, values json.
+- Since 2026-12-29 the audiences also include `sales_lemonjuice`, `sales_anee`, `sales_touristguide`, `sales_salpakan` and `sales_store` (Sales & Orders > Email flows): their contacts are buyers (`sourceType` `sale`, `sourceId` the `sales_orders` id) and their runs' `cycleKey` is `sale:{id}`.
+
+### 2.5m Sales & Orders and Settings > Payments (`sales_*`, `pay_*`, 2026-12-29)
+
+- `pay_accounts` / `pay_settings` (migration `2026_12_29_200000_create_pay_settings`): the GCash and bank accounts buyers pay into (method, label, bankName, accountName, accountNumber, nameOnReceipt, branch, qrPath, note, enabled, sortOrder, delete_status) and one JSON row `main` (`PaySettings::DEFAULTS`).
+- `sales_orders` (migration `2026_12_29_300000_create_sales_orders`): one row per sale of every business, unique `source` + `sourceId`; orderNo, businessKey, company, product, itemType, itemTitle, buyer, amount, currency, amountPhp decimal(15,2), method, payAccountId / payAccountLabel, reference, channel, status, sourceStatus, aiVerdict, isTest, orderedAt, paidAt, decidedAt, delete_status. `sales_sources`: each source's last read and last error.
+- Migration `2026_12_29_400000_sales_orders_ignore` adds `ignoredAt` (indexed), `ignoredBy` (users id), `ignoredStatus` (string 20, the status when it was ignored) and `ignoreNote` (300), all nullable. They are written only by `SalesLedger::ignore` / `unignore` / `bringBack`, never by a read of the sources.
 
 Migration `2026_12_23_810000_salpakan_generals_name` renames the game's e-commerce store (and the store name on its orders / refunds) from "Salpakan Tactics!" to "Salpakan Generals" (down() renames back).
 

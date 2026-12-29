@@ -38,9 +38,8 @@ final class PlanResults
     const DAYS = [7, 14, 28, 56, 84];
     const WINDOW = 28;
 
-    /** Who marked a finished batch done, and how long after its last thing was done (archiveFinished). */
+    /** Who marked a finished batch done (archiveFinished). */
     const ARCHIVER = 'DS AXIS (everything in it was done)';
-    const SETTLE_MINUTES = 60;
 
     // ------------------------------------------------------------------ closing and opening a batch
 
@@ -59,14 +58,16 @@ final class PlanResults
 
     /**
      * A finished batch goes to Archived by itself (2026-12-24; the user: "for completed batch auto move it to archives
-     * (have an archived in action plan)"). Finished: nothing in it is to do, something in it is done, DS AXIS has looked
-     * at every done thing on the website and none is missing there (a missing one keeps it in Batches, where it shows),
-     * and the last was done an hour ago or more (time to change one's mind). It is marked done as by the button: Reports >
-     * Batches records what changed after it. Left alone: a batch the analysis may still be reading (the company is being
-     * analyzed), one whose Content growth run still puts things in it, anee.io's "Recommend anee.io" batch, which
-     * closes itself when every post is read (AneeRefit), and a batch switched "Ready to be fixed", which the desktop app's
-     * own closer marks done a day after its last fix (DesktopApp::closeFinished: an undo can still put a thing back on the
-     * list until then). seo:work runs it every minute. Returns how many.
+     * (have an archived in action plan)"). Finished: nothing in it is to do and something in it is done (the rest
+     * skipped). Since 2026-12-29 (the user: "if a batch has all done like 10 of 10 done, then auto mark that batch as
+     * done, no need for the user of ds axis to mark it manually") it no longer waits: not for DS AXIS's look at the
+     * website (the done things are still looked at, again and again, from Archived), not an hour, not a day for the
+     * desktop app. A thing put back on the list later (an undo, a fix the desktop app took back) brings a batch DS AXIS
+     * closed back to Batches (Plans::reopen, bringBack). It is marked done as by the button: Reports > Batches records
+     * what changed after it. Left alone: a batch the analysis may still be reading (the company is being analyzed), one
+     * whose Content growth run still puts things in it, and anee.io's "Recommend anee.io" batch, which closes itself when
+     * every post is read (AneeRefit). A batch switched "Ready to be fixed" is the desktop app's closer's
+     * (DesktopApp::closeFinished, the same rule). seo:work runs it every minute. Returns how many.
      */
     public static function archiveFinished(int $max = 50): int
     {
@@ -102,18 +103,27 @@ final class PlanResults
         return $n;
     }
 
-    /** How long after its last done thing a finished batch moves to Archived: a day for one the desktop app fixes, else an hour. */
-    public static function settleMinutes(SeoPlanBatch $b): int
+    /** A batch DS AXIS marked done by itself (everything in it was done), which a thing put back on the list brings back. */
+    public static function closedByItself(SeoPlanBatch $b): bool
     {
-        return $b->readyToFix && DesktopApp::ready() ? DesktopApp::CLOSE_HOURS * 60 : self::SETTLE_MINUTES;
+        return $b->status === SeoPlanBatch::DONE && in_array((string) $b->doneBy, [self::ARCHIVER, DesktopApp::WHO], true);
+    }
+
+    /** Back to Batches when DS AXIS closed it by itself and a thing in it is to do again. True when it was brought back. */
+    public static function bringBack(SeoPlanBatch $b): bool
+    {
+        if (!self::closedByItself($b)) {
+            return false;
+        }
+        self::reopen($b);
+
+        return true;
     }
 
     /**
      * Why an open batch is not archived yet, or null when it is finished. For the page: 'todo' (something is to do),
-     * 'nothing' (nothing in it is done), 'looking' (DS AXIS has not looked at a done thing yet), 'missing' (a done thing is
-     * not on the website), 'settling' (its last thing was done less than settleMinutes() ago), 'busy' (an analysis or a
-     * Content growth run still works on it), 'own' (anee.io's rewrites, closed by themselves). A batch switched ready
-     * for the desktop app: only 'todo', 'nothing' and 'settling' (its closer does not wait for the looks).
+     * 'nothing' (nothing in it is done), 'busy' (an analysis or a Content growth run still works on it), 'own' (anee.io's
+     * rewrites, closed by themselves). A batch switched ready for the desktop app: only 'todo' and 'nothing'.
      */
     public static function finished(SeoPlanBatch $b): ?string
     {
@@ -131,19 +141,8 @@ final class PlanResults
         if ($done->isEmpty()) {
             return 'nothing';
         }
-        $last = $done->max('doneAt');
-        $settling = $last && $last->gt(Carbon::now()->subMinutes(self::settleMinutes($b)));
         if ($b->readyToFix && DesktopApp::ready()) {
-            return $settling ? 'settling' : null;
-        }
-        if ($done->contains(fn ($i) => $i->checkState === SeoPlanItem::WAITING)) {
-            return 'looking';
-        }
-        if ($done->contains(fn ($i) => in_array($i->checkState, [SeoPlanItem::MISSING, SeoPlanItem::BACK], true))) {
-            return 'missing';
-        }
-        if ($settling) {
-            return 'settling';
+            return null;
         }
         if (SeoPlan::active()->where('usersId', $b->usersId)->where('businessKey', $b->businessKey)->whereIn('status', [SeoPlan::COLLECTING, SeoPlan::ANALYZING])->exists()) {
             return 'busy';

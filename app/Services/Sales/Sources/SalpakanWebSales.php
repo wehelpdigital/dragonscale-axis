@@ -95,6 +95,14 @@ class SalpakanWebSales extends SaleSource
         return (string) (config('games.'.$gameKey.'.name') ?: ucfirst($gameKey ?: 'Game'));
     }
 
+    /** Salpakan Generals on the web: the note the player was given. */
+    public function forBuyer(SalesOrder $order): array
+    {
+        $p = GamePayment::find($order->sourceId);
+
+        return array_filter(['reason' => $order->status === SalesOrder::REJECTED ? trim((string) ($p?->reviewNote ?? '')) : null]);
+    }
+
     public function detail(SalesOrder $order): array
     {
         $p = GamePayment::find($order->sourceId);

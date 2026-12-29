@@ -362,7 +362,7 @@ class DesktopAppTest extends SeoTestCase
         $this->assertSame(80, mb_strlen(DB::table('seo_fix_log')->value('appliedBy')));
     }
 
-    public function test_a_finished_ready_batch_is_marked_done_a_day_after_its_last_fix(): void
+    public function test_a_finished_ready_batch_is_marked_done_as_soon_as_all_is_done(): void
     {
         $site = $this->site('anee', 'https://anee.io');
         $ready = ['readyToFix' => true, 'readyAt' => Carbon::now()];
@@ -378,14 +378,19 @@ class DesktopAppTest extends SeoTestCase
         $skipped = $this->batch($site, 4, $ready);    // nothing was done in it
         $this->thing($skipped, $site, ['status' => SeoPlanItem::SKIPPED]);
 
-        $this->assertSame(0, DesktopApp::closeFinished(), 'its last fix is 20 hours old');
-        Carbon::setTestNow(Carbon::now()->addHours(5));
+        // 2026-12-29 (the user: "if a batch has all done like 10 of 10 done, then auto mark that batch as done"): at once, no day's wait
+        $this->assertSame(1, DesktopApp::closeFinished(), 'all done: marked done at once');
         $this->artisan('seo:work')->assertExitCode(0);
         $this->assertSame([SeoPlanBatch::DONE, SeoPlanBatch::OPEN, SeoPlanBatch::DONE, SeoPlanBatch::OPEN], array_map(fn ($x) => $x->refresh()->status, [$b, $left, $mine, $skipped]));
-        $this->assertSame([DesktopApp::WHO, PlanResults::ARCHIVER], [$b->doneBy, $mine->doneBy], 'a ready batch is the desktop app\'s to close, a day after its last fix');
+        $this->assertSame([DesktopApp::WHO, PlanResults::ARCHIVER], [$b->doneBy, $mine->doneBy], 'a ready batch is the desktop app\'s to close');
         $this->assertNotNull($b->nextRecordAt, 'what changes after it is recorded');
         $this->assertNotNull($b->baseline);
         $this->assertSame(0, DesktopApp::closeFinished());
+
+        // a fix taken back (or undone) later brings the batch back to Batches, with the thing to do again
+        $fix = SeoPlanItem::active()->where('batchId', $b->id)->where('status', SeoPlanItem::DONE)->sole();
+        \App\Modules\SeoManager\Services\Plans\Plans::reopen($fix);
+        $this->assertSame([SeoPlanBatch::OPEN, null, SeoPlanItem::TODO], [$b->refresh()->status, $b->doneBy, $fix->refresh()->status]);
     }
 
     // ------------------------------------------------------------------ Settings

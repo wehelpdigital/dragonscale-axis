@@ -50,6 +50,17 @@ abstract class SaleSource
         return [];
     }
 
+    /**
+     * What the buyer's emails (Sales & Orders' email flows) may say about this sale:
+     * pay_link (where they finish or pay again: a waiting checkout's own page when
+     * there is one) and reason (why a payment was not accepted, as the buyer was
+     * told). Empty values are left out; the flow then uses its Settings' link.
+     */
+    public function forBuyer(SalesOrder $order): array
+    {
+        return [];
+    }
+
     public function canApprove(SalesOrder $order): bool
     {
         return false;

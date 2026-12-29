@@ -253,6 +253,37 @@
         </div>
     </div>
 
+    {{-- Download the action plan as a CSV: which company, only what is not done yet or everything, open batches or Archived too --}}
+    <div class="modal fade" id="apCsvModal" tabindex="-1" aria-labelledby="apCsvTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="apCsvForm" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="apCsvTitle"><i class="bx bx-download text-primary me-2" aria-hidden="true"></i>Download the action plan as CSV</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label text-dark fw-semibold" for="apCsvCompany">Company</label>
+                    <select class="form-select" id="apCsvCompany"></select>
+                    <fieldset class="mt-3">
+                        <legend class="form-label text-dark fw-semibold fs-6 mb-1">What</legend>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="apCsvOnly" id="apCsvTodo" value="todo" checked><label class="form-check-label text-dark" for="apCsvTodo">Only what is not done yet</label></div>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="apCsvOnly" id="apCsvEvery" value="all"><label class="form-check-label text-dark" for="apCsvEvery">Everything: done, skipped and not done</label></div>
+                    </fieldset>
+                    <fieldset class="mt-3">
+                        <legend class="form-label text-dark fw-semibold fs-6 mb-1">Batches</legend>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="apCsvBatches" id="apCsvOpen" value="open" checked><label class="form-check-label text-dark" for="apCsvOpen">The open ones (Batches)</label></div>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="apCsvBatches" id="apCsvArch" value="all"><label class="form-check-label text-dark" for="apCsvArch">Archived ones too</label></div>
+                    </fieldset>
+                    <div class="form-text text-secondary mt-2">One row for each thing, with its company, batch, status, how to do it and a brief for an AI.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="bx bx-download me-1" aria-hidden="true"></i>Download</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     {{-- The admin's own thing to do, in an open batch or in a new one (PlanOwn) --}}
     @if (!empty($own))
     <div class="modal fade" id="apOwnModal" tabindex="-1" aria-labelledby="apOwnTitle" aria-hidden="true">
@@ -486,12 +517,13 @@
             return;
         }
         const p = st.D.pager;
-        $('#apBatches').html(views() + (archived ? '<div class="ap-hint"><i class="bx bx-archive" aria-hidden="true"></i><div>The batches that are done. A batch moves here by itself when everything in it is done (or skipped) and DS AXIS has seen the changes on the website, or when you mark it done. ' +
+        $('#apBatches').html(views() + (archived ? '<div class="ap-hint"><i class="bx bx-archive" aria-hidden="true"></i><div>The batches that are done. A batch moves here by itself as soon as everything in it is done (or skipped), or when you mark it done; DS AXIS goes on looking at its changes on the website, and a thing that goes back on the list brings it back. ' +
             'What changed after each one is in <a class="text-primary" href="' + esc(R.reports) + '?tab=batches">Reports &gt; Batches</a>; Open the batch again (its ⋯ menu) brings one back.</div></div>' : '') +
             '<div class="ap-list-head" tabindex="-1"><h5>' + (archived ? s(p.total, 'archived batch', 'archived batches') : s(p.total, 'batch', 'batches')) + '</h5>' +
             '<div class="ap-list-acts">' + (OWN && !archived ? '<button type="button" class="btn btn-sm btn-primary" data-own="batch"><i class="bx bx-plus me-1" aria-hidden="true"></i>New batch</button>' : '') +
             '<div class="dropdown"><button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bx bx-download me-1" aria-hidden="true"></i>Download as CSV</button><div class="dropdown-menu dropdown-menu-end seo-export-menu">' +
-            (st.D.openBatches.length ? '<button type="button" class="dropdown-item" id="apCsvAll"><span class="text-dark">Everything still to do</span><small class="d-block text-secondary">One row for each thing to do, of every open batch</small></button>' : '') +
+            (st.D.openBatches.length ? '<button type="button" class="dropdown-item" id="apCsvAll"><span class="text-dark">Everything still to do</span><small class="d-block text-secondary">One row for each thing not done yet, of every open batch of this company</small></button>' : '') +
+            '<button type="button" class="dropdown-item" id="apCsvPick"><span class="text-dark">Choose the company and what&hellip;</span><small class="d-block text-secondary">Only what is not done yet or everything, one company or every company, Archived batches too</small></button>' +
             '<button type="button" class="dropdown-item" id="apCsvProblems"><span class="text-dark">Every open problem</span><small class="d-block text-secondary">One row for each problem on a page, with its evidence, how to fix it and a brief for an AI</small></button></div></div></div></div>' +
             B.map(panel).join('') + pager(p));
         drawHead();
@@ -510,7 +542,8 @@
             '<span class="ap-bar d-block"><span style="width:' + Math.round((b.done + b.skipped) / (b.total || 1) * 100) + '%"></span></span></span></button></h5>' +
             '<div class="ap-panel-acts">' + (APP && !done ? readySwitch(b) : '') + (b.total ? '<button type="button" class="btn btn-sm btn-light" data-zip title="A .zip file with one CSV per task group"><i class="bx bx-download me-1" aria-hidden="true"></i>Download ZIP<span class="visually-hidden"> of ' + esc(b.name) + ', one CSV per task group</span></button>' : '') +
             '<div class="dropdown"><button type="button" class="btn btn-sm btn-light" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More for ' + esc(b.name) + '"><i class="bx bx-dots-horizontal-rounded" aria-hidden="true"></i></button><div class="dropdown-menu dropdown-menu-end">' +
-            (b.total ? '<button type="button" class="dropdown-item" data-csv><i class="bx bx-file me-2" aria-hidden="true"></i>One CSV with everything</button>' : '') +
+            (b.todo ? '<button type="button" class="dropdown-item" data-csv="todo"><i class="bx bx-file me-2" aria-hidden="true"></i>CSV of what is not done yet</button>' : '') +
+            (b.total ? '<button type="button" class="dropdown-item" data-csv="all"><i class="bx bx-file me-2" aria-hidden="true"></i>One CSV with everything</button>' : '') +
             (done ? '<a class="dropdown-item" href="' + esc(R.reports) + '?tab=batches&batch=' + b.id + '"><i class="bx bx-line-chart me-2" aria-hidden="true"></i>What changed after it</a>' +
                 '<button type="button" class="dropdown-item" data-batch="reopen"><i class="bx bx-revision me-2" aria-hidden="true"></i>Open the batch again</button>' : '') +
             '<div class="dropdown-divider"></div><button type="button" class="dropdown-item text-danger" data-batch="delete"><i class="bx bx-trash me-2" aria-hidden="true"></i>Delete the batch</button></div></div></div></div>' +
@@ -579,9 +612,6 @@
     function archiveText(b) {
         const w = b.archive.why, now = ' Mark the batch done to move it now.';
         if (w === 'soon') { return '<strong>Everything in it is done.</strong> It moves to Archived by itself within a minute.'; }
-        if (w === 'settling') { return '<strong>Everything in it is done.</strong> It moves to Archived by itself ' + (b.archive.hours >= 24 ? 'a day after the desktop app\'s last fix (an undo can still put a thing back until then)' : 'an hour after the last thing was done') + (b.archive.at ? ', at ' + esc(b.archive.at) : '') + '.' + now; }
-        if (w === 'looking') { return '<strong>Everything in it is done.</strong> DS AXIS is looking at ' + s(b.waiting, 'done thing') + ' on the website; once it has seen ' + (b.waiting === 1 ? 'it' : 'them') + ', the batch moves to Archived by itself.' + now; }
-        if (w === 'missing') { return '<strong>Everything in it is marked done, but ' + s(b.notSeen, 'thing') + ' ' + (b.notSeen === 1 ? 'is' : 'are') + ' not on the website yet</strong> (filter: Not on the website). It moves to Archived by itself once DS AXIS sees ' + (b.notSeen === 1 ? 'it' : 'them') + ' there.' + now; }
         if (w === 'busy') { return '<strong>Everything in it is done.</strong> It moves to Archived by itself when the analysis or the content growth working on it is finished.' + now; }
         if (w === 'own') { return '<strong>Everything in it is done so far.</strong> DS AXIS closes this batch by itself when every anee.io post is read.'; }
         if (w === 'nothing') { return 'Everything in it is skipped: nothing was done, so it does not move to Archived. Delete it from its ⋯ menu if it is no longer needed.'; }
@@ -920,7 +950,13 @@
                     'Each one it fixes is marked done, and DS AXIS checks it on the live website.<span class="d-block mt-2">It follows your notes for the AI. What only you can do (a setup, a link from another website) stays to do.</span>' })
                 .then((y) => { if (y) { el.checked = true; go(); } });
         })
-        .on('click', '[data-csv]', function () { Seo.download(R.csv, { batchId: panelOf(this).id }); })
+        .on('click', '[data-csv]', function () { Seo.download(R.csv, { batchId: panelOf(this).id, only: this.getAttribute('data-csv') }); })
+        .on('click', '#apCsvPick', function () {
+            const list = Object.values(companies || {});
+            $('#apCsvCompany').html(list.map((c) => '<option value="' + esc(c.key) + '"' + (c.key === st.business ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') +
+                (list.length > 1 ? '<option value="all">Every company</option>' : ''));
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('apCsvModal')).show();
+        })
         .on('click', '#apCsvAll', function () { Seo.download(R.csv, { business: st.business }); })
         .on('click', '#apCsvProblems', function () { Seo.download(R.problems, { business: st.business }); })
         .on('input', '#apQ', function () { st.q = this.value; st.shut = {}; drawItems(); })
@@ -1010,6 +1046,11 @@
         doneModal.show();
     });
     document.getElementById('apDoneModal').addEventListener('shown.bs.modal', () => $('#apDoneUrl').trigger('focus'));
+    $('#apCsvForm').on('submit', function (e) {
+        e.preventDefault();
+        Seo.download(R.csv, { business: $('#apCsvCompany').val(), only: $('input[name="apCsvOnly"]:checked').val(), batches: $('input[name="apCsvBatches"]:checked').val() });
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('apCsvModal')).hide();
+    });
     $('#apDoneForm').on('submit', function (e) {
         e.preventDefault();
         const url = $('#apDoneUrl').val().trim();

@@ -6,6 +6,9 @@
     <ul class="nav nav-pills so-tabs">
         <li class="nav-item"><a class="nav-link {{ $tab === 'orders' ? 'active' : '' }}" href="{{ route('sales-orders.index', $query) }}" @if ($tab === 'orders') aria-current="page" @endif><i class="bx bx-list-ul me-1"></i>Orders</a></li>
         <li class="nav-item"><a class="nav-link {{ $tab === 'report' ? 'active' : '' }}" href="{{ route('sales-orders.report', $query) }}" @if ($tab === 'report') aria-current="page" @endif><i class="bx bx-bar-chart-alt-2 me-1"></i>Report</a></li>
+        @if (\Illuminate\Support\Facades\Route::has('sales-flows'))
+            <li class="nav-item"><a class="nav-link" href="{{ route('sales-flows') }}"><i class="bx bx-envelope me-1"></i>Email flows</a></li>
+        @endif
     </ul>
     <div class="d-flex flex-wrap gap-2">
         <div class="btn-group">

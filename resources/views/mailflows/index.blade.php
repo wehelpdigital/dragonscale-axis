@@ -13,6 +13,9 @@
     @endcomponent
 
     <div id="mf">
+        @if (! empty($a['sales']))
+            @include('mailflows._sales_nav')
+        @endif
         {{-- Who sends --}}
         @if (! $sender['type'])
             <div class="alert alert-warning d-flex align-items-start gap-2" role="alert" id="senderAlert">
@@ -33,7 +36,10 @@
                     <div>
                         <h4 class="card-title mb-1">{{ $a['name'] }} email flows</h4>
                         <p class="text-secondary mb-0 small">
-                            @if ($a['key'] === 'touristguide')
+                            @if (! empty($a['sales']))
+                                Emails to {{ $a['name'] }}'s buyers that go out by themselves: reminders when a checkout is not paid, and when a receipt comes in, a payment is not accepted or a sale is paid.
+                                The ready-made ones are here switched off: open each, check its words and switch it on when it is right. Ignored sales and test payments never get them.
+                            @elseif ($a['key'] === 'touristguide')
                                 Emails that go out by themselves when a business sends an inquiry, a traveler or a business owner signs up, or a business goes live; and newsletters.
                             @else
                                 Emails that go out by themselves when a player signs up, stops playing or buys something; and newsletters to groups of players.
@@ -122,11 +128,11 @@
                                     <option value="{{ $k }}" @selected($settings['sender'] === $k)>{{ $label }}</option>
                                 @endforeach
                             </select>
-                            <div class="form-text text-body-secondary">Mailboxes are set up in Lead Finder &gt; Settings (a company per business, each with its own mailbox). Replies go to that mailbox.</div>
+                            <div class="form-text text-body-secondary">Mailboxes are set up in <a href="{{ route('mailbox.settings') }}">Mailbox &gt; Settings</a> (a company per business, each with its own mailbox). Replies go to that mailbox.</div>
                         </div>
                         <div class="col-md-6">
                             <label for="sResendFrom" class="form-label text-dark fw-semibold">Resend From address</label>
-                            <input type="text" class="form-control" id="sResendFrom" maxlength="191" value="{{ $settings['resendFrom'] }}" placeholder="hello@{{ $a['key'] === 'touristguide' ? 'touristguide.ph' : 'dragonscalegames.com' }}">
+                            <input type="text" class="form-control" id="sResendFrom" maxlength="191" value="{{ $settings['resendFrom'] }}" placeholder="hello@{{ $a['key'] === 'touristguide' || $a['key'] === 'sales_touristguide' ? 'touristguide.ph' : (in_array($a['key'], ['sales_lemonjuice'], true) ? 'lemonjuice.io' : (in_array($a['key'], ['sales_anee'], true) ? 'anee.io' : 'dragonscalegames.com')) }}">
                             <div class="form-text text-body-secondary">{{ $resendKey ? 'Only when Resend sends. Its domain must be verified in Resend.' : 'Resend has no key on this server (RESEND_KEY), so it cannot send yet.' }}</div>
                         </div>
                         <div class="col-md-6">
@@ -137,6 +143,13 @@
                             <label for="sFromName" class="form-label text-dark fw-semibold">From name</label>
                             <input type="text" class="form-control" id="sFromName" maxlength="120" value="{{ $settings['fromName'] }}" placeholder="{{ $a['name'] }}">
                         </div>
+                        @if (! empty($a['sales']))
+                            <div class="col-12">
+                                <label for="sPayLink" class="form-label text-dark fw-semibold">Where buyers pay (link)</label>
+                                <input type="url" class="form-control" id="sPayLink" maxlength="500" value="{{ $settings['payLink'] }}" placeholder="{{ $a['site'] !== '' ? $a['site'] : 'https://...' }}">
+                                <div class="form-text text-body-secondary">The {pay_link} of a sale that has no checkout page of its own{{ $a['key'] === 'sales_store' ? ' (store orders never do)' : '' }}. Empty: {{ $a['site'] !== '' ? $a['site'] : 'the link and its button are left out' }}.</div>
+                            </div>
+                        @endif
                         <div class="col-md-6">
                             <label for="sPostal" class="form-label text-dark fw-semibold">Address in the footer</label>
                             <input type="text" class="form-control" id="sPostal" maxlength="300" value="{{ $settings['postalAddress'] }}" placeholder="e.g. Makati City, Philippines">
@@ -285,7 +298,7 @@ $(document).ready(function () {
         post(U.settings, {
             sender: $('#sSender').val(), resendFrom: $('#sResendFrom').val(), replyTo: $('#sReplyTo').val(), fromName: $('#sFromName').val(),
             postalAddress: $('#sPostal').val(), about: $('#sAbout').val(), sendFrom: $('#sFrom').val(), sendUntil: $('#sUntil').val(),
-            dailyCap: $('#sCap').val(), paused: $('#sPaused').is(':checked') ? 1 : 0
+            dailyCap: $('#sCap').val(), paused: $('#sPaused').is(':checked') ? 1 : 0, payLink: $('#sPayLink').val() || ''
         }).done(function (res) {
             toastr.success(res.message + (res.data.sender.type ? ' Sending from ' + res.data.sender.label + '.' : ' ' + res.data.sender.problem));
             $('#settingsModal').modal('hide');

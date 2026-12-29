@@ -2,14 +2,21 @@
 
 namespace App\Services\MailFlows;
 
+use App\Services\Sales\SalesFlows;
+
 /**
  * Email flows: the ready-made flows a new flow can start from (New flow > pick one). Each is
  * an ordinary flow afterwards: every email, wait and check can be changed in the builder.
+ * Sales & Orders' companies get theirs made once, switched off (SalesFlows::prefill).
  */
 class MailFlowTemplates
 {
     public static function for(string $audience): array
     {
+        if (SalesFlows::is($audience)) {
+            return self::sales($audience);
+        }
+
         return $audience === 'salpakan' ? self::salpakan() : self::touristguide();
     }
 
@@ -142,6 +149,116 @@ class MailFlowTemplates
                 ]),
             ],
         ];
+    }
+
+    /**
+     * Sales & Orders: per company, unfinished-checkout reminders (not TouristGuide.ph: a top-up
+     * is never left unpaid), receipt received, payment not accepted and thank you. Written in
+     * each company's words; no claims the business has not made (no times promised, no reviews).
+     */
+    private static function sales(string $audience): array
+    {
+        self::$n = 0;
+        $w = match ($audience) {
+            'sales_lemonjuice' => [
+                'team' => 'The LemonJuice.io team',
+                'pay' => 'You can pay with GCash, a bank transfer or PayPal. With GCash or a bank transfer, upload the screenshot of your receipt on the same page and we check it.',
+                'ready' => 'Your {item} is in your LemonJuice.io account now.',
+                'checked' => 'A person checks it, and your {item} is in your LemonJuice.io account as soon as it is approved.',
+                'open' => 'Open LemonJuice.io',
+            ],
+            'sales_anee' => [
+                'team' => 'The anee.io team',
+                'pay' => 'You can pay with GCash, a bank transfer or PayPal on the checkout page. With GCash or a bank transfer, upload the screenshot of your receipt there.',
+                'ready' => 'Your {item} is ready in anee.io.',
+                'checked' => 'A person checks it, and your {item} is ready in anee.io as soon as it is approved.',
+                'open' => 'Open anee.io',
+            ],
+            'sales_touristguide' => [
+                'team' => 'The TouristGuide.ph team',
+                'pay' => 'Send the top-up again with the screenshot of your GCash receipt.',
+                'ready' => 'Your {item} are in your TouristGuide.ph balance now.',
+                'checked' => 'A person checks the GCash receipt, and the {item} are added to your balance as soon as it is approved.',
+                'open' => 'Open my dashboard',
+            ],
+            'sales_salpakan' => [
+                'team' => 'The Salpakan Generals team',
+                'pay' => 'You can pay with GCash or PayPal. With GCash, upload the screenshot of your receipt on the same page.',
+                'ready' => '{item} is in your Salpakan Generals account: open the game to use it.',
+                'checked' => 'A person checks it, and {item} is in your account as soon as it is approved.',
+                'open' => 'Play now',
+            ],
+            default => [
+                'team' => '{company}',
+                'pay' => 'Pay the way you chose at checkout and send the screenshot of your receipt. If you need the payment details again, reply to this email.',
+                'ready' => 'We are getting your order ready.',
+                'checked' => 'A person checks it, and we get your order ready as soon as it is approved.',
+                'open' => '',
+            ],
+        };
+        $sign = "\n\n" . $w['team'];
+        // (a store order has no checkout page to send them to unless Settings has one: the button is left out when {pay_link} is empty)
+        $button = fn (string $words) => ['button' => $words, 'buttonUrl' => '{pay_link}'];
+        $here = $audience === 'sales_store'
+            ? 'If something got in the way, reply to this email and we will help you finish it.'
+            : "If something got in the way, you can finish it here:\n{pay_link}";
+        $again = $audience === 'sales_store' ? '' : "\n{pay_link}";
+        $siteButton = $w['open'] !== '' ? ['button' => $w['open'], 'buttonUrl' => $audience === 'sales_touristguide' ? '{pay_link}' : '{site_link}'] : [];
+
+        $out = [];
+        if ($audience !== 'sales_touristguide') {
+            $out['abandoned'] = [
+                'name' => 'Unfinished checkout reminders',
+                'about' => 'When a checkout is still not paid 2 hours after it started: a reminder, a second one the next day, and a last one 2 days later. It stops by itself when they pay, send a receipt or pay another order.',
+                'graph' => self::flow([
+                    self::start('abandoned', ['hours' => 2, 'backfillDays' => 1, 'itemType' => '', 'alsoCancelled' => false, 'keepGoingWhenPaid' => false]),
+                    self::email('Your order is waiting, {first_name|there}', "Hi {first_name|there},\n\nYou started an order for **{item}** ({amount}), and it is not paid yet.\n\n" . $here . "\n\n" . $w['pay'] . "\n\nIf you have a question, just reply to this email." . $sign, $button('Finish my order')),
+                    self::wait(1),
+                    self::check('paid', 0, [
+                        self::end('Paid'),
+                    ], [
+                        self::email('Still want {item}?', "Hi {first_name|there},\n\nYour order {order_no} for **{item}** ({amount}) is still open.\n\n" . $w['pay'] . "\n\nIf the payment did not go through, or you are not sure how to pay, reply to this email and we will help." . $sign, $button('Finish my order')),
+                        self::wait(2),
+                        self::check('paid', 0, [
+                            self::end('Paid'),
+                        ], [
+                            self::email('Last reminder about your order {order_no}', "Hi {first_name|there},\n\nThis is the last email about your order for **{item}** ({amount}). " . ($audience === 'sales_store' ? 'If you still want it, reply to this email and we will help you finish it.' : "If you still want it, you can finish it here:\n{pay_link}") . "\n\nIf you changed your mind, you do not need to do anything." . $sign, $button('Finish my order')),
+                            self::mark('Did not finish checkout'),
+                            self::end('Not paid'),
+                        ]),
+                    ]),
+                ]),
+            ];
+        }
+        $out['review'] = [
+            'name' => 'Receipt received',
+            'about' => 'When a payment receipt waits for a person to check: an email that says it came in and what happens next.',
+            'graph' => self::flow([
+                self::start('review', ['backfillDays' => 0, 'itemType' => '']),
+                self::email('We got your payment receipt, {first_name|there}', "Hi {first_name|there},\n\nThank you. We received the receipt for your order {order_no} (**{item}**, {amount}).\n\n" . $w['checked'] . "\n\nYou do not need to do anything else. If something is wrong with the payment, reply to this email." . $sign, ['anyHour' => true]),
+                self::end('Told them'),
+            ]),
+        ];
+        $out['rejected'] = [
+            'name' => 'Payment not accepted',
+            'about' => 'When a payment is not accepted: why, and how to pay again.',
+            'graph' => self::flow([
+                self::start('rejected', ['backfillDays' => 0, 'itemType' => '']),
+                self::email('We could not accept your payment for {order_no}', "Hi {first_name|there},\n\nWe checked the payment for your order **{item}** ({amount}) and could not accept it:\n\n{reason|The receipt did not match the order.}\n\n" . $w['pay'] . $again . "\n\nIf you think this is a mistake, reply to this email with your receipt and we will look again." . $sign, ['anyHour' => true] + $button('Pay again')),
+                self::end('Told them'),
+            ]),
+        ];
+        $out['paid'] = [
+            'name' => 'Thank you for your order',
+            'about' => 'When a sale is paid: a thank-you email.',
+            'graph' => self::flow([
+                self::start('paid', ['backfillDays' => 0, 'itemType' => '']),
+                self::email('Thank you, {first_name|there}! Your payment is in', "Hi {first_name|there},\n\nWe received {amount} for **{item}** (order {order_no}). " . $w['ready'] . "\n\nIf anything is not right, reply to this email." . $sign, ['anyHour' => true] + $siteButton),
+                self::end('Thanked'),
+            ]),
+        ];
+
+        return $out;
     }
 
     private static function salpakan(): array

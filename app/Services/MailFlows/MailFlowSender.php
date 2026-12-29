@@ -69,6 +69,10 @@ class MailFlowSender
         $button = trim(self::fill((string) ($step['button'] ?? ''), $values));
         $buttonUrl = trim(self::fill((string) ($step['buttonUrl'] ?? ''), $values));
         $color = $a['color'];
+        // Sales & Orders: the footer names the sale's own company (a store's name for a store order)
+        if (! empty($a['sales']) && trim((string) ($values['company'] ?? '')) !== '') {
+            $a['name'] = trim((string) $values['company']);
+        }
 
         $html = self::markup($body, $token);
         if ($button !== '' && preg_match('#^https?://#i', $buttonUrl)) {
@@ -166,14 +170,14 @@ class MailFlowSender
         }
         $boxes = self::boxes($s);
         if (! $boxes) {
-            return $resend ?? ['type' => null, 'problem' => 'No mailbox is set up. Set one in Lead Finder > Settings, or use Resend.'];
+            return $resend ?? ['type' => null, 'problem' => 'No mailbox is set up. Set one in Mailbox > Settings, or use Resend.'];
         }
         if ($want !== 'auto') {
             $box = $boxes->byKey($want);
 
             return $box && $box->smtpReady()
                 ? ['type' => 'mailbox', 'key' => $want, 'label' => $box->label(), 'from' => $box->address()]
-                : ['type' => null, 'problem' => 'The mailbox picked in Settings is not set up (Lead Finder > Settings).'];
+                : ['type' => null, 'problem' => 'The mailbox picked in Settings is not set up (Mailbox > Settings).'];
         }
         $business = MailFlows::audience($audience)['business'];
         foreach ($boxes->companies() as $company) {
@@ -191,7 +195,7 @@ class MailFlowSender
 
         return $main->smtpReady()
             ? ['type' => 'mailbox', 'key' => 'main', 'label' => $main->label(), 'from' => $main->address()]
-            : ['type' => null, 'problem' => 'No mailbox is set up for ' . MailFlows::audience($audience)['name'] . '. Add its company mailbox in Lead Finder > Settings, or use Resend.'];
+            : ['type' => null, 'problem' => 'No mailbox is set up for ' . MailFlows::audience($audience)['name'] . '. Add its company mailbox in Mailbox > Settings > Company mailboxes, or use Resend.'];
     }
 
     /** The Lead Finder mailboxes (null when Lead Finder is not set up). */

@@ -16,3 +16,7 @@ Route::get('/sales-orders-export', [SalesOrdersController::class, 'export'])->na
 Route::post('/sales-orders-sync', [SalesOrdersController::class, 'sync'])->name('sales-orders.sync')->middleware('auth');
 Route::post('/sales-order-approve', [SalesOrdersController::class, 'approve'])->name('sales-orders.approve')->middleware('auth');
 Route::post('/sales-order-reject', [SalesOrdersController::class, 'reject'])->name('sales-orders.reject')->middleware('auth');
+Route::post('/sales-order-ignore', [SalesOrdersController::class, 'ignore'])->name('sales-orders.ignore')->middleware('auth');
+Route::post('/sales-order-unignore', [SalesOrdersController::class, 'unignore'])->name('sales-orders.unignore')->middleware('auth');
+// Email flows per company (unfinished checkout reminders...): the pages are the Email flows' (routes/mail-flows.php, /sales-email-{company}-*)
+Route::get('/sales-flows', [SalesOrdersController::class, 'flows'])->name('sales-flows')->middleware('auth');

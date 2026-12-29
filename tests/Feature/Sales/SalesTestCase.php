@@ -25,8 +25,8 @@ use Tests\TestCase;
  * from their real migrations; anee.io's, TouristGuide.ph's and the stores' (made by other
  * apps) are minimal copies with the real column names.
  *
- * anee.io (anee.test) and the game server (salpakan.test) are faked; any other request
- * fails the test.
+ * anee.io (anee.test) and the game server (salpakan.test) are faked, and so is Resend for
+ * the sales email flows (fakeResend()); any other request fails the test.
  *
  * Run with: vendor/bin/phpunit -c phpunit.sales.xml
  */
@@ -136,6 +136,23 @@ abstract class SalesTestCase extends TestCase
                 return Http::response(['data' => ['ok' => true]]);
             },
         ]);
+    }
+
+    /** What Resend was asked to send (fakeResend()): the JSON bodies. */
+    protected array $resendCalls = [];
+
+    /** Resend answers every email with an id, and the sales flows of $audience send through it. */
+    protected function fakeResend(string ...$audiences): void
+    {
+        config()->set('services.resend.key', 'test-resend-key');
+        Http::fake(['api.resend.com/*' => function ($request) {
+            $this->resendCalls[] = json_decode((string) $request->body(), true);
+
+            return Http::response(['id' => 'resend-'.count($this->resendCalls)]);
+        }]);
+        foreach ($audiences as $audience) {
+            \App\Services\MailFlows\MailFlows::saveSettings($audience, ['sender' => 'resend', 'resendFrom' => 'hello@example.test', 'fromName' => 'Test Sender']);
+        }
     }
 
     protected function admin(string $email = 'admin@example.test'): User
@@ -254,6 +271,9 @@ abstract class SalesTestCase extends TestCase
         (require base_path('database/migrations/2026_12_29_100000_meetly_paypal_sandbox.php'))->up();
         (require base_path('database/migrations/2026_12_29_200000_create_pay_settings.php'))->up();
         (require base_path('database/migrations/2026_12_29_300000_create_sales_orders.php'))->up();
+        (require base_path('database/migrations/2026_12_29_400000_sales_orders_ignore.php'))->up();
+        // Sales & Orders' email flows run on the Email flows' tables
+        (require base_path('database/migrations/2026_12_23_800000_create_mailflow_tables.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

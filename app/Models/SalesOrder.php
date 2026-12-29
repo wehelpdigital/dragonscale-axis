@@ -70,11 +70,14 @@ class SalesOrder extends BaseModel
 
     public const CHANNELS = ['web' => 'Website', 'app_store' => 'App store', 'store' => 'Online store'];
 
+    /** A sale in these cannot be ignored: the money came (or went back). */
+    public const NOT_IGNORABLE = [self::PAID, self::REFUNDED];
+
     protected $fillable = [
         'source', 'sourceId', 'orderNo', 'businessKey', 'company', 'product', 'itemType', 'itemTitle',
         'buyerName', 'buyerEmail', 'buyerRef', 'amount', 'currency', 'amountPhp', 'method', 'payAccountId', 'payAccountLabel',
         'reference', 'channel', 'status', 'sourceStatus', 'aiVerdict', 'isTest', 'orderedAt', 'paidAt', 'decidedAt', 'syncedAt',
-        'delete_status',
+        'ignoredAt', 'ignoredBy', 'ignoredStatus', 'ignoreNote', 'delete_status',
     ];
 
     protected $casts = [
@@ -87,6 +90,8 @@ class SalesOrder extends BaseModel
         'paidAt' => 'datetime',
         'decidedAt' => 'datetime',
         'syncedAt' => 'datetime',
+        'ignoredAt' => 'datetime',
+        'ignoredBy' => 'integer',
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
@@ -106,6 +111,23 @@ class SalesOrder extends BaseModel
     public function scopeReal($query)
     {
         return $query->where('isTest', false);
+    }
+
+    /** Not ignored (every list, count and flow but the Ignored tab). */
+    public function scopeNotIgnored($query)
+    {
+        return $query->whereNull('ignoredAt');
+    }
+
+    public function isIgnored(): bool
+    {
+        return $this->ignoredAt !== null;
+    }
+
+    /** It can be put in the Ignored tab: active, not ignored yet, and not paid or refunded. */
+    public function canIgnore(): bool
+    {
+        return $this->delete_status === 'active' && ! $this->isIgnored() && ! in_array($this->status, self::NOT_IGNORABLE, true);
     }
 
     public function statusLabel(): string

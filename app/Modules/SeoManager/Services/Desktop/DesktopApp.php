@@ -56,7 +56,6 @@ final class DesktopApp
     const CONTENT_APP = '1.1.0';    // the first app that writes page texts
     const TEXTS_PER_SITE = 60;
     const STALE_MINUTES = 30;       // a run the app stopped telling about is over
-    const CLOSE_HOURS = 24;         // a finished batch closes itself this long after its last fix
     const DEPLOY_MINUTES = 10;      // after a push, the sitemap is sent when the site has had time to go live
     const WHO = 'DS AXIS desktop app';
 
@@ -484,8 +483,9 @@ final class DesktopApp
         \App\Modules\SeoManager\Services\Growth\AneeRefit::undone($c);
         SeoSite::where('id', $c->siteId)->update(['sitemapDueAt' => Carbon::now()->addMinutes(3), 'sitemapTries' => 0]);
         foreach (SeoPlanItem::active()->whereIn('id', $c->itemIds ?: [0])->get() as $i) {
-            if ($i->status === SeoPlanItem::DONE && SeoPlanBatch::active()->where('id', $i->batchId)->where('status', SeoPlanBatch::OPEN)->exists()) {
-                Plans::reopen($i);
+            $b = SeoPlanBatch::active()->find($i->batchId);
+            if ($i->status === SeoPlanItem::DONE && $b && ($b->status === SeoPlanBatch::OPEN || PlanResults::closedByItself($b))) {
+                Plans::reopen($i);   // (a batch DS AXIS archived by itself comes back to Batches with it)
                 $i->update(['note' => null]);
             }
             if ($i->status === SeoPlanItem::TODO) {
@@ -547,9 +547,10 @@ final class DesktopApp
 
     /**
      * seo:work: a batch switched ready in which nothing is left to do is done, as if the admin marked
-     * it so, and Reports > Batches records what changes after it. A day after its last fix: until then
-     * the looks at the live website and a change taken back can still put something on the list again.
-     * One with things that need a person stays open for them.
+     * it so, and Reports > Batches records what changes after it. At once since 2026-12-29 (it waited a
+     * day): a change taken back or undone later brings the batch back to Batches (Plans::reopen). The
+     * done things are still looked at on the live website from Archived. One with things that need a
+     * person stays open for them.
      */
     public static function closeFinished(): int
     {
@@ -559,8 +560,8 @@ final class DesktopApp
         $n = 0;
         foreach (SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->where('readyToFix', true)->orderBy('id')->get() as $b) {
             $items = SeoPlanItem::active()->where('batchId', $b->id)->get(['id', 'status', 'doneAt']);
-            $last = $items->where('status', SeoPlanItem::DONE)->max('doneAt');
-            if (!$last || $items->contains('status', SeoPlanItem::TODO) || $last->gt(Carbon::now()->subHours(self::CLOSE_HOURS))) {
+            // done as soon as all is done (2026-12-29): a fix taken back or undone later brings it back (Plans::reopen)
+            if (!$items->contains('status', SeoPlanItem::DONE) || $items->contains('status', SeoPlanItem::TODO)) {
                 continue;
             }
             PlanResults::close($b, self::WHO);

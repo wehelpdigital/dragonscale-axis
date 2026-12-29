@@ -8,6 +8,7 @@ use App\Models\MailFlow;
 use App\Models\MailFlowContact;
 use App\Models\MailFlowRun;
 use App\Models\MailFlowSend;
+use App\Services\Sales\SalesFlows;
 use Illuminate\Support\Carbon;
 
 /**
@@ -55,7 +56,7 @@ class MailFlowEngine
                 continue;
             }
             $event = in_array($flow->trigger, MailFlows::EVENT_TRIGGERS, true);
-            $due = ! $flow->lastEnrollAt || $flow->lastEnrollAt->lte($now->copy()->subMinutes(MailFlowTriggers::EVERY));
+            $due = ! $flow->lastEnrollAt || $flow->lastEnrollAt->lte($now->copy()->subMinutes(MailFlowTriggers::every($flow->audience)));
             if ($due && (! $event || $this->backfilling($flow))) {
                 try {
                     $out['enrolled'] += MailFlowTriggers::enroll($flow, $now);
@@ -140,6 +141,12 @@ class MailFlowEngine
         }
         $graph = $this->graph($flow);
         $s = $this->settings[$flow->audience] ?? MailFlows::settings($flow->audience);
+        if (SalesFlows::is($flow->audience) && ($why = SalesFlows::check($run, (array) ($graph->start()['data'] ?? []), $now)) !== null) {
+            // the sale was paid, a receipt came in, it was ignored or removed: no more emails about it
+            $this->finish($run, 'done', $why, $now);
+
+            return $res;
+        }
 
         for ($hop = 0; $hop < self::HOPS; $hop++) {
             $node = $graph->node($run->stepId);
@@ -341,6 +348,9 @@ class MailFlowEngine
     /** Is a check's condition true for this run now? */
     public function met(MailFlowRun $run, MailFlowContact $contact, string $condition, Carbon $since): bool
     {
+        if (SalesFlows::is($run->audience) && ($answer = SalesFlows::met($run, $contact, $condition, $since)) !== null) {
+            return $answer;
+        }
         $data = (array) ($contact->data ?? []);
         switch ($condition) {
             case 'opened':

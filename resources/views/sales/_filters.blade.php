@@ -9,6 +9,9 @@
     $openMore = $narrowed > 0;
 @endphp
 <form method="GET" action="{{ $action }}" class="filters mb-3" id="soFilters">
+    @if (! empty($f['ignored']) && ! empty($withSort))
+        <input type="hidden" name="ignored" value="1">
+    @endif
     <div class="row g-2 align-items-end">
         <div class="col-md-4 col-xl-3">
             <label class="form-label" for="fQ">Search</label>

@@ -164,9 +164,9 @@ final class Autopilot
 
         // a finished batch moves to Archived by itself (2026-12-24)
         if (Plans::installed()) {
-            $mine = SeoPlanBatch::active()->forUser($userId)->where('status', SeoPlanBatch::DONE)->where('doneBy', PlanResults::ARCHIVER);
+            $mine = SeoPlanBatch::active()->forUser($userId)->where('status', SeoPlanBatch::DONE)->whereIn('doneBy', [PlanResults::ARCHIVER, \App\Modules\SeoManager\Services\Desktop\DesktopApp::WHO]);
             $n = (clone $mine)->where('doneAt', '>=', $week)->count();
-            $job('archive', 'bx-archive-in', 'Finished batches archived', 'A batch whose things are all done (or skipped), and seen on the live website, moves to Archived in the action plan by itself an hour after the last one (a day after the last fix for one the desktop app fixes); Reports > Batches records what changed after it.',
+            $job('archive', 'bx-archive-in', 'Finished batches archived', 'A batch whose things are all done (or skipped) is marked done and moves to Archived in the action plan by itself within a minute, also one the desktop app fixes; a thing put back on the list brings it back. Reports > Batches records what changed after it.',
                 'on', $when((clone $mine)->max('doneAt')), 'every minute, when one is finished', $n ? $n . ' archived this week.' : 'None this week.', ['label' => 'Action plan', 'url' => route('seo.plans')]);
         }
 

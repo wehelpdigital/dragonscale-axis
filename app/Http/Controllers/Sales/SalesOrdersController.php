@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Sales;
 use App\Http\Controllers\Controller;
 use App\Models\SalesOrder;
 use App\Services\Sales\SalesActionException;
+use App\Services\Sales\SalesFlows;
 use App\Services\Sales\SalesLedger;
 use App\Services\Sales\SalesReport;
 use Illuminate\Http\Request;
@@ -16,7 +17,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Sales & Orders (2026-12-29): every business's sales in one list (SalesLedger),
  * with one set of filters (SalesReport), a report with charts, CSV exports, and
  * approve / reject for the sales a person decides (a GCash or bank receipt), done
- * by the sale's own business so what it is for is given there.
+ * by the sale's own business so what it is for is given there. A sale can be
+ * ignored (the Ignored tab) and brought back, one or many at once.
  */
 class SalesOrdersController extends Controller
 {
@@ -83,8 +85,26 @@ class SalesOrdersController extends Controller
             'sourceLabel' => $source?->label() ?? $order->source,
             'canApprove' => SalesLedger::canApprove($order),
             'canReject' => SalesLedger::canReject($order),
+            'canIgnore' => SalesLedger::canIgnore() && $order->canIgnore(),
+            'ignoredBy' => $order->ignoredBy ? \App\Models\User::find($order->ignoredBy)?->name : null,
             'back' => $this->backTo($request),
         ]);
+    }
+
+    /**
+     * Sales & Orders > Email flows: makes each company's ready-made flows the first time
+     * (switched off), then opens the first company's flows (?company= another one).
+     */
+    public function flows(Request $request)
+    {
+        if (! \App\Services\MailFlows\MailFlows::installed()) {
+            return redirect()->route('sales-orders.index')->with('error', 'The email flows are not set up yet (their migration has not run).');
+        }
+        SalesFlows::prefill();
+        $key = 'sales_'.preg_replace('/[^a-z]/', '', (string) $request->query('company', ''));
+        $audience = SalesFlows::is($key) ? $key : SalesFlows::first();
+
+        return redirect()->route(SalesFlows::audience($audience)['routes'].'-flows');
     }
 
     /** Read every business again now. */
@@ -129,6 +149,55 @@ class SalesOrdersController extends Controller
         }
 
         return $this->decide($request, fn (SalesOrder $order) => SalesLedger::reject($order, Auth::user(), (string) $request->input('reason')));
+    }
+
+    /** Puts one or many sales in the Ignored tab (ids[], or id), with an optional note. */
+    public function ignore(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'ids' => ['required_without:id', 'array', 'max:500'],
+            'ids.*' => ['integer'],
+            'id' => ['required_without:ids', 'integer'],
+            'note' => ['nullable', 'string', 'max:300'],
+        ], [
+            'ids.required_without' => 'Pick the sales to ignore.',
+            'note.max' => 'Keep the note under 300 letters.',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+        if (! SalesLedger::canIgnore()) {
+            return response()->json(['success' => false, 'message' => 'Ignoring sales is not set up yet (its migration has not run).'], 503);
+        }
+        $ids = $request->filled('ids') ? (array) $request->input('ids') : [(int) $request->input('id')];
+        $done = SalesLedger::ignore($ids, Auth::user(), $request->input('note'));
+        if ($done['ignored'] === 0) {
+            return response()->json(['success' => false, 'message' => 'Nothing was ignored: a paid or refunded sale cannot be ignored, and the rest are in Ignored already.'], 409);
+        }
+        $message = $done['ignored'].' '.($done['ignored'] === 1 ? 'sale is' : 'sales are').' in Ignored now.'
+            .($done['skipped'] ? ' '.$done['skipped'].' could not be (paid, refunded or ignored already).' : '');
+
+        return response()->json(['success' => true, 'message' => $message, 'data' => $done]);
+    }
+
+    /** Brings one or many sales back from the Ignored tab. */
+    public function unignore(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'ids' => ['required_without:id', 'array', 'max:500'],
+            'ids.*' => ['integer'],
+            'id' => ['required_without:ids', 'integer'],
+        ], ['ids.required_without' => 'Pick the sales to bring back.']);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+        $ids = $request->filled('ids') ? (array) $request->input('ids') : [(int) $request->input('id')];
+        $n = SalesLedger::canIgnore() ? SalesLedger::unignore($ids) : 0;
+        if ($n === 0) {
+            return response()->json(['success' => false, 'message' => 'None of these is in Ignored.'], 409);
+        }
+
+        return response()->json(['success' => true, 'message' => $n.' '.($n === 1 ? 'sale is' : 'sales are').' back in the list.', 'data' => ['back' => $n]]);
     }
 
     private function decide(Request $request, callable $act)

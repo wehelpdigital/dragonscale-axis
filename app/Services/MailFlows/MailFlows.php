@@ -7,6 +7,7 @@ use App\Models\MailFlowContact;
 use App\Models\MailFlowEvent;
 use App\Models\MailFlowRun;
 use App\Models\MailFlowSetting;
+use App\Services\Sales\SalesFlows;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -20,10 +21,14 @@ use Illuminate\Support\Facades\Schema;
  * trigger (who goes in and when); the engine (MailFlowEngine, `mailflows:run` every minute)
  * moves people through the steps and sends the emails (MailFlowSender) from the business's
  * Lead Finder mailbox or through Resend. Everything an audience differs in is described here.
+ *
+ * Sales & Orders' companies (2026-12-29) are audiences too, sales_* (App\Services\Sales\SalesFlows):
+ * their people are the buyers in the sales ledger, their triggers an unfinished checkout, a
+ * receipt that waits, a payment not accepted and a paid sale.
  */
 class MailFlows
 {
-    public const AUDIENCES = ['touristguide', 'salpakan'];
+    public const AUDIENCES = ['touristguide', 'salpakan', 'sales_lemonjuice', 'sales_anee', 'sales_touristguide', 'sales_salpakan', 'sales_store'];
 
     /** Triggers that start a run the moment something happens (an event, an inquiry). */
     public const EVENT_TRIGGERS = ['inquiry', 'traveler_signup', 'business_signup', 'business_published'];
@@ -45,6 +50,9 @@ class MailFlows
     /** What an audience is: its name, its business (config/outreach.php), its triggers, conditions and words. */
     public static function audience(string $audience): array
     {
+        if (SalesFlows::is($audience)) {
+            return SalesFlows::audience($audience);
+        }
         $common = [
             'conditions' => [
                 'opened' => 'They opened an email of this flow',
@@ -148,6 +156,9 @@ class MailFlows
     /** The links every email of the audience may use. */
     public static function links(string $audience): array
     {
+        if (SalesFlows::is($audience)) {
+            return SalesFlows::links($audience);
+        }
         $a = self::audience($audience);
         $site = $a['site'];
         if ($audience === 'touristguide') {
@@ -178,6 +189,10 @@ class MailFlows
         'dailyCap' => 300,
         'paused' => false,
         'ownerId' => null,
+        // Sales & Orders: where buyers pay when a sale has no checkout page of its own ({pay_link})
+        'payLink' => '',
+        // Sales & Orders: the ready-made flows were made once (SalesFlows::prefill)
+        'prefilled' => false,
     ];
 
     public static function settings(string $audience): array

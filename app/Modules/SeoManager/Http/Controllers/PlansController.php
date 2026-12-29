@@ -193,19 +193,14 @@ class PlansController extends SeoController
     }
 
     /**
-     * A batch for the list. Archived: whether it moved there by itself. Open with nothing left to do: when it
-     * moves to Archived by itself, or why not yet (archive: {why, at}; PlanResults::finished).
+     * A batch for the list. Archived: whether it moved there by itself. Open with nothing left to do: whether it
+     * moves to Archived by itself in a minute ('soon'), or why not (archive: {why}; PlanResults::finished).
      */
     private function batchBrief(SeoPlanBatch $b, $items): array
     {
-        $out = $b->toBrief($items) + ['byItself' => $b->doneBy === PlanResults::ARCHIVER];
+        $out = $b->toBrief($items) + ['byItself' => PlanResults::closedByItself($b)];
         if ($b->status === SeoPlanBatch::OPEN && $out['done'] && !$out['todo']) {
-            $why = PlanResults::finished($b);
-            $last = $items->where('status', SeoPlanItem::DONE)->max('doneAt');
-            $wait = PlanResults::settleMinutes($b);
-            $at = $last ? Carbon::parse($last)->addMinutes($wait)->timezone('Asia/Manila') : null;
-            $today = $at && $at->isSameDay(Carbon::now('Asia/Manila'));
-            $out['archive'] = ['why' => $why ?? 'soon', 'hours' => intdiv($wait, 60), 'at' => $why === 'settling' && $at ? $at->format($today ? 'g:i A' : 'M j, g:i A') : null];
+            $out['archive'] = ['why' => PlanResults::finished($b) ?? 'soon'];
         }
 
         return $out;
@@ -414,7 +409,8 @@ class PlansController extends SeoController
             return $this->ok($gone ? 'Removed, and the batch with it: nothing was left in it.' : 'Removed.', ['batchGone' => $gone]);
         }
         $note = trim(mb_substr((string) $request->note, 0, 1000)) ?: null;
-        if ($batch->status === SeoPlanBatch::DONE && $i->status !== SeoPlanItem::DONE) {
+        // (a batch DS AXIS archived by itself comes back to Batches when a thing in it goes back on the list)
+        if ($batch->status === SeoPlanBatch::DONE && $i->status !== SeoPlanItem::DONE && !PlanResults::closedByItself($batch)) {
             return $this->fail('Its batch is marked done. Open the batch again first.');
         }
         switch ((string) $request->act) {
@@ -436,13 +432,14 @@ class PlansController extends SeoController
 
                 return $this->ok('Marked done. DS AXIS looks at the website now, and again and again after that.');
             case 'reopen':
-                if ($batch->status === SeoPlanBatch::DONE) {
+                if ($batch->status === SeoPlanBatch::DONE && !PlanResults::closedByItself($batch)) {
                     return $this->fail('Its batch is marked done. Open the batch again first.');
                 }
+                $back = PlanResults::closedByItself($batch);
                 Plans::reopen($i);
                 Growth::itemReopened($i);   // a skipped article comes back with it
 
-                return $this->ok('It is on the to-do list again.');
+                return $this->ok($back ? 'It is on the to-do list again, and its batch is back in Batches.' : 'It is on the to-do list again.');
             case 'skip':
                 if ($i->status !== SeoPlanItem::TODO) {
                     return $this->fail('Only something still to do can be skipped.');
@@ -649,18 +646,27 @@ class PlansController extends SeoController
         if (!$this->installed()) {
             return $this->fail('SEO Manager is not installed yet.', 503);
         }
+        // 2026-12-29, the user: "for the download csv have an option to download only those not yet done and if what
+        // company". only: todo (what is not done yet) or all (done, skipped and not done); business: a company or "all";
+        // batches: open (Batches) or all (Archived too). One batch: everything in it unless only=todo; a company: what is
+        // still to do in its open batches unless asked otherwise.
         $companies = $this->companies();
-        $q = SeoPlanBatch::active()->forUser($this->uid())->orderBy('number');
+        $q = SeoPlanBatch::active()->forUser($this->uid())->orderBy('businessKey')->orderBy('number');
         $date = Carbon::now('Asia/Manila')->format('Y-m-d');
+        $todo = $request->filled('only') ? $request->query('only') === 'todo' : !$request->filled('batchId');
         if ($request->filled('batchId')) {
             $batches = $q->where('id', (int) $request->batchId)->get();
-            $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'));
-            $file = $batches->isEmpty() ? '' : 'seo-plan-' . $batches[0]->businessKey . '-batch-' . $batches[0]->number . '-' . $date . '.csv';
+            $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'))->when($todo, fn ($w) => $w->where('status', SeoPlanItem::TODO));
+            $file = $batches->isEmpty() ? '' : 'seo-plan-' . $batches[0]->businessKey . '-batch-' . $batches[0]->number . ($todo ? '-to-do' : '') . '-' . $date . '.csv';
         } else {
             $key = (string) $request->business;
-            $batches = isset($companies[$key]) ? $q->where('businessKey', $key)->where('status', SeoPlanBatch::OPEN)->get() : collect();
-            $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'))->where('status', SeoPlanItem::TODO);
-            $file = 'seo-plan-' . $key . '-to-do-' . $date . '.csv';
+            $every = $key === 'all';
+            $archived = $request->query('batches') === 'all';
+            $batches = $every || isset($companies[$key])
+                ? $q->whereIn('businessKey', $every ? array_keys($companies) : [$key])->when(!$archived, fn ($w) => $w->where('status', SeoPlanBatch::OPEN))->get()
+                : collect();
+            $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'))->when($todo, fn ($w) => $w->where('status', SeoPlanItem::TODO));
+            $file = 'seo-plan-' . ($every ? 'every-company' : $key) . '-' . ($todo ? 'to-do' : 'everything') . ($archived ? '-with-archived' : '') . '-' . $date . '.csv';
         }
         if ($batches->isEmpty()) {
             return $this->fail('There is no batch to export.', 404);

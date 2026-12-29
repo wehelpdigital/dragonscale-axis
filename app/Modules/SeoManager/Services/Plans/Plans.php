@@ -99,6 +99,10 @@ final class Plans
      */
     public static function reopen(SeoPlanItem $i, bool $problems = true): void
     {
+        // a batch DS AXIS archived by itself comes back to Batches with it (2026-12-29: batches close as soon as all is done)
+        if ($i->batchId && ($b = SeoPlanBatch::active()->find($i->batchId))) {
+            PlanResults::bringBack($b);
+        }
         $was = $i->status;
         $i->update(['status' => SeoPlanItem::TODO, 'doneAt' => null, 'doneBy' => null, 'checkState' => null, 'checkNote' => null, 'checkDetails' => null, 'checks' => 0,
             'checkedAt' => null, 'confirmedAt' => null, 'nextCheckAt' => null, 'history' => []]);

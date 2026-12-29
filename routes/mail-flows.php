@@ -8,9 +8,14 @@ use Illuminate\Support\Facades\Route;
 | Email flows (2026-12-23): the email flow builder, the same pages for two audiences:
 |   TouristGuide.ph > Email flows             /resort-guru-email-*   (inquiries, travelers, business owners)
 |   Games > Salpakan Generals > Email flows   /games-salpakan-email-* (new players, players who stopped playing, buyers)
+|   Sales & Orders > Email flows              /sales-email-{company}-* (unfinished checkouts, receipts, payments; 2026-12-29)
 | One-part addresses, ids after the question mark. The engine: mailflows:run (every minute).
 */
-foreach (['touristguide' => 'resort-guru-email', 'salpakan' => 'games-salpakan-email'] as $audience => $p) {
+$audiences = ['touristguide' => 'resort-guru-email', 'salpakan' => 'games-salpakan-email'];
+foreach (\App\Services\Sales\SalesFlows::COMPANIES as $key => $company) {
+    $audiences[$key] = 'sales-email-' . $company['slug'];
+}
+foreach ($audiences as $audience => $p) {
     Route::middleware('auth')->group(function () use ($audience, $p) {
         $c = MailFlowsController::class;
         Route::get('/' . $p . '-flows', [$c, 'index'])->name($p . '-flows')->defaults('audience', $audience);

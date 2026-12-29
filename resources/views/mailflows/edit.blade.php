@@ -83,6 +83,7 @@ $(document).ready(function () {
     const dur = (amount, unit) => { amount = parseInt(amount, 10) || 0; const w = unit === 'minutes' ? 'minute' : unit === 'hours' ? 'hour' : 'day'; return amount + ' ' + w + (amount === 1 ? '' : 's'); };
     const pick = (list, v) => { const hit = (list || []).find((o) => String(o.value) === String(v)); return hit ? hit.label : null; };
     const isEvent = (d) => (CTX.eventTriggers || []).includes(d.trigger);
+    const isSale = () => !!CTX.sales;
 
     function stepPreview(node) {
         return new Promise(function (resolve, reject) {
@@ -106,7 +107,7 @@ $(document).ready(function () {
     const KINDS = {
         start: {
             label: 'Start', icon: 'bx bx-play-circle', color: '#34c38f', addable: false, fixed: true, single: true,
-            defaults: { trigger: '', days: 14, minGames: 1, segment: '', ongoing: false, backfillDays: 0, perDay: 200 },
+            defaults: { trigger: '', days: 14, minGames: 1, segment: '', ongoing: false, backfillDays: 0, perDay: 200, hours: 2, itemType: '', alsoCancelled: false, keepGoingWhenPaid: false },
             title: function (d, n, ctx) { return pick(ctx.triggers, d.trigger) || 'Who goes in? (pick it)'; },
             summary: function (d, n, ctx) {
                 const bits = [];
@@ -115,11 +116,20 @@ $(document).ready(function () {
                     bits.push('To: ' + (pick(ctx.segments, d.segment) || 'pick a group') + (['active', 'inactive'].includes(d.segment) ? ' (' + dur(d.days, 'days') + ')' : ''));
                     bits.push(d.ongoing ? 'People who join the group later go in too' : 'Once, to the people there are when it is switched on');
                 }
-                if ((isEvent(d) || d.trigger === 'new_player') && d.backfillDays > 0) { bits.push('Also people from the ' + dur(d.backfillDays, 'days') + ' before it was switched on'); }
+                if (isSale() && d.trigger === 'abandoned') {
+                    bits.push('First email ' + dur(d.hours, 'hours') + ' after an unpaid checkout' + (d.alsoCancelled ? ' (cancelled ones too)' : ''));
+                    bits.push(d.keepGoingWhenPaid ? 'Keeps going after they pay' : 'Stops when they pay, send a receipt or pay another order');
+                }
+                if (isSale() && d.itemType) { bits.push('Only: ' + (pick(ctx.itemTypes, d.itemType) || d.itemType)); }
+                if ((isEvent(d) || d.trigger === 'new_player' || isSale()) && d.backfillDays > 0) { bits.push('Also ' + (isSale() ? 'sales' : 'people') + ' from the ' + dur(d.backfillDays, 'days') + ' before it was switched on'); }
                 bits.push('Up to ' + (parseInt(d.perDay, 10) || 0) + ' new people a day');
                 return bits.join('\n');
             },
-            editorNote: 'A person goes into a flow once (a player who stops playing again later goes in again). Unsubscribed people, and players who opted out of emails in the game, never go in.',
+            get editorNote() {
+                return isSale()
+                    ? 'Each sale goes into a flow once, from the time the flow is first switched on. Test payments, ignored sales and buyers who unsubscribed never go in, and ignoring a sale ends its emails.'
+                    : 'A person goes into a flow once (a player who stops playing again later goes in again). Unsubscribed people, and players who opted out of emails in the game, never go in.';
+            },
             fields: function (d, n, ctx) {
                 return [
                     { key: 'trigger', type: 'select', label: 'Who goes in', placeholder: '- Pick one -', options: ctx.triggers },
@@ -131,8 +141,14 @@ $(document).ready(function () {
                       showIf: (d) => d.trigger === 'newsletter' && ['active', 'inactive'].includes(d.segment) },
                     { key: 'ongoing', type: 'checkbox', label: 'People who join the group later go in too', showIf: (d) => d.trigger === 'newsletter',
                       help: 'Off: one newsletter to the people there are when you switch it on.' },
-                    { key: 'backfillDays', type: 'number', label: 'When switched on, also take people from the last', suffix: 'days', min: 0, max: 365, col: 6,
-                      showIf: (d) => isEvent(d) || d.trigger === 'new_player', help: '0 = only what happens from now on.' },
+                    { key: 'hours', type: 'number', label: 'First email after', suffix: 'hours', min: 1, max: 720, col: 6, showIf: (d) => isSale() && d.trigger === 'abandoned',
+                      help: 'How long after the buyer started the checkout and did not pay.' },
+                    { key: 'itemType', type: 'select', label: 'Only for', options: ctx.itemTypes || [], col: 6, showIf: () => isSale() && (ctx.itemTypes || []).length > 2 },
+                    { key: 'alsoCancelled', type: 'checkbox', label: 'Also checkouts the buyer cancelled', showIf: (d) => isSale() && d.trigger === 'abandoned' },
+                    { key: 'keepGoingWhenPaid', type: 'checkbox', label: 'Keep going after they pay', showIf: (d) => isSale() && d.trigger === 'abandoned',
+                      help: 'Off: the reminders stop the moment the order is paid, a receipt comes in, or they pay another order.' },
+                    { key: 'backfillDays', type: 'number', label: isSale() ? 'When switched on, also take sales from the last' : 'When switched on, also take people from the last', suffix: 'days', min: 0, max: 365, col: 6,
+                      showIf: (d) => isEvent(d) || d.trigger === 'new_player' || isSale(), help: '0 = only what happens from now on.' },
                     { key: 'perDay', type: 'number', label: 'New people a day, at most', min: 1, max: 5000, col: 6 },
                     { type: 'note', text: function () { return CTX.reachText || ''; }, showIf: function () { return !!CTX.reachText; } }
                 ];
@@ -224,7 +240,8 @@ $(document).ready(function () {
     }
 
     function setReach(reach) {
-        CTX.reachText = reach === null || reach === undefined ? '' : 'Right now ' + num(reach) + ' ' + (reach === 1 ? 'person fits' : 'people fit') + ' this Start step.';
+        const noun = isSale() ? (reach === 1 ? 'sale fits' : 'sales fit') : (reach === 1 ? 'person fits' : 'people fit');
+        CTX.reachText = reach === null || reach === undefined ? '' : 'Right now ' + num(reach) + ' ' + noun + ' this Start step.';
     }
 
     function setSwitch(on) {

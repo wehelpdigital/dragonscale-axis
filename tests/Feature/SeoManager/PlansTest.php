@@ -919,6 +919,55 @@ class PlansTest extends SeoTestCase
         $this->actingAs($this->admin())->get('/seo-plans-export?business=anee')->assertOk();
     }
 
+    public function test_the_csv_can_be_only_what_is_not_done_yet_for_one_company_or_every_company(): void
+    {
+        // 2026-12-29, the user: "for the download csv have an option to download only those not yet done and if what company"
+        $anee = $this->site('anee', self::BASE);
+        $tg = $this->site('touristguideph', 'https://touristguide.ph');
+        $todo = $this->thing($anee, ['type' => 'none'], ['title' => 'anee to do']);
+        Plans::done($this->thing($anee, ['type' => 'none'], ['title' => 'anee done']), 'Admin');
+        Plans::skip($this->thing($anee, ['type' => 'none'], ['title' => 'anee skipped']));
+        $this->thing($tg, ['type' => 'none'], ['title' => 'tg to do']);
+        $old = SeoPlanBatch::create(['usersId' => $anee->usersId, 'businessKey' => 'anee', 'planId' => 0, 'number' => 2, 'status' => SeoPlanBatch::DONE, 'doneBy' => 'Admin', 'delete_status' => 'active']);
+        $this->thing($anee, ['type' => 'none'], ['title' => 'anee archived, not done'], $old);
+        $rows = function (string $q, ?string $file = null) {
+            $res = $this->actingAs($this->admin())->get('/seo-plans-export' . $q)->assertOk();
+            if ($file) {
+                $this->assertStringContainsString($file, $res->headers->get('Content-Disposition'));
+            }
+            $f = fopen('php://temp', 'r+');
+            fwrite($f, substr($res->streamedContent(), 3));
+            rewind($f);
+            $head = fgetcsv($f, null, ',', '"', '');
+            $out = [];
+            while ($row = fgetcsv($f, null, ',', '"', '')) {
+                $row = array_combine($head, $row);
+                $out[] = $row['Company'] . ': ' . $row['What to do'] . ' (' . $row['Status'] . ')';
+            }
+
+            return $out;
+        };
+
+        // as before: a company's open batches, only what is still to do; a batch: everything in it
+        $this->assertSame(['anee.io: anee to do (To do)'], $rows('?business=anee', 'seo-plan-anee-to-do-'));
+        $this->assertCount(3, $rows('?batchId=' . $todo->batchId, 'seo-plan-anee-batch-1-'));
+        // a batch: only what is not done yet
+        $this->assertSame(['anee.io: anee to do (To do)'], $rows('?only=todo&batchId=' . $todo->batchId, 'seo-plan-anee-batch-1-to-do-'));
+        // a company, everything of its open batches, and with the archived ones
+        $this->assertCount(3, $rows('?business=anee&only=all', 'seo-plan-anee-everything-'));
+        $this->assertContains('anee.io: anee archived, not done (To do)', $rows('?business=anee&only=todo&batches=all', 'seo-plan-anee-to-do-with-archived-'));
+        // every company: company by company
+        $this->assertSame(['anee.io: anee to do (To do)', 'TouristGuide.ph: tg to do (To do)'], $rows('?business=all&only=todo', 'seo-plan-every-company-to-do-'));
+        $this->assertCount(4, $rows('?business=all&only=all'));
+        // a company with no website here: nothing to export
+        $this->actingAs($this->admin())->get('/seo-plans-export?business=nobody')->assertStatus(404);
+
+        // the page offers it
+        $html = $this->actingAs($this->admin())->get('/seo-plans?business=anee')->assertOk()->getContent();
+        $this->assertStringContainsString('Download the action plan as CSV', $html);
+        $this->assertStringContainsString('Only what is not done yet', $html);
+    }
+
     public function test_a_batch_as_a_zip_with_one_csv_per_task_group(): void
     {
         $site = $this->site('anee', self::BASE);
@@ -1013,32 +1062,19 @@ class PlansTest extends SeoTestCase
         $this->assertSame(['todo', 0], [$why(), PlanResults::archiveFinished()]);
         $this->assertArrayNotHasKey('archive', $data()['batches'][0]);
 
-        // all done or skipped, a done thing not looked at yet: it waits for the look
+        // all done or skipped, while an analysis of the company is on its way: it waits for it
         Plans::done($c, 'Admin');
         Plans::skip($d);
-        $this->assertSame(['looking', 0], [$why(), PlanResults::archiveFinished()]);
-        $this->assertSame('looking', $data()['batches'][0]['archive']['why']);
-
-        // looked at; one not on the website: it stays in Batches, where that shows
-        $this->look($a);
-        $this->look($c);
-        $c->update(['checkState' => SeoPlanItem::MISSING]);
-        $this->assertSame(['missing', 0], [$why(), PlanResults::archiveFinished()]);
-        $c->update(['checkState' => SeoPlanItem::UNSEEN]);
-
-        // the last was done less than an hour ago: time to change one's mind; the page says when it moves
-        $this->assertSame('settling', $why());
-        $this->assertSame(['why' => 'settling', 'hours' => 1, 'at' => Carbon::parse($c->refresh()->doneAt)->addHour()->timezone('Asia/Manila')->format('g:i A')], $data()['batches'][0]['archive']);
-        $this->assertSame(0, PlanResults::archiveFinished());
-
-        // an analysis of the company on its way: it waits for it
-        $this->travel(61)->minutes();
         $plan = SeoPlan::create(['usersId' => $site->usersId, 'businessKey' => 'anee', 'status' => SeoPlan::COLLECTING, 'siteIds' => [$site->id], 'delete_status' => 'active']);
         $this->assertSame(['busy', 0], [$why(), PlanResults::archiveFinished()]);
+        $this->assertSame(['why' => 'busy'], $data()['batches'][0]['archive']);
         $plan->update(['status' => SeoPlan::DONE]);
 
-        // finished: seo:work marks it done by itself, as the button does (Reports > Batches records after it)
-        $this->assertSame(null, $why());
+        // finished: no more waiting (2026-12-29, the user: "if a batch has all done like 10 of 10 done, then auto mark that
+        // batch as done"): not for DS AXIS's look at the website, a thing not on it, nor an hour. seo:work marks it done
+        // within a minute, as the button does (Reports > Batches records after it)
+        $c->update(['checkState' => SeoPlanItem::MISSING]);
+        $this->assertSame([null, ['why' => 'soon']], [$why(), $data()['batches'][0]['archive']]);
         $out = Plans::work();
         $this->assertSame(1, $out['archived']);
         $b->refresh();
@@ -1052,6 +1088,15 @@ class PlansTest extends SeoTestCase
         $d2 = $data('&view=archived');
         $this->assertSame([[1], true, null], [array_column($d2['batches'], 'number'), $d2['batches'][0]['byItself'], $d2['batchId']]);
         $this->assertSame(['archived', $b->id, ['One', 'Two', 'Three']], [($d3 = $data('&batchId=' . $b->id))['view'], $d3['batchId'], array_column($d3['items'], 'title')]);
+
+        // a thing in it back on the list (the item's own "Not done after all", an undo, a fix taken back): the batch comes
+        // back to Batches with it, and moves again when everything is done again
+        $this->actingAs($this->admin())->postJson('/seo-plans-item', ['id' => $a->id, 'act' => 'reopen'])->assertOk()
+            ->assertJsonFragment(['message' => 'It is on the to-do list again, and its batch is back in Batches.']);
+        $this->assertSame([SeoPlanBatch::OPEN, null, SeoPlanItem::TODO], [$b->refresh()->status, $b->doneBy, $a->refresh()->status]);
+        Plans::done($a, 'Admin');
+        $this->assertSame(1, PlanResults::archiveFinished());
+        $this->assertSame([SeoPlanBatch::DONE, PlanResults::ARCHIVER], [$b->refresh()->status, $b->doneBy]);
 
         // opened again: back in Batches, and it moves again only when it is finished again
         $this->actingAs($this->admin())->postJson('/seo-plans-batch', ['id' => $b->id, 'act' => 'reopen'])->assertOk()->assertJsonFragment(['message' => 'Batch 1 is open again, back in Batches. Its results start over when you mark it done.']);

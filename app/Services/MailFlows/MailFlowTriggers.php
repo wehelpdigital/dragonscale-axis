@@ -8,6 +8,7 @@ use App\Models\MailFlow;
 use App\Models\MailFlowContact;
 use App\Models\MailFlowEvent;
 use App\Models\MailFlowRun;
+use App\Services\Sales\SalesFlows;
 use App\Support\RgDb;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,9 @@ use Illuminate\Support\Facades\DB;
  *   (MailFlows::event); here only the "people from the last N days" when it is switched on
  *   newsletter  travelers / business owners / inquiries / everyone known here
  *
+ * Sales & Orders' companies (sales_*): unfinished checkouts, receipts that wait, payments not
+ * accepted and paid sales, from the sales ledger (App\Services\Sales\SalesFlows), every 5 minutes.
+ *
  * Players who opted out of marketing in the game, banned players and anyone without an
  * email are never picked.
  */
@@ -34,6 +38,12 @@ class MailFlowTriggers
 {
     /** How often a flow looks for new people (minutes). */
     public const EVERY = 15;
+
+    /** How often a flow of this audience looks (a sales reminder should not wait 15 minutes). */
+    public static function every(string $audience): int
+    {
+        return SalesFlows::is($audience) ? SalesFlows::EVERY : self::EVERY;
+    }
 
     /** Puts the people a flow's trigger finds now into it. Returns how many went in. */
     public static function enroll(MailFlow $flow, Carbon $now, int $limit = 200): int
@@ -48,7 +58,7 @@ class MailFlowTriggers
         if ($limit <= 0) {
             return 0;
         }
-        $found = match ($flow->audience . ':' . $trigger) {
+        $found = SalesFlows::is($flow->audience) ? SalesFlows::find($flow, $d, $now, $limit) : match ($flow->audience . ':' . $trigger) {
             'salpakan:new_player' => self::newPlayers($flow, $d, $since, $now, $limit),
             'salpakan:inactive' => self::inactivePlayers($flow, $d, $now, $limit),
             'salpakan:purchase' => self::buyers($flow, $since, $limit),
@@ -72,6 +82,9 @@ class MailFlowTriggers
     {
         $now = now();
         $trigger = (string) ($d['trigger'] ?? '');
+        if (SalesFlows::is($audience)) {
+            return SalesFlows::preview($audience, $d, $since);
+        }
         try {
             if ($audience === 'salpakan') {
                 $q = self::players();

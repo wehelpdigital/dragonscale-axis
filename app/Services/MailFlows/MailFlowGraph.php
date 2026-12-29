@@ -75,6 +75,14 @@ class MailFlowGraph extends FlowTree
                     // event triggers and new players: people from the last N days go in when it is switched on (0 = only new ones)
                     'backfillDays' => self::num($data, 'backfillDays', 0, 365, 0),
                     'perDay' => self::num($data, 'perDay', 1, 5000, 200),
+                    // Sales & Orders: an unpaid checkout goes in this many hours after it started
+                    'hours' => self::num($data, 'hours', 1, 720, 2),
+                    // Sales & Orders: only sales of this kind of item ('' = every item)
+                    'itemType' => self::str($data, 'itemType', 30),
+                    // Sales & Orders, unpaid checkouts: also the ones the buyer cancelled
+                    'alsoCancelled' => self::flag($data, 'alsoCancelled'),
+                    // Sales & Orders, unpaid checkouts: the reminders go on after they pay (off: they stop)
+                    'keepGoingWhenPaid' => self::flag($data, 'keepGoingWhenPaid'),
                 ];
             case 'email':
                 return [
@@ -111,6 +119,8 @@ class MailFlowGraph extends FlowTree
                     $this->error($id, 'Pick who goes in (the trigger).');
                 } elseif ($d['trigger'] === 'newsletter' && ! isset($a['segments'][$d['segment']])) {
                     $this->error($id, 'Pick the group the newsletter goes to.');
+                } elseif (! empty($a['sales']) && $d['itemType'] !== '' && ! isset($a['itemTypes'][$d['itemType']])) {
+                    $this->warn($id, 'No sale of ' . $a['name'] . ' is of the kind picked in "Only for" yet, so nobody goes in until there is one.');
                 }
                 break;
             case 'email':

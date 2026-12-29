@@ -13,13 +13,16 @@ use App\Services\MailFlows\MailFlowGraph;
 use App\Services\MailFlows\MailFlows;
 use App\Services\MailFlows\MailFlowSender;
 use App\Services\MailFlows\MailFlowTriggers;
+use App\Services\Sales\SalesFlows;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Email flows (2026-12-23), the same pages for two audiences: TouristGuide.ph > Email flows
- * (/resort-guru-email-*) and Games > Salpakan Generals > Email flows (/games-salpakan-email-*).
+ * Email flows (2026-12-23), the same pages for every audience: TouristGuide.ph > Email flows
+ * (/resort-guru-email-*), Games > Salpakan Generals > Email flows (/games-salpakan-email-*) and,
+ * since 2026-12-29, Sales & Orders > Email flows, one audience per company (/sales-email-{company}-*,
+ * App\Services\Sales\SalesFlows; their ready-made flows are made, switched off, on the first visit).
  * The audience comes from the route (->defaults('audience', ...)). Flows are drawn in the
  * shared builder (public/ai-flow); the engine is App\Services\MailFlows\MailFlowEngine.
  */
@@ -66,9 +69,13 @@ class MailFlowsController extends Controller
         if (! MailFlows::installed()) {
             return view('mailflows.pending', ['a' => MailFlows::audience($audience)]);
         }
+        if (SalesFlows::is($audience)) {
+            SalesFlows::prefill();
+        }
         $s = MailFlows::settings($audience);
 
         return view('mailflows.index', [
+            'companies' => SalesFlows::is($audience) ? $this->salesCompanies() : [],
             'a' => MailFlows::audience($audience),
             'urls' => $this->urls($audience),
             'templates' => collect(MailFlows::templates($audience))->map(fn ($t, $k) => ['key' => $k, 'name' => $t['name'], 'about' => $t['about']])->values(),
@@ -361,6 +368,7 @@ class MailFlowsController extends Controller
     private function sourceLabel(?string $type): string
     {
         return match ($type) {
+            'sale' => 'Buyer',
             'rg_inquiry' => 'Business inquiry',
             'rg_account' => 'Account on the site',
             'game_player' => 'Player',
@@ -475,9 +483,14 @@ class MailFlowsController extends Controller
             'sendFrom' => 'required|integer|min:0|max:23',
             'sendUntil' => 'required|integer|min:1|max:24',
             'dailyCap' => 'required|integer|min:1|max:5000',
+            'payLink' => 'nullable|string|max:500',
         ], ['replyTo.email' => 'The reply-to address is not an email address.']);
         if ($v->fails()) {
             return $this->json(false, $v->errors()->first());
+        }
+        $payLink = trim((string) $request->input('payLink'));
+        if ($payLink !== '' && ! preg_match('#^https://[^\s]+$#i', $payLink)) {
+            return $this->json(false, 'The payment link must be a full https:// address.');
         }
         $from = trim((string) $request->input('resendFrom'));
         if ($from !== '' && ! filter_var(preg_replace('/^.*<([^>]+)>\s*$/', '$1', $from), FILTER_VALIDATE_EMAIL)) {
@@ -495,7 +508,7 @@ class MailFlowsController extends Controller
             'about' => trim((string) $request->input('about')), 'sendFrom' => (int) $request->input('sendFrom'),
             'sendUntil' => (int) $request->input('sendUntil'), 'dailyCap' => (int) $request->input('dailyCap'),
             'paused' => $request->boolean('paused'),
-        ], Auth::id());
+        ] + (SalesFlows::is($audience) ? ['payLink' => $payLink] : []), Auth::id());
         $who = MailFlowSender::sender($audience, $s);
 
         return $this->json(true, 'Settings saved.', ['sender' => $who]);
@@ -551,7 +564,25 @@ class MailFlowsController extends Controller
             'conditions' => $opts($a['conditions']),
             'tokens' => $a['tokens'],
             'ai' => MailFlowAi::available(),
+            // Sales & Orders: the Start step's sales fields
+            'sales' => ! empty($a['sales']),
+            'itemTypes' => ! empty($a['sales']) ? array_merge([['value' => '', 'label' => 'Every item']], $opts($a['itemTypes'])) : [],
         ];
+    }
+
+    /** Sales & Orders' companies for the pills above their flows: name, address, how many flows are on, what to keep in mind. */
+    private function salesCompanies(): array
+    {
+        $on = MailFlow::active()->whereIn('audience', array_keys(SalesFlows::COMPANIES))->where('isOn', true)
+            ->selectRaw('audience, COUNT(*) n')->groupBy('audience')->pluck('n', 'audience');
+        $out = [];
+        foreach (SalesFlows::COMPANIES as $key => $c) {
+            $a = SalesFlows::audience($key);
+            $out[] = ['key' => $key, 'name' => $c['name'], 'url' => route($a['routes'] . '-flows'), 'on' => (int) ($on[$key] ?? 0),
+                'color' => $a['color'], 'note' => SalesFlows::note($key)];
+        }
+
+        return $out;
     }
 
     private function setup(string $audience): array

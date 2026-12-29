@@ -17,7 +17,11 @@ use Illuminate\Support\Facades\DB;
  *   range (7, 30, 90, 365, all, custom with from / to), by (ordered: when the order
  *   was made; paid: when the money came), business[], product, method[], status[],
  *   channel, account (a Settings > Payments account), tests (1: count test payments
- *   too), q (order number, buyer, email, reference, item), min / max (pesos), sort.
+ *   too), q (order number, buyer, email, reference, item), min / max (pesos), sort,
+ *   ignored (1: the Ignored tab, only the ignored sales; else they are left out).
+ *
+ * The tiles and the report's charts never count an ignored sale; the status counts
+ * give the ignored ones their own line.
  *
  * Money totals are in pesos (amountPhp) and count paid sales only; a sale in another
  * currency with no peso value is counted and said, not summed. Days are Philippine.
@@ -76,7 +80,14 @@ final class SalesReport
             'min' => $money('min'),
             'max' => $money('max'),
             'sort' => array_key_exists((string) $request->input('sort'), self::SORTS) ? (string) $request->input('sort') : 'newest',
+            'ignored' => $request->boolean('ignored') && SalesLedger::canIgnore(),
         ];
+    }
+
+    /** The same filters without the Ignored tab: what the tiles and the charts count. */
+    private static function counted(array $f): array
+    {
+        return array_replace($f, ['ignored' => false]);
     }
 
     /** The filters as an address's query (for links, the exports and the other tab). */
@@ -98,6 +109,7 @@ final class SalesReport
             'min' => $f['min'],
             'max' => $f['max'],
             'sort' => $f['sort'] !== 'newest' ? $f['sort'] : null,
+            'ignored' => ! empty($f['ignored']) ? 1 : null,
         ], fn ($v) => $v !== null);
 
         return array_filter(array_replace($q, $over), fn ($v) => $v !== null && $v !== '' && $v !== []);
@@ -115,6 +127,7 @@ final class SalesReport
     {
         $date = $f['by'] === 'paid' ? 'paidAt' : 'orderedAt';
         $query = SalesOrder::query()->active()
+            ->when(SalesLedger::canIgnore(), fn ($q) => ! empty($f['ignored']) ? $q->whereNotNull('ignoredAt') : $q->whereNull('ignoredAt'))
             ->when(! $f['tests'], fn ($q) => $q->where('isTest', false))
             ->when($f['from'], fn ($q) => $q->where($date, '>=', $f['from']->format('Y-m-d H:i:s')))
             ->when($f['to'], fn ($q) => $q->where($date, '<=', $f['to']->format('Y-m-d H:i:s')))
@@ -150,6 +163,7 @@ final class SalesReport
     /** The tiles: paid sales, orders, average, waiting for a person, waiting for money, refunded. */
     public static function kpis(array $f): array
     {
+        $f = self::counted($f);
         $paid = self::base($f)->where('status', SalesOrder::PAID);
         $sum = (clone $paid)->selectRaw('COUNT(*) AS n, COALESCE(SUM(amountPhp), 0) AS php, SUM(CASE WHEN amountPhp IS NULL THEN 1 ELSE 0 END) AS noPhp')->first();
         $review = self::base($f, false)->where('status', SalesOrder::REVIEW)->when($f['status'], fn ($q) => $q->whereIn('status', $f['status']))
@@ -173,14 +187,24 @@ final class SalesReport
         ];
     }
 
-    /** Sales by status (counts and pesos), every status whatever the status filter. */
+    /**
+     * Sales by status (counts and pesos), every status whatever the status filter, the
+     * ignored sales left out of them and given their own last line (key "ignored").
+     * Each line has the query that lists it (query: status, ignored).
+     */
     public static function byStatus(array $f): array
     {
-        $rows = self::base($f, false)->selectRaw('status, COUNT(*) AS n, COALESCE(SUM(amountPhp), 0) AS php')->groupBy('status')->get()->keyBy('status');
+        $counted = self::counted($f);
+        $rows = self::base($counted, false)->selectRaw('status, COUNT(*) AS n, COALESCE(SUM(amountPhp), 0) AS php')->groupBy('status')->get()->keyBy('status');
         $out = [];
         foreach (SalesOrder::STATUSES as $key => $label) {
             $out[] = ['key' => $key, 'label' => $label, 'n' => (int) ($rows[$key]->n ?? 0), 'php' => round((float) ($rows[$key]->php ?? 0), 2),
-                'badge' => SalesOrder::STATUS_BADGES[$key], 'icon' => SalesOrder::STATUS_ICONS[$key]];
+                'badge' => SalesOrder::STATUS_BADGES[$key], 'icon' => SalesOrder::STATUS_ICONS[$key], 'query' => ['status' => [$key], 'ignored' => null]];
+        }
+        if (SalesLedger::canIgnore()) {
+            $ignored = self::base(array_replace($f, ['ignored' => true]), false)->selectRaw('COUNT(*) AS n, COALESCE(SUM(amountPhp), 0) AS php')->first();
+            $out[] = ['key' => 'ignored', 'label' => 'Ignored', 'n' => (int) ($ignored->n ?? 0), 'php' => round((float) ($ignored->php ?? 0), 2),
+                'badge' => 'bg-light text-dark', 'icon' => 'bx-hide', 'query' => ['status' => null, 'ignored' => 1], 'ignored' => true];
         }
 
         return $out;
@@ -193,6 +217,8 @@ final class SalesReport
      */
     public static function report(array $f): array
     {
+        $byStatus = self::byStatus($f);
+        $f = self::counted($f);
         $date = $f['by'] === 'paid' ? 'paidAt' : 'orderedAt';
         $paid = self::base($f)->where('status', SalesOrder::PAID);
 
@@ -279,7 +305,7 @@ final class SalesReport
             'byProduct' => array_slice($products, 0, 12),
             'productsMore' => max(0, count($products) - 12),
             'byChannel' => $sortDesc($round($byChannel)),
-            'byStatus' => self::byStatus($f),
+            'byStatus' => $byStatus,
         ];
     }
 
@@ -316,7 +342,7 @@ final class SalesReport
     {
         $write(['Order', 'Company', 'Product', 'Item', 'Item type', 'Buyer', 'Email', 'Buyer ref', 'Amount', 'Currency', 'Amount (PHP)',
             'Paid with', 'Paid into', 'Reference', 'Channel', 'Status', 'Status in its business', 'AI check', 'Test', 'Ordered', 'Paid', 'Decided',
-            'Source', 'Source id']);
+            'Ignored', 'Why ignored', 'Source', 'Source id']);
         self::sorted(self::base($f), $f)->chunk(1000, function ($orders) use ($write) {
             foreach ($orders as $o) {
                 /** @var SalesOrder $o */
@@ -325,7 +351,7 @@ final class SalesReport
                     number_format((float) $o->amount, 2, '.', ''), $o->currency, $o->amountPhp !== null ? number_format((float) $o->amountPhp, 2, '.', '') : '',
                     $o->methodLabel(), $o->payAccountLabel, $o->reference, $o->channelLabel(), $o->statusLabel(), $o->sourceStatus, $o->aiVerdict,
                     $o->isTest ? 'yes' : '', $o->orderedAt?->format('Y-m-d H:i:s'), $o->paidAt?->format('Y-m-d H:i:s'), $o->decidedAt?->format('Y-m-d H:i:s'),
-                    $o->source, $o->sourceId,
+                    $o->ignoredAt?->format('Y-m-d H:i:s'), $o->ignoreNote, $o->source, $o->sourceId,
                 ]);
             }
         });
@@ -353,7 +379,7 @@ final class SalesReport
 
     public static function totalsByCompany(array $f): array
     {
-        return self::base($f)->where('status', SalesOrder::PAID)
+        return self::base(self::counted($f))->where('status', SalesOrder::PAID)
             ->select('businessKey', DB::raw('COUNT(*) AS n'), DB::raw('COALESCE(SUM(amountPhp), 0) AS php'))
             ->groupBy('businessKey')->get()->keyBy('businessKey')->all();
     }

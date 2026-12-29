@@ -102,6 +102,21 @@ class LemonJuiceSales extends SaleSource
         ];
     }
 
+    /** LemonJuice: a waiting payment's own page (/pay/{token}), else Billing; the note the buyer sees. */
+    public function forBuyer(SalesOrder $order): array
+    {
+        $p = MeetlyPayment::find($order->sourceId);
+        $app = rtrim((string) config('meetly.app_url'), '/');
+        if (! $p || $app === '') {
+            return [];
+        }
+
+        return array_filter([
+            'pay_link' => $p->status === MeetlyPayment::PENDING && $p->token ? $app.'/pay/'.$p->token : $app.'/billing',
+            'reason' => $order->status === SalesOrder::REJECTED ? trim((string) $p->note) : null,
+        ]);
+    }
+
     public function detail(SalesOrder $order): array
     {
         $p = MeetlyPayment::find($order->sourceId);

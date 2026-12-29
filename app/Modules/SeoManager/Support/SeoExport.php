@@ -393,7 +393,8 @@ final class SeoExport
     /** The things of a batch (or all that is still to do for a company), each with a brief for an AI. */
     public static function plan(Builder $q, Collection $batches, Collection $sites, string $filename): StreamedResponse
     {
-        $items = $q->get()->sortBy(fn (SeoPlanItem $i) => [$batches[$i->batchId]->number, $i->itemOrder, $i->id])->values()->take(self::MAX_ROWS);
+        // company by company (an export of every company), then batch by batch
+        $items = $q->get()->sortBy(fn (SeoPlanItem $i) => [(string) $batches[$i->batchId]->businessKey, $batches[$i->batchId]->number, $i->itemOrder, $i->id])->values()->take(self::MAX_ROWS);
 
         return self::stream($filename, self::PLAN_HEADER, self::planRows($items, $batches, $sites));
     }

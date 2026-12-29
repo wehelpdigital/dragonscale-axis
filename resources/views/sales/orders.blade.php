@@ -6,8 +6,10 @@
     $peso = fn ($v) => '₱'.number_format((float) $v, 2);
     $failed = array_filter($states, fn ($s) => ! empty($s['error']));
     $lastRead = collect($states)->pluck('lastTriedAt')->filter()->min();
-    $statusQuery = fn (?string $status) => array_filter(array_replace($query, ['status' => $status ? [$status] : null, 'page' => null]), fn ($v) => $v !== null && $v !== []);
+    $statusQuery = fn (?string $status, bool $ignored = false) => array_filter(array_replace($query, ['status' => $status ? [$status] : null, 'page' => null, 'ignored' => $ignored ? 1 : null]), fn ($v) => $v !== null && $v !== []);
     $back = request()->fullUrl();
+    $canIgnore = SalesLedger::canIgnore();
+    $listed = array_filter($statuses, fn ($s) => empty($s['ignored']));
 @endphp
 
 @section('title') Sales &amp; Orders @endsection
@@ -63,14 +65,20 @@
                 @endif
 
                 <div class="chips mb-3">
-                    <a href="{{ route('sales-orders.index', $statusQuery(null)) }}" class="chip {{ $f['status'] === [] ? 'is-on' : '' }}">All <span class="n">{{ number_format(array_sum(array_column($statuses, 'n'))) }}</span></a>
+                    <a href="{{ route('sales-orders.index', $statusQuery(null)) }}" class="chip {{ ! $f['ignored'] && $f['status'] === [] ? 'is-on' : '' }}">All <span class="n">{{ number_format(array_sum(array_column($listed, 'n'))) }}</span></a>
                     @foreach ($statuses as $s)
-                        @php $on = $f['status'] === [$s['key']]; @endphp
-                        <a href="{{ route('sales-orders.index', $statusQuery($s['key'])) }}" class="chip {{ $on ? 'is-on' : '' }} {{ $s['key'] === SalesOrder::REVIEW && $s['n'] > 0 ? 'is-hot' : '' }}">
+                        @php
+                            $isIgnoredTab = ! empty($s['ignored']);
+                            $on = $isIgnoredTab ? $f['ignored'] : (! $f['ignored'] && $f['status'] === [$s['key']]);
+                        @endphp
+                        <a href="{{ route('sales-orders.index', $isIgnoredTab ? $statusQuery(null, true) : $statusQuery($s['key'])) }}" class="chip {{ $on ? 'is-on' : '' }} {{ $s['key'] === SalesOrder::REVIEW && $s['n'] > 0 ? 'is-hot' : '' }} {{ $isIgnoredTab ? 'is-aside' : '' }}">
                             <i class="bx {{ $s['icon'] }}" aria-hidden="true"></i>{{ $s['label'] }} <span class="n">{{ number_format($s['n']) }}</span>
                         </a>
                     @endforeach
                 </div>
+                @if ($f['ignored'])
+                    <p class="sub mt-n2 mb-3"><i class="bx bx-hide me-1"></i>Ignored sales: left out of every other tab, the tiles, the report, the sidebar's number and the sales flows. Nothing changed in their business. One comes back by itself when it is paid, or when a new receipt comes in and needs a person.</p>
+                @endif
 
                 @include('sales._filters', ['action' => route('sales-orders.index'), 'withSort' => true])
 
@@ -81,10 +89,24 @@
                         <small class="text-secondary">Try a longer time range or fewer filters.</small>
                     </div>
                 @else
+                    @if ($canIgnore)
+                        <div class="so-bulk d-none" id="soBulk" role="region" aria-label="The ticked sales">
+                            <span class="text-dark"><b id="soBulkN">0</b> ticked</span>
+                            @if ($f['ignored'])
+                                <button type="button" class="btn btn-sm btn-primary" id="soBulkBack"><i class="bx bx-show me-1"></i>Bring back</button>
+                            @else
+                                <button type="button" class="btn btn-sm btn-dark" id="soBulkIgnore"><i class="bx bx-hide me-1"></i>Ignore</button>
+                            @endif
+                            <button type="button" class="btn btn-sm btn-light" id="soBulkClear">Untick all</button>
+                        </div>
+                    @endif
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-2">
                             <thead class="table-light">
                                 <tr>
+                                    @if ($canIgnore)
+                                        <th class="so-tick"><input type="checkbox" class="form-check-input" id="soTickAll" aria-label="Tick every sale on this page"></th>
+                                    @endif
                                     <th>Order</th>
                                     <th>Company &amp; product</th>
                                     <th>Buyer</th>
@@ -97,7 +119,14 @@
                             <tbody>
                                 @foreach ($orders as $o)
                                     @php $open = route('sales-orders.show', ['id' => $o->id, 'back' => $back]); @endphp
-                                    <tr class="{{ $o->status === SalesOrder::REVIEW ? 'is-review' : '' }}">
+                                    <tr class="{{ $o->status === SalesOrder::REVIEW && ! $o->isIgnored() ? 'is-review' : '' }}" data-id="{{ $o->id }}">
+                                        @if ($canIgnore)
+                                            <td class="so-tick">
+                                                @if ($o->isIgnored() || $o->canIgnore())
+                                                    <input type="checkbox" class="form-check-input so-tick-one" value="{{ $o->id }}" aria-label="Tick {{ $o->orderNo ?: 'sale '.$o->sourceId }}">
+                                                @endif
+                                            </td>
+                                        @endif
                                         <td>
                                             <a href="{{ $open }}" class="mono text-dark fw-semibold">{{ $o->orderNo ?: '#'.$o->sourceId }}</a>
                                             <div class="sub">{{ $o->orderedAt?->format('M j, Y g:i A') ?? '—' }}</div>
@@ -122,9 +151,15 @@
                                         <td>
                                             <span class="badge {{ $o->statusBadge() }}"><i class="bx {{ $o->statusIcon() }} me-1" aria-hidden="true"></i>{{ $o->statusLabel() }}</span>
                                             @if ($o->paidAt && $o->status === SalesOrder::PAID)<div class="sub">{{ $o->paidAt->format('M j, g:i A') }}</div>@endif
+                                            @if ($o->isIgnored())<div class="sub"><i class="bx bx-hide" aria-hidden="true"></i> Ignored {{ $o->ignoredAt->format('M j') }}{{ $o->ignoreNote ? ': '.\Illuminate\Support\Str::limit($o->ignoreNote, 60) : '' }}</div>@endif
                                         </td>
-                                        <td class="text-end">
-                                            <a href="{{ $open }}" class="btn btn-sm {{ $o->status === SalesOrder::REVIEW ? 'btn-primary' : 'btn-light' }}">{{ $o->status === SalesOrder::REVIEW ? 'Check' : 'Open' }}</a>
+                                        <td class="text-end text-nowrap">
+                                            <a href="{{ $open }}" class="btn btn-sm {{ $o->status === SalesOrder::REVIEW && ! $o->isIgnored() ? 'btn-primary' : 'btn-light' }}">{{ $o->status === SalesOrder::REVIEW && ! $o->isIgnored() ? 'Check' : 'Open' }}</a>
+                                            @if ($canIgnore && $o->isIgnored())
+                                                <button type="button" class="btn btn-sm btn-light so-back" data-id="{{ $o->id }}" title="Bring it back to the list"><i class="bx bx-show"></i><span class="visually-hidden">Bring back</span></button>
+                                            @elseif ($canIgnore && $o->canIgnore())
+                                                <button type="button" class="btn btn-sm btn-light so-ignore" data-id="{{ $o->id }}" title="Ignore this sale"><i class="bx bx-hide"></i><span class="visually-hidden">Ignore</span></button>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach
@@ -139,13 +174,57 @@
             </div>
         </div>
     </div>
+
+    @if ($canIgnore)
+        @include('sales._ignore_modal')
+    @endif
 @endsection
 
 @section('script')
+<script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
 <script>
 $(function () {
+    toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4500, escapeHtml: true };
+    $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': @json(csrf_token()) } });
     $('#fRange').on('change', function () { $('.js-custom').toggleClass('d-none', this.value !== 'custom'); });
     $('#soSync').on('submit', function () { $(this).find('button').prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i> Reading…'); });
+
+    // Ignore / bring back: one (the row's button) or the ticked ones
+    const ticked = () => $('.so-tick-one:checked').map(function () { return parseInt(this.value, 10); }).get();
+    const showBulk = () => {
+        const n = ticked().length;
+        $('#soBulkN').text(n);
+        $('#soBulk').toggleClass('d-none', n === 0);
+        $('#soTickAll').prop('checked', n > 0 && n === $('.so-tick-one').length);
+    };
+    $(document).on('change', '.so-tick-one', showBulk);
+    $('#soTickAll').on('change', function () { $('.so-tick-one').prop('checked', this.checked); showBulk(); });
+    $('#soBulkClear').on('click', function () { $('.so-tick-one').prop('checked', false); showBulk(); });
+
+    let toIgnore = [];
+    const askIgnore = (ids) => {
+        toIgnore = ids;
+        $('#ignoreCount').text(ids.length === 1 ? 'this sale' : ids.length + ' sales');
+        $('#ignoreNote').val('');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('ignoreModal')).show();
+    };
+    $(document).on('click', '.so-ignore', function () { askIgnore([parseInt($(this).data('id'), 10)]); });
+    $('#soBulkIgnore').on('click', function () { const ids = ticked(); if (ids.length) { askIgnore(ids); } });
+
+    const act = (url, data, $b) => {
+        const html = $b.html();
+        $b.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i>');
+        return $.post(url, data)
+            .done(function (r) { toastr.success(r.message, 'Done'); setTimeout(() => location.reload(), 800); })
+            .fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'That did not go through.', 'Error!'); $b.prop('disabled', false).html(html); });
+    };
+    $('#confirmIgnore').on('click', function () {
+        if (!toIgnore.length) { return; }
+        act(@json(route('sales-orders.ignore')), { ids: toIgnore, note: $('#ignoreNote').val() }, $(this))
+            .done(() => bootstrap.Modal.getOrCreateInstance(document.getElementById('ignoreModal')).hide());
+    });
+    $(document).on('click', '.so-back', function () { act(@json(route('sales-orders.unignore')), { ids: [parseInt($(this).data('id'), 10)] }, $(this)); });
+    $('#soBulkBack').on('click', function () { const ids = ticked(); if (ids.length) { act(@json(route('sales-orders.unignore')), { ids: ids }, $(this)); } });
 });
 </script>
 @endsection

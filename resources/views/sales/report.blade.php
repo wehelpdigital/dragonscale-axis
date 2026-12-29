@@ -8,7 +8,7 @@
     $unit = ['day' => 'Day', 'week' => 'Week', 'month' => 'Month'][$r['group']];
     $hasSales = $kpis['orders'] > 0;
     $maxOf = fn (array $rows, string $key = 'php') => max(1, ...array_map(fn ($x) => (float) $x[$key], $rows ?: [['php' => 0, 'n' => 0]]));
-    $statusN = array_sum(array_column($r['byStatus'], 'n'));
+    $statusN = array_sum(array_column(array_filter($r['byStatus'], fn ($s) => empty($s['ignored'])), 'n'));
 @endphp
 
 @section('title') Sales report · Sales &amp; Orders @endsection
@@ -168,7 +168,7 @@
                     <div class="col-xl-6">
                         <div class="chart-card" id="cStatus">
                             <div class="axc-card-head">
-                                <div><h5 class="axc-card-title">Every order by status</h5><span class="axc-card-sub">Orders, paid or not ({{ number_format($statusN) }})</span></div>
+                                <div><h5 class="axc-card-title">Every order by status</h5><span class="axc-card-sub">Orders, paid or not ({{ number_format($statusN) }}); the ignored ones on their own line, counted nowhere else</span></div>
                                 <button type="button" class="axc-table-toggle js-table" aria-pressed="false">Show as table</button>
                             </div>
                             @if (! $statusN)
@@ -177,7 +177,7 @@
                                 @php $maxN = $maxOf($r['byStatus'], 'n'); @endphp
                                 <div class="axc-meters">
                                     @foreach ($r['byStatus'] as $s)
-                                        <a class="axc-meter text-decoration-none" href="{{ route('sales-orders.index', array_replace($query, ['status' => [$s['key']]])) }}" title="Open the {{ strtolower($s['label']) }} orders">
+                                        <a class="axc-meter text-decoration-none" href="{{ route('sales-orders.index', array_filter(array_replace($query, $s['query']), fn ($v) => $v !== null)) }}" title="Open the {{ strtolower($s['label']) }} orders">
                                             <span class="axc-meter-name"><i class="bx {{ $s['icon'] }}" aria-hidden="true"></i>{{ $s['label'] }}</span>
                                             <span class="axc-meter-track"><span class="axc-meter-fill is-hue" style="width: {{ $s['n'] ? max(1, round($s['n'] / $maxN * 100, 1)) : 0 }}%"></span></span>
                                             <span class="axc-meter-figure">{{ number_format($s['n']) }} <span class="text-secondary">· {{ $peso($s['php']) }}</span></span>

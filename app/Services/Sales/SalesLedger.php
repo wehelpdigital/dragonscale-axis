@@ -32,6 +32,10 @@ use Illuminate\Support\Facades\Schema;
  *              approve / reject here.
  *   approve()  / reject(): done by the sale's own business (its source), then the
  *              row is read again.
+ *   ignore()   / unignore(): a sale put in the Ignored tab (out of every list, count
+ *              and sales flow) or brought back. An ignored sale comes back by itself
+ *              when it is paid, refunded, or waits for a person again after it changed
+ *              (bringBack(), after every write).
  *
  * A source that fails is said on the page (sales_sources.lastError) and never
  * stops the others.
@@ -77,6 +81,8 @@ final class SalesLedger
 
     /** Asked on every page (the sidebar's badge): a yes is remembered for the request. */
     private static bool $installed = false;
+
+    private static bool $ignorable = false;
 
     public static function installed(): bool
     {
@@ -226,9 +232,73 @@ final class SalesLedger
             return $row;
         }, $rows);
         DB::table('sales_orders')->upsert($rows, ['source', 'sourceId'], array_merge(self::COLUMNS, ['syncedAt', 'updated_at']));
+        self::bringBack();
         self::forgetCounts();
 
         return count($rows);
+    }
+
+    // ------------------------------------------------------------------
+    // Ignoring
+
+    /** Statuses that bring an ignored sale back when it changed into one of them. */
+    public const BRING_BACK = [SalesOrder::PAID, SalesOrder::REFUNDED, SalesOrder::REVIEW];
+
+    /**
+     * Puts sales in the Ignored tab. Paid and refunded sales, and ones ignored already,
+     * are skipped. @return array{ignored: int, skipped: int}
+     */
+    public static function ignore(array $ids, ?User $by, ?string $note = null): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        $orders = SalesOrder::query()->active()->whereIn('id', $ids)->get();
+        $note = trim((string) $note);
+        $done = 0;
+        foreach ($orders as $order) {
+            if (! $order->canIgnore()) {
+                continue;
+            }
+            $order->update([
+                'ignoredAt' => now(),
+                'ignoredBy' => $by?->id,
+                'ignoredStatus' => $order->status,
+                'ignoreNote' => $note !== '' ? mb_substr($note, 0, 300) : null,
+            ]);
+            $done++;
+        }
+        self::forgetCounts();
+
+        return ['ignored' => $done, 'skipped' => count($ids) - $done];
+    }
+
+    /** Brings sales back from the Ignored tab. Returns how many. */
+    public static function unignore(array $ids): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        $n = $ids === [] ? 0 : SalesOrder::query()->whereIn('id', $ids)->whereNotNull('ignoredAt')
+            ->update(['ignoredAt' => null, 'ignoredBy' => null, 'ignoredStatus' => null, 'ignoreNote' => null]);
+        self::forgetCounts();
+
+        return $n;
+    }
+
+    /**
+     * Ignored sales that were paid, refunded, or wait for a person again since they were
+     * ignored come back. One that moved on to another status (rejected, expired) stays
+     * ignored with that status kept, so a later new receipt still brings it back.
+     */
+    public static function bringBack(): int
+    {
+        if (! self::canIgnore()) {
+            return 0;
+        }
+        SalesOrder::query()->whereNotNull('ignoredAt')->whereNotIn('status', self::BRING_BACK)
+            ->where(fn ($q) => $q->whereNull('ignoredStatus')->orWhereColumn('status', '!=', 'ignoredStatus'))
+            ->update(['ignoredStatus' => DB::raw('status')]);
+
+        return SalesOrder::query()->whereNotNull('ignoredAt')->whereIn('status', self::BRING_BACK)
+            ->where(fn ($q) => $q->whereNull('ignoredStatus')->orWhereColumn('status', '!=', 'ignoredStatus'))
+            ->update(['ignoredAt' => null, 'ignoredBy' => null, 'ignoredStatus' => null, 'ignoreNote' => null]);
     }
 
     // ------------------------------------------------------------------
@@ -313,7 +383,21 @@ final class SalesLedger
             return 0;
         }
 
-        return (int) Cache::remember('sales-ledger-waiting', 60, fn () => SalesOrder::active()->where('status', SalesOrder::REVIEW)->count());
+        return (int) Cache::remember('sales-ledger-waiting', 60, fn () => SalesOrder::active()->where('status', SalesOrder::REVIEW)
+            ->when(self::canIgnore(), fn ($q) => $q->whereNull('ignoredAt'))->count());
+    }
+
+    /** The ignore columns are there (their migration ran): a yes is remembered. */
+    public static function canIgnore(): bool
+    {
+        if (self::$ignorable) {
+            return true;
+        }
+        try {
+            return self::$ignorable = self::installed() && Schema::hasColumn('sales_orders', 'ignoredAt');
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     public static function forgetCounts(): void

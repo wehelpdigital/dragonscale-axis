@@ -37,6 +37,13 @@
         @if ($order->delete_status !== 'active')
             <div class="alert alert-warning" role="alert"><i class="bx bx-error me-1"></i><span class="text-dark">This sale is no longer in {{ $sourceLabel }} (removed there).</span></div>
         @endif
+        @if ($order->isIgnored())
+            <div class="alert alert-secondary d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert">
+                <span class="text-dark"><i class="bx bx-hide me-1"></i><b>Ignored</b> {{ $when($order->ignoredAt) }}{{ $ignoredBy ? ' by '.$ignoredBy : '' }}{{ $order->ignoreNote ? ': “'.$order->ignoreNote.'”' : '' }}.
+                    It is left out of the lists, the counts and the sales flows, and comes back by itself if it is paid or a new receipt comes in.</span>
+                <button type="button" class="btn btn-sm btn-light" id="soUnignore"><i class="bx bx-show me-1"></i>Bring it back</button>
+            </div>
+        @endif
 
         <div class="row g-3">
             <div class="col-xl-7">
@@ -91,6 +98,12 @@
                             </div>
                         @elseif (in_array($order->status, [SalesOrder::REVIEW, SalesOrder::PENDING], true) && $d['link'])
                             <p class="text-secondary small mb-0"><i class="bx bx-info-circle me-1"></i>This sale is decided in {{ $sourceLabel }} itself: <a href="{{ $d['link'] }}">{{ $d['linkLabel'] ?: 'open it there' }}</a>.</p>
+                        @endif
+                        @if ($canIgnore)
+                            <div class="mt-3 pt-3 border-top">
+                                <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#ignoreModal"><i class="bx bx-hide me-1"></i>Ignore this sale</button>
+                                <small class="text-secondary d-block mt-1">Takes it out of the lists, the counts and the sales flows (a test, a mistake, a buyer who will not pay). It waits in the Ignored tab.</small>
+                            </div>
                         @endif
                     </div>
                 </div>
@@ -181,6 +194,10 @@
         </div>
     @endif
 
+    @if ($canIgnore)
+        @include('sales._ignore_modal')
+    @endif
+
     <div class="so-zoom" id="soZoom" role="dialog" aria-label="Payment screenshot"><img src="" alt="The buyer's payment screenshot"></div>
 @endsection
 
@@ -216,6 +233,17 @@ $(function () {
         $('#rejectReason').toggleClass('is-invalid', reason.length < 3);
         if (reason.length < 3) { $('#rejectReason').trigger('focus'); return; }
         decide(@json(route('sales-orders.reject')), { reason: reason }, $(this), $('#rejectModal'));
+    });
+
+    $('#confirmIgnore').on('click', function () {
+        decide(@json(route('sales-orders.ignore')), { note: $('#ignoreNote').val() }, $(this), $('#ignoreModal'));
+    });
+    $('#soUnignore').on('click', function () {
+        const $b = $(this);
+        busy($b, 'Bringing it back…');
+        $.post(@json(route('sales-orders.unignore')), { id: id })
+            .done(function (r) { toastr.success(r.message, 'Done'); setTimeout(() => location.reload(), 900); })
+            .fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'That did not go through.', 'Error!'); done($b); });
     });
 
     const $zoom = $('#soZoom');

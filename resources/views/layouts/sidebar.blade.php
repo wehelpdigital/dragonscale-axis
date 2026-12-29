@@ -957,7 +957,8 @@
                 @if (\Illuminate\Support\Facades\Route::has('sales-orders.index'))
                 @php
                     $soWaiting = \App\Services\Sales\SalesLedger::waitingCount();
-                    $soOn = request()->is('sales-order*') || request()->is('sales-report*');
+                    $soFlows = request()->is('sales-flows') || request()->is('sales-email-*');
+                    $soOn = request()->is('sales-order*') || request()->is('sales-report*') || $soFlows;
                 @endphp
                 <li class="{{ $soOn ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ $soOn ? 'mm-active' : '' }}">
@@ -979,6 +980,14 @@
                                 <span key="t-sales-orders-report">Report</span>
                             </a>
                         </li>
+                        @if (\Illuminate\Support\Facades\Route::has('sales-flows'))
+                        <li class="{{ $soFlows ? 'mm-active' : '' }}">
+                            <a href="{{ route('sales-flows') }}" class="waves-effect {{ $soFlows ? 'active' : '' }}">
+                                <i class="bx bx-envelope"></i>
+                                <span key="t-sales-orders-flows">Email flows</span>
+                            </a>
+                        </li>
+                        @endif
                     </ul>
                 </li>
                 @endif

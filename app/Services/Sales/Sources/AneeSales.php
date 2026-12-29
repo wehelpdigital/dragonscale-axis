@@ -103,6 +103,22 @@ class AneeSales extends SaleSource
         ];
     }
 
+    /** anee.io: a waiting order's checkout (/checkout?order=), else the plans; why it was rejected. */
+    public function forBuyer(SalesOrder $order): array
+    {
+        $o = DB::table('as_orders')->where('id', $order->sourceId)->first();
+        $site = rtrim((string) config('anisystem.url'), '/');
+        if (! $o || $site === '') {
+            return [];
+        }
+        $waiting = in_array((string) ($o->status ?? ''), ['pending', 'awaiting'], true) && ! empty($o->orderNumber);
+
+        return array_filter([
+            'pay_link' => $waiting ? $site.'/checkout?order='.rawurlencode((string) $o->orderNumber) : $site.'/pricing',
+            'reason' => $order->status === SalesOrder::REJECTED ? trim((string) ($o->rejectReason ?? '')) : null,
+        ]);
+    }
+
     public function detail(SalesOrder $order): array
     {
         $o = DB::table('as_orders')->where('id', $order->sourceId)->first();
