@@ -115,6 +115,12 @@
  *     upload page as the TikTok account DS AXIS names: the video (downloaded here), the caption, who can
  *     watch, Comment / Duet / Stitch and the AI-generated label, then Post; once TikTok took it, the new
  *     video's address is read from TikTok Studio's content page (or DS AXIS links your profile)
+ *   (1.19.0, 2026-12-29) Facebook > Comments manager and Invite people (comments.js, on top of
+ *     facebook.js's helpers): fc_list reads your professional dashboard's Comments manager (only
+ *     looking); fc_thread reads a comment's post and the comments under it (only looking); fc_reply
+ *     writes the reply you approved in DS AXIS under its comment (Reply, the words, Send; never twice:
+ *     a reply already on the page is not written again); fi_invite presses Invite (and a few Add
+ *     friend) on your professional dashboard's Invite people page, never "Invite all"
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -176,14 +182,23 @@ const TIMEOUTS = {
   mp_buyer: 3 * MINUTE,
   // five pages one after another, only looking
   mp_scan: 12 * MINUTE,
+  // (1.19.0) the Comments manager scrolls a little; a post opens its comments; a reply is typed like a person;
+  // Invite people waits half a minute or so between people
+  fc_list: 5 * MINUTE,
+  fc_thread: 4 * MINUTE,
+  fc_reply: 5 * MINUTE,
+  fi_invite: 10 * MINUTE,
 };
 /** The friend finder's steps (1.8.0): friends.js, and never a tab left open for the admin. */
 const FRIEND_STEPS = ['friend_scan', 'friend_look', 'friend_add', 'friend_check', 'friend_cancel', 'friend_self', 'friend_mine', 'friend_list'];
 /** The Marketplace manager's steps (1.12.0; mp_mine and mp_item 1.13.0; mp_card, mp_buyer and mp_scan 1.15.0): marketplace.js. */
 const MARKET_STEPS = ['mp_inbox', 'mp_thread', 'mp_send', 'mp_list', 'mp_mine', 'mp_item', 'mp_card', 'mp_buyer', 'mp_scan'];
+/** The Comments manager's and Invite people's steps (1.19.0): comments.js, and never a tab left open. */
+const COMMENT_STEPS = ['fc_list', 'fc_thread', 'fc_reply', 'fi_invite'];
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
-const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'tiktok_post', 'friend_add', 'friend_cancel', 'mp_send', 'mp_list', 'mp_card'];
-const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request', mp_send: 'Send', mp_list: 'Publish', mp_card: 'A button on Your listings' };
+const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'tiktok_post', 'friend_add', 'friend_cancel', 'mp_send', 'mp_list', 'mp_card', 'fc_reply', 'fi_invite'];
+const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request', mp_send: 'Send', mp_list: 'Publish', mp_card: 'A button on Your listings',
+  fc_reply: 'Send (the reply)', fi_invite: 'Invite' };
 const LOG_SIZE = 40;
 const FACEBOOK = /^https:\/\/(www|web|m)\.facebook\.com\//;
 const FACEBOOK_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\//;
@@ -237,6 +252,10 @@ const WHAT = {
   mp_card: 'Renewing or marking your Marketplace listings',
   mp_buyer: 'Reading a buyer’s Marketplace profile',
   mp_scan: 'Checking how Facebook draws its Marketplace pages',
+  fc_list: 'Reading your Comments manager',
+  fc_thread: 'Reading the post a comment is on',
+  fc_reply: 'Replying to a comment',
+  fi_invite: 'Inviting people from your professional dashboard',
 };
 
 // ---------------------------------------------------------------------------
@@ -438,11 +457,14 @@ async function runInTab(tabId, task) {
   const tiktok = task.type === 'tiktok_post';
   const friends = FRIEND_STEPS.includes(String(task.type));
   const market = MARKET_STEPS.includes(String(task.type));
-  await chrome.scripting.executeScript({ target: { tabId }, files: reddit ? ['reddit.js'] : tiktok ? ['tiktok.js'] : friends ? ['facebook.js', 'friends.js'] : market ? ['facebook.js', 'marketplace.js'] : ['facebook.js'] });
+  // (1.19.0) the Comments manager's and Invite people's in comments.js, on top of facebook.js's helpers
+  const comments = COMMENT_STEPS.includes(String(task.type));
+  await chrome.scripting.executeScript({ target: { tabId }, files: reddit ? ['reddit.js'] : tiktok ? ['tiktok.js'] : friends ? ['facebook.js', 'friends.js'] : market ? ['facebook.js', 'marketplace.js']
+    : comments ? ['facebook.js', 'comments.js'] : ['facebook.js'] });
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: (t, r, k, f, m) => (r ? globalThis.__axisReddit : k ? globalThis.__axisTiktok : f ? globalThis.__axisFriends : m ? globalThis.__axisMarketplace : globalThis.__axisFacebook).run(t),
-    args: [task, reddit, tiktok, friends, market],
+    func: (t, r, k, f, m, c) => (r ? globalThis.__axisReddit : k ? globalThis.__axisTiktok : f ? globalThis.__axisFriends : m ? globalThis.__axisMarketplace : c ? globalThis.__axisComments : globalThis.__axisFacebook).run(t),
+    args: [task, reddit, tiktok, friends, market, comments],
   });
   return injection ? injection.result : null;
 }
@@ -571,6 +593,12 @@ function badTask(task) {
   }
   if (FRIEND_STEPS.includes(type)) {
     return FACEBOOK_URL.test(url) ? null : { code: 'bad_task', message: 'The profile address is not a Facebook one.' };
+  }
+  // (1.19.0)
+  if (COMMENT_STEPS.includes(type)) {
+    if (!FACEBOOK_URL.test(url)) return { code: 'bad_task', message: 'The address is not a Facebook one.' };
+    if (type === 'fc_reply' && !String(task.reply || '').trim()) return { code: 'bad_task', message: 'There are no words to reply with.' };
+    return null;
   }
   if (MARKET_STEPS.includes(type)) {
     if (!FACEBOOK_URL.test(url)) return { code: 'bad_task', message: 'The Marketplace address is not a Facebook one.' };
@@ -1159,7 +1187,8 @@ async function runTask(task) {
   if (!outcome) {
     if (pressed[id]) {
       const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', reddit_post: 'the subreddit on Reddit.', tiktok_post: 'your TikTok profile.', friend_add: 'their Facebook profile.', friend_cancel: 'their Facebook profile.',
-        mp_send: 'the chat on Facebook (DS AXIS reads it again).', mp_list: 'your Marketplace listings.', mp_card: 'Your listings on Marketplace.' }[type] || 'the Facebook group.';
+        mp_send: 'the chat on Facebook (DS AXIS reads it again).', mp_list: 'your Marketplace listings.', mp_card: 'Your listings on Marketplace.',
+        fc_reply: 'the comment on Facebook.', fi_invite: 'your Invite people page.' }[type] || 'the Facebook group.';
       outcome = { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step ran out of time. Look at ' + lookAt } };
     } else if (SHARES.includes(type)) {
       outcome = { ok: false, error: { code: 'timeout_before_post', message: PRESS_WORD[type] ? 'The step took too long (' + PRESS_WORD[type] + ' was not pressed).' : 'The step took too long (nothing was posted).' } };
@@ -1172,7 +1201,8 @@ async function runTask(task) {
   // (a join only when its questions are filled in and wait for Submit; the membership check follows the rest)
   if (type === 'group_join' ? code === 'needs_you' : ['needs_you', 'unsure', 'fb_refused'].includes(code)) keepOpen = true;
   // the friend finder's tabs always close: DS AXIS looks at the profile again later itself (1.8.0)
-  if (FRIEND_STEPS.includes(type)) keepOpen = false;
+  // (1.19.0) and the Comments manager's: DS AXIS asks you to check a reply that may have gone
+  if (FRIEND_STEPS.includes(type) || COMMENT_STEPS.includes(type)) keepOpen = false;
   // Marketplace (1.12.0): only a listing's form is left open (filled in for you to press Publish, or
   // stuck on something only you can pick); a chat is read again by DS AXIS itself
   if (MARKET_STEPS.includes(type)) {
@@ -1276,6 +1306,17 @@ function doneText(task, outcome, label) {
       return label + ' — ' + (typeof r.rating === 'number' ? 'rated ' + r.rating + (typeof r.ratings === 'number' ? ' (' + r.ratings + ')' : '') : 'no rating shown');
     case 'mp_scan':
       return label + ' — ' + ((r.pages || []).length) + ' page(s) looked at' + ((r.pages || []).some((p) => !p.ok) ? ' (' + (r.pages || []).filter((p) => !p.ok).length + ' did not read as expected)' : '');
+    case 'fc_list':
+      return label + ' — ' + ((r.comments || []).length) + ' comment(s) read' + (!(r.comments || []).length && r.words ? ' (DS AXIS\'s AI reads the page\'s words)' : '');
+    case 'fc_thread':
+      return label + ' — ' + (r.post && r.post.text ? 'the post and ' : '') + ((r.comments || []).length) + ' comment(s) read' + (r.answered ? '; you had answered it' : '');
+    case 'fc_reply':
+      return label + ' — ' + (r.state === 'already' ? 'your reply was there already from an earlier try' : 'replied' + (r.seen ? '' : ' (it did not show yet)'));
+    case 'fi_invite': {
+      const done = (r.items || []).filter((x) => x.state === 'done');
+      const f = done.filter((x) => x.kind === 'friend').length;
+      return label + ' — ' + (r.nobody ? 'nobody to invite was shown' : (done.length - f) + ' invited' + (f ? ', ' + f + ' friend request(s)' : ''));
+    }
     case 'post_metrics': {
       const parts = [['reactions', 'reactions'], ['comments', 'comments'], ['shares', 'shares'], ['views', 'views']]
         .filter(([k]) => typeof r[k] === 'number').map(([k, w]) => r[k] + ' ' + w);

@@ -62,7 +62,9 @@ class StudioWritingController extends StudioBaseController
         $samples = $rows->map(function (StudioVoiceSample $s) use ($brands, $posts, $library) {
             $b = $s->brandId ? $brands->get($s->brandId) : null;
             $from = null;
-            if ($s->source === 'post' && ($p = $posts->get($s->sourceId)) && $p->delete_status === 'active') {
+            if ($s->source === 'comment' && $s->sourceId && \Illuminate\Support\Facades\Route::has('fb-comments.index')) {
+                $from = ['label' => 'Comments manager', 'url' => route('fb-comments.index', ['id' => $s->sourceId])];
+            } elseif ($s->source === 'post' && ($p = $posts->get($s->sourceId)) && $p->delete_status === 'active') {
                 $from = ['label' => $p->title ?: 'Scheduler post', 'url' => route('studio-scheduler.index') . '?post=' . $p->id];
             } elseif ($s->source === 'library' && ($p = $library->get($s->sourceId)) && $p->delete_status === 'active') {
                 $from = ['label' => $p->title ?: 'Post library post', 'url' => route('studio-posts.item') . '?id=' . $p->id];
@@ -74,6 +76,8 @@ class StudioWritingController extends StudioBaseController
                 'brand' => $b ? $b->name : null,
                 'platform' => $s->platform,
                 'text' => $s->text,
+                // (2026-12-29) a comment reply: the comment it answered (and its post)
+                'context' => $s->source === 'comment' ? $s->context : null,
                 'words' => (int) $s->words,
                 'source' => $s->source,
                 'sourceLabel' => StudioVoiceSample::SOURCES[$s->source] ?? $s->source,
@@ -83,12 +87,14 @@ class StudioWritingController extends StudioBaseController
         })->values();
 
         $notes = StudioVoice::notes();
+        $talk = StudioVoice::commentNotes();
 
         return $this->ok([
             'samples' => $samples,
             'count' => (clone $all)->count(),
             'notes' => $notes ? ['text' => $notes['text'], 'at' => $notes['at'] ? date('M j, Y g:i A', strtotime($notes['at'])) : null, 'from' => $notes['from']] : null,
             'stale' => StudioVoice::stale(),
+            'commentNotes' => $talk ? ['text' => $talk['text'], 'at' => $talk['at'] ? date('M j, Y g:i A', strtotime($talk['at'])) : null, 'from' => $talk['from']] : null,
             'byBrand' => (object) (clone $all)->selectRaw('brandId, count(*) as n')->groupBy('brandId')->pluck('n', 'brandId')->map(fn ($n) => (int) $n)->all(),
         ]);
     }
@@ -136,16 +142,27 @@ class StudioWritingController extends StudioBaseController
             if (! StudioText::available()) {
                 return $this->fail('Add an AI key (Claude, OpenAI or Gemini) in Studio > Settings first.');
             }
+            @set_time_limit(180);
+            // (2026-12-29) the comment replies' notes too, when there are enough of them
+            $talk = null;
             try {
-                @set_time_limit(120);
+                $talk = StudioVoice::learnComments($this->uid());
+            } catch (\Throwable $e) {
+                // too few replies yet, or the AI failed: the posts' notes below still go
+            }
+            try {
                 $notes = StudioVoice::learn($this->uid());
             } catch (\RuntimeException $e) {
+                if ($talk !== null) {
+                    return $this->ok(['notes' => null, 'commentNotes' => $talk], 'The AI read your comment replies again.');
+                }
+
                 return $this->fail(StudioErrors::say($e, $e->getMessage()));
             } catch (\Throwable $e) {
                 return $this->fail(StudioErrors::say($e, 'The AI could not be reached (the error is in the server log). Try again.'), 502);
             }
 
-            return $this->ok(['notes' => $notes], 'The AI read your posts again.');
+            return $this->ok(['notes' => $notes, 'commentNotes' => $talk], 'The AI read your posts' . ($talk !== null ? ' and comment replies' : '') . ' again.');
         }
 
         return $this->fail('Unknown action.');

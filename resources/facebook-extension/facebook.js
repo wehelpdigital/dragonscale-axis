@@ -83,7 +83,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 16;
+  const V = 17;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -2982,12 +2982,14 @@
 
   // (1.8.0) the helpers friends.js (the friend finder's steps) reads and presses with
   // (1.12.0) and marketplace.js (the Marketplace manager's): typing, the form's boxes, the listing's photos
+  // (1.19.0) and comments.js (the Comments manager's and Invite people's): the comment readers
   const kit = {
     FbError, sleep, pause, rand, randInt, waitFor, norm, key, visible, shown, ariaOf, textOf, said, says, disabled, clickables,
     outsideChrome, mainEl, dialogs, deepest, press, hover, humanPress, glide, lookAround, backToTop, gate, pageReady, postMissing,
     parseCount, readCounts, isCommentArticle, notices, NUM, safeDecode,
     letters, graphemes, caretAtEnd, lineBreak, typeHuman, clearBox, typeInto, pasteInto, typedFully, putWords, setValue, fillText,
     fileFromWorker, filesFromWorker, fileInput, setFiles, signedOut, challenged,
+    personOf, readComment, readComments, openComments, TIME_TEXT, MORE_COMMENTS, SEE_MORE, deepestWith,
   };
 
   globalThis.__axisFacebook = { v: V, run, parseCount, postKeys, matchKeyOf, postsWeekOf, groupKeyOf, ownPostLink, kit };

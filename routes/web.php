@@ -1240,6 +1240,8 @@ require __DIR__ . '/studio-swipes.php';
 require __DIR__ . '/facebook-friends.php';
 // Facebook > Marketplace manager (2026-12-23): listings and the buyer inbox's flows, through the Sharer extension.
 require __DIR__ . '/facebook-marketplace.php';
+// Facebook > Comments manager and Invite people (2026-12-29): replies the AI writes for your OK, written by the Sharer extension.
+require __DIR__ . '/facebook-comments.php';
 // Email flows (2026-12-23): TouristGuide.ph and Salpakan Generals (routes/mail-flows.php).
 require __DIR__ . '/mail-flows.php';
 

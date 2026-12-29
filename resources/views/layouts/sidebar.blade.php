@@ -624,9 +624,18 @@
 
                 <!-- Facebook (2026-12-17): John Tugare's Facebook growth, apart from Studio but run through it (the Sharer extension,
                      the Studio's companies and groups). 2026-12-23: in three parts: Group manager (the groups he is in, the group
-                     campaign), Friend finder, and Marketplace manager (his Marketplace listings and its inbox, answered by flows) -->
+                     campaign), Friend finder, and Marketplace manager (his Marketplace listings and its inbox, answered by flows).
+                     2026-12-29: Comments manager (the comments on his posts answered by the AI's replies he approves, and Invite people) -->
                 @php
-                    $fbOpen = request()->is('fb-friends*', 'studio-group*', 'fb-marketplace*');
+                    $fbOpen = request()->is('fb-friends*', 'studio-group*', 'fb-marketplace*', 'fb-comments*', 'fb-invites*');
+                    $fbCommentsOpen = request()->is('fb-comments*', 'fb-invites*');
+                    // (2026-12-29) the replies the AI wrote that wait for your OK
+                    $fbcToApprove = 0;
+                    try {
+                        $fbcToApprove = class_exists(\App\Services\FbComments\FbComments::class) && \App\Services\FbComments\FbComments::installed() ? \App\Services\FbComments\FbComments::toApproveCount((int) auth()->id()) : 0;
+                    } catch (\Throwable $e) {
+                        $fbcToApprove = 0;
+                    }
                     $fbGroupsOpen = request()->is('studio-group*');
                     $fbFriendsOpen = request()->is('fb-friends*');
                     $fbMarketOpen = request()->is('fb-marketplace*');
@@ -754,6 +763,38 @@
                                     <a href="{{ route('fb-marketplace.settings') }}" class="waves-effect {{ request()->is('fb-marketplace-settings*') ? 'active' : '' }}">
                                         <i class="bx bx-cog"></i>
                                         <span key="t-fb-marketplace-settings">Settings</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+                        @endif
+                        @if (Route::has('fb-comments.index'))
+                        {{-- Comments manager (2026-12-29): the comments on his posts, read from Facebook's professional dashboard, each with the AI's
+                             Taglish reply for his OK; Invite people (the dashboard's invites and friend requests, at the AI's pace) --}}
+                        <li class="{{ $fbCommentsOpen ? 'mm-active' : '' }}">
+                            <a href="javascript: void(0);" class="has-arrow waves-effect {{ $fbCommentsOpen ? 'mm-active' : '' }}">
+                                <i class="bx bx-message-square-dots"></i>
+                                <span key="t-fb-comments-manager">Comments manager</span>
+                                @if ($fbcToApprove)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto me-2" title="Replies waiting for your OK">{{ $fbcToApprove > 99 ? '99+' : $fbcToApprove }}</span>@endif
+                            </a>
+                            <ul class="sub-menu {{ $fbCommentsOpen ? 'mm-show' : '' }}" aria-expanded="{{ $fbCommentsOpen ? 'true' : 'false' }}">
+                                <li class="{{ request()->is('fb-comments') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-comments.index') }}" class="waves-effect {{ request()->is('fb-comments') ? 'active' : '' }}">
+                                        <i class="bx bx-comment-check"></i>
+                                        <span key="t-fb-comments">Comments</span>
+                                        @if ($fbcToApprove)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto" title="Replies waiting for your OK">{{ $fbcToApprove > 99 ? '99+' : $fbcToApprove }}</span>@endif
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('fb-invites*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-comments.invites') }}" class="waves-effect {{ request()->is('fb-invites*') ? 'active' : '' }}">
+                                        <i class="bx bx-user-plus"></i>
+                                        <span key="t-fb-invites">Invite people</span>
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('fb-comments-settings*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('fb-comments.settings') }}" class="waves-effect {{ request()->is('fb-comments-settings*') ? 'active' : '' }}">
+                                        <i class="bx bx-cog"></i>
+                                        <span key="t-fb-comments-settings">Settings</span>
                                     </a>
                                 </li>
                             </ul>

@@ -30,6 +30,11 @@ use Throwable;
  * - block(): what the caption writers (StudioText::caption, StudioPostMaker::captions) add to
  *   their prompt: the notes, and a few of the admin's own posts as examples (the same company
  *   and platform first), to follow over the general VOICE where they differ.
+ * - (2026-12-29) Facebook > Comments manager: a reply the admin wrote or changed before approving
+ *   it is kept here too (source comment, with the comment it answered in context: addComment).
+ *   Replies are no examples of posts: they are left out of the posts' notes and examples, have
+ *   notes of their own (how the admin talks to people in comments: learnComments, voice.commentNotes)
+ *   and are what commentBlock() gives the AI that writes the replies, with the posts' notes.
  */
 class StudioVoice
 {
@@ -46,6 +51,14 @@ class StudioVoice
 
     /** Words a sample needs (a line or two is no example of a post). */
     public const MIN_WORDS = 8;
+
+    /** Words a comment reply needs ("Salamat po!" says how they answer, too). */
+    public const MIN_COMMENT_WORDS = 2;
+
+    /** Comment replies the AI reads to write their notes, and the examples a reply's prompt gets. */
+    public const COMMENT_NOTES_FROM = 25;
+
+    public const COMMENT_EXAMPLES = 8;
 
     public static function installed(): bool
     {
@@ -117,14 +130,62 @@ class StudioVoice
         return $row;
     }
 
+    /**
+     * (2026-12-29) A reply to a Facebook comment the admin wrote or changed (Comments manager),
+     * with what it answered. False when it is too short or kept already.
+     */
+    public static function addComment(int $uid, string $text, ?int $commentId, string $context): bool
+    {
+        if (! self::installed()) {
+            return false;
+        }
+        $text = self::tidy($text);
+        if (self::words($text) < self::MIN_COMMENT_WORDS) {
+            return false;
+        }
+        $hash = self::hash($text);
+        if (StudioVoiceSample::active()->forUser($uid)->where('textHash', $hash)->exists()) {
+            return false;
+        }
+        $personal = StudioBrand::active()->get()->first(fn (StudioBrand $b) => $b->isPersonal());
+        $fill = [
+            'usersId' => $uid, 'brandId' => $personal?->id, 'platform' => 'fbprofile', 'text' => $text, 'textHash' => $hash,
+            'source' => 'comment', 'sourceId' => $commentId, 'words' => self::words($text), 'delete_status' => 'active',
+        ];
+        if (self::hasContext()) {
+            $fill['context'] = mb_substr(trim($context), 0, 2000) ?: null;
+        }
+        StudioVoiceSample::create($fill);
+        StudioSetting::put('voice.commentStale', '1');
+
+        return true;
+    }
+
+    private static ?bool $context = null;
+
+    private static function hasContext(): bool
+    {
+        try {
+            return self::$context ??= Schema::hasColumn('studio_voice_samples', 'context');
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
     public static function remove(int $uid, int $id): bool
     {
-        $n = StudioVoiceSample::active()->forUser($uid)->whereKey($id)->update(['delete_status' => 'deleted']);
-        if ($n) {
+        $row = StudioVoiceSample::active()->forUser($uid)->whereKey($id)->first();
+        if (! $row) {
+            return false;
+        }
+        $row->update(['delete_status' => 'deleted']);
+        if ($row->source === 'comment') {
+            StudioSetting::put('voice.commentStale', '1');
+        } else {
             self::changed();
         }
 
-        return $n > 0;
+        return true;
     }
 
     /**
@@ -235,12 +296,62 @@ class StudioVoice
         return $notes;
     }
 
+    /** {text, at, from} of the notes on how the admin answers comments, or null. */
+    public static function commentNotes(): ?array
+    {
+        $text = trim((string) StudioSetting::get('voice.commentNotes'));
+        if ($text === '') {
+            return null;
+        }
+
+        return ['text' => $text, 'at' => StudioSetting::get('voice.commentNotesAt'), 'from' => (int) StudioSetting::get('voice.commentNotesFrom')];
+    }
+
+    /**
+     * (2026-12-29) Has the AI read the newest comment replies (each with what it answered) and write
+     * notes on how the admin answers people. Throws when there are too few or the AI cannot be reached.
+     */
+    public static function learnComments(?int $uid = null): string
+    {
+        $rows = self::commentPool($uid)->take(self::COMMENT_NOTES_FROM)->values();
+        if ($rows->count() < self::MIN_FOR_NOTES) {
+            throw new RuntimeException('Approve at least ' . self::MIN_FOR_NOTES . ' comment replies in your own words first (' . $rows->count() . ' so far).');
+        }
+        $list = $rows->map(fn (StudioVoiceSample $s, $i) => '--- REPLY ' . ($i + 1) . " ---\n"
+            . (trim((string) $s->context) !== '' ? 'What it answered: ' . mb_substr((string) $s->context, 0, 900) . "\n" : '')
+            . 'Their reply: ' . mb_substr($s->text, 0, 800))->implode("\n\n");
+        $system = 'You study how one person answers the comments people leave on their Facebook posts, so another writer can answer new comments the way they do.'
+            . "\nRead their replies (each with the comment it answered) and describe THEIR way of answering in 6 to 10 short bullet points, each starting with \"- \": length, how they greet or address the person (name, po/opo, bro, sis), the mix of English and Filipino (Taglish), tone and humour, how they thank, answer a question, take a compliment, handle a complaint or a question they cannot answer in public, emoji (how many, which), whether they ask something back, and how they end."
+            . "\nDescribe habits, never topics or facts. Quote at most three words at a time. Plain text, no headings, no markdown, no bold.";
+        $text = trim(StudioText::complete($system, "Their replies:\n\n" . $list, 900, 0.3, [], 90, 'medium'));
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', str_replace(['**', '__'], '', $text)) ?: []), fn ($l) => $l !== ''));
+        $lines = array_map(fn ($l) => '- ' . ltrim((string) preg_replace('/^(\d+[.)]|[-*•])\s*/u', '', $l)), array_slice($lines, 0, 12));
+        $notes = mb_substr(implode("\n", $lines), 0, 2500);
+        if ($notes === '') {
+            throw new RuntimeException('The AI did not describe the replies. Try again.');
+        }
+        StudioSetting::put('voice.commentNotes', $notes);
+        StudioSetting::put('voice.commentNotesAt', now('Asia/Manila')->format('Y-m-d H:i:s'));
+        StudioSetting::put('voice.commentNotesFrom', (string) $rows->count());
+        StudioSetting::put('voice.commentStale', null);
+
+        return $notes;
+    }
+
     /**
      * `studio:run --ai`: the notes again after new samples (at most every ten minutes, never
-     * while the AI has no key). True when it wrote them.
+     * while the AI has no key). True when it wrote them. (2026-12-29: the comment replies' notes too.)
      */
     public static function learnIfDue(): bool
     {
+        if (self::installed() && StudioSetting::get('voice.commentStale') === '1' && StudioText::available()
+            && self::commentPool(null)->count() >= self::MIN_FOR_NOTES && Cache::add('studio-voice-learn-comments', 1, 600)) {
+            try {
+                self::learnComments(null);
+            } catch (Throwable $e) {
+                Log::warning('Studio: the AI could not learn how comments are answered', ['error' => $e->getMessage()]);
+            }
+        }
         if (! self::installed() || ! self::stale() || ! StudioText::available()) {
             return false;
         }
@@ -277,17 +388,22 @@ class StudioVoice
         try {
             $examples = self::examples($brand, $platforms, $uid);
             $notes = self::notes();
+            // (2026-12-29) how they talk to people in comments says something about their personality too
+            $talk = self::commentNotes();
         } catch (Throwable $e) {
             Log::warning('Studio: the admin\'s own writing could not be read', ['error' => $e->getMessage()]);
 
             return '';
         }
         if (! $examples && ! $notes) {
-            return '';
+            return $talk ? "\n\nHOW THE ADMIN TALKS (learned from the replies they wrote to comments on their posts): let it shape this post's voice (their warmth, humour, mix of English and Filipino, how they address people). THIS CAPTION's length and the platform's rules still hold. Never copy their sentences.\n" . $talk['text'] : '';
         }
         $out = "\n\nHOW THE ADMIN WRITES (learned from posts they wrote themselves): follow their way of writing over THE VOICE above wherever the two differ: their hooks, line lengths, rhythm, mix of English and Filipino, emoji habits, styled letters, hashtags and endings. THIS CAPTION's length and the platform's rules still hold. Never copy their sentences, stories, names or facts: write new words for this post.";
         if ($notes) {
             $out .= "\nWhat the AI learned about their writing:\n" . $notes['text'];
+        }
+        if ($talk) {
+            $out .= "\nHow they talk to people in their comments (their personality; their posts' own habits above come first):\n" . $talk['text'];
         }
         foreach ($examples as $i => $e) {
             $out .= "\n\n--- THEIR OWN POST " . ($i + 1) . ($e['where'] !== '' ? ' (' . $e['where'] . ')' : '') . " ---\n" . $e['text'];
@@ -356,12 +472,59 @@ class StudioVoice
         return $out;
     }
 
-    /** The admin's samples (every admin's when no one is signed in: the AI runs in the background too). */
+    /**
+     * The admin's own posts (every admin's when no one is signed in: the AI runs in the background
+     * too). Comment replies are no posts: they are left out (commentPool).
+     */
     private static function pool(?int $uid)
     {
         $uid ??= Auth::id();
 
-        return StudioVoiceSample::active()->when($uid, fn ($q) => $q->where('usersId', $uid))->orderByDesc('id')->limit(300)->get();
+        return StudioVoiceSample::active()->where('source', '!=', 'comment')->when($uid, fn ($q) => $q->where('usersId', $uid))->orderByDesc('id')->limit(300)->get();
+    }
+
+    /** The admin's comment replies, newest first. */
+    private static function commentPool(?int $uid)
+    {
+        $uid ??= Auth::id();
+
+        return StudioVoiceSample::active()->where('source', 'comment')->when($uid, fn ($q) => $q->where('usersId', $uid))->orderByDesc('id')->limit(200)->get();
+    }
+
+    /**
+     * (2026-12-29) What the AI that answers comments gets: how the admin writes (the posts' notes),
+     * how they answer people (the replies' notes) and some of their own replies with what each
+     * answered (the newest first). '' when there is nothing yet.
+     */
+    public static function commentBlock(?int $uid = null): string
+    {
+        if (! self::installed()) {
+            return '';
+        }
+        try {
+            $notes = self::notes();
+            $talk = self::commentNotes();
+            $replies = self::commentPool($uid)->take(self::COMMENT_EXAMPLES)->values();
+        } catch (Throwable $e) {
+            Log::warning('Studio: the admin\'s own replies could not be read', ['error' => $e->getMessage()]);
+
+            return '';
+        }
+        if (! $notes && ! $talk && $replies->isEmpty()) {
+            return '';
+        }
+        $out = "\n\nHOW THE OWNER WRITES AND ANSWERS PEOPLE (learned from their own words): sound like them. Never copy a reply word for word: write a new one for this comment.";
+        if ($talk) {
+            $out .= "\nHow they answer comments:\n" . $talk['text'];
+        }
+        if ($notes) {
+            $out .= "\nHow they write their posts (their personality):\n" . $notes['text'];
+        }
+        foreach ($replies as $i => $s) {
+            $out .= "\n\n--- THEIR OWN REPLY " . ($i + 1) . " ---\n" . (trim((string) $s->context) !== '' ? mb_substr((string) $s->context, 0, 500) . "\n" : '') . 'They answered: ' . mb_substr($s->text, 0, 600);
+        }
+
+        return $out . ($replies->isNotEmpty() ? "\n--- END OF THEIR REPLIES ---" : '');
     }
 
     // ------------------------------------------------------------------

@@ -3,6 +3,8 @@
  * admin's own posts: the ones tagged Custom in the Scheduler or the Post library, and the ones
  * pasted here. Shows what the AI learned from them (its notes, "Learn again"), adds a post,
  * lists every post it learns from (by company, searchable) and lets one go.
+ * (2026-12-29) Replies to Facebook comments written or changed in Facebook > Comments manager
+ * are kept here too, each with the comment it answered, and have notes of their own.
  */
 $(function () {
     'use strict';
@@ -19,6 +21,7 @@ $(function () {
     $('#wrPlatform').html('<option value="">Any platform</option>' + (C.platforms || []).map((p) => '<option value="' + esc(p.key) + '">' + esc(p.label) + '</option>').join(''));
 
     function notesHtml(d) {
+        if (!d.notes && d.commentNotes) return '<p class="text-secondary small mb-0">Nothing learned from your posts yet.</p>' + talkHtml(d);
         if (!d.notes) {
             const need = Math.max(0, (C.min || 3) - d.count);
             return '<div class="wr-empty"><i class="bx bx-pen text-secondary"></i><p class="text-dark mb-1">Nothing learned yet.</p><small class="text-secondary">'
@@ -28,7 +31,17 @@ $(function () {
         const lines = String(d.notes.text || '').split(/\n+/).map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
         return '<ul class="wr-notes">' + lines.map((l) => '<li class="text-dark">' + esc(l) + '</li>').join('') + '</ul>'
             + '<small class="text-secondary d-block">From ' + Number(d.notes.from || 0) + ' post' + (Number(d.notes.from) === 1 ? '' : 's') + (d.notes.at ? ', ' + esc(d.notes.at) : '') + '.'
-            + (d.stale ? ' <span class="badge bg-warning text-dark">New posts since: read again soon</span>' : '') + '</small>';
+            + (d.stale ? ' <span class="badge bg-warning text-dark">New posts since: read again soon</span>' : '') + '</small>'
+            + talkHtml(d);
+    }
+
+    /** (2026-12-29) How the admin answers comments (from the replies approved in their own words). */
+    function talkHtml(d) {
+        if (!d.commentNotes) return '';
+        const lines = String(d.commentNotes.text || '').split(/\n+/).map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
+        return '<b class="text-dark d-block mt-3 mb-1"><i class="bx bx-message-rounded-dots text-primary me-1"></i>How you answer comments</b>'
+            + '<ul class="wr-notes">' + lines.map((l) => '<li class="text-dark">' + esc(l) + '</li>').join('') + '</ul>'
+            + '<small class="text-secondary d-block">From ' + Number(d.commentNotes.from || 0) + ' repl' + (Number(d.commentNotes.from) === 1 ? 'y' : 'ies') + (d.commentNotes.at ? ', ' + esc(d.commentNotes.at) : '') + '.</small>';
     }
 
     function rowHtml(s) {
@@ -39,10 +52,11 @@ $(function () {
             + '<div class="wr-meta">'
             + (s.brand ? '<span class="wr-chip text-dark"><i class="bx bx-buildings"></i>' + esc(s.brand) + '</span>' : '<span class="wr-chip text-secondary">Any company</span>')
             + (p ? '<span class="wr-chip text-dark"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i>' + esc(p.label) + '</span>' : '')
-            + '<span class="wr-chip text-secondary"><i class="bx ' + (s.source === 'manual' ? 'bx-paste' : s.source === 'library' ? 'bx-library' : 'bx-calendar') + '"></i>' + esc(s.sourceLabel) + '</span>'
+            + '<span class="wr-chip text-secondary"><i class="bx ' + (s.source === 'manual' ? 'bx-paste' : s.source === 'library' ? 'bx-library' : s.source === 'comment' ? 'bx-message-rounded-dots' : 'bx-calendar') + '"></i>' + esc(s.sourceLabel) + '</span>'
             + '<small class="text-secondary">' + esc(s.at || '') + ' · ' + Number(s.words) + ' words</small>'
             + '<button type="button" class="btn btn-sm btn-light text-danger ms-auto" data-rm="' + s.id + '" title="The AI no longer learns from it (the post itself stays)" aria-label="Remove it from My writing"><i class="bx bx-trash"></i></button>'
             + '</div>'
+            + (s.context ? '<div class="text-secondary small mb-1" style="white-space:pre-line;border-left:3px solid #e1e4ea;padding-left:.5rem">' + esc(s.context) + '</div>' : '')
             + '<div class="wr-text text-dark' + (long && !whole ? ' is-cut' : '') + '">' + esc(s.text) + '</div>'
             + '<div class="wr-foot">'
             + (long ? '<button type="button" class="btn btn-link btn-sm p-0" data-more="' + s.id + '">' + (whole ? 'Show less' : 'Show all') + '</button>' : '')

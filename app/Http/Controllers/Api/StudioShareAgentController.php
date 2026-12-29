@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\StudioShareSetting;
 use App\Models\User;
+use App\Services\FbComments\FbComments;
 use App\Services\FbFriends\FbFriends;
 use App\Services\FbMarketplace\FbMarketplace;
 use App\Services\Studio\StudioErrors;
@@ -30,6 +31,8 @@ use Illuminate\Http\Request;
  *   the friend finder (FbFriends, extension 1.8.0, 2026-12-17)
  *   {id: 'mi-|mt-|ms-|ml-<n>', type: 'mp_inbox' | 'mp_thread' | 'mp_send' | 'mp_list', url, ...}
  *   the Marketplace manager (FbMarketplace, extension 1.12.0, 2026-12-23)
+ *   {id: 'ca-|cp-|cr-|iv-<n>', type: 'fc_list' | 'fc_thread' | 'fc_reply' | 'fi_invite', url, ...}
+ *   the Comments manager and Invite people (FbComments, extension 1.19.0, 2026-12-29)
  * While a group_join runs, the tab asks for the answers to the group's questions (POST /answers).
  * Every answer: {success, data} or {success: false, error: {code, message}}.
  */
@@ -62,6 +65,8 @@ class StudioShareAgentController extends Controller
             'friendsEnabled' => FbFriends::hasWork($s),
             // 2026-12-23 (optional): Facebook > Marketplace manager (extension 1.12.0)
             'marketplaceEnabled' => FbMarketplace::hasWork($s),
+            // 2026-12-29 (optional): Facebook > Comments manager and Invite people (extension 1.19.0)
+            'commentsEnabled' => FbComments::hasWork($s),
         ]]);
     }
 

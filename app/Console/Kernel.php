@@ -102,6 +102,8 @@ class Kernel extends ConsoleKernel
         // Facebook > Marketplace manager: buyer messages read by the Sharer extension go through
         // the inbox flows (AI replies, decisions, follow-ups), and steps never reported are given back.
         $schedule->command('fb:marketplace')->everyMinute()->withoutOverlapping(10)->runInBackground();
+        // 2026-12-29: Facebook > Comments manager: the AI writes the replies to approve, reads the page's words, plans the day's pace
+        $schedule->command('fb:comments')->everyMinute()->withoutOverlapping(10)->runInBackground();
         // Email flows (TouristGuide.ph, Salpakan Generals): new people go into the switched-on flows
         // and the emails that are due go out (App\Services\MailFlows\MailFlowEngine).
         $schedule->command('mailflows:run')->everyMinute()->withoutOverlapping(10)->runInBackground();

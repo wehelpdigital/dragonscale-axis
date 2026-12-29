@@ -158,12 +158,20 @@ class FbFriendPace
         return max(1, min(self::HARD_MAX, (int) round($base * self::warmup($s, $c, $now))));
     }
 
-    /** Friend requests sent (or being sent) today. */
+    /**
+     * Friend requests sent (or being sent) today: the friend finder's and (2026-12-29) those sent
+     * from the professional dashboard's Invite people page (Facebook > Invite people), one day's
+     * number for the account.
+     */
     public static function sentToday(int $uid, Carbon $now): int
     {
         $start = $now->copy()->startOfDay();
+        $invites = 0;
+        if (\App\Services\FbComments\FbComments::installed()) {
+            $invites = \App\Models\FbcInvite::active()->forUser($uid)->where('kind', 'friend')->where('state', 'done')->where('doneAt', '>=', $start)->count();
+        }
 
-        return FbfPerson::active()->forUser($uid)->where(fn ($q) => $q->where('requestedAt', '>=', $start)
+        return $invites + FbfPerson::active()->forUser($uid)->where(fn ($q) => $q->where('requestedAt', '>=', $start)
             ->orWhere(fn ($q) => $q->where('status', 'requesting')->where('stepAt', '>=', $start)))->count();
     }
 

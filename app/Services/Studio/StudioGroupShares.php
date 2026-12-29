@@ -11,6 +11,7 @@ use App\Models\StudioPostTarget;
 use App\Models\StudioProfileShare;
 use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
+use App\Services\FbComments\FbComments;
 use App\Services\FbFriends\FbFriends;
 use App\Services\FbMarketplace\FbMarketplace;
 use Carbon\Carbon;
@@ -922,8 +923,18 @@ class StudioGroupShares
         if ($profile['task']) {
             return self::handed($s, $profile, $now);
         }
+        // 2026-12-29: Facebook > Comments manager and Invite people (extension 1.19.0+): the replies you
+        // approved, the posts their comments are on, the Comments manager now and then, a few invites;
+        // FbComments keeps the day's pace the AI planned (FbcPace) and a breath after any other step
+        $comments = FbComments::installed() ? FbComments::nextTask($s, $now) : ['task' => null, 'wait' => 900, 'message' => null];
+        if ($comments['task']) {
+            return self::handed($s, $comments, $now);
+        }
         if (! $groups) {
             $why = ! empty($posts['held']) ? $posts : (! empty($market['held']) || ($profile['message'] === null && $market['message'] !== null) ? $market : $profile);
+            if ($why['message'] === null && $comments['message'] !== null) {
+                $why = $comments;
+            }
 
             return ['task' => null, 'wait' => (int) $why['wait'], 'message' => $why['message']];
         }
@@ -933,6 +944,9 @@ class StudioGroupShares
         }
         if ($market['message'] !== null) {
             $waits[] = $market;
+        }
+        if ($comments['message'] !== null) {
+            $waits[] = $comments;
         }
         // Group steps need extension 1.1.0+: an older one fails them as "bad_task".
         if (! self::agentCanGroups($s) && StudioFbGroup::active()->forUser($s->usersId)->where('status', 'active')->exists()) {
@@ -1361,7 +1375,8 @@ class StudioGroupShares
 
         return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj|pp|rp|tp)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id)
             || FbFriends::ownsTaskId($id) // fs-/fl-/fa-/fc-/fx-/fm-N: the friend finder (2026-12-17)
-            || FbMarketplace::ownsTaskId($id); // ms-/mt-/mi-/ml-N: the Marketplace manager (2026-12-23)
+            || FbMarketplace::ownsTaskId($id) // ms-/mt-/mi-/ml-N: the Marketplace manager (2026-12-23)
+            || FbComments::ownsTaskId($id); // ca-/cp-/cr-/iv-N: the Comments manager and Invite people (2026-12-29)
     }
 
     /**
@@ -1395,6 +1410,18 @@ class StudioGroupShares
             }
 
             return FbMarketplace::report($s, $id, $ok, $code, $said, $result);
+        }
+        // 2026-12-29: the Comments manager and Invite people (their own tables)
+        if (FbComments::ownsTaskId($id)) {
+            $code = mb_substr((string) ($error['code'] ?? ''), 0, 40);
+            $said = trim(mb_substr((string) ($error['message'] ?? ''), 0, 400));
+            if (in_array($code, ['logged_out', 'challenge'], true)) {
+                $s->forceFill(['agentState' => $code, 'agentMessage' => mb_substr($said, 0, 255)])->save();
+            } elseif ($ok) {
+                $s->forceFill(['agentState' => 'ok', 'agentMessage' => null])->save();
+            }
+
+            return FbComments::report($s, $id, $ok, $code, $said, $result);
         }
         if (! self::installed()) {
             return null;

@@ -6,7 +6,9 @@ namespace App\Models;
  * One post the admin wrote themselves, kept for the AI writer to learn from
  * (2026-12-18, the "Custom" button; App\Services\Studio\StudioVoice).
  * source: post (a Scheduler post tagged Custom), library (a Post library post
- * tagged Custom) or manual (pasted on Studio > My writing).
+ * tagged Custom), manual (pasted on Studio > My writing) or (2026-12-29) comment:
+ * a reply to a comment the admin wrote or changed in Facebook > Comments manager,
+ * with the comment it answered (and its post) in context.
  */
 class StudioVoiceSample extends BaseModel
 {
@@ -16,9 +18,10 @@ class StudioVoiceSample extends BaseModel
         'post' => 'Scheduler post',
         'library' => 'Post library',
         'manual' => 'Added here',
+        'comment' => 'Facebook comment reply',
     ];
 
-    protected $fillable = ['usersId', 'brandId', 'platform', 'text', 'textHash', 'source', 'sourceId', 'words', 'delete_status'];
+    protected $fillable = ['usersId', 'brandId', 'platform', 'text', 'context', 'textHash', 'source', 'sourceId', 'words', 'delete_status'];
 
     protected $casts = [
         'usersId' => 'integer',
