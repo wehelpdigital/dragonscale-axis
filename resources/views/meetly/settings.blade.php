@@ -18,7 +18,7 @@
         <div class="card">
             <div class="card-body">
                 <h4 class="card-title text-dark mb-1">Plans</h4>
-                <p class="text-secondary small mb-3">What Meetly shows and sells (GET /site), and what every checkout is priced from: monthly price × 1, or the yearly price for 12 months. Storage in MB. A plan that is not on sale cannot be bought; Free cannot be switched off. “Longest meeting” is in minutes: 1440 (a whole day) shows as “no time limit”. “Minutes / month” only counts while two or more people are in a meeting; 0 = no limit. “AI clips (min)” is how many minutes of video the AI may read for AI clips in the video editor each month, on a plan with AI clips ticked. Pro and Business are retired for good and not listed. Clients who still hold an old plan keep it until it ends.</p>
+                <p class="text-secondary small mb-3">What Meetly shows and sells (GET /site), and what every checkout is priced from: monthly price × 1, or the yearly price for 12 months. Storage in MB. A plan that is not on sale cannot be bought; Free cannot be switched off. “Longest meeting” is in minutes: 1440 (a whole day) shows as “no time limit”. “Minutes / month” only counts while two or more people are in a meeting; 0 = no limit. “AI credits / month” are the AI credits a plan with AI clips ticked gets each month for Meetly's AI features (1 credit = 1 minute of video the AI reads for AI clips; captions 1 credit for every 5 clips); clients buy more below. Pro and Business are retired for good and not listed. Clients who still hold an old plan keep it until it ends.</p>
                 <form method="POST" action="{{ route('meetly-settings.plans') }}">
                     @csrf
                     <div class="table-responsive">
@@ -26,7 +26,7 @@
                             <thead class="table-light">
                                 <tr>
                                     <th>Plan</th><th>Name</th><th>₱ / month</th><th>₱ / year</th><th>US$ / month</th><th>US$ / year</th><th>Max people</th><th>Longest meeting</th>
-                                    <th>Minutes / month</th><th>Storage (MB)</th><th>AI clips (min)</th><th>AI clips</th><th>Watermark</th><th>On sale</th>
+                                    <th>Minutes / month</th><th>Storage (MB)</th><th>AI credits / month</th><th>AI clips</th><th>Watermark</th><th>On sale</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -85,6 +85,32 @@
                         <div class="col-6 col-md-3">
                             <label class="form-label text-dark" for="wtDays">Valid (days)</label>
                             <input type="number" min="1" max="3650" class="form-control @error('hourPack.validDays') is-invalid @enderror" id="wtDays" name="hourPack[validDays]" value="{{ old('hourPack.validDays', $hourPack['validDays']) }}" required>
+                        </div>
+                    </div>
+
+                    <h5 class="text-dark mt-4 mb-1" id="ai-credits">AI credits</h5>
+                    <p class="text-secondary small mb-2">For Meetly's AI features once a paid plan's AI credits for the month are used: AI clips take 1 credit for each minute of video the AI reads, captions 1 credit for every 5 clips. Paid plans only. What is left over stays until it expires. Clients who use their own AI key or the AI on their computer use none.</p>
+                    <div class="form-check form-switch mb-2">
+                        <input type="hidden" name="aiPack[enabled]" value="0">
+                        <input class="form-check-input" type="checkbox" id="aiEnabled" name="aiPack[enabled]" value="1" @checked(old('aiPack.enabled', $aiPack['enabled']))>
+                        <label class="form-check-label text-dark" for="aiEnabled">AI credits on sale</label>
+                    </div>
+                    <div class="row g-2" style="max-width: 48rem;">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label text-dark" for="aiCount">AI credits per pack</label>
+                            <input type="number" min="1" class="form-control @error('aiPack.credits') is-invalid @enderror" id="aiCount" name="aiPack[credits]" value="{{ old('aiPack.credits', $aiPack['credits']) }}" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label text-dark" for="aiPrice">₱ per pack</label>
+                            <input type="number" step="0.01" min="1" class="form-control @error('aiPack.price') is-invalid @enderror" id="aiPrice" name="aiPack[price]" value="{{ old('aiPack.price', $aiPack['price']) }}" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label text-dark" for="aiPriceUsd">US$ per pack</label>
+                            <input type="number" step="0.01" min="0" class="form-control @error('aiPack.priceUsd') is-invalid @enderror" id="aiPriceUsd" name="aiPack[priceUsd]" value="{{ old('aiPack.priceUsd', $aiPack['priceUsd']) }}" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label text-dark" for="aiDays">Valid (days)</label>
+                            <input type="number" min="1" max="3650" class="form-control @error('aiPack.validDays') is-invalid @enderror" id="aiDays" name="aiPack[validDays]" value="{{ old('aiPack.validDays', $aiPack['validDays']) }}" required>
                         </div>
                     </div>
 

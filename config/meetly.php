@@ -81,6 +81,18 @@ return [
         'maxPacks' => 50,
     ],
 
+    // AI credits (the "ai" item, 2026-12-30): what Meetly's AI features use (AI clips: 1 credit for each minute of video
+    // the AI reads; captions: 1 credit for every 5 clips) once a paid plan's monthly AI credits are used. Paid plans only;
+    // what is left over stays until it expires. About PHP 1 a credit: Claude reading a minute of video costs about PHP 0.65.
+    'ai_pack' => [
+        'enabled' => true,
+        'credits' => 100,
+        'price' => 99,
+        'priceUsd' => 1.99,
+        'validDays' => 365,
+        'maxPacks' => 20,
+    ],
+
     // Extra storage for Meetly's library (the "storage" item), each pack for validDays days. Priced about 10%
     // over what the storage costs Meetly (about $0.02 per GB a month, PHP 1.17, so PHP 1.29 per GB).
     // gcashOnly: PayPal's fee (about PHP 17 a payment) is more than these packs cost, so they are paid with GCash only

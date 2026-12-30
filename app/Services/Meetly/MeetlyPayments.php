@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
  * games' checkout (App\Services\Games\GamePayments), with Meetly's statuses:
  *
  *   1. create()          Meetly asks for a plan (1 or 12 months), webinar time
- *                        (the "hours" item) or extra storage.
+ *                        (the "hours" item), AI credits (the "ai" item) or extra storage.
  *                        The amount is computed HERE from Meetly > Settings
  *                        (never from what Meetly sends); the payment is
  *                        "pending" for 72 hours under a 40-character token.
@@ -120,6 +120,22 @@ class MeetlyPayments
             $hours = $packs * $pack['hours'];
             $amount = round($packs * ($usd ? $pack['priceUsd'] : $pack['price']), 2);
             $fields = ['itemType' => 'hours', 'packs' => $packs, 'hours' => $hours, 'validDays' => $pack['validDays'], 'title' => self::hoursTitle($hours)];
+        } elseif ($type === 'ai') {
+            $packs = (int) ($item['packs'] ?? 0);
+            $pack = MeetlySettings::aiPack();
+            if (! $pack['enabled'] || $pack['price'] <= 0) {
+                throw new MeetlyPaymentException('AI credits are not on sale just now.', 422, ['item.type' => ['AI credits are not on sale just now.']]);
+            }
+            if ($packs < 1 || $packs > $pack['maxPacks']) {
+                $range = 'Choose 1 to '.$pack['maxPacks'].' packs of AI credits.';
+                throw new MeetlyPaymentException($range, 422, ['item.packs' => [$range]]);
+            }
+            if ($usd && $pack['priceUsd'] <= 0) {
+                throw new MeetlyPaymentException('AI credits are not sold in US dollars just now.', 422, ['item.type' => ['AI credits are not sold in US dollars just now.']]);
+            }
+            $credits = $packs * $pack['credits'];
+            $amount = round($packs * ($usd ? $pack['priceUsd'] : $pack['price']), 2);
+            $fields = ['itemType' => 'ai', 'packs' => $packs, 'credits' => $credits, 'validDays' => $pack['validDays'], 'title' => self::aiTitle($credits)];
         } elseif ($type === 'storage') {
             $pack = MeetlySettings::storagePack((string) ($item['pack'] ?? ''));
             if (! $pack || $pack['price'] <= 0) {
@@ -132,7 +148,7 @@ class MeetlyPayments
             $fields = ['itemType' => 'storage', 'storagePack' => $pack['key'], 'storageMb' => $pack['mb'], 'validDays' => $pack['validDays'],
                 'title' => self::storageTitle($pack['label'], $pack['validDays'])];
         } else {
-            throw new MeetlyPaymentException('Choose a plan, webinar time or storage.', 422, ['item.type' => ['Choose a plan, webinar time or storage.']]);
+            throw new MeetlyPaymentException('Choose a plan, webinar time, AI credits or storage.', 422, ['item.type' => ['Choose a plan, webinar time, AI credits or storage.']]);
         }
 
         for ($try = 0; $try < 3; $try++) {
@@ -542,12 +558,14 @@ class MeetlyPayments
      * buyer outside the Philippines) is paid with PayPal only: gcash is null and there are no accounts.
      *
      * item: {type: plan, plan, months} | {type: hours, packs, hours, validDays} (webinar time)
+     *     | {type: ai, packs, credits, validDays} (AI credits)
      *     | {type: storage, pack, mb, validDays} | {type: credits, credits, validDays} (retired)
      */
     public static function view(MeetlyPayment $payment): array
     {
         $item = match ($payment->itemType) {
             'hours' => ['type' => 'hours', 'packs' => (int) $payment->packs, 'hours' => (int) $payment->hours, 'validDays' => (int) $payment->validDays],
+            'ai' => ['type' => 'ai', 'packs' => (int) $payment->packs, 'credits' => (int) $payment->credits, 'validDays' => (int) $payment->validDays],
             'storage' => ['type' => 'storage', 'pack' => (string) $payment->storagePack, 'mb' => (int) $payment->storageMb, 'validDays' => (int) $payment->validDays],
             'credits' => ['type' => 'credits', 'credits' => (int) $payment->credits, 'validDays' => (int) $payment->validDays],
             default => ['type' => 'plan', 'plan' => (string) $payment->plan, 'months' => (int) $payment->months],
@@ -617,6 +635,18 @@ class MeetlyPayments
         return 'LemonJuice webinar time — '.self::hoursText($hours);
     }
 
+    /** "LemonJuice AI credits — 200 credits". */
+    public static function aiTitle(int $credits): string
+    {
+        return 'LemonJuice AI credits — '.self::aiText($credits);
+    }
+
+    /** "200 AI credits". */
+    public static function aiText(int $credits): string
+    {
+        return number_format($credits).' AI credit'.($credits === 1 ? '' : 's');
+    }
+
     /** "LemonJuice extra storage — 20 GB for 30 days". */
     public static function storageTitle(string $label, int $validDays): string
     {
@@ -640,6 +670,7 @@ class MeetlyPayments
         return match ($payment->itemType) {
             'credits' => number_format((int) $payment->credits).' credit'.((int) $payment->credits === 1 ? '' : 's').' · '.(int) $payment->validDays.' days',
             'hours' => self::hoursText((int) $payment->hours).' of webinar time · '.(int) $payment->validDays.' days',
+            'ai' => self::aiText((int) $payment->credits).' · '.(int) $payment->validDays.' days',
             'storage' => self::storageText((int) $payment->storageMb).' extra storage · '.(int) $payment->validDays.' days',
             default => ucfirst((string) $payment->plan).' · '.((int) $payment->months === 12 ? '12 months' : (int) $payment->months.' month'.((int) $payment->months === 1 ? '' : 's')),
         };
@@ -651,6 +682,7 @@ class MeetlyPayments
         return match ($payment->itemType) {
             'credits' => 'meetly-credits-'.(int) $payment->credits,
             'hours' => 'meetly-webinar-'.(int) $payment->hours.'h',
+            'ai' => 'meetly-ai-'.(int) $payment->credits,
             'storage' => 'meetly-storage-'.$payment->storagePack,
             default => 'meetly-'.$payment->plan.'-'.$payment->months,
         };

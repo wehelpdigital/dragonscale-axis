@@ -39,6 +39,7 @@ class MeetlySettingsController extends MeetlyController
         return view('meetly.settings', [
             'plans' => MeetlySettings::plans(),
             'hourPack' => MeetlySettings::hourPack(),
+            'aiPack' => MeetlySettings::aiPack(),
             'storagePacks' => MeetlySettings::storagePacks(),
             'pay' => MeetlySettings::pay(),
             // How buyers pay, as Settings > Payments has it (shared by every business).
@@ -104,6 +105,11 @@ class MeetlySettingsController extends MeetlyController
             'hourPack.price' => ['required_with:hourPack', 'numeric', 'min:1', 'max:1000000'],
             'hourPack.priceUsd' => ['sometimes', 'numeric', 'min:0', 'max:100000'],
             'hourPack.validDays' => ['required_with:hourPack', 'integer', 'min:1', 'max:3650'],
+            'aiPack' => ['sometimes', 'array'],
+            'aiPack.credits' => ['required_with:aiPack', 'integer', 'min:1', 'max:1000000'],
+            'aiPack.price' => ['required_with:aiPack', 'numeric', 'min:1', 'max:1000000'],
+            'aiPack.priceUsd' => ['sometimes', 'numeric', 'min:0', 'max:100000'],
+            'aiPack.validDays' => ['required_with:aiPack', 'integer', 'min:1', 'max:3650'],
             'storage' => ['sometimes', 'array'],
             'storage.*' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'storageUsd' => ['sometimes', 'array'],
@@ -125,7 +131,8 @@ class MeetlySettingsController extends MeetlyController
             'storage.*.required' => 'Every storage pack needs a price (0 takes it off sale).',
         ], [
             'hourPack.hours' => 'hours per pack', 'hourPack.price' => 'webinar time price', 'hourPack.priceUsd' => 'webinar time price in US dollars',
-            'hourPack.validDays' => 'days valid', 'storage.*' => 'storage price', 'storageUsd.*' => 'storage price in US dollars',
+            'hourPack.validDays' => 'days valid', 'aiPack.credits' => 'AI credits per pack', 'aiPack.price' => 'AI credits price',
+            'aiPack.priceUsd' => 'AI credits price in US dollars', 'aiPack.validDays' => 'days AI credits are valid', 'storage.*' => 'storage price', 'storageUsd.*' => 'storage price in US dollars',
         ]);
         if ($validator->fails()) {
             return redirect()->route('meetly-settings.index')->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
@@ -160,6 +167,14 @@ class MeetlySettingsController extends MeetlyController
                 'price' => round((float) $request->input('hourPack.price'), 2),
                 'validDays' => (int) $request->input('hourPack.validDays'),
             ] + ($request->has('hourPack.priceUsd') ? ['priceUsd' => round((float) $request->input('hourPack.priceUsd'), 2)] : []), (int) Auth::id());
+        }
+        if ($request->has('aiPack')) {
+            MeetlySettings::saveAiPack([
+                'enabled' => $request->boolean('aiPack.enabled'),
+                'credits' => (int) $request->input('aiPack.credits'),
+                'price' => round((float) $request->input('aiPack.price'), 2),
+                'validDays' => (int) $request->input('aiPack.validDays'),
+            ] + ($request->has('aiPack.priceUsd') ? ['priceUsd' => round((float) $request->input('aiPack.priceUsd'), 2)] : []), (int) Auth::id());
         }
         if ($request->has('storage')) {
             MeetlySettings::saveStoragePrices(array_map(fn ($price) => round((float) $price, 2), (array) $request->input('storage')), (int) Auth::id());

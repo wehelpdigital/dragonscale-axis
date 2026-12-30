@@ -15,6 +15,8 @@ use App\Services\Payments\PaySettings;
  *             transcriptionMinutes, aiClips, watermark, active
  *   hourPack  webinar time: enabled, hours (per pack), price, priceUsd, validDays
  *             (defaults config('meetly.hour_pack'))
+ *   aiPack    AI credits for Meetly's AI features (2026-12-30): enabled, credits (per pack), price,
+ *             priceUsd, validDays (defaults config('meetly.ai_pack'))
  *   storage   extra storage: the price of each pack, by its key (storageUsd: in US dollars)
  *             (defaults config('meetly.storage_packs'))
  *   pay       the support email shown in Meetly. How buyers pay (the GCash and bank
@@ -44,6 +46,9 @@ final class MeetlySettings
 
     /** What Settings may change about webinar time. */
     private const HOUR_PACK_FIELDS = ['enabled' => 1, 'hours' => 1, 'price' => 1, 'priceUsd' => 1, 'validDays' => 1];
+
+    /** What Settings may change about AI credits. */
+    private const AI_PACK_FIELDS = ['enabled' => 1, 'credits' => 1, 'price' => 1, 'priceUsd' => 1, 'validDays' => 1];
 
     /** The currencies a checkout may be in: pesos, or US dollars (PayPal only) for buyers outside the Philippines. */
     public const CURRENCIES = ['PHP', 'USD'];
@@ -201,6 +206,31 @@ final class MeetlySettings
     public static function maxPacks(): int
     {
         return max(1, (int) config('meetly.hour_pack.maxPacks', 50));
+    }
+
+    /**
+     * AI credits as they are sold: packs of credits for Meetly's AI features, on a paid plan.
+     *
+     * @return array{enabled: bool, credits: int, price: float, priceUsd: float, validDays: int, maxPacks: int}
+     */
+    public static function aiPack(): array
+    {
+        $default = (array) config('meetly.ai_pack', []);
+        $p = array_replace($default, array_intersect_key(self::json('aiPack'), self::AI_PACK_FIELDS));
+
+        return [
+            'enabled' => filter_var($p['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'credits' => max(1, (int) ($p['credits'] ?? 100)),
+            'price' => max(0, round((float) ($p['price'] ?? 0), 2)),
+            'priceUsd' => max(0, round((float) ($p['priceUsd'] ?? 0), 2)),
+            'validDays' => max(1, (int) ($p['validDays'] ?? 365)),
+            'maxPacks' => max(1, (int) ($default['maxPacks'] ?? 20)),
+        ];
+    }
+
+    public static function saveAiPack(array $values, ?int $by = null): void
+    {
+        MeetlySetting::setJson('aiPack', array_intersect_key(array_replace(self::aiPack(), $values), self::AI_PACK_FIELDS), $by);
     }
 
     // ------------------------------------------------------------------
@@ -454,6 +484,7 @@ final class MeetlySettings
             'currencies' => self::CURRENCIES,
             'plans' => self::plans(),
             'hourPack' => self::hourPack(),
+            'aiPack' => self::aiPack(),
             'storagePacks' => self::storagePacks(),
             // The main GCash account, as Meetly read it before there were several.
             'gcash' => [
