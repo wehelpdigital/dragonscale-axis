@@ -1107,8 +1107,8 @@ class StudioExtensionPosts
         return mb_substr(trim($t->writtenCaption()), 0, 2200);
     }
 
-    /** The platform's id for the post: Reddit's "t3_<id>", Facebook's post id, TikTok's video id, else "ext-<targetId>". */
-    private static function externalIdOf(string $url, StudioPostTarget $t): string
+    /** The platform's id for the post: Reddit's "t3_<id>", Facebook's post id, TikTok's video id, else "ext-<targetId>" (public since 2026-12-31: StudioProfilePostReads). */
+    public static function externalIdOf(string $url, StudioPostTarget $t): string
     {
         if ($t->platform === 'tiktok') {
             return preg_match('#tiktok\.com/@[^/]+/video/(\d+)#i', $url, $m) ? $m[1] : 'ext-' . $t->id;

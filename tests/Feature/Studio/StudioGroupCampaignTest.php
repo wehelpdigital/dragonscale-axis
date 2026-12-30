@@ -560,7 +560,7 @@ class StudioGroupCampaignTest extends StudioTestCase
         $this->assertArrayHasKey('asked', $a->metrics);
         $this->assertSame(now('Asia/Manila')->format('Y-m-d H:i'), $a->nextMetricsAt->format('Y-m-d H:i'));
         $this->actingAs($admin)->postJson(route('studio-groups.share'), ['id' => $waiting->id, 'action' => 'read'])->assertStatus(422)
-            ->assertJsonFragment(['message' => 'Only a share that is in the group, with its link, can be read.']);
+            ->assertJsonFragment(['message' => 'Only a share that is in the group, with its link or words enough to find it by, can be read.']);
 
         // the extra read updates the numbers and the comments (a comment read again is the same one); the day's readings and the next read stay
         $this->travel(10)->minutes();

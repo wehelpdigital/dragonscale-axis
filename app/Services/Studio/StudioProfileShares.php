@@ -442,11 +442,14 @@ class StudioProfileShares
         if ($ok) {
             $fill = ['status' => 'shared', 'sharedAt' => $now, 'lastError' => null];
             // 2026-12-04: the extension may say where the post landed; its numbers are read later
+            // (2026-12-31: without its link too, looked for on the profile by its words: StudioGroupShares::metricsTask)
             $permalink = StudioGroupShares::permalink($result['permalink'] ?? null);
-            if ($permalink !== null && StudioGroupShares::installed()) {
+            if (StudioGroupShares::installed()) {
                 $days = StudioGroupShares::cfg($s)['metricsDays'];
-                $fill['permalink'] = $permalink;
-                $fill['nextMetricsAt'] = $days ? $now->copy()->addDays($days[0]) : null;
+                if ($permalink !== null) {
+                    $fill['permalink'] = $permalink;
+                }
+                $fill['nextMetricsAt'] = $days && ($permalink !== null || StudioGroupShares::findable($share->caption)) ? $now->copy()->addDays($days[0]) : null;
             }
             $share->update($fill);
 

@@ -130,9 +130,21 @@ class StudioGrowthController extends StudioBaseController
 
         $out = [];
         $totals = ['accounts' => 0, 'withNumbers' => 0, 'followers' => 0, 'gained' => 0, 'views' => null, 'engagements' => null, 'studioPosts' => 0, 'readAt' => null];
+        // 2026-12-30: one profile connected for several companies (John Tugare's LinkedIn for every
+        // company) is one audience: its followers, gain, views and engagements count once in the totals
+        $counted = [];
         foreach ($accounts as $a) {
             $list = $rows->get($a->id, collect());
             $out[] = $one = $this->account($a, $list, $before[$a->id] ?? null, $posts->get($a->id, collect()), $dates);
+            $totals['studioPosts'] += $one['sums']['studioPosts'];
+            $read = $list->whereNotNull('readAt')->max('readAt');
+            if ($read && (! $totals['readAt'] || $read->gt($totals['readAt']))) {
+                $totals['readAt'] = $read;
+            }
+            if (isset($counted[$one['same']])) {
+                continue;
+            }
+            $counted[$one['same']] = true;
             $totals['accounts']++;
             if ($one['latest']['followers'] !== null) {
                 $totals['withNumbers']++;
@@ -143,11 +155,6 @@ class StudioGrowthController extends StudioBaseController
                 if ($one['sums'][$col] !== null) {
                     $totals[$k] = (int) $totals[$k] + $one['sums'][$col];
                 }
-            }
-            $totals['studioPosts'] += $one['sums']['studioPosts'];
-            $read = $list->whereNotNull('readAt')->max('readAt');
-            if ($read && (! $totals['readAt'] || $read->gt($totals['readAt']))) {
-                $totals['readAt'] = $read;
             }
         }
         $totals['readAt'] = $totals['readAt'] ? $totals['readAt']->format('M j, g:i A') : null;
@@ -268,6 +275,8 @@ class StudioGrowthController extends StudioBaseController
 
         return [
             'id' => $a->id,
+            // the same page or profile when it is connected for more than one company
+            'same' => $a->platform . ':' . (trim((string) $a->externalId) !== '' ? mb_strtolower(trim((string) $a->externalId)) : '#' . $a->id),
             'name' => $a->name ?: ($a->username ?: $info['label']),
             'username' => $a->username,
             'platform' => $a->platform,

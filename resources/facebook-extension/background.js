@@ -121,6 +121,9 @@
  *     writes the reply you approved in DS AXIS under its comment (Reply, the words, Send; never twice:
  *     a reply already on the page is not written again); fi_invite presses Invite (and a few Add
  *     friend) on your professional dashboard's Invite people page, never "Invite all"
+ *   (1.20.0, 2026-12-31) post_metrics with task.find: a post or share whose own address was never
+ *     read (your profile, or the group's "your posts" list, is opened) is looked for down the page by
+ *     its words, read there, and its own link sent back when it shows; it may take 6 minutes
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -1145,7 +1148,8 @@ async function runTask(task) {
   runningTask = id;
   let tabId = null;
   let keepOpen = !!task.dryRun;
-  const limit = TIMEOUTS[type] || 2 * MINUTE;
+  // (1.20.0) a post looked for down your profile or a group's list scrolls a while first
+  const limit = (type === 'post_metrics' && task.find ? 6 * MINUTE : TIMEOUTS[type]) || 2 * MINUTE;
   const deadline = Date.now() + limit;
   const stopKeepAlive = keepAlive();
   const work = (async () => {
@@ -1321,7 +1325,7 @@ function doneText(task, outcome, label) {
       const parts = [['reactions', 'reactions'], ['comments', 'comments'], ['shares', 'shares'], ['views', 'views']]
         .filter(([k]) => typeof r[k] === 'number').map(([k, w]) => r[k] + ' ' + w);
       const who = Array.isArray(r.commentList) ? ' (' + r.commentList.length + ' comment' + (r.commentList.length === 1 ? '' : 's') + ' read)' : '';
-      return label + ' — ' + (parts.length ? parts.join(', ') : 'no numbers shown') + who;
+      return label + ' — ' + (parts.length ? parts.join(', ') : 'no numbers shown') + who + (r.permalink ? ' (found by its words, with its link)' : '');
     }
     default:
       return label + ' — done';

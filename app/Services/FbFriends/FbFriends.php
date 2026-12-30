@@ -11,6 +11,7 @@ use App\Models\FbfSetting;
 use App\Models\StudioFbGroup;
 use App\Models\StudioShareSetting;
 use App\Services\Studio\StudioGroupShares;
+use App\Services\Studio\StudioProfileFollowers;
 use App\Services\Studio\StudioText;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -807,6 +808,8 @@ class FbFriends
         $friends = isset($result['friends']) && is_numeric($result['friends']) ? max(0, (int) $result['friends']) : null;
         if ($followers !== null || $friends !== null) {
             FbfSelfStat::updateOrCreate(['usersId' => $s->usersId, 'day' => $now->format('Y-m-d')], ['followers' => $followers, 'friendsCount' => $friends]);
+            // 2026-12-31: and Studio > Page growth's row of your Facebook profile
+            StudioProfileFollowers::store((int) $s->usersId, $followers, $now);
         }
         if ($key) {
             // never a candidate

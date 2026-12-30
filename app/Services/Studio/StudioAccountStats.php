@@ -40,6 +40,9 @@ use RuntimeException;
  *              Management API permission for approved apps): since 2026-12-14 the
  *              LinkedIn module's extension (1.8.0) reads it once a day and writes
  *              today's row itself (LinkedinMyStats); read() shows its latest count
+ *   Facebook   (2026-12-31) the profile's followers: no API either; the Sharer extension
+ *   profile    reads them on the profile once a day (friend_self) and writes today's row
+ *              itself (StudioProfileFollowers); read() shows today's count
  */
 final class StudioAccountStats
 {
@@ -52,7 +55,7 @@ final class StudioAccountStats
     /** "Read now" leaves an X account read within this many hours alone (reads cost credits). */
     public const X_MIN_HOURS = 12;
 
-    public const PLATFORMS = ['facebook', 'instagram', 'youtube', 'tiktok', 'linkedin', 'linkedin_page', 'pinterest']; // X off since 2026-12-09
+    public const PLATFORMS = ['facebook', 'fbprofile', 'instagram', 'youtube', 'tiktok', 'linkedin', 'linkedin_page', 'pinterest']; // X off since 2026-12-09
 
     private const TIMEOUT = 30;
 
@@ -187,6 +190,10 @@ final class StudioAccountStats
             $a->refresh();
 
             return $driver->accountStats($a);
+        }
+        if ($a->platform === StudioProfileFollowers::PLATFORM) {
+            // 2026-12-31: the Sharer extension reads the profile's followers once a day
+            return StudioProfileFollowers::forStudio($a, self::now());
         }
         if (StudioPlatforms::viaExtensionAccount($a)) { // 2026-12-26: a TikTok account added through the extension too
             return [[], 'Posted by the Chrome extension: this platform gives Studio no numbers.'];

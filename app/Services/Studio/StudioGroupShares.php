@@ -824,6 +824,102 @@ class StudioGroupShares
      */
     public const READS_AGENT = '1.11.1';
 
+    /**
+     * 2026-12-31, the user: "cant we use the extension to check these" (the posts and shares whose own
+     * link the extension never read: they could not be read at all). The version whose post_metrics
+     * looks for a post down your profile or the group's "your posts" list by its words (task.find),
+     * reads it there and sends its own link back.
+     */
+    public const FIND_AGENT = '1.20.0';
+
+    /** Your own profile (Facebook opens the signed-in account's). */
+    public const PROFILE_URL = 'https://www.facebook.com/me';
+
+    /** A post on a profile: /{name}/posts/{id}, permalink.php, a photo, a video or a reel (the extension's ownPostLink). */
+    public const PROFILE_POST = '#^https://(?:www\.|web\.|m\.)?facebook\.com/(?:[^/?\#]+/posts/[^/?\#]+|(?:permalink|story)\.php\?story_fbid=|photo/?\?fbid=|[^/?\#]+/videos/\d+|reel/\d+|watch/?\?v=)#i';
+
+    /** A post in a group: /groups/{id}/posts/{post} or /permalink/{post} (the extension's groupPermalink). */
+    public const GROUP_POST = '#^https://(?:www\.|web\.|m\.)?facebook\.com/groups/[^/?\#]+/(?:posts|permalink)/[^/?\#]+#i';
+
+    public static function agentFinds(StudioShareSetting $s): bool
+    {
+        return version_compare((string) ($s->agentVersion ?: '0'), self::FIND_AGENT, '>=');
+    }
+
+    /** Enough words to find a post by (the extension looks for 8 letters or more of matchOf). */
+    public static function findable(?string $text): bool
+    {
+        $k = trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower(self::matchOf($text))));
+
+        return mb_strlen($k) >= 8;
+    }
+
+    /** The post ids in a Facebook address (pfbid… and the numeric ones), as the extension's postKeys. */
+    public static function postKeysOf(?string $url): array
+    {
+        $s = rawurldecode((string) $url);
+        preg_match_all('/pfbid0?[0-9A-Za-z]{12,}/', $s, $a);
+        preg_match_all('#(?:/posts/|/permalink/|/videos/|/reel/|story_fbid=|[?&]fbid=|/photos/[^/]+/)(\d{6,})#', $s, $b);
+
+        return array_values(array_unique(array_merge($a[0], $b[1])));
+    }
+
+    /**
+     * How many screens to look down your profile for a post that went out at $since: two for each
+     * post and share of yours that went out after it (they are above it), and some to spare.
+     */
+    public static function profileDepth(int $uid, ?Carbon $since): int
+    {
+        if (! $since) {
+            return 12;
+        }
+        $after = StudioPostTarget::active()->where('platform', 'fbprofile')->where('status', 'published')->where('publishedAt', '>', $since)
+            ->whereIn('postId', StudioPost::select('id')->where('usersId', $uid))->count()
+            + StudioProfileShare::active()->forUser($uid)->where('status', 'shared')->where('sharedAt', '>', $since)->count();
+
+        return max(6, min(40, $after * 2 + 6));
+    }
+
+    /** The same in the group's "your posts" list: your later posts in that group. */
+    public static function groupDepth(StudioGroupShare $share): int
+    {
+        $since = $share->publishedAt ?: $share->sharedAt;
+        $after = $since ? StudioGroupShare::active()->forUser($share->usersId)->where('groupId', $share->groupId)->where('status', 'published')
+            ->where(fn ($q) => $q->where('publishedAt', '>', $since)->orWhere(fn ($q) => $q->whereNull('publishedAt')->where('sharedAt', '>', $since)))->count() : 5;
+
+        return max(4, min(30, $after * 2 + 4));
+    }
+
+    /**
+     * The link the extension found for a share it looked for by its words, or null: a post in the
+     * group (or on the profile), never the Page post it shares, nor a link another share or post has.
+     *
+     * @param  StudioGroupShare|StudioProfileShare  $row
+     */
+    public static function foundShareLink($row, $value): ?string
+    {
+        $u = self::permalink($value);
+        $group = $row instanceof StudioGroupShare;
+        if (! $u || ! preg_match($group ? self::GROUP_POST : self::PROFILE_POST, $u)) {
+            return null;
+        }
+        if (array_intersect(self::postKeysOf($u), self::postKeysOf($row->postUrl)) || (! $group && self::samePage($u, $row->postUrl))) {
+            return null;
+        }
+        $taken = ($group ? StudioGroupShare::query() : StudioProfileShare::query())->where('id', '!=', $row->id)->where('permalink', $u)->exists()
+            || (! $group && StudioPostTarget::whereIn('platform', ['fbprofile', 'facebook'])->where('externalUrl', $u)->exists());
+
+        return $taken ? null : $u;
+    }
+
+    /** Both are posts of the same page or person (/{name}/posts/...): a share's link is never the Page's. */
+    public static function samePage(?string $a, ?string $b): bool
+    {
+        $who = fn ($u) => preg_match('#facebook\.com/([^/?\#]+)/(?:posts|videos)/#i', (string) $u, $m) ? mb_strtolower($m[1]) : null;
+
+        return $who($a) !== null && $who($a) === $who($b);
+    }
+
     public static function agentCanGroups(StudioShareSetting $s): bool
     {
         return version_compare((string) ($s->agentVersion ?: '0'), self::MIN_AGENT, '>=');
@@ -975,6 +1071,12 @@ class StudioGroupShares
                     $waits[] = $r;
                 }
             }
+        }
+        // 2026-12-31: your profile's followers once a day for Page growth, with the friend finder off too
+        // (when it has work, it reads them itself in its own pace)
+        $followers = StudioProfileFollowers::task($s, $now);
+        if ($followers) {
+            return self::handed($s, $followers, $now);
         }
         // 2026-12-17: Facebook > Friend finder (extension 1.8.0+), last of all: it only reads and
         // asks for friends when nothing else is due (FbFriends keeps its own, slower pace)
@@ -1320,23 +1422,46 @@ class StudioGroupShares
         ];
     }
 
-    /** post_metrics: a group or profile share whose numbers are due (1, 3 and 7 days after it went out). */
+    /**
+     * post_metrics: a group or profile share whose numbers are due (1, 3 and 7 days after it went out),
+     * or (2026-12-30) a post on the Facebook profile itself (StudioProfilePostReads: 3 hours, then the same days).
+     * (2026-12-31) One whose own link was never read is looked for by its words (extension FIND_AGENT):
+     * on your profile, or in the group's "your posts" list.
+     */
     public static function metricsTask(StudioShareSetting $s, Carbon $now): array
     {
         $uid = (int) $s->usersId;
+        $find = self::agentFinds($s);
         $g = null;
         if (self::live($s)['enabled']) {
-            $g = StudioGroupShare::active()->forUser($uid)->where('status', 'published')->whereNotNull('permalink')->whereNotNull('nextMetricsAt')
-                ->orderBy('nextMetricsAt')->orderBy('id')->first();
+            $g = StudioGroupShare::active()->forUser($uid)->where('status', 'published')->when(! $find, fn ($q) => $q->whereNotNull('permalink'))
+                ->whereNotNull('nextMetricsAt')->orderBy('nextMetricsAt')->orderBy('id')->first();
         }
-        $p = StudioProfileShare::active()->forUser($uid)->where('status', 'shared')->whereNotNull('permalink')->whereNotNull('nextMetricsAt')
-            ->orderBy('nextMetricsAt')->orderBy('id')->first();
-        $row = $g && (! $p || $g->nextMetricsAt->lte($p->nextMetricsAt)) ? $g : $p;
+        $p = StudioProfileShare::active()->forUser($uid)->where('status', 'shared')->when(! $find, fn ($q) => $q->whereNotNull('permalink'))
+            ->whereNotNull('nextMetricsAt')->orderBy('nextMetricsAt')->orderBy('id')->first();
+        $t = StudioProfilePostReads::next($s, $now, $find);
+        $when = fn ($r) => $r instanceof StudioPostTarget ? $r->metricsNextAt : $r->nextMetricsAt;
+        $row = null;
+        foreach ([$g, $p, $t] as $r) {
+            if ($r && (! $row || $when($r)->lt($when($row)))) {
+                $row = $r;
+            }
+        }
+        // posts and shares to look for wait for the newer extension
+        $older = ! $find && self::findsWaiting($s, $now) ? ['task' => null, 'wait' => 900, 'held' => true,
+            'message' => 'Download the extension again (Studio > Settings) and reload it: version ' . self::FIND_AGENT . ' is needed to find the posts and shares whose own link was never read, and read their numbers.'] : null;
         if (! $row) {
-            return self::none();
+            return $older ?? self::none();
         }
-        if ($row->nextMetricsAt->gt($now)) {
-            return self::waitUntil($row->nextMetricsAt, $now, 'Next numbers read at ' . $row->nextMetricsAt->format('M j, g:i A') . '.');
+        if ($when($row)->gt($now)) {
+            return $older ?? self::waitUntil($when($row), $now, 'Next numbers read at ' . $when($row)->format('M j, g:i A') . '.');
+        }
+        if (! ($row instanceof StudioPostTarget) && ! $row->permalink
+            && (! self::findable($row instanceof StudioGroupShare ? $row->text : $row->caption) || ($row instanceof StudioGroupShare && ! $row->group))) {
+            // too few words to find it by (or its group is gone): it cannot be read
+            $row->update(['nextMetricsAt' => null]);
+
+            return self::none();
         }
         if (version_compare((string) ($s->agentVersion ?: '0'), self::READS_AGENT, '<')) {
             return ['task' => null, 'wait' => 900, 'held' => true,
@@ -1349,23 +1474,49 @@ class StudioGroupShares
         if ($gate) {
             return $gate;
         }
+        if ($row instanceof StudioPostTarget) {
+            $row->forceFill(['metricsNextAt' => $now->copy()->addMinutes(self::LEASE_MINUTES)])->save();
+
+            $task = StudioProfilePostReads::task($row);
+
+            return ['task' => $task, 'wait' => 60, 'message' => empty($task['find']) ? 'Reading the numbers of a post on your profile' : 'Looking for a post on your profile by its words, to read its numbers'];
+        }
         $row->update(['nextMetricsAt' => $now->copy()->addMinutes(self::LEASE_MINUTES)]);
         $kind = $row instanceof StudioGroupShare ? 'group' : 'profile';
+        // (2026-12-23) match: the words that were shared, so only that post is read
+        $task = ['id' => 'pm-' . ($kind === 'group' ? 'g' : 'p') . $row->id, 'type' => 'post_metrics', 'url' => (string) $row->permalink, 'kind' => $kind,
+            'match' => self::matchOf($kind === 'group' ? $row->text : $row->caption)];
+        if (! $row->permalink) {
+            // (2026-12-31) no link of its own: looked for in the group's "your posts" or down your profile
+            $task = array_merge($task, [
+                'url' => $kind === 'group' ? rtrim(self::groupUrl($row->group), '/') . '/my_posted_content' : self::PROFILE_URL,
+                'find' => true, 'depth' => $kind === 'group' ? self::groupDepth($row) : self::profileDepth($uid, $row->sharedAt), 'postUrl' => (string) $row->postUrl,
+            ]);
+        }
 
         return [
-            // (2026-12-23) match: the words that were shared, so only that post is read
-            'task' => ['id' => 'pm-' . ($kind === 'group' ? 'g' : 'p') . $row->id, 'type' => 'post_metrics', 'url' => (string) $row->permalink, 'kind' => $kind,
-                'match' => self::matchOf($kind === 'group' ? $row->text : $row->caption)],
+            'task' => $task,
             'wait' => 60,
-            'message' => 'Reading the numbers of a ' . ($kind === 'group' ? 'group post' : 'post on your profile'),
+            'message' => $row->permalink ? 'Reading the numbers of a ' . ($kind === 'group' ? 'group post' : 'post on your profile')
+                : 'Looking for a ' . ($kind === 'group' ? 'post in ' . ($row->group->name ?: 'a group') : 'share on your profile') . ' by its words, to read its numbers',
         ];
+    }
+
+    /** Posts or shares with no link of their own whose read is due (they wait for FIND_AGENT). */
+    private static function findsWaiting(StudioShareSetting $s, Carbon $now): bool
+    {
+        $uid = (int) $s->usersId;
+
+        return StudioProfilePostReads::findsWaiting($uid, $now)
+            || StudioProfileShare::active()->forUser($uid)->where('status', 'shared')->whereNull('permalink')->where('nextMetricsAt', '<=', $now)->exists()
+            || (self::live($s)['enabled'] && StudioGroupShare::active()->forUser($uid)->where('status', 'published')->whereNull('permalink')->where('nextMetricsAt', '<=', $now)->exists());
     }
 
     // ------------------------------------------------------------------
     // Reports
     // ------------------------------------------------------------------
 
-    /** Task ids the extension may report: test, a profile share's number, gv-/gs-/gc-/gf-/gj-N, pm-gN / pm-pN, pp-/rp-N (scheduled posts, 2026-12-09), tp-N (TikTok, 2026-12-26). */
+    /** Task ids the extension may report: test, a profile share's number, gv-/gs-/gc-/gf-/gj-N, pm-gN / pm-pN / pm-tN (a profile post's numbers, 2026-12-30), pp-/rp-N (scheduled posts, 2026-12-09), tp-N (TikTok, 2026-12-26). */
     public static function validTaskId($taskId): bool
     {
         if (! is_scalar($taskId) || is_bool($taskId)) {
@@ -1373,7 +1524,7 @@ class StudioGroupShares
         }
         $id = (string) $taskId;
 
-        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj|pp|rp|tp)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id)
+        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj|pp|rp|tp)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gpt]\d{1,18}$/', $id)
             || FbFriends::ownsTaskId($id) // fs-/fl-/fa-/fc-/fx-/fm-N: the friend finder (2026-12-17)
             || FbMarketplace::ownsTaskId($id) // ms-/mt-/mi-/ml-N: the Marketplace manager (2026-12-23)
             || FbComments::ownsTaskId($id); // ca-/cp-/cr-/iv-N: the Comments manager and Invite people (2026-12-29)
@@ -1455,6 +1606,11 @@ class StudioGroupShares
         }
         if (FbFriends::ownsTaskId($id)) {
             return FbFriends::report($s, $id, $ok, $code, $said, $result);
+        }
+        if (preg_match('/^pm-t(\d+)$/', $id, $m)) {
+            $t = StudioPostTarget::active()->forUser($uid)->where('platform', StudioProfilePostReads::PLATFORM)->find((int) $m[1]);
+
+            return $t ? StudioProfilePostReads::report($s, $t, $ok, $code, $said, $result) : null;
         }
         if (preg_match('/^pm-([gp])(\d+)$/', $id, $m)) {
             $row = $m[1] === 'g' ? StudioGroupShare::active()->forUser($uid)->find((int) $m[2]) : StudioProfileShare::active()->forUser($uid)->find((int) $m[2]);
@@ -1542,7 +1698,8 @@ class StudioGroupShares
                 $message = 'Shared; it waits for the group\'s admins to approve it.';
             } elseif ($posted) {
                 $share->update(['status' => 'published', 'sharedAt' => $now, 'publishedAt' => $now, 'permalink' => $permalink, 'lastError' => null,
-                    'nextCheckAt' => $permalink ? null : $check, 'nextMetricsAt' => $permalink && $days ? $now->copy()->addDays($days[0]) : null]);
+                    // (2026-12-31) its numbers are read without its link too: the extension looks for it by its words
+                    'nextCheckAt' => $permalink ? null : $check, 'nextMetricsAt' => $days ? $now->copy()->addDays($days[0]) : null]);
                 if ($g && $g->needsApproval === null) {
                     $g->forceFill(['needsApproval' => false])->save();
                 }
@@ -1620,7 +1777,7 @@ class StudioGroupShares
             $share->update([
                 'status' => 'published', 'publishedAt' => $published, 'permalink' => $permalink, 'lastError' => null,
                 'nextCheckAt' => $permalink ? null : ($stillWatch && (int) $share->checks < 3 ? $daily : null),
-                'nextMetricsAt' => $permalink && ! $share->nextMetricsAt && (int) $share->metricsReads === 0 && $days ? $published->copy()->addDays($days[0]) : $share->nextMetricsAt,
+                'nextMetricsAt' => ! $share->nextMetricsAt && (int) $share->metricsReads === 0 && $days ? $published->copy()->addDays($days[0]) : $share->nextMetricsAt,
             ]);
             if ($g && $wasUnsure) {
                 $g->forceFill(['lastSharedAt' => $share->sharedAt ?: $now, 'sharesCount' => (int) $g->sharesCount + 1])->save();
@@ -1652,19 +1809,43 @@ class StudioGroupShares
     private static function reportMetrics(StudioShareSetting $s, $row, bool $ok, string $code, string $said, array $result): string
     {
         $now = self::now();
+        $days = self::cfg($s)['metricsDays'] ?: [1];
+        $base = ($row instanceof StudioGroupShare ? ($row->publishedAt ?: $row->sharedAt) : $row->sharedAt) ?: $now;
+        // (2026-12-31) a share with no link of its own was looked for by its words: tried again on its
+        // next read day, never after the last one ("Read again" asks for one more look)
+        $lookedFor = ! $row->permalink;
+        $nextDay = function () use ($days, $base, $now) {
+            foreach ($days as $d) {
+                if ($base->copy()->addDays($d)->gt($now->copy()->addHours(6))) {
+                    return $base->copy()->addDays($d);
+                }
+            }
+
+            return null;
+        };
         if (! $ok) {
             $gone = in_array($code, ['not_found', 'post_missing'], true);
             // 2026-12-15: a group post that went up and is gone now counts against the group (StudioGroupRank)
             $removed = $gone && $row instanceof StudioGroupShare && $row->status === 'published' && StudioGroupRank::installed() ? ['removedAt' => $row->removedAt ?: $now] : [];
-            $row->update(['nextMetricsAt' => $gone ? null : StudioProfileShares::intoWindow($s, $now->copy()->addHours(6))] + $removed);
+            $next = $gone ? null : ($lookedFor ? $nextDay() : StudioProfileShares::intoWindow($s, $now->copy()->addHours(6)));
+            $row->update(['nextMetricsAt' => $next] + $removed);
 
             return $said !== '' ? $said : ($gone ? 'The post is gone.' : 'The numbers could not be read.');
         }
         $num = fn ($v) => is_numeric($v) ? max(0, (int) $v) : null;
         $read = ['reactions' => $num($result['reactions'] ?? null), 'comments' => $num($result['comments'] ?? null),
             'shares' => $num($result['shares'] ?? null), 'views' => $num($result['views'] ?? null)];
-        $days = self::cfg($s)['metricsDays'] ?: [1];
-        $base = ($row instanceof StudioGroupShare ? ($row->publishedAt ?: $row->sharedAt) : $row->sharedAt) ?: $now;
+        $link = $lookedFor ? self::foundShareLink($row, $result['permalink'] ?? null) : null;
+        if ($link) {
+            // the next reads open the post itself; a group post found is no longer looked for in the group
+            $row->update(['permalink' => $link] + ($row instanceof StudioGroupShare ? ['nextCheckAt' => null] : []));
+        }
+        if (count(array_filter($read, fn ($v) => $v !== null)) === 0) {
+            // found, its numbers not shown there: read on its own page at the next turn
+            $row->update(['nextMetricsAt' => $link ? $now : $nextDay()]);
+
+            return $link ? 'Found it by its words; its numbers are read on its own page next.' : 'It was found, but its numbers did not show.';
+        }
         $metrics = is_array($row->metrics) ? $row->metrics : [];
         $reads = (int) $row->metricsReads;
         // 2026-12-23: a read the admin asked for ("Read again") before the next of the days has come
@@ -1722,7 +1903,8 @@ class StudioGroupShares
     /**
      * 2026-12-23: "Read again": the share's numbers, comments and people are read at the extension's
      * next turn (within the sharing hours and the day's reads), whatever its 1-3-7 days say.
-     * Returns false when it cannot be read (not in a group / on the profile, or no link to it).
+     * Returns false when it cannot be read (not in a group / on the profile, or no link to it and
+     * (2026-12-31) too few words to look for it by).
      *
      * @param  StudioGroupShare|StudioProfileShare  $row
      */
@@ -1730,7 +1912,7 @@ class StudioGroupShares
     {
         $now = $now ?: self::now();
         $live = $row instanceof StudioGroupShare ? $row->status === 'published' : $row->status === 'shared';
-        if (! $live || ! $row->permalink || $row->removedAt) {
+        if (! $live || $row->removedAt || ! self::canRead($row)) {
             return false;
         }
         $metrics = is_array($row->metrics) ? $row->metrics : [];
@@ -1738,6 +1920,16 @@ class StudioGroupShares
         $row->update(['metrics' => $metrics, 'nextMetricsAt' => $row->nextMetricsAt && $row->nextMetricsAt->lt($now) ? $row->nextMetricsAt : $now]);
 
         return true;
+    }
+
+    /**
+     * Its numbers can be read: by its own link, or (2026-12-31) looked for by its words.
+     *
+     * @param  StudioGroupShare|StudioProfileShare  $row
+     */
+    public static function canRead($row): bool
+    {
+        return (bool) $row->permalink || self::findable($row instanceof StudioGroupShare ? $row->text : $row->caption);
     }
 
     // ------------------------------------------------------------------
@@ -1834,7 +2026,7 @@ class StudioGroupShares
                 return 'New words written.';
             case 'read':
                 if (! self::askRead($share, $now)) {
-                    throw new RuntimeException($share->removedAt ? 'Facebook no longer shows this post in the group.' : 'Only a share that is in the group, with its link, can be read.');
+                    throw new RuntimeException($share->removedAt ? 'Facebook no longer shows this post in the group.' : 'Only a share that is in the group, with its link or words enough to find it by, can be read.');
                 }
 
                 return 'It is read again at the extension\'s next turn: its numbers, its comments and who reacted (inside your sharing hours, at most ' . self::READS_PER_DAY . ' reads a day).';
@@ -1922,7 +2114,7 @@ class StudioGroupShares
             'kinds' => isset($m['kinds']) && is_array($m['kinds']) ? $m['kinds'] : null,
             'detailsRead' => ! empty($m['detailsAt']),
             'readAsked' => ! empty($m['asked']),
-            'canRead' => $share->status === 'published' && (bool) $share->permalink && ! $share->removedAt,
+            'canRead' => $share->status === 'published' && ! $share->removedAt && self::canRead($share),
             'removed' => (bool) $share->removedAt,
             // 2026-12-16: planned by a group campaign
             'campaignId' => $share->campaignId ? (int) $share->campaignId : null,

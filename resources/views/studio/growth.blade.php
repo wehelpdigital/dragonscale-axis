@@ -307,9 +307,14 @@ $(function () {
             const key = state.group === 'brand' ? 'b' + a.brandId : a.network;
             if (!groups.has(key)) {
                 const n = netInfo(a.network);
-                groups.set(key, { name: state.group === 'brand' ? (a.brand || 'No company') : n.label, color: state.group === 'network' ? n.color : null, pages: [] });
+                groups.set(key, { name: state.group === 'brand' ? (a.brand || 'No company') : n.label, color: state.group === 'network' ? n.color : null, pages: [], seen: new Set() });
             }
-            groups.get(key).pages.push(a);
+            // one profile connected for several companies is added up once
+            const g = groups.get(key);
+            if (!g.seen.has(a.same)) {
+                g.seen.add(a.same);
+                g.pages.push(a);
+            }
         });
         const out = [...groups.values()].map((g) => {
             // a page counts with its last number read, so a day it was not read is not a dip

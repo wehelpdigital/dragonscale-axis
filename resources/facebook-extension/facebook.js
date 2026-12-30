@@ -31,6 +31,11 @@
  *                its own page. Facebook shows no numbers under a post nobody reacted to or
  *                commented on: with its Like / Comment buttons seen that is 0, never the
  *                numbers of another post on the page. Not found: nothing is read.
+ *                (1.20.0, 2026-12-31) A post with no address of its own (task.find): the page
+ *                opened is your profile or the group's "your posts" list, and the post is looked
+ *                for down it by its words (task.depth screens at most), read where it is, and
+ *                its own link sent back (result.permalink) when it shows; never a link to the
+ *                Page post it shares (task.postUrl). Not found there: "not_found_here".
  *  group_search  Facebook's group search results: each group's address, name, public or
  *                private, members, posts a week, joined / asked already (scrolls for more).
  *  group_join    a group's page: the requirements read again, "Join group", a rules
@@ -83,7 +88,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 17;
+  const V = 18;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -1936,17 +1941,74 @@
     return null;
   }
 
+  /**
+   * (1.20.0) On your own profile (facebook.com/me opens it): a link of a post that is not yours (the
+   * Page post a share shows inside it) names another page or person; a photo or a video names nobody.
+   */
+  function yoursOnProfile() {
+    const name = (location.pathname.split('/')[1] || '').toLowerCase();
+    const id = new URLSearchParams(location.search).get('id') || '';
+    const me = name && name !== 'profile.php' && name !== 'me' ? name : '';
+    if (!me && !id) return null;
+    return (u) => {
+      let x;
+      try { x = new URL(u); } catch (e) { return false; }
+      const m = x.pathname.match(/^\/([^/]+)\/(posts|videos)\//);
+      if (m) return m[1].toLowerCase() === me || m[1] === id;
+      if (/^\/(permalink|story)\.php$/.test(x.pathname)) return !x.searchParams.get('id') || !id || x.searchParams.get('id') === id;
+      return true;
+    };
+  }
+
+  /**
+   * (1.20.0) Down the page a screen at a time until the post with the words shows: at most
+   * `most` screens, or until nothing more comes (the end of the list).
+   */
+  async function lookDown(task, most, step) {
+    let still = 0;
+    let lastY = -1;
+    let lastH = -1;
+    for (let i = 0; i < most; i++) {
+      await glide(randInt(500, 1000));
+      await pause(900, 2200);
+      const hit = metricsPost(task);
+      if (hit) {
+        step('Found it ' + (i + 1) + ' screen' + (i ? 's' : '') + ' down');
+        return hit;
+      }
+      const y = Math.round(window.scrollY || (document.scrollingElement && document.scrollingElement.scrollTop) || 0);
+      const h = (document.scrollingElement || document.documentElement).scrollHeight;
+      still = y === lastY && h === lastH ? still + 1 : 0;
+      if (still >= 3) {
+        step('The list ended after ' + (i + 1) + ' screens');
+        break;
+      }
+      lastY = y;
+      lastH = h;
+      if (i > 2 && Math.random() < 0.15) {
+        await glide(-randInt(150, 400));
+        await pause(700, 1500);
+      }
+    }
+    return null;
+  }
+
   async function postMetrics(task, steps) {
     const step = (t) => steps.push(t);
+    // (1.20.0) no address of its own: looked for down the profile or the group's "your posts" by its words
+    const find = !!task.find;
+    const where = task.kind === 'group' ? 'your posts in the group' : 'your profile';
+    if (find && matchKeyOf(task.match).length < 8) throw new FbError('bad_task', 'Nothing to look for: the post has too few words.');
     gate();
     step('Signed in to Facebook');
     await pageReady();
-    if (postGone()) throw new FbError('post_missing', 'Facebook says this post is not available (deleted, declined, or not visible to you).');
-    await lookAround(2, 4);
+    if (!find && postGone()) throw new FbError('post_missing', 'Facebook says this post is not available (deleted, declined, or not visible to you).');
+    await lookAround(find ? 1 : 2, find ? 2 : 4);
     await backToTop();
 
     const none = (c) => Object.values(c).every((v) => v === null);
     let found = metricsPost(task);
+    if (!found && find) found = await lookDown(task, Math.max(4, Math.min(40, Number(task.depth) || 12)), step);
     let counts = found ? readCounts(found.post) : null;
     if (!found || none(counts)) {
       // Facebook may still be drawing the post or its numbers
@@ -1955,16 +2017,33 @@
       counts = found && found.post.isConnected ? readCounts(found.post) : null;
     }
     if (!found || !found.post.isConnected) {
+      if (find) {
+        if (task.kind === 'group') {
+          const state = membership();
+          if (state === 'not_member' || state === 'requested') throw new FbError('not_member', 'Your Facebook account is no longer a member of this group.');
+        }
+        throw new FbError('not_found_here', 'The post was not found on ' + where + ' by its words, so its numbers were not read.');
+      }
       throw new FbError('not_on_page', onItsPage(postKeys(task.url))
         ? 'The post was not found on its page, so its numbers were not read (nothing from other posts is taken).'
         : 'Facebook did not open the post (the address shows something else), so its numbers were not read.');
     }
     const post = found.post;
     step(found.how === 'words' ? 'Found the post by its words' : found.how === 'address' ? 'Found the post by its address' : 'Took the first post on its page');
+    // (1.20.0) its own link, so the next reads open the post itself
+    let permalink = null;
+    if (find) {
+      try {
+        permalink = task.kind === 'group' ? await permalinkIn(post) : await ownPostLinkIn(post, postKeys(task.postUrl), yoursOnProfile());
+      } catch (e) { /* read without it */ }
+      step(permalink ? 'Found its link' : 'Its own link did not show');
+    }
     // no number by the post's own buttons: Facebook shows none when it is 0
     if (ownButtons(post).length) {
       ['reactions', 'comments', 'shares'].forEach((k) => { if (counts[k] === null) counts[k] = 0; });
     } else if (none(counts)) {
+      // (1.20.0) its link is enough for DS AXIS to read it on its own page next
+      if (permalink) return { ok: true, result: Object.assign(counts, { permalink, steps }) };
       throw new FbError('not_on_page', 'The post’s Like and Comment buttons did not show, so its numbers were not read.');
     }
     step('Read: ' + Object.entries(counts).map(([k, v]) => k + ' ' + (v === null ? '—' : v)).join(', '));
@@ -1977,7 +2056,7 @@
         step('Could not read who: ' + String((e && e.message) || e).slice(0, 120));
       }
     }
-    return { ok: true, result: Object.assign(counts, who, { steps }) };
+    return { ok: true, result: Object.assign(counts, who, find ? { permalink } : {}, { steps }) };
   }
 
   // ---- posts a week (search results, a group's About) ----
@@ -2563,12 +2642,16 @@
     return null;
   }
 
-  /** A post's own address: its /posts/ (or permalink) link first, else its photo or video; the time link is hovered for it. */
-  async function ownPostLinkIn(container) {
+  /**
+   * A post's own address: its /posts/ (or permalink) link first, else its photo or video; the time link is hovered for it.
+   * (1.20.0) Never one with a key in `skip` (the Page post a share shows inside it), nor one `keep` says is not yours.
+   */
+  async function ownPostLinkIn(container, skip = [], keep = null) {
+    const other = (u) => (skip.length > 0 && postKeys(u).some((k) => skip.includes(k))) || (keep && !keep(u));
     const now = () => {
       const anchors = Array.from(container.querySelectorAll('a[href]')).filter((a) => !nestedIn(a, container));
-      for (const a of anchors) { const u = profilePostLink(a.getAttribute('href')); if (u) return u; }
-      for (const a of anchors) { const u = ownPostLink(a.getAttribute('href')); if (u) return u; }
+      for (const a of anchors) { const u = profilePostLink(a.getAttribute('href')); if (u && !other(u)) return u; }
+      for (const a of anchors) { const u = ownPostLink(a.getAttribute('href')); if (u && !other(u)) return u; }
       return null;
     };
     if (now()) return now();

@@ -23,7 +23,12 @@ use RuntimeException;
  *
  *   Facebook   likes (reactions), comments, shares with the Page token;
  *              views and reach need read_insights (Settings > Meta > "read
- *              views and reach"; without it Meta answers with no data)
+ *              views and reach"; without it Meta answers with no data).
+ *              2026-12-30: a photo or words post's reactions and comments
+ *              need pages_read_user_content, which the app does not ask
+ *              for: they come from its insights then (see facebook())
+ *   Facebook profile (fbprofile): no API; the Sharer extension reads them
+ *              on Facebook (StudioProfilePostReads)
  *   Instagram  likes, comments, shares, saves and video views with the
  *              posting token; reach (and photo views) need
  *              instagram_manage_insights (the same switch)
@@ -94,6 +99,8 @@ class StudioInsights
         $now = self::now();
         $targets = StudioPostTarget::active()->with(['account', 'post'])
             ->where('status', 'published')->whereNotNull('externalId')
+            // 2026-12-30: the profile's posts are read by the extension (StudioProfilePostReads)
+            ->where('platform', '!=', StudioProfilePostReads::PLATFORM)
             ->where('publishedAt', '>=', $now->copy()->subDays(self::DAYS))
             ->where(fn ($q) => $q->whereNull('metricsNextAt')->orWhere('metricsNextAt', '<=', $now))
             ->orderByRaw('case when metricsNextAt is null then 0 else 1 end')->orderBy('metricsNextAt')
@@ -105,7 +112,10 @@ class StudioInsights
         return $targets->count();
     }
 
-    /** "Refresh stats now": the admin's posts of the last $days, not read in the last 15 minutes (X: a day). */
+    /**
+     * "Refresh stats now": the admin's posts of the last $days, not read in the last 15 minutes (X: a day).
+     * The profile's posts are not read here: StudioProfilePostReads::ask() hands them to the extension.
+     */
     public static function refreshNow(int $userId, int $days = 30, int $limit = 30): int
     {
         if (! self::installed()) {
@@ -114,6 +124,7 @@ class StudioInsights
         $now = self::now();
         $targets = StudioPostTarget::active()->forUser($userId)->with(['account', 'post'])
             ->where('status', 'published')->whereNotNull('externalId')
+            ->where('platform', '!=', StudioProfilePostReads::PLATFORM)
             ->where('publishedAt', '>=', $now->copy()->subDays(min($days, self::DAYS)))
             ->where(function ($q) use ($now) {
                 $q->whereNull('metricsAt')
@@ -136,8 +147,8 @@ class StudioInsights
             [$metrics, $note] = self::read($t);
             $old = is_array($t->metrics) ? $t->metrics : [];
             $t->forceFill([
-                // a number the platform stopped giving keeps its last value
-                'metrics' => array_filter(array_merge($old, $metrics), fn ($v) => $v !== null),
+                // a number the platform stopped giving keeps its last value (2026-12-30: it was dropped)
+                'metrics' => array_merge($old, array_filter($metrics, fn ($v) => $v !== null)),
                 'metricsAt' => $now,
                 'metricsNote' => $note ? mb_substr($note, 0, 300) : null,
                 'metricsNextAt' => self::nextAt($t),
@@ -187,6 +198,9 @@ class StudioInsights
 
                 return $driver->postMetrics($t);
             }
+        }
+        if ($t->platform === StudioProfilePostReads::PLATFORM) {
+            return [[], StudioProfilePostReads::address($t) ? StudioProfilePostReads::WAITING : StudioProfilePostReads::NO_LINK];
         }
         if (StudioPlatforms::viaExtension((string) $t->platform) || ($acc && StudioPlatforms::viaExtensionAccount($acc))) { // 2026-12-26: TikTok through the extension
             return [[], 'Posted by the Chrome extension: this platform gives Studio no numbers.'];
@@ -269,27 +283,49 @@ class StudioInsights
         return null;
     }
 
-    /** A Page post (PAGEID_POSTID: photos) or a video/Reel (its video id). */
+    /** Meta's "this needs a permission the sign-in does not have" (#10, #200-#299). */
+    private static function lacksPermission(Response $res): bool
+    {
+        $code = (int) $res->json('error.code');
+
+        return $code === 10 || ($code >= 200 && $code <= 299);
+    }
+
+    /**
+     * A Page post (PAGEID_POSTID: photos, words, links) or a video/Reel (its video id).
+     *
+     * 2026-12-30: a Page post's reactions and comments need pages_read_user_content (Meta: "(#10)
+     * This endpoint requires the 'pages_read_user_content' permission"), which the app does not ask
+     * for, so these posts had no numbers at all, not even their views. Without it the post's shares
+     * are still read, its views and reach from its insights, its reactions from
+     * post_reactions_by_type_total and its comments from post_activity_by_action_type (the
+     * comments people made on it, as Facebook counts them for its insights).
+     */
     private static function facebook(string $id, string $token): array
     {
         $isPost = str_contains($id, '_');
-        $res = self::http()->get(self::graph() . $id, [
-            'fields' => $isPost
-                ? 'shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)'
-                : 'likes.summary(true).limit(0),comments.summary(true).limit(0)',
-            'access_token' => $token,
-        ]);
+        $tries = $isPost
+            ? ['shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)', 'shares']
+            : ['likes.summary(true).limit(0),comments.summary(true).limit(0)'];
+        foreach ($tries as $fields) {
+            $res = self::http()->get(self::graph() . $id, ['fields' => $fields, 'access_token' => $token]);
+            if ($res->successful() || ! self::lacksPermission($res)) {
+                break;
+            }
+        }
         if (! $res->successful()) {
             throw self::graphError($res, 'Facebook did not give the post\'s numbers');
         }
+        $full = $fields === $tries[0];
         $m = [
-            'likes' => self::int($res->json($isPost ? 'reactions.summary.total_count' : 'likes.summary.total_count')),
-            'comments' => self::int($res->json('comments.summary.total_count')),
+            'likes' => $full ? self::int($res->json($isPost ? 'reactions.summary.total_count' : 'likes.summary.total_count')) : null,
+            'comments' => $full ? self::int($res->json('comments.summary.total_count')) : null,
             // a post nobody shared has no "shares" at all
             'shares' => $isPost ? (int) $res->json('shares.count', 0) : null,
         ];
         if (! self::metaInsightsOn()) {
-            return [$m, 'Views and reach: switch on "Read views and reach" for the Meta app in Studio > Settings, then reconnect.'];
+            return [$m, $full ? 'Views and reach: switch on "Read views and reach" for the Meta app in Studio > Settings, then reconnect.'
+                : 'Reactions, comments, views and reach: switch on "Read views and reach" for the Meta app in Studio > Settings, then reconnect.'];
         }
         $metrics = $isPost ? 'post_media_view,post_total_media_view_unique' : 'blue_reels_play_count,post_video_social_actions';
         $ins = self::http()->get(self::graph() . $id . ($isPost ? '/insights' : '/video_insights'), ['metric' => $metrics, 'period' => 'lifetime', 'access_token' => $token]);
@@ -297,6 +333,15 @@ class StudioInsights
         if ($isPost) {
             $m['views'] = self::int($v['post_media_view'] ?? null);
             $m['reach'] = self::int($v['post_total_media_view_unique'] ?? null);
+            if (! $full) {
+                // asked for on their own, so a metric Meta retires cannot take the views with it
+                $more = self::http()->get(self::graph() . $id . '/insights', ['metric' => 'post_reactions_by_type_total,post_activity_by_action_type', 'period' => 'lifetime', 'access_token' => $token]);
+                $mv = $more->successful() ? self::insightValues($more) : [];
+                // an empty breakdown ([]) is none yet
+                $m['likes'] = array_key_exists('post_reactions_by_type_total', $mv) ? self::int($mv['post_reactions_by_type_total'] ?? []) : null;
+                $acts = $mv['post_activity_by_action_type'] ?? null;
+                $m['comments'] = is_array($acts) ? self::int($acts['comment'] ?? 0) : null;
+            }
         } else {
             $m['views'] = self::int($v['blue_reels_play_count'] ?? null);
             $social = $v['post_video_social_actions'] ?? null;
@@ -316,6 +361,8 @@ class StudioInsights
             $note = 'Facebook would not give views (' . $ins->status() . '). Reconnect the account so it gets read_insights.';
         } elseif ($m['views'] === null) {
             $note = 'Facebook gave no views yet (the sign-in may lack read_insights: reconnect it).';
+        } elseif (! $full) {
+            $note = 'Reactions and comments come from the post\'s insights: the Meta app has no pages_read_user_content permission to count them on the post.';
         }
 
         return [$m, $note];

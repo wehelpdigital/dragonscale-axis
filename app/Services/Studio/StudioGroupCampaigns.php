@@ -690,10 +690,11 @@ class StudioGroupCampaigns
             'detailsRead' => $live->filter(fn ($x) => ! empty($x->metrics['detailsAt']))->count(),
             // counted comments whose words were never read (before extension 1.11.0, or not read since)
             'notRead' => $measured->filter(fn ($x) => self::num($x, 'comments') > $keptOf($x, 'comment') && empty($x->metrics['detailsAt']))->count(),
-            'canRead' => $live->filter(fn ($x) => $x->permalink && ! $x->removedAt)->count(),
+            // (2026-12-31) a share without its own link is looked for by its words in the group
+            'canRead' => $live->filter(fn ($x) => StudioGroupShares::canRead($x) && ! $x->removedAt)->count(),
             'asked' => $live->filter(fn ($x) => ! empty($x->metrics['asked']))->count(),
             // 2026-12-23: numbers put aside to be read again by extension 1.11.1 (the older ones could take another post's)
-            'rereading' => $live->filter(fn ($x) => ! empty($x->metrics['reread']) && ! self::measured($x) && $x->permalink && ! $x->removedAt)->count(),
+            'rereading' => $live->filter(fn ($x) => ! empty($x->metrics['reread']) && ! self::measured($x) && StudioGroupShares::canRead($x) && ! $x->removedAt)->count(),
         ];
 
         // each day: from the first share (or the start) to today (or the end), the last REPORT_DAYS at most
@@ -850,7 +851,7 @@ class StudioGroupCampaigns
                 'detailsRead' => ! empty($m['detailsAt']),
                 'readAsked' => ! empty($m['asked']),
                 'rereading' => ! empty($m['reread']) && ! self::measured($x),
-                'canRead' => (bool) $x->permalink && ! $x->removedAt,
+                'canRead' => StudioGroupShares::canRead($x) && ! $x->removedAt,
                 'removed' => (bool) $x->removedAt,
                 'kept' => ['comment' => (int) ($counts[$x->id]['comment'] ?? 0), 'reaction' => (int) ($counts[$x->id]['reaction'] ?? 0), 'share' => (int) ($counts[$x->id]['share'] ?? 0)],
                 'commentList' => $mine->where('kind', 'comment')->map(fn ($e) => StudioShareEngagements::view($e))->values(),
@@ -879,7 +880,7 @@ class StudioGroupCampaigns
     public static function readAgain(StudioGroupCampaign $camp, ?Carbon $now = null): int
     {
         $n = 0;
-        $list = StudioGroupShare::active()->where('campaignId', $camp->id)->where('status', 'published')->whereNotNull('permalink')->whereNull('removedAt')->orderBy('sharedAt')->get();
+        $list = StudioGroupShare::active()->where('campaignId', $camp->id)->where('status', 'published')->whereNull('removedAt')->orderBy('sharedAt')->get();
         foreach ($list as $x) {
             if (StudioGroupShares::askRead($x, $now)) {
                 $n++;

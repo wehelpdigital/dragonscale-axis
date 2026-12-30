@@ -6,7 +6,9 @@ use App\Models\StudioAccount;
 use App\Models\StudioBrand;
 use App\Models\StudioPostTarget;
 use App\Services\Studio\StudioBestTime;
+use App\Services\Studio\StudioGroupShares;
 use App\Services\Studio\StudioInsights;
+use App\Services\Studio\StudioProfilePostReads;
 use App\Services\Studio\StudioText;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -97,8 +99,18 @@ class StudioAnalyticsController extends StudioBaseController
         @set_time_limit(300);
         $days = $this->days($request);
         $n = StudioInsights::refreshNow($this->uid(), $days);
+        // 2026-12-30: the Facebook profile's posts are read on Facebook by the Sharer extension
+        $asked = StudioInsights::installed() ? StudioProfilePostReads::ask($this->uid(), $days) : 0;
+        $said = [];
+        if ($n > 0) {
+            $said[] = 'Read the numbers of ' . $n . ' post' . ($n === 1 ? '' : 's') . ' again.';
+        }
+        if ($asked > 0) {
+            $said[] = $asked . ' post' . ($asked === 1 ? '' : 's') . ' on your Facebook profile ' . ($asked === 1 ? 'is' : 'are') . ' read by the Sharer extension at its next turns (in your sharing hours, at most '
+                . StudioGroupShares::READS_PER_DAY . ' reads a day).';
+        }
 
-        return $this->ok(['read' => $n], $n > 0 ? 'Read the numbers of ' . $n . ' post' . ($n === 1 ? '' : 's') . ' again.' : 'Everything was read in the last few minutes already.');
+        return $this->ok(['read' => $n, 'asked' => $asked], $said ? implode(' ', $said) : 'Everything was read in the last few minutes already.');
     }
 
     /** The AI's read of the numbers: what works, what does not, what to try next. */
