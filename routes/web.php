@@ -1073,6 +1073,22 @@ Route::post('/games-salpakan-settings-sync', [App\Http\Controllers\Games\Salpaka
 Route::post('/games-salpakan-settings-rate', [App\Http\Controllers\Games\SalpakanSettingsController::class, 'saveRate'])->name('games-salpakan-settings.rate')->middleware('auth');
 Route::post('/games-salpakan-settings-acumbamail-retry', [App\Http\Controllers\Games\SalpakanSettingsController::class, 'retryAcumbamail'])->name('games-salpakan-settings.acumbamail-retry')->middleware('auth');
 
+// Tupad Run (game key "tupad", Android): its app reports to AXIS itself through
+// /api/tupad/v1 (routes/api.php), so these pages read what it wrote -- players,
+// their runs, rankings, usage and ads -- and set its ads.
+Route::get('/games-tupad-players', [App\Http\Controllers\Games\TupadPlayersController::class, 'index'])->name('games-tupad-players.index')->middleware('auth');
+Route::get('/games-tupad-players-data', [App\Http\Controllers\Games\TupadPlayersController::class, 'data'])->name('games-tupad-players.data')->middleware('auth');
+Route::get('/games-tupad-players-export', [App\Http\Controllers\Games\TupadPlayersController::class, 'export'])->name('games-tupad-players.export')->middleware('auth');
+Route::get('/games-tupad-players-show', [App\Http\Controllers\Games\TupadPlayersController::class, 'show'])->name('games-tupad-players.show')->middleware('auth');
+Route::post('/games-tupad-players-flags', [App\Http\Controllers\Games\TupadPlayersController::class, 'flags'])->name('games-tupad-players.flags')->middleware('auth');
+Route::get('/games-tupad-rankings', [App\Http\Controllers\Games\TupadRankingsController::class, 'index'])->name('games-tupad-rankings.index')->middleware('auth');
+Route::get('/games-tupad-usage', [App\Http\Controllers\Games\TupadUsageController::class, 'index'])->name('games-tupad-usage.index')->middleware('auth');
+Route::get('/games-tupad-usage-charts', [App\Http\Controllers\Games\TupadUsageController::class, 'charts'])->name('games-tupad-usage.charts')->middleware('auth');
+Route::get('/games-tupad-runs-data', [App\Http\Controllers\Games\TupadUsageController::class, 'runsData'])->name('games-tupad-runs.data')->middleware('auth');
+Route::get('/games-tupad-runs-export', [App\Http\Controllers\Games\TupadUsageController::class, 'runsExport'])->name('games-tupad-runs.export')->middleware('auth');
+Route::get('/games-tupad-settings', [App\Http\Controllers\Games\TupadSettingsController::class, 'index'])->name('games-tupad-settings.index')->middleware('auth');
+Route::post('/games-tupad-settings-ads', [App\Http\Controllers\Games\TupadSettingsController::class, 'saveAds'])->name('games-tupad-settings.ads')->middleware('auth');
+
 // Games > Website: the studio website (wehelpdigital/game-website) -- the games
 // it features, its settings, and the web checkout's payments (GCash, read by the
 // AI, approved here; the game server grants the item).

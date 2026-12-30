@@ -615,6 +615,34 @@ games_settings                           ← UNIQUE (gameKey, settingKey); key/v
 
 **Model Mapping**: `GamePlayer` → `games_players`, `GamePlayerActivity` → `games_player_activity`, `GameOrder` → `games_orders`, `GameSyncState` → `games_sync_states`, `GameSetting` → `games_settings` (all extend `BaseModel`)
 
+**Tupad Run (`gameKey = 'tupad'`, 2026-12-30, migration `2026_12_30_100000_tupad_run_game.php`)**: written by the app itself through `/api/tupad/v1` (`TupadGame`), not by `games:sync`; days are Philippine days.
+
+```
+games_players (added columns, all nullable or 0; Salpakan rows leave them empty)
+├── deviceId (varchar 64)               ← the phone's own random id; the player made on its first start
+├── googleSub (varchar 64)              ← Google's account id once signed in
+├── apiTokenHash (varchar 64, sha256)   ← the app's bearer token, looked up by hash
+├── apiTokenEnc (text, encrypted)       ← the same token, so another phone of the account gets it
+├── appVersion, characterKey ('boy' | 'girl')
+├── levelReached, bestScore, totalScore, trashCollected, moneyEarned, secondsPlayed, adsShown
+└── saveJson (mediumtext), saveUpdatedAt  ← the cloud save (hidden from toArray, with the token columns)
+    signUpMethod 'device' | 'google'; gamesPlayed = runs, wins = cleared, losses = caught
+
+games_player_activity: + adsShown        (matchesPlayed = runs, matchesWon = cleared)
+
+games_runs                               ← one row per run, as the app reported it
+├── id, gameKey, remotePlayerId, level, mapKey, result enum('cleared','died','quit'), caughtBy
+├── score, trash, money, seconds, characterKey, platform, appVersion
+├── isFlagged (boolean)                 ← score too big for its time: kept, never ranked
+├── endedAt, delete_status, created_at, updated_at
+
+games_ad_daily                           ← UNIQUE (gameKey, statDate, placement, platform) 'games_ad_daily_unique'
+├── id, gameKey, statDate (date), placement ('app_open','run_start','death','next_level'), platform
+├── shown, failed, created_at, updated_at
+```
+
+`GameRun` → `games_runs` (scope `counted()` = not flagged), `GameAdDaily` → `games_ad_daily`. games_settings keys for `tupad`: `ads` (JSON), `adsSavedAt`.
+
 **Writes into e-commerce**: completed/refunded, non-test game orders become `ecom_orders` rows (`orderNumber` = `SAL-{remoteOrderId}`, unique, so never twice; `usersId` 0 = "System"; `shippingStatus` `not_applicable`; `paymentMethod` `online_payment`; `paymentVerificationStatus` `not_required`; `created_at` = when paid) with one `ecom_order_items` row (`productStore` = "Salpakan Tactics!", `productType` `access`), an `ecom_order_audit_logs` entry, the store row in `ecom_product_stores` (made once), and for refunds a processed full `ecom_refund_requests` + `ecom_refund_items` pair.
 
 ### 2.5c Streamr Module (`streamr_*`, 2026-11-20; removed 2026-12-22, tables kept)
@@ -1216,6 +1244,7 @@ $courses = AsCourse::where('deleteStatus', 'true')
 - Not user-scoped: every admin manages every feed; `usersId` (nullable) is only the creator
 
 **Games Module (`games_*`, 2026-10-27)** — see Section 2.5b
+- Tupad Run rankings and totals leave out flagged runs: `GameRun::forGame('tupad')->active()->counted()`; its players are written by its app (`TupadGame`), never synced
 - Scope by game, not by user: `GamePlayer::forGame('salpakan')->active()`
 - Join players to their activity/orders on (`gameKey`, `remotePlayerId`), not on `games_players.id`
 - Revenue = `GameOrder::forGame(...)->counted()` (completed, not a store test purchase), in the game's currency (`config('games.salpakan.currency')`, USD)

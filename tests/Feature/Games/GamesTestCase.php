@@ -141,6 +141,8 @@ abstract class GamesTestCase extends TestCase
         $site->up();
         $paypal = require base_path('database/migrations/2026_12_01_120000_add_paypal_and_sender_to_games_payments.php');
         $paypal->up();
+        $tupad = require base_path('database/migrations/2026_12_30_100000_tupad_run_game.php');
+        $tupad->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

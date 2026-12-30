@@ -62,6 +62,53 @@ return [
     ],
 
     /*
+    | Tupad Run (2026-12-30): the studio's street-sweeping runner for Android.
+    | Unlike Salpakan it has no game server of its own: the app talks to DS AXIS
+    | directly (/api/tupad/v1, App\Http\Controllers\Api\TupadApiController), so
+    | its players, runs and ads are written here as they happen, not synced.
+    */
+    'tupad' => [
+
+        'name' => 'Tupad Run',
+
+        // Signs each run the app reports (HMAC-SHA256, the same value as api_key in
+        // the game's data/online.json). Runs are taken unsigned until it is set.
+        'api_key' => env('TUPAD_API_KEY'),
+
+        // The game's Google OAuth client IDs (Web, Android, Desktop; comma-separated):
+        // a Google sign-in is only taken when its ID token was made for one of them.
+        'google_client_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('TUPAD_GOOGLE_CLIENT_IDS', ''))))),
+
+        // A run scoring more than this many points a second it lasted is kept but
+        // flagged, and stays off the rankings.
+        'max_score_per_second' => (int) env('TUPAD_MAX_SCORE_PER_SECOND', 600),
+
+        // The highest level number the app may report.
+        'max_level' => 999,
+
+        // The most a player's cloud save may hold (KB).
+        'save_max_kb' => 64,
+
+        // How many players the app's leaderboard shows.
+        'leaderboard_size' => 50,
+
+        // Ads (Google AdMob): what the app is told on every start (Games > Tupad Run >
+        // Settings changes them; these are the defaults). The unit ids here are
+        // Google's test units: real ones go in on the Settings page.
+        'ads' => [
+            'enabled' => true,
+            'app_open' => true,          // the App Open ad when the app opens or comes back
+            'run_start' => true,         // an interstitial before every run
+            'death' => true,             // ... when the player is caught or knocked out
+            'next_level' => true,        // ... before the next level
+            'min_gap_seconds' => 30,     // never two interstitials closer than this
+            'app_open_hours' => 4,       // an App Open ad is shown again after this long away
+            'android_interstitial' => 'ca-app-pub-3940256099942544/1033173712',
+            'android_app_open' => 'ca-app-pub-3940256099942544/9257395921',
+        ],
+    ],
+
+    /*
     | The studio website (wehelpdigital/game-website): it features every game
     | and carries the web checkout. It reads the games and settings from
     | /api/games-site/v1 and sends the checkout's payments there, with this

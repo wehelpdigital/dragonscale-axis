@@ -107,8 +107,24 @@ class GamesWebsiteTest extends GamesTestCase
             ->assertJsonPath('data.games.0.key', 'salpakan')
             ->assertJsonPath('data.games.0.status', 'live')
             ->assertJsonPath('data.games.0.screenshots.0.url', '/images/games/salpakan/01-match.webp')
-            ->assertJsonCount(1, 'data.games')
+            ->assertJsonPath('data.games.1.key', 'tupad')
+            ->assertJsonPath('data.games.1.status', 'coming_soon')
+            ->assertJsonPath('data.games.1.slug', 'tupad-run')
+            ->assertJsonCount(2, 'data.games')
+            ->assertJsonPath('data.hidden', ['hidden_one'])
             ->assertJsonPath('data.payments.gcashFee', 1);
+    }
+
+    public function test_a_game_deleted_here_is_listed_as_hidden_by_its_own_key(): void
+    {
+        $admin = $this->admin();
+        $tupad = GameSiteGame::where('gameKey', 'tupad')->firstOrFail();
+
+        $this->actingAs($admin)->post(route('games-site.delete'), ['id' => $tupad->id])->assertOk();
+
+        $this->site('GET', '/site')->assertOk()
+            ->assertJsonCount(1, 'data.games')
+            ->assertJsonPath('data.hidden', ['tupad']);
     }
 
     public function test_a_checkout_link_opens_one_payment_priced_by_the_game(): void

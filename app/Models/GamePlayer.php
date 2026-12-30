@@ -9,6 +9,12 @@ use Illuminate\Support\Carbon;
  * them. Kept in step by games:sync; nothing here is edited by hand except the
  * Acumbamail columns, which the sync writes as it adds people to the list.
  *
+ * Tupad Run (gameKey "tupad", 2026-12-30) has no game server: its app writes
+ * its players here through /api/tupad/v1 (App\Services\Games\TupadGame), with
+ * the columns only it fills (deviceId, googleSub, the app's token, levelReached,
+ * bestScore, totalScore, trashCollected, moneyEarned, secondsPlayed, adsShown,
+ * the cloud save). The token and the save never leave in toArray().
+ *
  * Shared by every admin (no usersId): scope by game with forGame().
  */
 class GamePlayer extends BaseModel
@@ -44,6 +50,10 @@ class GamePlayer extends BaseModel
     protected $fillable = [
         'gameKey',
         'remotePlayerId',
+        'deviceId',
+        'googleSub',
+        'apiTokenHash',
+        'apiTokenEnc',
         'username',
         'email',
         'signUpMethod',
@@ -51,6 +61,8 @@ class GamePlayer extends BaseModel
         'remoteUpdatedAt',
         'lastActiveAt',
         'lastPlatform',
+        'appVersion',
+        'characterKey',
         'countryCode',
         'country',
         'region',
@@ -63,6 +75,15 @@ class GamePlayer extends BaseModel
         'rankTier',
         'rankName',
         'xp',
+        'levelReached',
+        'bestScore',
+        'totalScore',
+        'trashCollected',
+        'moneyEarned',
+        'secondsPlayed',
+        'adsShown',
+        'saveJson',
+        'saveUpdatedAt',
         'credits',
         'adFree',
         'isBanned',
@@ -92,6 +113,14 @@ class GamePlayer extends BaseModel
         'elo' => 'integer',
         'rankTier' => 'integer',
         'xp' => 'integer',
+        'levelReached' => 'integer',
+        'bestScore' => 'integer',
+        'totalScore' => 'integer',
+        'trashCollected' => 'integer',
+        'moneyEarned' => 'integer',
+        'secondsPlayed' => 'integer',
+        'adsShown' => 'integer',
+        'saveUpdatedAt' => 'datetime',
         'credits' => 'integer',
         'adFree' => 'boolean',
         'isBanned' => 'boolean',
@@ -105,6 +134,9 @@ class GamePlayer extends BaseModel
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
+
+    /** The app's token and the cloud save stay out of every list and export. */
+    protected $hidden = ['apiTokenHash', 'apiTokenEnc', 'saveJson'];
 
     public function scopeActive($query)
     {
@@ -141,6 +173,12 @@ class GamePlayer extends BaseModel
     public function activity()
     {
         return GamePlayerActivity::forGame($this->gameKey)->where('remotePlayerId', $this->remotePlayerId);
+    }
+
+    /** A game DS AXIS hosts (Tupad Run): the runs the app reported. */
+    public function runs()
+    {
+        return GameRun::forGame($this->gameKey)->where('remotePlayerId', $this->remotePlayerId);
     }
 
     public function orders()

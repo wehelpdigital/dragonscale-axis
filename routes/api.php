@@ -110,6 +110,29 @@ Route::middleware([App\Http\Middleware\GamesSiteToken::class, 'throttle:240,1'])
 });
 
 /*
+ * Tupad Run's app (Games > Tupad Run, 2026-12-30): the game has no server of its
+ * own, so its players, runs, ads, Google sign-ins and cloud saves come here.
+ * Called by phones: hello gives each player a token (TupadPlayerToken checks it
+ * on the rest). Its own counter ("tupad" prefix), generous because many phones
+ * share one carrier address.
+ */
+Route::middleware(['throttle:600,1,tupad'])
+    ->withoutMiddleware('throttle:api')
+    ->prefix('tupad/v1')->group(function () {
+        Route::get('/config', [App\Http\Controllers\Api\TupadApiController::class, 'config']);
+        Route::get('/top', [App\Http\Controllers\Api\TupadApiController::class, 'top']);
+        Route::post('/hello', [App\Http\Controllers\Api\TupadApiController::class, 'hello']);
+        Route::middleware(App\Http\Middleware\TupadPlayerToken::class)->group(function () {
+            Route::post('/run', [App\Http\Controllers\Api\TupadApiController::class, 'run']);
+            Route::post('/ad', [App\Http\Controllers\Api\TupadApiController::class, 'ad']);
+            Route::post('/google', [App\Http\Controllers\Api\TupadApiController::class, 'google']);
+            Route::post('/profile', [App\Http\Controllers\Api\TupadApiController::class, 'profile']);
+            Route::get('/save', [App\Http\Controllers\Api\TupadApiController::class, 'loadSave']);
+            Route::post('/save', [App\Http\Controllers\Api\TupadApiController::class, 'save']);
+        });
+    });
+
+/*
  * Meetly (wehelpdigital/meetly) — the video-meeting SaaS. Called by Meetly
  * only: Authorization: Bearer MEETLY_API_TOKEN + X-Meetly-Timestamp +
  * X-Meetly-Signature (MeetlyApiToken). 503 until the token is set.

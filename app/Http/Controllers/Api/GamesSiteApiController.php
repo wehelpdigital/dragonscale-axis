@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Validator;
  * /api/games-site/v1: what the studio website (wehelpdigital/game-website)
  * reads and sends, with its bearer token (GamesSiteToken).
  *
- *   GET  /site                              the website's settings and the games it features
+ *   GET  /site                              the website's settings, the games it features, and
+ *                                           hidden: keys of games taken off it (hidden or deleted)
  *   POST /checkouts/{token}                 open the payment for a checkout link (once)
  *   GET  /checkouts/{token}                 the payment as it stands now
  *   POST /checkouts/{token}/gcash           the buyer's GCash receipt (proof, reference,
@@ -56,9 +57,18 @@ class GamesSiteApiController extends Controller
 
         $site = GamesSiteSettings::site();
 
+        // Games taken off the website here (hidden, or deleted): the website keeps a built-in
+        // entry for a game DS AXIS doesn't list yet, and leaves these out.
+        $hidden = GameSiteGame::query()
+            ->where(fn ($q) => $q->where('status', 'hidden')->orWhere('delete_status', 'deleted'))
+            ->pluck('gameKey')
+            ->map(fn ($key) => preg_replace('/-deleted-\d+$/', '', (string) $key))
+            ->unique()->diff($games->pluck('key'))->values();
+
         return response()->json(['data' => [
             'site' => $site,
             'games' => $games,
+            'hidden' => $hidden,
             'payments' => [
                 'gcashFee' => GamesSiteSettings::gcashFee(),
                 'gcashReady' => GamesSiteSettings::gcashReady(),

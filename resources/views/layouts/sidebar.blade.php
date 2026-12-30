@@ -326,7 +326,7 @@
                     </ul>
                 </li>
 
-                <!-- Games Navigation: one sub-menu per game (Salpakan Generals first; it was Salpakan Tactics! until 2026-12-23) -->
+                <!-- Games Navigation: one sub-menu per game (Salpakan Generals first; it was Salpakan Tactics! until 2026-12-23), then Tupad Run -->
                 @php
                     // A player's own page belongs under Players.
                     $gsPlayersPage = request()->is('games-salpakan-players*');
@@ -392,6 +392,39 @@
                                     <a href="{{ route('games-salpakan-settings.index') }}" class="waves-effect {{ request()->is('games-salpakan-settings*') ? 'active' : '' }}">
                                         <i class="bx bx-cog"></i>
                                         <span key="t-games-salpakan-settings">Settings</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+                        {{-- Tupad Run (2026-12-30): its app reports to AXIS itself; players, rankings, usage & runs, ads --}}
+                        <li class="{{ request()->is('games-tupad*') ? 'mm-active' : '' }}">
+                            <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('games-tupad*') ? 'mm-active' : '' }}">
+                                <i class="bx bx-run"></i>
+                                <span key="t-games-tupad">Tupad Run</span>
+                            </a>
+                            <ul class="sub-menu {{ request()->is('games-tupad*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('games-tupad*') ? 'true' : 'false' }}">
+                                <li class="{{ request()->is('games-tupad-players*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('games-tupad-players.index') }}" class="waves-effect {{ request()->is('games-tupad-players*') ? 'active' : '' }}">
+                                        <i class="bx bx-group"></i>
+                                        <span key="t-games-tupad-players">Players</span>
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('games-tupad-rankings*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('games-tupad-rankings.index') }}" class="waves-effect {{ request()->is('games-tupad-rankings*') ? 'active' : '' }}">
+                                        <i class="bx bx-trophy"></i>
+                                        <span key="t-games-tupad-rankings">Rankings</span>
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('games-tupad-usage*', 'games-tupad-runs*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('games-tupad-usage.index') }}" class="waves-effect {{ request()->is('games-tupad-usage*', 'games-tupad-runs*') ? 'active' : '' }}">
+                                        <i class="bx bx-line-chart"></i>
+                                        <span key="t-games-tupad-usage">Usage &amp; Runs</span>
+                                    </a>
+                                </li>
+                                <li class="{{ request()->is('games-tupad-settings*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('games-tupad-settings.index') }}" class="waves-effect {{ request()->is('games-tupad-settings*') ? 'active' : '' }}">
+                                        <i class="bx bx-cog"></i>
+                                        <span key="t-games-tupad-settings">Settings &amp; Ads</span>
                                     </a>
                                 </li>
                             </ul>
