@@ -91,6 +91,7 @@ class LemonJuiceSales extends SaleSource
                 MeetlyPayment::REJECTED => SalesOrder::REJECTED,
                 MeetlyPayment::CANCELLED => SalesOrder::CANCELLED,
                 MeetlyPayment::EXPIRED => SalesOrder::EXPIRED,
+                MeetlyPayment::REFUNDED => SalesOrder::REFUNDED,
                 default => SalesOrder::PENDING,
             },
             'sourceStatus' => self::cut($p->status, 40),

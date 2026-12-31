@@ -35,6 +35,7 @@ Route::get('/saas-meetly-payment', [MeetlyPaymentsController::class, 'show'])->n
 Route::get('/saas-meetly-payment-proof', [MeetlyPaymentsController::class, 'proof'])->name('meetly-payments.proof')->middleware('auth');
 Route::post('/saas-meetly-payment-approve', [MeetlyPaymentsController::class, 'approve'])->name('meetly-payments.approve')->middleware('auth');
 Route::post('/saas-meetly-payment-reject', [MeetlyPaymentsController::class, 'reject'])->name('meetly-payments.reject')->middleware('auth');
+Route::post('/saas-meetly-payment-refund', [MeetlyPaymentsController::class, 'refund'])->name('meetly-payments.refund')->middleware('auth');
 Route::post('/saas-meetly-payment-recheck', [MeetlyPaymentsController::class, 'recheck'])->name('meetly-payments.recheck')->middleware('auth');
 Route::post('/saas-meetly-payment-resend', [MeetlyPaymentsController::class, 'resend'])->name('meetly-payments.resend')->middleware('auth');
 Route::post('/saas-meetly-event-retry', [MeetlyPaymentsController::class, 'retryEvent'])->name('meetly-events.retry')->middleware('auth');

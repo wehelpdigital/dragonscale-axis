@@ -596,6 +596,15 @@ class RefundsController extends Controller
 
             DB::commit();
 
+            // LemonJuice: a full refund of its order refunds the LemonJuice payment too (never breaks the refund)
+            if ($action === 'process' && $refund->refundType === 'full' && $refund->order) {
+                try {
+                    app(\App\Services\Meetly\MeetlyPayments::class)->orderRefunded((int) $refund->order->id, (int) Auth::id());
+                } catch (\Throwable $e) {
+                    Log::error('LemonJuice refund hook failed: ' . $e->getMessage(), ['order_id' => $refund->order->id]);
+                }
+            }
+
             // Log refund audit trail based on action
             switch ($action) {
                 case 'approve':

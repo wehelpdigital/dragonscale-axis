@@ -98,6 +98,7 @@ class MeetlyPaymentsController extends MeetlyController
                 'reject' => in_array($payment->status, [MeetlyPayment::PENDING, MeetlyPayment::REVIEW], true),
                 'recheck' => $payment->status === MeetlyPayment::REVIEW && in_array($payment->method, MeetlyPayment::TRANSFERS, true) && $payment->proofPath,
                 'resend' => in_array($payment->status, MeetlyPayment::NOTIFY, true),
+                'refund' => $payment->status === MeetlyPayment::PAID,
             ],
         ]);
     }
@@ -129,6 +130,17 @@ class MeetlyPaymentsController extends MeetlyController
 
         return $this->act($request, fn (MeetlyPayment $p) => $this->payments->reject($p, (int) Auth::id(), (string) $request->input('note'), $request->input('adminNote')),
             'Rejected. The buyer sees your note in Meetly.');
+    }
+
+    /** The money was sent back: the payment becomes refunded (team accounts it paid for end in Meetly by themselves). */
+    public function refund(Request $request)
+    {
+        $team = MeetlyPayment::active()->whereKey($this->id($request->input('id')))->value('itemType') === 'team';
+
+        return $this->act($request, fn (MeetlyPayment $p) => $this->payments->refund($p, (int) Auth::id(), $request->input('note'), $request->input('adminNote')),
+            'Refunded and Meetly was told. '.($team
+                ? 'The team accounts it paid for end by themselves.'
+                : 'Take back what it gave by hand on the client’s page.'));
     }
 
     public function recheck(Request $request)

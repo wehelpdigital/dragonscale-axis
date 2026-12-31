@@ -198,6 +198,29 @@
                     </div>
                 @endif
 
+                @if ($can['refund'])
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="sec-title">Refund</div>
+                            <p class="text-secondary small mb-2">Send the {{ $payment->amountLabel() }} back first ({{ $payment->methodLabel() ?? 'the way it was paid' }}), then mark it here. The payment and its /ecom-orders order become refunded, and Meetly is told.</p>
+                            @if ($payment->itemType === 'team')
+                                <p class="text-secondary small">The team accounts it paid for end in LemonJuice by themselves: their members go back to their own accounts.</p>
+                            @else
+                                <p class="text-secondary small">LemonJuice does not take back what it gave ({{ \App\Services\Meetly\MeetlyPayments::itemLabel($payment) }}): change that by hand on @if ($client)<a href="{{ route('meetly-clients.show', ['ref' => $client->ref]) }}">the client’s page</a>@else the client’s page @endif.</p>
+                            @endif
+                            <form method="POST" action="{{ route('meetly-payments.refund') }}" onsubmit="return confirm('Mark this payment of {{ $payment->amountLabel() }} as refunded? It cannot be undone.');">
+                                @csrf
+                                <input type="hidden" name="id" value="{{ $payment->id }}">
+                                <label class="form-label text-dark" for="mlRefundNote">Note for the buyer (optional)</label>
+                                <input type="text" class="form-control mb-2" id="mlRefundNote" name="note" maxlength="1000" placeholder="e.g. Sent back to your GCash on Dec 31.">
+                                <label class="form-label text-dark" for="mlRefundAdmin">Internal note (optional)</label>
+                                <input type="text" class="form-control" id="mlRefundAdmin" name="adminNote" maxlength="4000">
+                                <button type="submit" class="btn btn-outline-danger mt-3"><i class="bx bx-undo me-1"></i>Mark as refunded</button>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+
                 @if ($can['recheck'])
                     <div class="card">
                         <div class="card-body">

@@ -357,6 +357,15 @@ class OrdersController extends Controller
                 }
             }
 
+            // LemonJuice: an order refunded here refunds its LemonJuice payment too (never breaks the status change)
+            if ($newStatus === 'refunded') {
+                try {
+                    app(\App\Services\Meetly\MeetlyPayments::class)->orderRefunded((int) $order->id, (int) Auth::id());
+                } catch (\Throwable $e) {
+                    Log::error('LemonJuice refund hook failed on status change: ' . $e->getMessage(), ['order_id' => $order->id]);
+                }
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Order status updated successfully',

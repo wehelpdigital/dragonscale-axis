@@ -24,7 +24,7 @@ class MeetlyPagesTest extends MeetlyTestCase
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_starts_with((string) $r->getName(), 'meetly')
             && ! str_starts_with((string) $r->getName(), 'meetly-api.'));
 
-        $this->assertCount(30, $routes, 'with the two reminder e-mail routes, AI clips and closing tickets');
+        $this->assertCount(31, $routes, 'with the two reminder e-mail routes, AI clips, closing tickets and refunds');
         foreach ($routes as $route) {
             $this->assertContains('auth', $route->gatherMiddleware(), $route->getName());
             $this->assertStringStartsWith('saas-meetly', $route->uri(), $route->getName());

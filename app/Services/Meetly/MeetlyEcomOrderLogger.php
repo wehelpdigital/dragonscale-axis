@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\Schema;
  * Written with the query builder: no model events (no other venture's order
  * hook is rung). Never throws: a failure is kept on the payment (ecomError)
  * and never undoes the payment. A test payment (PayPal's Sandbox, isTest) is
- * never a sale: skipped.
+ * never a sale: skipped. A refunded payment's order becomes refunded too
+ * (refunded(), with a line in the order's audit log).
  */
 class MeetlyEcomOrderLogger
 {
@@ -179,6 +180,58 @@ class MeetlyEcomOrderLogger
         }
 
         return $id;
+    }
+
+    /**
+     * The order of a payment refunded in LemonJuice > Payments is marked refunded (never throws).
+     *
+     * @return string updated | unchanged | skipped | failed
+     */
+    public function refunded(MeetlyPayment $payment, ?int $by = null): string
+    {
+        if ($payment->status !== MeetlyPayment::REFUNDED || $payment->isTest) {
+            return 'skipped';
+        }
+
+        try {
+            if (! Schema::hasTable('ecom_orders')) {
+                return 'skipped';
+            }
+            $number = self::orderNumber($payment);
+            $order = DB::table('ecom_orders')->where('orderNumber', $number)->first(['id', 'orderStatus']);
+            if (! $order) {
+                return 'skipped';
+            }
+            if ($order->orderStatus === 'refunded') {
+                return 'unchanged';
+            }
+
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('ecom_orders')->where('id', $order->id)->update(['orderStatus' => 'refunded', 'updated_at' => $now]);
+            if (Schema::hasTable('ecom_order_audit_logs')) {
+                $name = $by ? DB::table('users')->where('id', $by)->value('name') : null;
+                DB::table('ecom_order_audit_logs')->insert([
+                    'orderId' => $order->id,
+                    'orderNumber' => $number,
+                    'userId' => $by ?: null,
+                    'userName' => $name ? mb_substr((string) $name, 0, 255) : 'System',
+                    'actionType' => 'order_refunded',
+                    'fieldChanged' => 'orderStatus',
+                    'previousValue' => $order->orderStatus,
+                    'newValue' => 'refunded',
+                    'description' => mb_substr("Order #{$number} refunded in LemonJuice > Payments: {$payment->title}.", 0, 2000),
+                    'deleteStatus' => 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            return 'updated';
+        } catch (\Throwable $e) {
+            report($e);
+
+            return 'failed';
+        }
     }
 
     /** Meetly's store in E-commerce > Stores, made the first time an order needs it. */

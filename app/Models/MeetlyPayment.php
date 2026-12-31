@@ -8,8 +8,8 @@ namespace App\Models;
  * priced by AXIS from Meetly > Settings (never by Meetly), paid with GCash or a bank transfer (a receipt the AI and/or a person
  * checks, judged against the account the buyer picked in Settings > Payments: payAccountId, and payAccount, what that
  * account said then) or PayPal (an order captured here). Found by its 40-character token. Every change of status to
- * paid, rejected or review is sent to Meetly as a payment.updated event
- * (App\Services\Meetly\MeetlyPayments, MeetlyCallbacks).
+ * paid, rejected, review or refunded is sent to Meetly as a payment.updated event
+ * (App\Services\Meetly\MeetlyPayments, MeetlyCallbacks). Refunded: a person sent the money back (only a paid payment).
  *
  * paypalMode: the PayPal account (live / sandbox) its order was made on; isTest:
  * PayPal's Sandbox took it (fake money): never logged into /ecom-orders and left
@@ -31,6 +31,8 @@ class MeetlyPayment extends BaseModel
 
     public const EXPIRED = 'expired';
 
+    public const REFUNDED = 'refunded';
+
     public const STATUSES = [
         self::PENDING => 'Waiting for payment',
         self::REVIEW => 'Needs a person',
@@ -38,6 +40,7 @@ class MeetlyPayment extends BaseModel
         self::REJECTED => 'Rejected',
         self::CANCELLED => 'Cancelled',
         self::EXPIRED => 'Expired',
+        self::REFUNDED => 'Refunded',
     ];
 
     public const STATUS_BADGES = [
@@ -47,6 +50,7 @@ class MeetlyPayment extends BaseModel
         self::REJECTED => 'bg-danger',
         self::CANCELLED => 'bg-light text-dark',
         self::EXPIRED => 'bg-light text-dark',
+        self::REFUNDED => 'bg-info text-white',
     ];
 
     public const METHODS = [
@@ -62,7 +66,7 @@ class MeetlyPayment extends BaseModel
     public const PESOS = 'COALESCE(amountPhp, amount)';
 
     /** The statuses Meetly hears about (payment.updated). */
-    public const NOTIFY = [self::PAID, self::REJECTED, self::REVIEW];
+    public const NOTIFY = [self::PAID, self::REJECTED, self::REVIEW, self::REFUNDED];
 
     protected $fillable = [
         'token', 'clientId', 'ref', 'name', 'email', 'itemType', 'plan', 'months', 'packs', 'hours', 'credits', 'storagePack', 'storageMb', 'validDays', 'title', 'amount', 'amountPhp',

@@ -10,6 +10,7 @@ use App\Services\Payments\PaySettings;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -44,10 +45,15 @@ use Illuminate\Support\Str;
  *                        logged into /ecom-orders, in no money total.
  *
  *   cancel()             a pending payment Meetly gives up ("cancelled").
+ *   refund()             a person sent a paid payment's money back ("refunded"):
+ *                        in LemonJuice > Payments, or by refunding its order in
+ *                        /ecom-orders (orderRefunded()). Meetly ends the team
+ *                        accounts it paid for by itself; what other items gave
+ *                        is taken back by hand on the client's page.
  *   sweep()              meetly:run: pending payments past 72 h → "expired";
  *                        PayPal orders a buyer approved but never came back from.
  *
- * Every change of status to paid, rejected or review is sent to Meetly as a
+ * Every change of status to paid, rejected, review or refunded is sent to Meetly as a
  * payment.updated event (MeetlyCallbacks); a paid payment is logged into
  * /ecom-orders (MeetlyEcomOrderLogger).
  */
@@ -508,6 +514,52 @@ class MeetlyPayments
             'note' => self::clean($note, 1000),
             'adminNote' => self::clean($adminNote, 5000) ?? $payment->adminNote,
         ], $defer, $by);
+    }
+
+    /**
+     * A person sent the money of a paid payment back (in GCash, the bank or PayPal) and marks it here. Meetly hears
+     * about it; its /ecom-orders order is marked refunded too, unless that is where it was refunded ($fromOrder).
+     *
+     * @throws MeetlyPaymentException
+     */
+    public function refund(MeetlyPayment $payment, int $by, ?string $note = null, ?string $adminNote = null, bool $defer = false, bool $fromOrder = false): MeetlyPayment
+    {
+        $payment = $payment->fresh();
+        if ($payment->status !== MeetlyPayment::PAID) {
+            throw new MeetlyPaymentException('Only a paid payment can be refunded; this one is "'.$payment->statusLabel().'".', 409);
+        }
+
+        $who = $by ? DB::table('users')->where('id', $by)->value('name') : null;
+        $line = 'Refunded '.MeetlyTime::show(MeetlyTime::now()).($who ? ' by '.$who : '').(($adminNote = self::clean($adminNote, 4000)) ? ': '.$adminNote : '.');
+        $notes = trim(($payment->adminNote ? $payment->adminNote."\n" : '').$line);
+
+        $payment = $this->transition($payment, [
+            'status' => MeetlyPayment::REFUNDED,
+            'note' => self::clean($note, 1000),
+            'adminNote' => mb_substr($notes, max(0, mb_strlen($notes) - 5000)),
+        ], $defer, $by);
+        if (! $fromOrder) {
+            $this->ecom->refunded($payment, $by);
+        }
+
+        return $payment;
+    }
+
+    /**
+     * An order refunded in /ecom-orders (its status set to refunded, or a full refund request processed): the
+     * LemonJuice payment it was logged from is refunded too. Never throws: the store's own refund always goes on.
+     */
+    public function orderRefunded(int $ecomOrderId, int $by): ?MeetlyPayment
+    {
+        try {
+            $payment = MeetlyPayment::active()->where('ecomOrderId', $ecomOrderId)->where('status', MeetlyPayment::PAID)->first();
+
+            return $payment ? $this->refund($payment, $by, null, 'From its order in /ecom-orders.', false, true) : null;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     /** Read the receipt again (a person's request). */
