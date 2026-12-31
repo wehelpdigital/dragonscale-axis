@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
  * Meetly sales between two Manila dates (Meetly > Sales report here, and
  * Meetly's /admin/sales through GET /api/meetly/v1/admin/sales).
  *
- *   totals   paid count and amount, average order, rejected and refunded
+ *   totals   paid count and amount (less what was refunded of it), average order, rejected and refunded (all, or part)
  *   rows     one per day or month (empty periods included): count, amount,
  *            plans, extras (webinar time, storage, old credits), GCash, PayPal
  *   byItem   per plan, hours (webinar time), storage, credits (retired)
@@ -77,6 +77,7 @@ class MeetlySalesReport
             ->orderByDesc('paidAt')->orderByDesc('id')->get();
         $paid = $sold->where('status', MeetlyPayment::PAID);
         $refunded = $sold->where('status', 'refunded');
+        $partly = $paid->filter(fn (MeetlyPayment $p) => (float) $p->refundedAmount > 0);
         $rejected = MeetlyPayment::active()->real()->where('status', MeetlyPayment::REJECTED)
             ->whereNotNull('reviewedAt')->whereBetween('reviewedAt', $window)->get(['id', 'amount', 'amountPhp']);
 
@@ -92,8 +93,9 @@ class MeetlySalesReport
                 'averageOrder' => $paid->isEmpty() ? 0.0 : round($paidAmount / $paid->count(), 2),
                 'rejectedCount' => $rejected->count(),
                 'rejectedAmount' => self::sum($rejected),
-                'refundedCount' => $refunded->count(),
-                'refundedAmount' => self::sum($refunded),
+                // all of a payment sent back, and part of one (that one still counts as paid, for what it kept)
+                'refundedCount' => $refunded->count() + $partly->count(),
+                'refundedAmount' => round(self::sum($refunded) + $partly->sum(fn (MeetlyPayment $p) => $p->refundedPesos()), 2),
             ],
             'rows' => $this->rows($paid, $from, $to, $group),
             'byItem' => $this->byItem($paid),
@@ -148,7 +150,7 @@ class MeetlySalesReport
             if ($key === null || ! isset($rows[$key])) {
                 continue;
             }
-            $amount = $payment->pesos();
+            $amount = $payment->keptPesos();
             $rows[$key]['count']++;
             $rows[$key]['amount'] += $amount;
             $rows[$key][$payment->itemType === 'plan' ? 'plans' : 'extras'] += $amount;
@@ -201,6 +203,7 @@ class MeetlySalesReport
 
     private static function sum(Collection $payments): float
     {
-        return round((float) $payments->sum(fn ($p) => $p instanceof MeetlyPayment ? $p->pesos() : (float) $p->amount), 2);
+        // a paid payment counts what it kept (part of it may have been refunded)
+        return round((float) $payments->sum(fn ($p) => $p instanceof MeetlyPayment ? ($p->status === MeetlyPayment::PAID ? $p->keptPesos() : $p->pesos()) : (float) $p->amount), 2);
     }
 }

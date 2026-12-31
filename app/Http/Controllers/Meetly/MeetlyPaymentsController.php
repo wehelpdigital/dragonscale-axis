@@ -132,13 +132,24 @@ class MeetlyPaymentsController extends MeetlyController
             'Rejected. The buyer sees your note in Meetly.');
     }
 
-    /** The money was sent back: the payment becomes refunded (LemonJuice takes back what it gave by itself). */
+    /**
+     * The money was sent back, all of what is left or part of it (amount): the payment becomes refunded, or stays
+     * paid with part refunded. LemonJuice takes back what it gave, or the same share of it, by itself.
+     */
     public function refund(Request $request)
     {
+        $raw = trim((string) $request->input('amount', ''));
+        if ($raw !== '' && ! is_numeric($raw)) {
+            return back()->with('error', 'Type the amount sent back as a number, like 100 or 99.50.');
+        }
+        $amount = $raw === '' ? null : (float) $raw;
         $payment = MeetlyPayment::active()->find($this->id($request->input('id')));
+        $part = $payment && $amount !== null && round($amount, 2) < $payment->refundable();
 
-        return $this->act($request, fn (MeetlyPayment $p) => $this->payments->refund($p, (int) Auth::id(), $request->input('note'), $request->input('adminNote')),
-            'Refunded and Meetly was told. '.($payment ? MeetlyPayments::refundTakesBack($payment) : ''));
+        return $this->act($request, fn (MeetlyPayment $p) => $this->payments->refund($p, (int) Auth::id(), $request->input('note'), $request->input('adminNote'), false, false, $amount),
+            $part
+                ? 'Refunded '.MeetlyPayment::money($amount, $payment->currency).' of '.$payment->amountLabel().' and Meetly was told. '.MeetlyPayments::partRefundTakesBack($payment)
+                : 'Refunded and Meetly was told. '.($payment ? MeetlyPayments::refundTakesBack($payment) : ''));
     }
 
     public function recheck(Request $request)

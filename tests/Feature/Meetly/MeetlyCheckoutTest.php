@@ -13,7 +13,7 @@ use App\Services\Meetly\MeetlySettings;
  */
 class MeetlyCheckoutTest extends MeetlyTestCase
 {
-    private const PAYMENT_KEYS = ['token', 'ref', 'status', 'item', 'title', 'amount', 'currency', 'method', 'reference', 'note',
+    private const PAYMENT_KEYS = ['token', 'ref', 'status', 'item', 'title', 'amount', 'currency', 'refundedAmount', 'method', 'reference', 'note',
         'gcash', 'accounts', 'bankEnabled', 'payAccount', 'paypalEnabled', 'gcashOnly', 'createdAt', 'paidAt', 'reviewedAt', 'expiresAt'];
 
     public function test_a_monthly_plan_checkout_is_priced_here(): void

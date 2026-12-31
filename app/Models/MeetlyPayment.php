@@ -10,6 +10,8 @@ namespace App\Models;
  * account said then) or PayPal (an order captured here). Found by its 40-character token. Every change of status to
  * paid, rejected, review or refunded is sent to Meetly as a payment.updated event
  * (App\Services\Meetly\MeetlyPayments, MeetlyCallbacks). Refunded: a person sent the money back (only a paid payment).
+ * Part of it can go back too: refundedAmount (in the payment's currency) grows and the payment stays paid until all
+ * of it went back; Meetly hears each time.
  *
  * paypalMode: the PayPal account (live / sandbox) its order was made on; isTest:
  * PayPal's Sandbox took it (fake money): never logged into /ecom-orders and left
@@ -69,7 +71,7 @@ class MeetlyPayment extends BaseModel
     public const NOTIFY = [self::PAID, self::REJECTED, self::REVIEW, self::REFUNDED];
 
     protected $fillable = [
-        'token', 'clientId', 'ref', 'name', 'email', 'itemType', 'plan', 'months', 'packs', 'hours', 'credits', 'storagePack', 'storageMb', 'validDays', 'title', 'amount', 'amountPhp',
+        'token', 'clientId', 'ref', 'name', 'email', 'itemType', 'plan', 'months', 'packs', 'hours', 'credits', 'storagePack', 'storageMb', 'validDays', 'title', 'amount', 'amountPhp', 'refundedAmount',
         'currency', 'status', 'method', 'payAccountId', 'payAccount', 'reference', 'referenceKey', 'senderNumber', 'senderName', 'proofPath', 'proofMime', 'proofSha',
         'aiVerdict', 'aiStatus', 'note', 'adminNote', 'paypalOrderId', 'paypalMode', 'paypalCaptureId', 'paypalPayer', 'paypalCheckedAt', 'ip', 'isTest',
         'paidAt', 'reviewedAt', 'reviewedBy', 'expiresAt', 'callbackStatus', 'callbackAttempts', 'callbackLastError', 'callbackNextAt',
@@ -86,6 +88,7 @@ class MeetlyPayment extends BaseModel
         'validDays' => 'integer',
         'amount' => 'decimal:2',
         'amountPhp' => 'decimal:2',
+        'refundedAmount' => 'decimal:2',
         'aiVerdict' => 'array',
         'payAccountId' => 'integer',
         'payAccount' => 'array',
@@ -120,6 +123,24 @@ class MeetlyPayment extends BaseModel
     public function pesos(): float
     {
         return round((float) ($this->amountPhp ?? $this->amount), 2);
+    }
+
+    /** What is still paid and can be refunded, in the payment's currency. */
+    public function refundable(): float
+    {
+        return max(0.0, round((float) $this->amount - (float) $this->refundedAmount, 2));
+    }
+
+    /** What was sent back, in pesos (at the payment's own rate for a dollar payment). */
+    public function refundedPesos(): float
+    {
+        return (float) $this->amount > 0 ? round((float) $this->refundedAmount * $this->pesos() / (float) $this->amount, 2) : 0.0;
+    }
+
+    /** What a paid payment still brings in, in pesos: its worth less what was sent back. */
+    public function keptPesos(): float
+    {
+        return round($this->pesos() - $this->refundedPesos(), 2);
     }
 
     /** Sales & Orders shows each change at once (the ledger row is read again once the change is committed). */

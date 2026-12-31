@@ -4,12 +4,15 @@ namespace Tests\Feature\Meetly;
 
 use App\Models\MeetlyPayment;
 use App\Models\SalesOrder;
+use App\Services\Meetly\MeetlyPayments;
+use App\Services\Meetly\MeetlySalesReport;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Refunds (2026-12-31): after sending a paid payment's money back, a person marks it refunded in LemonJuice >
  * Payments, or refunds its order in /ecom-orders. Either way the payment, its order and its sale become refunded and
- * Meetly hears about it (payment.updated, status refunded), where what it gave is taken back by itself.
+ * Meetly hears about it (payment.updated, status refunded), where what it gave is taken back by itself. Part of it can
+ * go back too: the payment stays paid with refundedAmount, and Meetly takes back the same share.
  */
 class MeetlyRefundsTest extends MeetlyTestCase
 {
@@ -58,6 +61,52 @@ class MeetlyRefundsTest extends MeetlyTestCase
         $this->actingAs($admin)->post(route('meetly-payments.approve'), ['id' => $payment->id])->assertSessionHas('error');
         $this->assertSame('refunded', $payment->fresh()->status);
         $this->assertCount($events, $this->meetlyEvents());
+    }
+
+    public function test_part_of_a_payment_is_refunded_then_the_rest(): void
+    {
+        $payment = $this->paidTeamPayment();
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('meetly-payments.show', ['id' => $payment->id]))->assertOk()->assertSee('Amount sent back (PHP)');
+
+        $this->actingAs($admin)->post(route('meetly-payments.refund'), ['id' => $payment->id, 'amount' => '100', 'note' => 'Part sent back.'])
+            ->assertSessionHas('success', 'Refunded ₱100.00 of ₱349.00 and Meetly was told. LemonJuice takes back the same share of the team accounts’ months it bought, from what is not used yet.');
+
+        $payment->refresh();
+        $this->assertSame(['paid', 100.0, 249.0, 'Part sent back.'], [$payment->status, (float) $payment->refundedAmount, $payment->refundable(), $payment->note]);
+        [$request, $body] = collect($this->meetlyEvents('payment.updated'))->last();
+        $this->assertSignedForMeetly($request);
+        $this->assertSame(['paid', 100.0], [$body['data']['status'], (float) $body['data']['refundedAmount']]);
+        $this->assertSame('complete', DB::table('ecom_orders')->where('id', $payment->ecomOrderId)->value('orderStatus'));
+        $this->assertStringContainsString('partly refunded in LemonJuice > Payments: ₱100.00', DB::table('ecom_order_audit_logs')->where('actionType', 'partial_refund')->value('description'));
+        $totals = app(MeetlySalesReport::class)->build(now()->subDay(), now()->addDay())['totals'];
+        $this->assertSame([249.0, 1, 100.0], [$totals['paidAmount'], $totals['refundedCount'], $totals['refundedAmount']]);
+
+        // more than is left, or not a number: refused
+        $this->actingAs($admin)->post(route('meetly-payments.refund'), ['id' => $payment->id, 'amount' => '300'])
+            ->assertSessionHas('error', 'Refund more than 0 and at most the ₱249.00 not refunded yet.');
+        $this->actingAs($admin)->post(route('meetly-payments.refund'), ['id' => $payment->id, 'amount' => 'all'])
+            ->assertSessionHas('error', 'Type the amount sent back as a number, like 100 or 99.50.');
+
+        // the rest
+        $this->actingAs($admin)->post(route('meetly-payments.refund'), ['id' => $payment->id])->assertSessionHas('success');
+        $payment->refresh();
+        $this->assertSame(['refunded', 349.0], [$payment->status, (float) $payment->refundedAmount]);
+        $body = collect($this->meetlyEvents('payment.updated'))->last()[1];
+        $this->assertSame(['refunded', 349.0], [$body['data']['status'], (float) $body['data']['refundedAmount']]);
+        $this->assertSame('refunded', DB::table('ecom_orders')->where('id', $payment->ecomOrderId)->value('orderStatus'));
+    }
+
+    public function test_a_partial_refund_of_its_order_refunds_part_of_the_payment(): void
+    {
+        $payment = $this->paidTeamPayment();
+        $admin = $this->admin();
+
+        app(MeetlyPayments::class)->orderRefunded((int) $payment->ecomOrderId, (int) $admin->id, 174.5);
+        $this->assertSame(['paid', 174.5], [$payment->fresh()->status, (float) $payment->fresh()->refundedAmount]);
+
+        app(MeetlyPayments::class)->orderRefunded((int) $payment->ecomOrderId, (int) $admin->id);
+        $this->assertSame(['refunded', 349.0], [$payment->fresh()->status, (float) $payment->fresh()->refundedAmount]);
     }
 
     public function test_only_a_paid_payment_can_be_refunded(): void

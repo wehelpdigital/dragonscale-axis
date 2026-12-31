@@ -43,6 +43,9 @@
                             <div><span>Created</span><b>{{ MeetlyTime::show($payment->created_at) }}</b></div>
                             <div><span>Expires</span><b>{{ MeetlyTime::show($payment->expiresAt) }}</b></div>
                             <div><span>Paid</span><b>{{ MeetlyTime::show($payment->paidAt) }}</b></div>
+                            @if ((float) $payment->refundedAmount > 0)
+                                <div><span>Refunded</span><b>{{ \App\Models\MeetlyPayment::money($payment->refundedAmount, $payment->currency) }}@if ($payment->status === \App\Models\MeetlyPayment::PAID) <span class="text-secondary fw-normal">of {{ $payment->amountLabel() }}</span>@endif</b></div>
+                            @endif
                             <div><span>Reviewed</span><b>{{ MeetlyTime::show($payment->reviewedAt) }}@if ($reviewer) <small class="text-secondary">by {{ $reviewer->name }}</small>@endif</b></div>
                             <div><span>Buyer IP</span><b>{{ $payment->ip ?: '—' }}</b></div>
                             <div><span>In /ecom-orders</span><b>@if ($payment->ecomOrderId)<a href="{{ route('ecom-orders') }}">{{ \App\Services\Meetly\MeetlyEcomOrderLogger::orderNumber($payment) }}</a>@elseif ($payment->ecomError)<span class="text-danger">{{ $payment->ecomError }}</span>@else — @endif</b></div>
@@ -202,11 +205,16 @@
                     <div class="card">
                         <div class="card-body">
                             <div class="sec-title">Refund</div>
-                            <p class="text-secondary small mb-2">Send the {{ $payment->amountLabel() }} back first ({{ $payment->methodLabel() ?? 'the way it was paid' }}), then mark it here. The payment and its /ecom-orders order become refunded, and Meetly is told.</p>
-                            <p class="text-secondary small">{{ \App\Services\Meetly\MeetlyPayments::refundTakesBack($payment) }}</p>
-                            <form method="POST" action="{{ route('meetly-payments.refund') }}" onsubmit="return confirm('Mark this payment of {{ $payment->amountLabel() }} as refunded? It cannot be undone.');">
+                            @php $refundable = \App\Models\MeetlyPayment::money($payment->refundable(), $payment->currency); @endphp
+                            <p class="text-secondary small mb-2">Send the money back first ({{ $payment->methodLabel() ?? 'the way it was paid' }}), then mark it here: all {{ $refundable }}{{ (float) $payment->refundedAmount > 0 ? ' still paid' : '' }}, or part of it. All of it makes the payment and its /ecom-orders order refunded; Meetly is told either way.</p>
+                            <p class="text-secondary small mb-2">{{ \App\Services\Meetly\MeetlyPayments::refundTakesBack($payment) }}</p>
+                            <p class="text-secondary small">Part of it: {{ \App\Services\Meetly\MeetlyPayments::partRefundTakesBack($payment) }}</p>
+                            <form method="POST" action="{{ route('meetly-payments.refund') }}" onsubmit="var a = this.amount.value; return confirm(a ? 'Mark ' + a + ' of this payment as refunded? It cannot be undone.' : 'Mark all {{ $refundable }} of this payment as refunded? It cannot be undone.');">
                                 @csrf
                                 <input type="hidden" name="id" value="{{ $payment->id }}">
+                                <label class="form-label text-dark" for="mlRefundAmount">Amount sent back ({{ $payment->currency ?: 'PHP' }})</label>
+                                <input type="number" class="form-control mb-1" id="mlRefundAmount" name="amount" min="0.01" max="{{ number_format($payment->refundable(), 2, '.', '') }}" step="0.01" placeholder="{{ number_format($payment->refundable(), 2, '.', '') }}">
+                                <div class="form-text mb-2">Leave it empty to refund all {{ $refundable }}.</div>
                                 <label class="form-label text-dark" for="mlRefundNote">Note for the buyer (optional)</label>
                                 <input type="text" class="form-control mb-2" id="mlRefundNote" name="note" maxlength="1000" placeholder="e.g. Sent back to your GCash on Dec 31.">
                                 <label class="form-label text-dark" for="mlRefundAdmin">Internal note (optional)</label>

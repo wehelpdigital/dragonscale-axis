@@ -23,8 +23,8 @@ use Illuminate\Support\Facades\Schema;
  * Written with the query builder: no model events (no other venture's order
  * hook is rung). Never throws: a failure is kept on the payment (ecomError)
  * and never undoes the payment. A test payment (PayPal's Sandbox, isTest) is
- * never a sale: skipped. A refunded payment's order becomes refunded too
- * (refunded(), with a line in the order's audit log).
+ * never a sale: skipped. A refunded payment's order becomes refunded too, and
+ * part of one sent back is noted (refunded(), a line in the order's audit log).
  */
 class MeetlyEcomOrderLogger
 {
@@ -183,13 +183,16 @@ class MeetlyEcomOrderLogger
     }
 
     /**
-     * The order of a payment refunded in LemonJuice > Payments is marked refunded (never throws).
+     * A payment refunded in LemonJuice > Payments: all of it marks its order refunded; part of it ($amount, in the
+     * payment's currency, while it stays paid) leaves the order complete. Either way the order's audit log says so.
+     * Never throws.
      *
-     * @return string updated | unchanged | skipped | failed
+     * @return string updated | noted | unchanged | skipped | failed
      */
-    public function refunded(MeetlyPayment $payment, ?int $by = null): string
+    public function refunded(MeetlyPayment $payment, ?int $by = null, ?float $amount = null): string
     {
-        if ($payment->status !== MeetlyPayment::REFUNDED || $payment->isTest) {
+        $all = $payment->status === MeetlyPayment::REFUNDED;
+        if ((! $all && $payment->status !== MeetlyPayment::PAID) || $payment->isTest) {
             return 'skipped';
         }
 
@@ -202,31 +205,37 @@ class MeetlyEcomOrderLogger
             if (! $order) {
                 return 'skipped';
             }
-            if ($order->orderStatus === 'refunded') {
+            if ($all && $order->orderStatus === 'refunded') {
                 return 'unchanged';
             }
 
             $now = now()->format('Y-m-d H:i:s');
-            DB::table('ecom_orders')->where('id', $order->id)->update(['orderStatus' => 'refunded', 'updated_at' => $now]);
+            if ($all) {
+                DB::table('ecom_orders')->where('id', $order->id)->update(['orderStatus' => 'refunded', 'updated_at' => $now]);
+            }
             if (Schema::hasTable('ecom_order_audit_logs')) {
                 $name = $by ? DB::table('users')->where('id', $by)->value('name') : null;
+                $pesos = $amount !== null && (float) $payment->amount > 0 ? round($amount * $payment->pesos() / (float) $payment->amount, 2) : null;
+                $sent = $pesos !== null ? ' ₱'.number_format($pesos, 2).(MeetlyPayments::inDollars($payment) ? ' (US$'.number_format((float) $amount, 2).')' : '') : '';
                 DB::table('ecom_order_audit_logs')->insert([
                     'orderId' => $order->id,
                     'orderNumber' => $number,
                     'userId' => $by ?: null,
                     'userName' => $name ? mb_substr((string) $name, 0, 255) : 'System',
-                    'actionType' => 'order_refunded',
-                    'fieldChanged' => 'orderStatus',
-                    'previousValue' => $order->orderStatus,
-                    'newValue' => 'refunded',
-                    'description' => mb_substr("Order #{$number} refunded in LemonJuice > Payments: {$payment->title}.", 0, 2000),
+                    'actionType' => $all ? 'order_refunded' : 'partial_refund',
+                    'fieldChanged' => $all ? 'orderStatus' : null,
+                    'previousValue' => $all ? $order->orderStatus : null,
+                    'newValue' => $all ? 'refunded' : null,
+                    'description' => mb_substr($all
+                        ? "Order #{$number} refunded in LemonJuice > Payments:{$sent} {$payment->title}."
+                        : "Order #{$number} partly refunded in LemonJuice > Payments:{$sent} of {$payment->title}.", 0, 2000),
                     'deleteStatus' => 1,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
             }
 
-            return 'updated';
+            return $all ? 'updated' : 'noted';
         } catch (\Throwable $e) {
             report($e);
 

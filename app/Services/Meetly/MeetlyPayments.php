@@ -48,7 +48,9 @@ use Illuminate\Support\Str;
  *   refund()             a person sent a paid payment's money back ("refunded"):
  *                        in LemonJuice > Payments, or by refunding its order in
  *                        /ecom-orders (orderRefunded()). LemonJuice then takes
- *                        back what it gave by itself (refundTakesBack()).
+ *                        back what it gave by itself (refundTakesBack()). Part
+ *                        of it can go back too (refundedAmount; still paid):
+ *                        LemonJuice takes back the same share.
  *   sweep()              meetly:run: pending payments past 72 h → "expired";
  *                        PayPal orders a buyer approved but never came back from.
  *
@@ -516,29 +518,46 @@ class MeetlyPayments
     }
 
     /**
-     * A person sent the money of a paid payment back (in GCash, the bank or PayPal) and marks it here. Meetly hears
-     * about it; its /ecom-orders order is marked refunded too, unless that is where it was refunded ($fromOrder).
+     * A person sent the money of a paid payment back (in GCash, the bank or PayPal) and marks it here: all of what is
+     * left ($amount null), or part of it ($amount, in the payment's currency). All of it makes the payment refunded;
+     * part of it keeps it paid with refundedAmount grown. Meetly hears about it each time and takes back the same
+     * share of what the payment gave. Its /ecom-orders order is marked too, unless that is where it was refunded
+     * ($fromOrder).
      *
      * @throws MeetlyPaymentException
      */
-    public function refund(MeetlyPayment $payment, int $by, ?string $note = null, ?string $adminNote = null, bool $defer = false, bool $fromOrder = false): MeetlyPayment
+    public function refund(MeetlyPayment $payment, int $by, ?string $note = null, ?string $adminNote = null, bool $defer = false, bool $fromOrder = false, ?float $amount = null): MeetlyPayment
     {
         $payment = $payment->fresh();
         if ($payment->status !== MeetlyPayment::PAID) {
             throw new MeetlyPaymentException('Only a paid payment can be refunded; this one is "'.$payment->statusLabel().'".', 409);
         }
+        $left = $payment->refundable();
+        $amount = $amount === null ? $left : round($amount, 2);
+        if ($amount <= 0 || $amount > $left) {
+            throw new MeetlyPaymentException('Refund more than 0 and at most the '.MeetlyPayment::money($left, $payment->currency).' not refunded yet.', 422);
+        }
+        $all = $amount >= $left;
 
         $who = $by ? DB::table('users')->where('id', $by)->value('name') : null;
-        $line = 'Refunded '.MeetlyTime::show(MeetlyTime::now()).($who ? ' by '.$who : '').(($adminNote = self::clean($adminNote, 4000)) ? ': '.$adminNote : '.');
+        $line = 'Refunded '.MeetlyPayment::money($amount, $payment->currency).($all ? '' : ' of '.$payment->amountLabel()).' '.MeetlyTime::show(MeetlyTime::now())
+            .($who ? ' by '.$who : '').(($adminNote = self::clean($adminNote, 4000)) ? ': '.$adminNote : '.');
         $notes = trim(($payment->adminNote ? $payment->adminNote."\n" : '').$line);
-
-        $payment = $this->transition($payment, [
-            'status' => MeetlyPayment::REFUNDED,
-            'note' => self::clean($note, 1000),
+        $changes = [
+            'refundedAmount' => round((float) $payment->refundedAmount + $amount, 2),
+            'note' => self::clean($note, 1000) ?? ($all ? null : $payment->note),
             'adminNote' => mb_substr($notes, max(0, mb_strlen($notes) - 5000)),
-        ], $defer, $by);
+        ];
+
+        if ($all) {
+            $payment = $this->transition($payment, ['status' => MeetlyPayment::REFUNDED] + $changes, $defer, $by);
+        } else {
+            $payment->update($changes);
+            $this->callbacks->paymentUpdated($payment->fresh(), $defer, $by);
+            $payment = $payment->fresh();
+        }
         if (! $fromOrder) {
-            $this->ecom->refunded($payment, $by);
+            $this->ecom->refunded($payment, $by, $amount);
         }
 
         return $payment;
@@ -556,16 +575,35 @@ class MeetlyPayments
         };
     }
 
+    /** The same, for part of a payment sent back. */
+    public static function partRefundTakesBack(MeetlyPayment $payment): string
+    {
+        return 'LemonJuice takes back the same share of '.match ($payment->itemType) {
+            'team' => 'the team accounts’ months',
+            'hours', 'credits' => 'the webinar time',
+            'ai' => 'the AI credits',
+            'storage' => 'the extra storage’s days',
+            default => 'the plan time',
+        }.' it bought, from what is not used yet.';
+    }
+
     /**
-     * An order refunded in /ecom-orders (its status set to refunded, or a full refund request processed): the
-     * LemonJuice payment it was logged from is refunded too. Never throws: the store's own refund always goes on.
+     * An order refunded in /ecom-orders (its status set to refunded, or a refund request processed): the LemonJuice
+     * payment it was logged from is refunded too, all of what is left, or the $pesos a partial refund request sent
+     * back (the order is in pesos; a dollar payment takes the same share). Never throws: the store's own refund always
+     * goes on.
      */
-    public function orderRefunded(int $ecomOrderId, int $by): ?MeetlyPayment
+    public function orderRefunded(int $ecomOrderId, int $by, ?float $pesos = null): ?MeetlyPayment
     {
         try {
             $payment = MeetlyPayment::active()->where('ecomOrderId', $ecomOrderId)->where('status', MeetlyPayment::PAID)->first();
+            if (! $payment) {
+                return null;
+            }
+            $amount = $pesos === null || $payment->pesos() <= 0 ? null
+                : min($payment->refundable(), round($pesos * (float) $payment->amount / $payment->pesos(), 2));
 
-            return $payment ? $this->refund($payment, $by, null, 'From its order in /ecom-orders.', false, true) : null;
+            return $this->refund($payment, $by, null, 'From its order in /ecom-orders.', false, true, $amount);
         } catch (\Throwable $e) {
             report($e);
 
@@ -661,6 +699,8 @@ class MeetlyPayments
             'title' => $payment->title,
             'amount' => round((float) $payment->amount, 2),
             'currency' => (string) ($payment->currency ?: 'PHP'),
+            // Sent back so far, in the same currency (all of it once the status is refunded).
+            'refundedAmount' => round((float) $payment->refundedAmount, 2),
             'method' => $payment->method,
             'reference' => $payment->reference,
             'note' => $payment->note,
