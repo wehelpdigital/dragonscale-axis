@@ -271,6 +271,11 @@
                                     <span class="small text-secondary" id="dFixNext"></span>
                                 </div>
                                 <div class="small text-secondary mt-1">Missed because the computer was off? It runs as soon as the computer and the app are on.</div>
+                                <div class="form-check form-switch mt-2" id="dWhenReadyBox" hidden>
+                                    <input class="form-check-input" type="checkbox" role="switch" id="dWhenReady">
+                                    <label class="form-check-label text-dark" for="dWhenReady">Also as soon as a batch is ready</label>
+                                    <div class="small text-secondary">A new batch, or one you switch to <strong>Ready to be fixed</strong>, is fixed within about 10 minutes, without waiting for these days. The batches of one analysis go in one run; what is left waits for the days.</div>
+                                </div>
                             </fieldset>
                             <fieldset class="seo-app-when">
                                 <div class="form-check form-switch mb-1">
@@ -556,7 +561,7 @@
     let A = @json($app ?? null);
     const SHORT = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' };
     const RUN = { running: ['bg-info text-white', 'Running'], done: ['bg-success', 'Done'], failed: ['bg-danger', 'Failed'], stopped: ['bg-warning text-dark', 'Stopped'] };
-    const TRIG = { schedule: 'On its days', now: 'Fix now', missed: 'Missed day', manual: 'Started in the app' };
+    const TRIG = { schedule: 'On its days', now: 'Fix now', ready: 'A batch was ready', missed: 'Missed day', manual: 'Started in the app' };
     const plural = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
     function days(el, name, on) {
         $(el).html(Object.keys(A.days).map((d) => '<input type="checkbox" class="btn-check" id="' + name + d + '" value="' + d + '"' + (on.includes(Number(d)) ? ' checked' : '') + ' autocomplete="off">' +
@@ -568,10 +573,12 @@
         $('#dFix').prop('checked', A.fix.on); days('#dFixDays', 'dfd', A.fix.days); $('#dFixTime').val(A.fix.time);
         $('#dAnalyze').prop('checked', A.analyze.on); days('#dAnalyzeDays', 'dad', A.analyze.days); $('#dAnalyzeTime').val(A.analyze.time);
         $('#dReadyNew').prop('checked', A.readyNew);
+        $('#dWhenReadyBox').prop('hidden', A.fixWhenReady === null);
+        $('#dWhenReady').prop('checked', !!A.fixWhenReady);
         whenOn();
     }
     function whenOn() {
-        $('#dFixDays input, #dFixTime').prop('disabled', !$('#dFix').is(':checked'));
+        $('#dFixDays input, #dFixTime, #dWhenReady').prop('disabled', !$('#dFix').is(':checked'));
         $('#dAnalyzeDays input, #dAnalyzeTime').prop('disabled', !$('#dAnalyze').is(':checked'));
     }
     function app() {
@@ -588,7 +595,8 @@
         $('#dState').html(h);
         $('#dDownload').toggleClass('disabled', !A.available).attr('aria-disabled', A.available ? null : 'true').attr('title', A.available ? null : 'Not on this server yet');
         $('#dKey').html('<i class="bx bx-key me-1"></i>' + (a.paired ? 'Make a new connection code' : 'Make a connection code'));
-        $('#dFixNext').html(A.fix.on ? 'Next: ' + esc(A.fix.next) + '. ' + (A.ready ? '<a href="{{ route('seo.plans') }}">' + plural(A.ready, 'thing') + ' ready to be fixed</a>' : 'Nothing is switched ready to be fixed yet.') : 'Off: only Fix now runs it.');
+        const soon = A.fix.readyBatch === 'go' ? ' A batch is ready: the app starts on it at its next look.' : (A.fix.readyBatch === 'wait' ? ' A batch is ready: the app starts on it in a few minutes (it waits until every batch of an analysis is written).' : '');
+        $('#dFixNext').html(A.fix.on ? 'Next: ' + esc(A.fix.next) + '. ' + (A.ready ? '<a href="{{ route('seo.plans') }}">' + plural(A.ready, 'thing') + ' ready to be fixed</a>' : 'Nothing is switched ready to be fixed yet.') + soon : 'Off: only Fix now runs it.');
         $('#dAnalyzeNext').text(A.analyze.on ? 'Next: ' + A.analyze.next + (A.analyze.last ? ', last ' + A.analyze.last : '') : 'Off');
         $('#dSites').html(A.sites.length ? '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th class="text-dark">Website</th><th class="text-dark">Folder in the app</th><th class="text-dark">Sitemap sent to Google</th></tr></thead><tbody>' +
             A.sites.map((x) => '<tr><td class="text-dark">' + esc(x.name) + '<div class="small text-secondary">' + esc(x.business) + '</div></td>' +
@@ -613,7 +621,8 @@
             e.preventDefault();
             const $b = $(this).find('[type=submit]').prop('disabled', true);
             Seo.post(D.save, { autoFix: $('#dFix').is(':checked') ? 1 : 0, fixDays: picked('#dFixDays'), fixTime: $('#dFixTime').val(),
-                autoAnalyze: $('#dAnalyze').is(':checked') ? 1 : 0, analyzeDays: picked('#dAnalyzeDays'), analyzeTime: $('#dAnalyzeTime').val(), readyNew: $('#dReadyNew').is(':checked') ? 1 : 0 })
+                autoAnalyze: $('#dAnalyze').is(':checked') ? 1 : 0, analyzeDays: picked('#dAnalyzeDays'), analyzeTime: $('#dAnalyzeTime').val(), readyNew: $('#dReadyNew').is(':checked') ? 1 : 0,
+                ...(A.fixWhenReady === null ? {} : { fixWhenReady: $('#dWhenReady').is(':checked') ? 1 : 0 }) })
                 .then((res) => { toastr.success(res.message); A = res.data; appForm(); app(); }, () => {}).finally(() => $b.prop('disabled', false));
         });
         $('#dNow').on('click', function () {

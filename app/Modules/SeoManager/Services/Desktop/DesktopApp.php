@@ -6,6 +6,7 @@ use App\Modules\SeoManager\Models\SeoAppRun;
 use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoPage;
 use App\Modules\SeoManager\Models\SeoPageChange;
+use App\Modules\SeoManager\Models\SeoPlan;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
@@ -32,7 +33,8 @@ use RuntimeException;
  * the pc ... push it once done ... also update the sitemap always and resubmit automatically").
  *
  * The app asks (hello) every few minutes whether a run is due: a planned day and time passed since
- * its last run (a day the computer was off runs when it is on again), or "Fix now" was pressed. A run
+ * its last run (a day the computer was off runs when it is on again), "Fix now" was pressed, or
+ * (2026-12-31, readyNow) a batch became "Ready to be fixed" since its last run with work in it. A run
  * (start) gets, per website, what is to do in the batches switched "ready to be fixed":
  *   texts  a page title or description DS AXIS changes itself (TouristGuide.ph, anee.io website
  *          pages): the local Claude writes it, approve() changes the page as Approve does (read back,
@@ -57,6 +59,8 @@ final class DesktopApp
     const TEXTS_PER_SITE = 60;
     const STALE_MINUTES = 30;       // a run the app stopped telling about is over
     const DEPLOY_MINUTES = 10;      // after a push, the sitemap is sent when the site has had time to go live
+    const SETTLE_MINUTES = 5;       // a batch just made ready waits this long: the batches of one analysis go in one run
+    const ANALYSIS_HOURS = 3;       // an analysis still writing batches is waited for, this long at most
     const WHO = 'DS AXIS desktop app';
 
     /** Things that need a person: a connection to make, another website to ask. */
@@ -65,6 +69,8 @@ final class DesktopApp
 
     private static ?bool $ready = null;
 
+    private static ?bool $whenReady = null;
+
     /** The tables and columns are there (the code can be live a moment before its migration). */
     public static function ready(): bool
     {
@@ -72,10 +78,17 @@ final class DesktopApp
             && Schema::hasColumn('seo_plan_items', 'agentState') && Schema::hasColumn('seo_settings', 'appTokenHash') && Schema::hasColumn('seo_sites', 'sitemapDueAt');
     }
 
+    /** Settings > Desktop app > "Also as soon as a batch is ready" is there (2026-12-31). */
+    public static function whenReadyInstalled(): bool
+    {
+        return self::$whenReady ??= Schema::hasColumn('seo_settings', 'fixWhenReady');
+    }
+
     /** Look at the tables again (a migration ran since). */
     public static function forget(): void
     {
         self::$ready = null;
+        self::$whenReady = null;
     }
 
     // ------------------------------------------------------------------ is a run due?
@@ -117,6 +130,8 @@ final class DesktopApp
         $days = $s->fixDays();
         $time = $s->fixTime();
         $asked = $s->fixRequestedAt && (!$last || !$last->startedAt || $s->fixRequestedAt->gt($last->startedAt));
+        $whenReady = (bool) $s->autoFix && self::whenReadyInstalled() && (bool) $s->fixWhenReady;
+        $ready = $whenReady && $since ? self::readyNow((int) $s->usersId, $since) : null;
 
         return [
             'on' => (bool) $s->autoFix,
@@ -124,10 +139,40 @@ final class DesktopApp
             'time' => $time,
             'label' => Schedule::label($days, $time),
             'due' => (bool) $s->autoFix && Schedule::due($days, $time, $since),
-            'now' => (bool) $asked,
+            'now' => (bool) $asked || $ready === 'go',
+            'asked' => (bool) $asked,
+            'whenReady' => $whenReady,
+            'readyBatch' => $ready,   // null | wait | go: a batch ready since the last run, with work for the app
             'next' => $s->autoFix ? Schedule::when(Schedule::next($days, $time)) : null,
             'last' => $last ? $last->toBrief() : null,
         ];
+    }
+
+    /**
+     * (2026-12-31; the user: "when an action plan is created can we do the .exe fix automatically be
+     * triggered to run?") A batch that became "Ready to be fixed" after $since (the last run, or the
+     * pairing): a new one, or one switched on. null: none with something in it for the app; wait: one,
+     * but it was made ready less than SETTLE_MINUTES ago or an analysis is still writing batches (one
+     * analysis, one run); go: the app starts at its next look. What a run leaves waits for its days.
+     */
+    public static function readyNow(int $userId, Carbon $since): ?string
+    {
+        $fresh = SeoPlanBatch::active()->forUser($userId)->where('status', SeoPlanBatch::OPEN)->where('readyToFix', true)->where('readyAt', '>', $since)->get(['id', 'readyAt']);
+        if ($fresh->isEmpty()) {
+            return null;
+        }
+        $items = self::todo($fresh->pluck('id'));
+        $issues = SeoIssue::whereIn('id', $items->pluck('issueIds')->flatten()->unique()->values()->all() ?: [0])->get()->keyBy('id');
+        if (!$items->contains(fn (SeoPlanItem $i) => !in_array(self::kind($i, $issues->only($i->issueIds ?: [])), ['person', 'none'], true))) {
+            return null;   // only what needs the admin, or what DS AXIS does itself
+        }
+        $now = Carbon::now();
+        if ($fresh->max('readyAt')->gt($now->copy()->subMinutes(self::SETTLE_MINUTES))
+            || SeoPlan::active()->forUser($userId)->whereIn('status', [SeoPlan::COLLECTING, SeoPlan::ANALYZING])->where('created_at', '>', $now->copy()->subHours(self::ANALYSIS_HOURS))->exists()) {
+            return 'wait';
+        }
+
+        return 'go';
     }
 
     /** What the app reads each time it asks. $folders: the admin's sites it has a git folder for. */
@@ -176,9 +221,15 @@ final class DesktopApp
         if ($busy) {
             throw new RuntimeException('A run is going on already (begun ' . Schedule::when($busy->startedAt) . ($busy->machine ? ' on ' . $busy->machine : '') . ').');
         }
+        $trigger = in_array($trigger, ['schedule', 'now'], true) ? $trigger : 'now';
+        if ($trigger === 'now') {
+            // (2026-12-31) not "Fix now": a batch that became ready started it
+            $f = self::schedule($s);
+            $trigger = !$f['asked'] && $f['readyBatch'] === 'go' ? 'ready' : 'now';
+        }
         $now = Carbon::now();
         $run = SeoAppRun::create([
-            'usersId' => $uid, 'trigger' => in_array($trigger, ['schedule', 'now'], true) ? $trigger : 'now', 'status' => SeoAppRun::RUNNING,
+            'usersId' => $uid, 'trigger' => $trigger, 'status' => SeoAppRun::RUNNING,
             'machine' => $machine ? mb_substr($machine, 0, 80) : null, 'appVersion' => $version ? mb_substr($version, 0, 20) : null,
             'startedAt' => $now, 'beatAt' => $now, 'stats' => SeoAppRun::STATS, 'delete_status' => 'active',
         ]);
@@ -218,11 +269,7 @@ final class DesktopApp
         if ($batches->isEmpty()) {
             return [];
         }
-        $items = SeoPlanItem::active()->whereIn('batchId', $batches->keys())->where('status', SeoPlanItem::TODO)->orderBy('batchId')->orderBy('itemOrder')->orderBy('id')->get()
-            ->filter(fn (SeoPlanItem $i) => self::wanted($i) && !AccountWork::holds($i))->values();   // settings in the admin's accounts: DS AXIS does them itself
-        // articles the content growth wrote for anee.io and TouristGuide.ph: DS AXIS publishes them itself
-        $held = array_flip(Growth::held($items));
-        $items = $items->filter(fn (SeoPlanItem $i) => !isset($held[$i->id]))->values();
+        $items = self::todo($batches->keys());
         if ($items->isEmpty()) {
             return [];
         }
@@ -272,6 +319,17 @@ final class DesktopApp
         }
 
         return array_values(array_filter($out, fn ($x) => $x['texts'] || $x['content'] || $x['code']));
+    }
+
+    /** The things still to do in these batches that the app may take (read only; work() marks what needs a person). */
+    private static function todo(Collection $batchIds): Collection
+    {
+        $items = SeoPlanItem::active()->whereIn('batchId', $batchIds->all())->where('status', SeoPlanItem::TODO)->orderBy('batchId')->orderBy('itemOrder')->orderBy('id')->get()
+            ->filter(fn (SeoPlanItem $i) => self::wanted($i) && !AccountWork::holds($i))->values();   // settings in the admin's accounts: DS AXIS does them itself
+        // articles the content growth wrote for anee.io and TouristGuide.ph: DS AXIS publishes them itself
+        $held = array_flip(Growth::held($items));
+
+        return $items->filter(fn (SeoPlanItem $i) => !isset($held[$i->id]))->values();
     }
 
     /** The files of the live pages a thing is about: its own page, its problems' pages, and the addresses its words name. */

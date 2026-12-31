@@ -38,6 +38,7 @@ class DesktopAppController extends SeoController
             'app' => $s->appStatus(),
             'fix' => DesktopApp::schedule($s),
             'readyNew' => (bool) $s->readyNew,
+            'fixWhenReady' => DesktopApp::whenReadyInstalled() ? (bool) $s->fixWhenReady : null,   // null: not on this database yet
             'ready' => DesktopApp::readyCount($uid),
             'analyze' => [
                 'on' => (bool) $s->autoAnalyze, 'days' => $analyzeDays, 'time' => $analyzeTime, 'label' => Schedule::label($analyzeDays, $analyzeTime),
@@ -102,6 +103,9 @@ class DesktopAppController extends SeoController
             'fixDays' => implode(',', $fixDays ?: $s->fixDays()), 'fixTime' => $fixTime ?: $s->fixTime(),
             'analyzeDays' => implode(',', $analyzeDays ?: $s->analyzeDays()), 'analyzeTime' => $analyzeTime ?: $s->analyzeTime(),
         ];
+        if (DesktopApp::whenReadyInstalled() && $request->has('fixWhenReady')) {
+            $set['fixWhenReady'] = $request->boolean('fixWhenReady');   // also as soon as a batch is ready (2026-12-31)
+        }
         if ($set['autoAnalyze'] && !$s->autoAnalyze) {
             $set['lastAutoAnalyzeAt'] = Carbon::now();   // turned on: it counts from now, it does not run at once
         }

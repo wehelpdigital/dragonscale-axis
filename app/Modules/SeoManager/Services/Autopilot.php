@@ -130,7 +130,8 @@ final class Autopilot
             $job('app', 'bx-desktop', 'Desktop app', 'Fixes the batches that are ready in each website\'s code (and anee.io\'s page texts) with Claude Code, and pushes.',
                 !$s->autoFix ? 'off' : (!$app['paired'] || $stale ? 'needs' : 'on'),
                 $sched['last']['startedAt'] ?? null, $s->autoFix ? $sched['next'] : null,
-                !$app['paired'] ? 'Not set up on a computer yet.' : ($stale ? 'Not seen since ' . ($app['seenAt'] ?: 'it was set up') . ': is the computer on and the app running?' : DesktopApp::readyCount($userId) . ' batch(es) ready.'),
+                !$app['paired'] ? 'Not set up on a computer yet.' : ($stale ? 'Not seen since ' . ($app['seenAt'] ?: 'it was set up') . ': is the computer on and the app running?' : DesktopApp::readyCount($userId) . ' batch(es) ready.'
+                    . ($sched['whenReady'] ? ' A batch is also fixed within about 10 minutes of being ready.' : '')),
                 !$app['paired'] || $stale ? ['label' => 'Desktop app', 'url' => $settings . '#app'] : null);
         }
 

@@ -25,7 +25,7 @@ class SeoSetting extends BaseModel
         'usersId', 'googleEmail', 'aiModel', 'aiEffort', 'extTokenHint', 'extSeenAt', 'extVersion',
         'extJobsOn', 'dailyAnalyze', 'crawlLimit', 'autoResearch', 'researchDays', 'delete_status',
         'appTokenHint', 'appPairedAt', 'appSeenAt', 'appVersion', 'appMachine', 'appSites', 'autoFix', 'fixDays', 'fixTime', 'fixRequestedAt',
-        'readyNew', 'autoAnalyze', 'analyzeDays', 'analyzeTime', 'lastAutoAnalyzeAt', 'growth', 'autoApprove',
+        'fixWhenReady', 'readyNew', 'autoAnalyze', 'analyzeDays', 'analyzeTime', 'lastAutoAnalyzeAt', 'growth', 'autoApprove',
     ];
 
     protected $hidden = ['googleCredentials', 'aiKey', 'extTokenHash', 'psiKey', 'ubAuth', 'appTokenHash'];
@@ -56,6 +56,7 @@ class SeoSetting extends BaseModel
         'appSites' => 'array',
         'autoFix' => 'boolean',
         'fixRequestedAt' => 'datetime',
+        'fixWhenReady' => 'boolean',   // the app fixes a batch as soon as it is ready too (DesktopApp::readyNow, 2026-12-31)
         'readyNew' => 'boolean',
         'autoApprove' => 'boolean',   // the autopilot puts Claude's titles / descriptions on the pages DS AXIS keeps (Services\AutoApprove)
         'autoAnalyze' => 'boolean',

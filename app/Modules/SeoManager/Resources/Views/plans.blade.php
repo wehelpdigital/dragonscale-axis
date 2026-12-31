@@ -562,6 +562,9 @@
         const where = '<a href="' + esc(APP.settings) + '">Settings &gt; Desktop app</a>';
         if (!APP.paired) { return '<strong>Ready to be fixed</strong>' + by + '. The desktop app is not set up yet: ' + where + ' has the download and the steps.'; }
         if (!APP.on) { return '<strong>Ready to be fixed</strong>' + by + '. Automatic fixing is off: press Fix now in ' + where + ', or switch it on there.'; }
+        if (APP.whenReady) {   // Settings > Desktop app > "Also as soon as a batch is ready" (2026-12-31)
+            return '<strong>Ready to be fixed</strong>' + by + '. The desktop app takes it up within about 10 minutes of it being ready' + (APP.online ? '' : ', as soon as your computer is on') + '; what is left waits for its next run, ' + esc(APP.next) + '. It follows your notes for the AI.';
+        }
         return '<strong>Ready to be fixed</strong>' + by + '. The desktop app fixes it on its next run, ' + esc(APP.next) + (APP.online ? '' : ', or as soon as your computer is on after that') + '. It follows your notes for the AI.';
     }
 
@@ -946,7 +949,7 @@
             if (!on) { go(); return; }
             el.checked = false;   // until the answer
             Seo.confirm({ title: 'Let the desktop app fix ' + b.name + '?', okText: 'Ready to be fixed',
-                html: 'On its next run the desktop app on your computer changes the websites for the ' + s(b.todo, 'thing') + ' still to do in it: new titles and descriptions where DS AXIS keeps the page, the rest in each website\'s code, which it pushes to its git host. ' +
+                html: (APP && APP.whenReady ? 'Within about 10 minutes' : 'On its next run') + ' the desktop app on your computer changes the websites for the ' + s(b.todo, 'thing') + ' still to do in it: new titles and descriptions where DS AXIS keeps the page, the rest in each website\'s code, which it pushes to its git host. ' +
                     'Each one it fixes is marked done, and DS AXIS checks it on the live website.<span class="d-block mt-2">It follows your notes for the AI. What only you can do (a setup, a link from another website) stays to do.</span>' })
                 .then((y) => { if (y) { el.checked = true; go(); } });
         })

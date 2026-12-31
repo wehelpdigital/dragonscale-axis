@@ -339,6 +339,76 @@ class DesktopAppTest extends SeoTestCase
         $this->assertStringStartsWith('MZ', file_get_contents($this->actingAs($this->admin())->get('/seo-app-download')->assertOk()->baseResponse->getFile()->getPathname()));
     }
 
+    /** 2026-12-31: "when an action plan is created can we do the .exe fix automatically be triggered to run?" */
+    public function test_a_batch_that_becomes_ready_starts_the_app_within_minutes(): void
+    {
+        $site = $this->site('anee', 'https://anee.io');
+        $token = $this->pair();   // Friday 10:00, a day it fixes: just paired, so not due
+        $uid = $this->admin()->id;
+        $hello = fn () => $this->api($token, 'hello')->assertOk()->json('data.fix');
+        $f = $hello();
+        $this->assertSame([true, null, false, false], [$f['whenReady'], $f['readyBatch'], $f['now'], $f['due']]);
+        $this->assertTrue($this->actingAs($this->admin())->getJson('/seo-app-status')->json('data.fixWhenReady'), 'on for everyone');
+
+        // the analysis writes a batch, ready by itself: only what needs the admin in it, nothing for the app
+        $this->travelTo(Carbon::parse('2026-12-18 10:30', 'Asia/Manila'));
+        $b = PlanMaker::newBatch($uid, 'anee', 0);
+        $this->assertTrue($b->readyToFix);
+        $this->thing($b, $site, ['title' => 'Connect Google Analytics', 'checkRule' => ['type' => 'ga_connected', 'value' => null], 'taskGroup' => 'setup']);
+        $this->travelTo(Carbon::parse('2026-12-18 10:40', 'Asia/Manila'));
+        $this->assertNull($hello()['readyBatch']);
+
+        // with work for the app: a few minutes for the rest of the analysis, and while one is still writing
+        $b2 = PlanMaker::newBatch($uid, 'anee', 0);
+        $this->thing($b2, $site, ['title' => 'Give mais a heading', 'issueIds' => [$this->issue($site)->id]]);
+        $this->travelTo(Carbon::parse('2026-12-18 10:42', 'Asia/Manila'));
+        $this->assertSame(['wait', false], [$hello()['readyBatch'], $hello()['now']]);
+        $plan = SeoPlan::create(['usersId' => $uid, 'businessKey' => 'tg', 'status' => SeoPlan::ANALYZING, 'siteIds' => [], 'delete_status' => 'active']);
+        $this->travelTo(Carbon::parse('2026-12-18 10:50', 'Asia/Manila'));
+        $this->assertSame('wait', $hello()['readyBatch'], 'another company is still being written: one analysis, one run');
+        $plan->update(['status' => SeoPlan::DONE]);
+        $f = $hello();
+        $this->assertSame(['go', true, false, false], [$f['readyBatch'], $f['now'], $f['asked'], $f['due']]);
+        $this->actingAs($this->admin())->get('/seo-settings')->assertOk()->assertSee('Also as soon as a batch is ready');
+        $this->assertSame('go', $this->actingAs($this->admin())->getJson('/seo-app-status')->json('data.fix.readyBatch'));
+
+        // the app starts: the run says why, and it is not asked for again
+        $run = $this->api($token, 'start', ['trigger' => 'now'])->assertOk()->json('data');
+        $this->assertSame('ready', SeoAppRun::find($run['runId'])->trigger);
+        $this->assertSame([$site->id], array_column($run['sites'], 'id'));
+        $this->assertSame([null, false], [$hello()['readyBatch'], $hello()['now']]);
+        // Fix now is still Fix now
+        $this->travelTo(Carbon::parse('2026-12-18 10:52', 'Asia/Manila'));
+        $this->actingAs($this->admin())->postJson('/seo-app-now')->assertOk();
+        $this->assertTrue($hello()['now']);
+        $this->assertSame('now', SeoAppRun::find($this->api($token, 'start', ['trigger' => 'now'])->json('data.runId'))->trigger);
+
+        // a batch switched on by hand starts it too
+        SeoSetting::for($uid)->update(['readyNew' => false]);
+        $b3 = PlanMaker::newBatch($uid, 'anee', 0);
+        $this->thing($b3, $site, ['title' => 'Give palay a heading', 'issueIds' => [$this->issue($site)->id]]);
+        $this->travelTo(Carbon::parse('2026-12-18 11:00', 'Asia/Manila'));
+        $this->assertNull($hello()['readyBatch'], 'not switched on yet');
+        $this->assertStringContainsString('The desktop app starts on it within about 10 minutes.',
+            $this->actingAs($this->admin())->postJson('/seo-plans-batch', ['id' => $b3->id, 'act' => 'ready', 'on' => 1])->assertOk()->json('message'));
+        $this->assertSame('wait', $hello()['readyBatch']);
+        $this->travelTo(Carbon::parse('2026-12-18 11:06', 'Asia/Manila'));
+        $this->assertTrue($hello()['now']);
+        $this->assertTrue($this->actingAs($this->admin())->get('/seo-plans?business=anee')->assertOk()->viewData('app')['whenReady']);
+
+        // switched off in Settings: it waits for its days again (and so with automatic fixing off)
+        $save = fn (array $d) => $this->actingAs($this->admin())->postJson('/seo-app-save', $d + ['autoFix' => 1, 'fixDays' => [2, 5], 'fixTime' => '10:00', 'autoAnalyze' => 1, 'analyzeDays' => [1, 4], 'analyzeTime' => '06:00', 'readyNew' => 1])->assertOk();
+        $save([]);
+        $this->assertTrue($hello()['now'], 'left out: the switch keeps what it was');
+        $this->assertFalse($save(['fixWhenReady' => 0])->json('data.fixWhenReady'));
+        $f = $hello();
+        $this->assertSame([false, null, false], [$f['whenReady'], $f['readyBatch'], $f['now']]);
+        $save(['fixWhenReady' => 1, 'autoFix' => 0]);
+        $this->assertSame([false, false], [$hello()['whenReady'], $hello()['now']]);
+        $save(['fixWhenReady' => 1]);
+        $this->assertTrue($hello()['now']);
+    }
+
     /** MySQL refuses what is longer than its column (SQLite does not say so). */
     public function test_long_words_fit_their_columns(): void
     {

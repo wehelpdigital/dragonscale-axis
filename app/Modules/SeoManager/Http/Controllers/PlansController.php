@@ -82,7 +82,7 @@ class PlansController extends SeoController
         $s = SeoSetting::for($this->uid());
         $when = DesktopApp::schedule($s);
 
-        return ['paired' => $s->appStatus()['paired'], 'online' => $s->appStatus()['online'], 'on' => $when['on'], 'label' => $when['label'], 'next' => $when['next'],
+        return ['paired' => $s->appStatus()['paired'], 'online' => $s->appStatus()['online'], 'on' => $when['on'], 'label' => $when['label'], 'next' => $when['next'], 'whenReady' => $when['whenReady'],
             'settings' => route('seo.settings') . '#app', 'maxTries' => DesktopApp::MAX_TRIES];
     }
 
@@ -626,8 +626,12 @@ class PlansController extends SeoController
                 $s = SeoSetting::for($this->uid());
                 $when = DesktopApp::schedule($s);
 
+                // (2026-12-31) "Also as soon as a batch is ready": the app starts on it at its next look
+                $soon = $when['readyBatch'] !== null ? ($s->appStatus()['online'] ? 'The desktop app starts on it within about ' . (DesktopApp::SETTLE_MINUTES + 5) . ' minutes.'
+                    : 'The desktop app starts on it as soon as your computer is on and the app is running.') : null;
+
                 return $this->ok($on ? $b->name() . ' is ready to be fixed. ' . (!$s->appStatus()['paired'] ? 'Set up the desktop app in Settings, then it fixes it.'
-                        : ($when['on'] ? 'The desktop app fixes it on its next run (' . $when['next'] . ').' : 'Automatic fixing is off in Settings: press Fix now there, or switch it on.'))
+                        : ($soon ?: ($when['on'] ? 'The desktop app fixes it on its next run (' . $when['next'] . ').' : 'Automatic fixing is off in Settings: press Fix now there, or switch it on.')))
                     : $b->name() . ' is not ready to be fixed any more: the desktop app leaves it alone.', ['batch' => $b->fresh()->toBrief()]);
             case 'delete':
                 SeoPlanItem::where('batchId', $b->id)->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
