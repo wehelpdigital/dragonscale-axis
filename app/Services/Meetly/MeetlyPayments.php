@@ -47,9 +47,8 @@ use Illuminate\Support\Str;
  *   cancel()             a pending payment Meetly gives up ("cancelled").
  *   refund()             a person sent a paid payment's money back ("refunded"):
  *                        in LemonJuice > Payments, or by refunding its order in
- *                        /ecom-orders (orderRefunded()). Meetly ends the team
- *                        accounts it paid for by itself; what other items gave
- *                        is taken back by hand on the client's page.
+ *                        /ecom-orders (orderRefunded()). LemonJuice then takes
+ *                        back what it gave by itself (refundTakesBack()).
  *   sweep()              meetly:run: pending payments past 72 h → "expired";
  *                        PayPal orders a buyer approved but never came back from.
  *
@@ -543,6 +542,18 @@ class MeetlyPayments
         }
 
         return $payment;
+    }
+
+    /** What LemonJuice takes back by itself once a payment is refunded, in a sentence for the person refunding it. */
+    public static function refundTakesBack(MeetlyPayment $payment): string
+    {
+        return match ($payment->itemType) {
+            'team' => 'LemonJuice takes back the months of team accounts it paid for: the members go back to their own accounts.',
+            'hours', 'credits' => 'LemonJuice takes back the webinar time it bought that is not used yet.',
+            'ai' => 'LemonJuice takes back the AI credits it bought that are not used yet.',
+            'storage' => 'LemonJuice ends the extra storage it bought.',
+            default => 'LemonJuice takes back the plan time it bought: the account goes back to the plan it would otherwise have.',
+        };
     }
 
     /**

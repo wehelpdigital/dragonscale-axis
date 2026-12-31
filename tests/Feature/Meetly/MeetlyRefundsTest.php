@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Refunds (2026-12-31): after sending a paid payment's money back, a person marks it refunded in LemonJuice >
  * Payments, or refunds its order in /ecom-orders. Either way the payment, its order and its sale become refunded and
- * Meetly hears about it (payment.updated, status refunded), where the team accounts it paid for end by themselves.
+ * Meetly hears about it (payment.updated, status refunded), where what it gave is taken back by itself.
  */
 class MeetlyRefundsTest extends MeetlyTestCase
 {
@@ -31,11 +31,11 @@ class MeetlyRefundsTest extends MeetlyTestCase
 
         $this->actingAs($admin)->get(route('meetly-payments.show', ['id' => $payment->id]))->assertOk()
             ->assertSee('Mark as refunded')
-            ->assertSee('The team accounts it paid for end in LemonJuice by themselves');
+            ->assertSee('LemonJuice takes back the months of team accounts it paid for');
 
         $this->actingAs($admin)->post(route('meetly-payments.refund'), ['id' => $payment->id, 'note' => 'Sent back to your GCash.', 'adminNote' => 'Asked within 7 days.'])
             ->assertRedirect(route('meetly-payments.show', ['id' => $payment->id]))
-            ->assertSessionHas('success', 'Refunded and Meetly was told. The team accounts it paid for end by themselves.');
+            ->assertSessionHas('success', 'Refunded and Meetly was told. LemonJuice takes back the months of team accounts it paid for: the members go back to their own accounts.');
 
         $payment->refresh();
         $this->assertSame(['refunded', 'Sent back to your GCash.'], [$payment->status, $payment->note]);
@@ -74,7 +74,7 @@ class MeetlyRefundsTest extends MeetlyTestCase
         $this->assertSame('review', $payment->fresh()->status);
     }
 
-    public function test_what_other_items_gave_is_taken_back_by_hand(): void
+    public function test_a_refunded_plan_says_what_lemonjuice_takes_back(): void
     {
         $this->upsertClient('u_123', 'free')->assertOk();
         $token = $this->checkoutToken();
@@ -84,9 +84,9 @@ class MeetlyRefundsTest extends MeetlyTestCase
         $admin = $this->admin();
 
         $this->actingAs($admin)->get(route('meetly-payments.show', ['id' => $payment->id]))->assertOk()
-            ->assertSee('LemonJuice does not take back what it gave');
+            ->assertSee('LemonJuice takes back the plan time it bought');
         $this->actingAs($admin)->post(route('meetly-payments.refund'), ['id' => $payment->id])
-            ->assertSessionHas('success', 'Refunded and Meetly was told. Take back what it gave by hand on the client’s page.');
+            ->assertSessionHas('success', 'Refunded and Meetly was told. LemonJuice takes back the plan time it bought: the account goes back to the plan it would otherwise have.');
 
         $this->assertSame('refunded', $payment->fresh()->status);
         $this->assertNull($payment->fresh()->note);

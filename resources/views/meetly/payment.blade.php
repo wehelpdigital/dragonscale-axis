@@ -203,11 +203,7 @@
                         <div class="card-body">
                             <div class="sec-title">Refund</div>
                             <p class="text-secondary small mb-2">Send the {{ $payment->amountLabel() }} back first ({{ $payment->methodLabel() ?? 'the way it was paid' }}), then mark it here. The payment and its /ecom-orders order become refunded, and Meetly is told.</p>
-                            @if ($payment->itemType === 'team')
-                                <p class="text-secondary small">The team accounts it paid for end in LemonJuice by themselves: their members go back to their own accounts.</p>
-                            @else
-                                <p class="text-secondary small">LemonJuice does not take back what it gave ({{ \App\Services\Meetly\MeetlyPayments::itemLabel($payment) }}): change that by hand on @if ($client)<a href="{{ route('meetly-clients.show', ['ref' => $client->ref]) }}">the client’s page</a>@else the client’s page @endif.</p>
-                            @endif
+                            <p class="text-secondary small">{{ \App\Services\Meetly\MeetlyPayments::refundTakesBack($payment) }}</p>
                             <form method="POST" action="{{ route('meetly-payments.refund') }}" onsubmit="return confirm('Mark this payment of {{ $payment->amountLabel() }} as refunded? It cannot be undone.');">
                                 @csrf
                                 <input type="hidden" name="id" value="{{ $payment->id }}">

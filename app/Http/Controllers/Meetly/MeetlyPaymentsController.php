@@ -132,15 +132,13 @@ class MeetlyPaymentsController extends MeetlyController
             'Rejected. The buyer sees your note in Meetly.');
     }
 
-    /** The money was sent back: the payment becomes refunded (team accounts it paid for end in Meetly by themselves). */
+    /** The money was sent back: the payment becomes refunded (LemonJuice takes back what it gave by itself). */
     public function refund(Request $request)
     {
-        $team = MeetlyPayment::active()->whereKey($this->id($request->input('id')))->value('itemType') === 'team';
+        $payment = MeetlyPayment::active()->find($this->id($request->input('id')));
 
         return $this->act($request, fn (MeetlyPayment $p) => $this->payments->refund($p, (int) Auth::id(), $request->input('note'), $request->input('adminNote')),
-            'Refunded and Meetly was told. '.($team
-                ? 'The team accounts it paid for end by themselves.'
-                : 'Take back what it gave by hand on the client’s page.'));
+            'Refunded and Meetly was told. '.($payment ? MeetlyPayments::refundTakesBack($payment) : ''));
     }
 
     public function recheck(Request $request)
