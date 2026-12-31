@@ -395,7 +395,7 @@ class StudioFlowsReportController extends StudioBaseController
         }
 
         return StudioAccountStats::accounts($brandId)
-            ->filter(fn (StudioAccount $a) => in_array((int) $a->brandId, $ids, true) && (! $platform || $a->platform === $platform))
+            ->filter(fn (StudioAccount $a) => in_array((int) $a->brandId, $ids, true) && (! $platform || $a->platform === $platform) && $a->usableBy($this->uid()))
             ->values();
     }
 

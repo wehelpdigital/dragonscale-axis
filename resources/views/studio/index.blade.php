@@ -155,7 +155,7 @@
                         @foreach ($brands as $b)
                             <div class="st-brand mb-2">
                                 @include('studio._brand-logo', ['b' => $b])
-                                <div><b class="text-dark d-block">{{ $b->name }}</b><small class="text-secondary">{{ $b->accounts()->count() }} account(s) connected</small></div>
+                                <div><b class="text-dark d-block">{{ $b->name }}</b><small class="text-secondary">{{ $b->accounts()->usableBy(auth()->id())->count() }} account(s) connected</small></div>
                             </div>
                         @endforeach
                         <a href="{{ route('studio-settings.index') }}" class="btn btn-sm btn-light w-100 mt-1"><i class="bx bx-link me-1"></i>Connect social accounts</a>

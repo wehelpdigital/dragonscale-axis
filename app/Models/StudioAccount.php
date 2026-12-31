@@ -41,6 +41,27 @@ class StudioAccount extends BaseModel
         return $query->where('usersId', $userId);
     }
 
+    /**
+     * (2026-12-31, the user: "make company LinkedIn posts go to each admin's own profile") The accounts an
+     * admin posts with: every company's pages, and of a platform whose one account posts for every company
+     * (config oneForAll: the LinkedIn profile) only their own copies, so a company's LinkedIn post goes on
+     * the profile of the admin who made it.
+     */
+    public function scopeUsableBy($query, ?int $userId)
+    {
+        $own = \App\Services\Studio\Platforms\StudioPlatforms::oneForAllPlatforms();
+        if (! $own) {
+            return $query;
+        }
+
+        return $query->where(fn ($q) => $q->whereNotIn('platform', $own)->orWhere('usersId', (int) $userId));
+    }
+
+    public function usableBy(?int $userId): bool
+    {
+        return ! \App\Services\Studio\Platforms\StudioPlatforms::oneForAll((string) $this->platform) || (int) $this->usersId === (int) $userId;
+    }
+
     public function brand()
     {
         return $this->belongsTo(StudioBrand::class, 'brandId');

@@ -148,16 +148,6 @@ class StudioBrand extends BaseModel
         return in_array($brandKey, (array) config('studio.brand_platforms.personal_keys', []), true) || str_starts_with($brandKey, self::PERSONAL_PREFIX);
     }
 
-    /**
-     * (2026-12-31) True when this brand's one-for-all account (the LinkedIn profile the companies post on)
-     * is shared with the companies: a company, or the first admin's own (personal_keys: John Tugare's).
-     * Another admin's personal account keeps its own profiles to itself and never gets someone else's.
-     */
-    public function sharesOneForAll(): bool
-    {
-        return ! $this->isPersonal() || in_array((string) $this->brandKey, (array) config('studio.brand_platforms.personal_keys', []), true);
-    }
-
     /** @return list<string> */
     public static function defaultPlatforms(string $brandKey): array
     {

@@ -75,7 +75,7 @@ class StudioLinkedinProfileForAllTest extends StudioTestCase
         ]);
         $this->as()->get(route('studio-oauth.callback', ['code' => 'c1', 'state' => (string) session('studio_oauth.state')]))
             ->assertRedirect(route('studio-settings.index'))
-            ->assertSessionHas('success', 'LinkedIn profile John Tugare connected to John Tugare, and to every other company that posts to LinkedIn (one profile for all).');
+            ->assertSessionHas('success', 'LinkedIn profile John Tugare connected to John Tugare, and to every other company that posts to LinkedIn: your own profile, for the posts you make (each admin connects their own).');
 
         $this->assertSame([
             'aneeio' => [['other-member', 'other-token']],

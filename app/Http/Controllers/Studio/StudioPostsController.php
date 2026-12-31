@@ -203,7 +203,7 @@ class StudioPostsController extends StudioBaseController
         }
         $brand = $post->brand;
         // 2026-12-09: accounts that take videos too (a reel goes to Facebook / Instagram Reels, YouTube Shorts, TikTok)
-        $accounts = StudioAccount::active()->where('brandId', $post->brandId)->get()
+        $accounts = StudioAccount::active()->where('brandId', $post->brandId)->usableBy($this->uid())->get() // (2026-12-31) the admin's own LinkedIn
             ->filter(fn (StudioAccount $a) => ! \App\Services\Studio\Platforms\StudioPlatforms::isOff((string) $a->platform)
                 && ((bool) ($a->platformInfo()['image'] ?? false) || (bool) ($a->platformInfo()['video'] ?? false)) && (! $brand || $brand->usesPlatform($a->platform)))
             ->map(fn (StudioAccount $a) => [

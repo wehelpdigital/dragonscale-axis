@@ -84,7 +84,8 @@ $(function () {
      * with": by default the first company with other accounts ticked (else the one
      * the composer was opened for, else the first that has it). Its target is that
      * company's copy of the account, so the LinkedIn post sits in that company's post
-     * of the group (and its numbers count for that company).
+     * of the group (and its numbers count for that company). (2026-12-31) Each admin's
+     * own: the page gets only the signed-in admin's copies, so the post goes on their profile.
      */
     const oneForAll = (platform) => !!plat(platform).oneForAll;
     const liRows = () => {

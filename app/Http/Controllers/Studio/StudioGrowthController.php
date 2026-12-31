@@ -111,8 +111,8 @@ class StudioGrowthController extends StudioBaseController
         $accountIds = $this->ints($request->input('accounts'));
 
         $all = StudioAccountStats::installed() ? StudioAccountStats::accounts()->load('brand') : collect();
-        // (2026-12-31) the companies' pages and the admin's own personal account, never another admin's
-        $all = $all->filter(fn (StudioAccount $a) => ! $a->brand || $a->brand->visibleTo($this->uid()))->values();
+        // (2026-12-31) the companies' pages and the admin's own personal account and LinkedIn, never another admin's
+        $all = $all->filter(fn (StudioAccount $a) => (! $a->brand || $a->brand->visibleTo($this->uid())) && $a->usableBy($this->uid()))->values();
         // each level narrows the next: the pages to pick from are the ones the company / network / kind leave
         $choices = $all->filter(fn (StudioAccount $a) => (! $brandIds || in_array((int) $a->brandId, $brandIds, true))
             && (! $networks || in_array($this->network($a), $networks, true))

@@ -31,7 +31,10 @@ class StudioSettingsController extends StudioBaseController
             return view('studio.not-installed');
         }
         // (2026-12-31) every admin has a personal account of their own, to connect their own profiles on
-        StudioBrand::personalFor($this->uid(), true);
+        $personal = StudioBrand::personalFor($this->uid(), true);
+        if ($personal && ($personal->wasRecentlyCreated || $personal->wasChanged('delete_status'))) {
+            StudioPlatforms::shareTo($personal); // their LinkedIn, if they connected it on a company already
+        }
         $apps = [];
         foreach (StudioPlatforms::offeredApps() as $key => $app) {
             $apps[$key] = $app + [
@@ -50,7 +53,8 @@ class StudioSettingsController extends StudioBaseController
         }
 
         return view('studio.settings', [
-            'brands' => StudioBrand::active()->visibleTo($this->uid())->ordered()->with(['accounts', 'theme'])->get(),
+            // (2026-12-31) each company with the admin's own LinkedIn copy only (StudioAccount::usableBy)
+            'brands' => StudioBrand::active()->visibleTo($this->uid())->ordered()->with(['accounts' => fn ($q) => $q->usableBy($this->uid()), 'theme'])->get(),
             'themes' => $this->themes(),
             'apps' => $apps,
             'platforms' => StudioPlatforms::offered(),
@@ -340,16 +344,15 @@ class StudioSettingsController extends StudioBaseController
             return $this->ok(['id' => $account->id], $account->platformInfo()['label'] . ' ' . $account->displayName() . ' added to ' . $brand->name . '.');
         }
         $account = StudioAccount::active()->with('brand')->find((int) $request->input('id'));
-        // (2026-12-31) another admin's personal account is theirs alone
-        if (! $account || ($account->brand && ! $account->brand->visibleTo($this->uid()))) {
+        // (2026-12-31) another admin's personal account is theirs alone, and so is their LinkedIn on the companies
+        if (! $account || ($account->brand && ! $account->brand->visibleTo($this->uid())) || ! $account->usableBy($this->uid())) {
             return $this->fail('Account not found.', 404);
         }
         if ($request->input('action') === 'disconnect') {
             // the LinkedIn profile is one sign-in for every company: it goes from all of them
-            // (2026-12-31: from the brands that share it, never from another admin's personal account)
-            $sharing = StudioBrand::active()->get()->filter(fn (StudioBrand $b) => $b->sharesOneForAll())->pluck('id')->all();
-            $rows = StudioPlatforms::oneForAll((string) $account->platform) && (! $account->brand || $account->brand->sharesOneForAll())
-                ? StudioAccount::active()->where('platform', $account->platform)->where('externalId', $account->externalId)->whereIn('brandId', $sharing ?: [0])->get()
+            // (2026-12-31: this admin's own copies; the other admins' LinkedIn stay)
+            $rows = StudioPlatforms::oneForAll((string) $account->platform)
+                ? StudioAccount::active()->where('platform', $account->platform)->where('externalId', $account->externalId)->where('usersId', $account->usersId)->get()
                 : collect([$account]);
             if (! $rows->contains('id', $account->id)) {
                 $rows->push($account);
@@ -436,7 +439,7 @@ class StudioSettingsController extends StudioBaseController
         }
 
         return $back->with('success', implode(', ', $names) . ' connected to ' . $brand->name
-            . ($shared ? ', and to every other company that posts to LinkedIn (one profile for all).' : '.'));
+            . ($shared ? ', and to every other company that posts to LinkedIn: your own profile, for the posts you make (each admin connects their own).' : '.'));
     }
 
     /** The Pages / Instagram accounts the admin ticked after signing in with Facebook: picks[] = candidate index. */

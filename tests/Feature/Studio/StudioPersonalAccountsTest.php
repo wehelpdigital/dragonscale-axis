@@ -23,8 +23,9 @@ use Illuminate\Support\Facades\Http;
  *
  * The John Tugare brand becomes the first admin's (admin@themesbrand.com) personal account; every other
  * admin gets one of their own on Studio > Settings, and sees the companies and their own personal account
- * only. A personal LinkedIn profile other than the first admin's is never put on the companies, and the
- * AI writer's notes (Studio > My writing) are each admin's own. Mira and John are made-up admins here.
+ * only. Each admin's LinkedIn profile is put on every company as their own copy (later the same day: "make
+ * company LinkedIn posts go to each admin's own profile"), and the AI writer's notes (Studio > My writing)
+ * are each admin's own. Mira and John are made-up admins here.
  */
 class StudioPersonalAccountsTest extends StudioTestCase
 {
@@ -116,36 +117,98 @@ class StudioPersonalAccountsTest extends StudioTestCase
         $this->assertContains($johnsProfile->id, collect($this->actingAs($john)->getJson(route('studio-growth.data'))->json('data.accounts'))->pluck('id')->all());
     }
 
-    public function test_a_personal_linkedin_profile_stays_on_its_own_personal_account(): void
+    /**
+     * (2026-12-31, later, the user: "make company LinkedIn posts go to each admin's own profile") Each admin's
+     * LinkedIn profile is copied on every company that posts to LinkedIn, and each admin posts on their own.
+     */
+    public function test_company_linkedin_posts_go_on_each_admins_own_profile(): void
     {
         $john = $this->john();
         $this->migrate();
         $mira = $this->mira();
         $this->actingAs($mira)->get(route('studio-settings.index'))->assertOk();
         $mine = StudioBrand::where('ownerId', $mira->id)->firstOrFail();
+        $anee = $this->brand('aneeio');
+        $jt = $this->brand('johntugare');
 
-        // the first admin's LinkedIn: every company posts on it, as before
-        StudioPlatforms::shareAccount($this->connected($this->brand('johntugare'), 'linkedin', 'john-member', $john));
-        $this->assertTrue(StudioAccount::active()->where('brandId', $this->brand('aneeio')->id)->where('externalId', 'john-member')->exists());
+        // the first admin's LinkedIn: on every company and on John Tugare, never on her personal account
+        StudioPlatforms::shareAccount($this->connected($jt, 'linkedin', 'john-member', $john));
+        $johns = StudioAccount::active()->where('brandId', $anee->id)->where('externalId', 'john-member')->firstOrFail();
+        $this->assertSame($john->id, (int) $johns->usersId);
         $this->assertFalse(StudioAccount::active()->where('brandId', $mine->id)->where('platform', 'linkedin')->exists(), 'never on another admin\'s personal account');
 
-        // hers: on her personal account only
+        // hers: on her personal account and every company too, as her own copy; never on John Tugare
         $hers = $this->connected($mine, 'linkedin', 'mira-member', $mira);
         StudioPlatforms::shareAccount($hers);
-        $this->assertSame([$mine->id], StudioAccount::active()->where('externalId', 'mira-member')->pluck('brandId')->map(fn ($v) => (int) $v)->all());
+        $companies = StudioBrand::active()->whereNull('ownerId')->get()->filter(fn (StudioBrand $b) => $b->usesPlatform('linkedin'))->pluck('id')->map(fn ($v) => (int) $v)->sort()->values()->all();
+        $this->assertSame(collect($companies)->push($mine->id)->sort()->values()->all(),
+            StudioAccount::active()->where('externalId', 'mira-member')->pluck('brandId')->map(fn ($v) => (int) $v)->sort()->values()->all());
+        $this->assertSame([$mira->id], StudioAccount::active()->where('externalId', 'mira-member')->distinct()->pluck('usersId')->map(fn ($v) => (int) $v)->all());
+        $this->assertSame(2, StudioAccount::active()->where('brandId', $anee->id)->where('platform', 'linkedin')->count(), 'one copy per admin');
+        $herCopy = StudioAccount::active()->where('brandId', $anee->id)->where('externalId', 'mira-member')->firstOrFail();
 
-        // a new company that posts to LinkedIn gets the first admin's, never hers
+        // each composer shows the admin's own copy only
+        $linkedinOf = fn ($res) => $res->viewData('brands')->firstWhere('id', $anee->id)->accounts->where('platform', 'linkedin')->pluck('externalId')->values()->all();
+        $this->assertSame(['mira-member'], $linkedinOf($this->actingAs($mira)->get(route('studio-scheduler.index'))->assertOk()));
+        $this->assertSame(['john-member'], $linkedinOf($this->actingAs($john)->get(route('studio-scheduler.index'))->assertOk()));
+        $this->assertSame(['mira-member'], $linkedinOf($this->actingAs($mira)->get(route('studio-settings.index'))->assertOk()));
+
+        // a company post she makes goes on her profile; John's copy is refused
+        $media = $this->media('image', 1500, ['usersId' => $mira->id]);
+        $save = fn (StudioAccount $a) => $this->actingAs($mira)->postJson(route('studio-scheduler.save'), ['brandId' => $anee->id, 'mediaId' => $media->id, 'caption' => 'Hello',
+            'when' => 'later', 'scheduledAt' => now('Asia/Manila')->addDay()->format('Y-m-d H:i'), 'targets' => [['accountId' => $a->id]]]);
+        $save($johns)->assertStatus(422)->assertSee('An account picked is not connected');
+        $save($herCopy)->assertOk();
+        $this->assertSame([$herCopy->id], \App\Models\StudioPostTarget::active()->whereIn('postId', \App\Models\StudioPost::where('usersId', $mira->id)->select('id'))->pluck('accountId')->map(fn ($v) => (int) $v)->all());
+
+        // a new company that posts to LinkedIn gets every admin's
         $this->actingAs($mira)->postJson(route('studio-settings.brand'), ['action' => 'save', 'name' => 'Mira Bakes', 'platformsField' => 1, 'platforms' => ['linkedin']])->assertOk();
         $bakes = StudioBrand::where('name', 'Mira Bakes')->firstOrFail();
-        $this->assertSame(['john-member'], StudioAccount::active()->where('brandId', $bakes->id)->pluck('externalId')->all());
+        $this->assertEqualsCanonicalizing(['john-member', 'mira-member'], StudioAccount::active()->where('brandId', $bakes->id)->pluck('externalId')->all());
 
-        // disconnecting the companies' LinkedIn leaves hers
-        $this->actingAs($john)->postJson(route('studio-settings.account'), ['action' => 'disconnect', 'id' => StudioAccount::active()->where('brandId', $this->brand('aneeio')->id)->where('platform', 'linkedin')->value('id')])->assertOk();
-        $this->assertFalse(StudioAccount::active()->where('externalId', 'john-member')->exists());
-        $this->assertSame('active', $hers->fresh()->delete_status);
+        // she cannot disconnect John's; disconnecting hers takes it off everywhere and leaves his
+        $this->actingAs($mira)->postJson(route('studio-settings.account'), ['action' => 'disconnect', 'id' => $johns->id])->assertStatus(404);
+        $this->actingAs($mira)->postJson(route('studio-settings.account'), ['action' => 'disconnect', 'id' => $herCopy->id])->assertOk()
+            ->assertJsonPath('message', 'LinkedIn profile linkedin mira-member disconnected from every company. Scheduled posts to it will fail until it is connected again.');
+        $this->assertFalse(StudioAccount::active()->where('externalId', 'mira-member')->exists());
+        $this->assertSame(count($companies) + 2, StudioAccount::active()->where('externalId', 'john-member')->count(), 'his stay: the companies, Mira Bakes and John Tugare');
 
         $this->app('linkedin');
-        $this->actingAs($mira)->get(route('studio-settings.index'))->assertOk()->assertSee('Your own LinkedIn profile, for your personal posts only');
+        $this->actingAs($mira)->get(route('studio-settings.index'))->assertOk()->assertSee('each admin connects their own');
+    }
+
+    /** The migration of 2026-12-31 (400000): owners put right, every admin's profile on the companies, pending posts moved. */
+    public function test_the_migration_puts_each_admins_linkedin_on_the_companies(): void
+    {
+        $john = $this->john();
+        $this->migrate();
+        $mira = $this->mira();
+        $other = $this->admin('helper@example.test');
+        $this->actingAs($mira)->get(route('studio-settings.index'))->assertOk();
+        $mine = StudioBrand::where('ownerId', $mira->id)->firstOrFail();
+        $anee = $this->brand('aneeio');
+
+        // John Tugare's LinkedIn was connected while signed in as another user: it and its copy become John's
+        $this->connected($this->brand('johntugare'), 'linkedin', 'john-member', $other);
+        $johnsCopy = $this->connected($anee, 'linkedin', 'john-member', $other);
+        // hers stayed on her personal account (the morning's rule)
+        $this->connected($mine, 'linkedin', 'mira-member', $mira);
+        // a post of hers made for anee.io went on John's profile
+        $post = \App\Models\StudioPost::create(['usersId' => $mira->id, 'brandId' => $anee->id, 'mediaId' => $this->media('image', 1500, ['usersId' => $mira->id])->id,
+            'caption' => 'c', 'status' => 'scheduled', 'scheduledAt' => now()->addDay(), 'delete_status' => 'active']);
+        $target = \App\Models\StudioPostTarget::create(['postId' => $post->id, 'accountId' => $johnsCopy->id, 'platform' => 'linkedin', 'status' => 'scheduled',
+            'scheduledAt' => now()->addDay(), 'delete_status' => 'active']);
+
+        (require base_path('database/migrations/2026_12_31_400000_studio_linkedin_each_admin.php'))->up();
+
+        $this->assertSame([$john->id], StudioAccount::active()->where('externalId', 'john-member')->distinct()->pluck('usersId')->map(fn ($v) => (int) $v)->all());
+        $herCopy = StudioAccount::active()->where('brandId', $anee->id)->where('externalId', 'mira-member')->firstOrFail();
+        $this->assertSame($mira->id, (int) $herCopy->usersId);
+        $this->assertFalse(StudioAccount::active()->where('brandId', $this->brand('johntugare')->id)->where('externalId', 'mira-member')->exists());
+        $this->assertSame($herCopy->id, (int) $target->fresh()->accountId, 'her post goes on her own profile');
+
+        (require base_path('database/migrations/2026_12_31_400000_studio_linkedin_each_admin.php'))->up();
+        $this->assertSame(1, StudioAccount::active()->where('brandId', $anee->id)->where('externalId', 'mira-member')->count(), 'run twice: no second copy');
     }
 
     public function test_each_admins_writing_is_learned_on_its_own(): void

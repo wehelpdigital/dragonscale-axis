@@ -57,29 +57,36 @@ final class StudioPlatforms
         return ! empty(config('studio.platforms.' . $platform . '.oneForAll'));
     }
 
+    /** @return list<string> the platforms whose one account posts for every company (the LinkedIn profile) */
+    public static function oneForAllPlatforms(): array
+    {
+        return array_values(array_filter(array_keys((array) config('studio.platforms', [])), fn ($p) => self::oneForAll((string) $p)));
+    }
+
     /**
      * Puts a one-for-all account (the LinkedIn profile) on every other company
      * that posts to its platform: the same sign-in, a row per company, since the
      * scheduler, the Post library and Results all work per company. A company
      * that already has an account of its own on the platform keeps it; one that
-     * has this same account gets its sign-in renewed. (2026-12-31) An admin's own
-     * personal account (not the first admin's John Tugare) neither shares its
-     * profile nor gets the companies' one (StudioBrand::sharesOneForAll).
+     * has this same account gets its sign-in renewed.
+     *
+     * (2026-12-31, the user: "make company LinkedIn posts go to each admin's own
+     * profile") Each admin's own: the profile is its admin's (usersId), copied on
+     * every company and on that admin's own personal account, never on another
+     * admin's; a company keeps one copy per admin, and each admin's composer shows
+     * only theirs (StudioAccount::usableBy).
      */
     public static function shareAccount(StudioAccount $account): void
     {
         if (! self::oneForAll((string) $account->platform) || $account->delete_status !== 'active') {
             return;
         }
-        $from = StudioBrand::find($account->brandId);
-        if ($from && ! $from->sharesOneForAll()) {
-            return;
-        }
+        $owner = (int) $account->usersId;
         foreach (StudioBrand::active()->get() as $brand) {
-            if ((int) $brand->id === (int) $account->brandId || ! $brand->usesPlatform((string) $account->platform) || ! $brand->sharesOneForAll()) {
+            if ((int) $brand->id === (int) $account->brandId || ! $brand->usesPlatform((string) $account->platform) || ! $brand->visibleTo($owner)) {
                 continue;
             }
-            $rows = StudioAccount::active()->where('brandId', $brand->id)->where('platform', $account->platform)->get();
+            $rows = StudioAccount::active()->where('brandId', $brand->id)->where('platform', $account->platform)->where('usersId', $owner)->get();
             $copy = $rows->firstWhere('externalId', $account->externalId);
             if (! $copy && $rows->isNotEmpty()) {
                 continue;
@@ -99,22 +106,29 @@ final class StudioPlatforms
         }
     }
 
-    /** A company that starts posting to a one-for-all platform gets the account already connected on another company. */
+    /**
+     * A company that starts posting to a one-for-all platform gets the account already connected on another
+     * company: (2026-12-31) every admin's own, each admin's on their own personal account only.
+     */
     public static function shareTo(StudioBrand $brand): void
     {
-        if (! $brand->sharesOneForAll()) {
-            return;
-        }
-        $sharing = StudioBrand::active()->get()->filter(fn (StudioBrand $b) => $b->sharesOneForAll())->pluck('id')->all();
         foreach (array_keys(self::offered()) as $platform) {
-            if (! self::oneForAll($platform) || ! $brand->usesPlatform($platform)
-                || StudioAccount::active()->where('brandId', $brand->id)->where('platform', $platform)->exists()) {
+            if (! self::oneForAll($platform) || ! $brand->usesPlatform($platform)) {
                 continue;
             }
-            $source = StudioAccount::active()->where('platform', $platform)->whereIn('brandId', $sharing ?: [0])
-                ->orderByRaw("case when status = 'connected' then 0 else 1 end")->orderByDesc('connectedAt')->orderByDesc('id')->first();
-            if ($source) {
-                self::shareAccount($source);
+            $owners = StudioAccount::active()->where('platform', $platform)->whereNotNull('usersId')
+                ->when($brand->ownerId, fn ($q) => $q->where('usersId', (int) $brand->ownerId))
+                ->distinct()->pluck('usersId')->map(fn ($v) => (int) $v)->all();
+            foreach ($owners as $owner) {
+                if (! $brand->visibleTo($owner) || StudioAccount::active()->where('brandId', $brand->id)->where('platform', $platform)->where('usersId', $owner)->exists()) {
+                    continue;
+                }
+                $source = StudioAccount::active()->where('platform', $platform)->where('usersId', $owner)
+                    ->whereIn('brandId', StudioBrand::active()->visibleTo($owner)->select('id'))
+                    ->orderByRaw("case when status = 'connected' then 0 else 1 end")->orderByDesc('connectedAt')->orderByDesc('id')->first();
+                if ($source) {
+                    self::shareAccount($source);
+                }
             }
         }
     }
@@ -193,6 +207,7 @@ final class StudioPlatforms
             ->where('brandId', $brand->id)
             ->where('platform', $platform)
             ->where('externalId', $externalId)
+            ->when(self::oneForAll($platform), fn ($q) => $q->where('usersId', $userId)) // (2026-12-31) each admin's own copy
             ->first();
         if (! $account) {
             $account = new StudioAccount([

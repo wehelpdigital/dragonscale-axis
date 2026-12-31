@@ -30,8 +30,8 @@ final class StudioBadges
                 }
                 $failed = StudioPost::active()->forUser($userId)->whereIn('status', ['failed', 'partial'])
                     ->where('updated_at', '>=', now('Asia/Manila')->subDays(14))->count();
-                // (2026-12-31) the companies' accounts and the admin's own personal account, never another admin's
-                $reconnect = StudioAccount::active()->where('status', '!=', 'connected')
+                // (2026-12-31) the companies' accounts and the admin's own personal account and LinkedIn, never another admin's
+                $reconnect = StudioAccount::active()->where('status', '!=', 'connected')->usableBy($userId)
                     ->whereIn('brandId', \App\Models\StudioBrand::active()->visibleTo($userId)->select('id'))->count();
                 $review = StudioProfileShares::installed()
                     ? \App\Models\StudioProfileShare::active()->forUser($userId)->whereIn('status', ['review', 'unsure'])->count() : 0;

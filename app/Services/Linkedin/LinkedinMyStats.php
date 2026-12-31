@@ -132,7 +132,8 @@ final class LinkedinMyStats
 
     /**
      * The LinkedIn settings the account's numbers come from: its admin's, else the only one with the
-     * extension; (2026-12-31) never someone else's for an admin's own personal account.
+     * extension; (2026-12-31: each admin's LinkedIn profile is their own) never someone else's once
+     * more than one admin has a LinkedIn profile in Studio.
      */
     public static function settingFor(StudioAccount $a): ?LinkedinSetting
     {
@@ -140,8 +141,7 @@ final class LinkedinMyStats
         if ($own && $own->agentTokenHash) {
             return $own;
         }
-        $brand = \App\Models\StudioBrand::find($a->brandId);
-        if ($brand && $brand->isPersonal() && ! $brand->sharesOneForAll()) {
+        if (StudioAccount::active()->where('platform', 'linkedin')->whereNotNull('usersId')->distinct()->count('usersId') > 1) {
             return $own;
         }
         $withAgent = LinkedinSetting::active()->whereNotNull('agentTokenHash')->limit(2)->get();

@@ -114,7 +114,8 @@ class StudioSchedulerController extends StudioBaseController
             return view('studio.not-installed');
         }
         $uid = $this->uid();
-        $brands = StudioBrand::active()->visibleTo($this->uid())->ordered()->with(['accounts', 'theme'])->get();
+        // (2026-12-31) the LinkedIn profile on each company is the signed-in admin's own (StudioAccount::usableBy)
+        $brands = StudioBrand::active()->visibleTo($this->uid())->ordered()->with(['accounts' => fn ($q) => $q->usableBy($uid), 'theme'])->get();
         $media = StudioMedia::active()->forUser($uid)->where('status', 'ready')->whereIn('kind', ['video', 'image'])
             ->orderByRaw("case when source = 'export' then 0 else 1 end")->orderByDesc('id')->limit(120)->get();
         // ?media= opens the composer with that file; ?media=1,2,3 with several photos (2026-12-14)
@@ -706,7 +707,8 @@ class StudioSchedulerController extends StudioBaseController
             $account = StudioAccount::active()->with('brand')->where('id', (int) ($t['accountId'] ?? 0))
                 ->when($onlyBrand, fn ($q) => $q->where('brandId', $onlyBrand->id))->first();
             $brand = $account ? ($onlyBrand ?: $account->brand) : null;
-            if (! $account || ! $brand || $brand->delete_status !== 'active' || ! $brand->visibleTo($this->uid())) {
+            // (2026-12-31) never another admin's LinkedIn profile: a company's LinkedIn post goes on its maker's own
+            if (! $account || ! $brand || $brand->delete_status !== 'active' || ! $brand->visibleTo($this->uid()) || ! $account->usableBy($this->uid())) {
                 $errors[] = 'An account picked is not connected to ' . ($onlyBrand ? $onlyBrand->name : 'its company') . ' any more.';
                 continue;
             }
@@ -1405,7 +1407,7 @@ class StudioSchedulerController extends StudioBaseController
             return $this->priorityPreview($request);
         }
         $ids = array_map('intval', (array) $request->input('accountIds'));
-        $accounts = StudioAccount::active()->with('brand')->whereIn('id', array_unique($ids))->get()
+        $accounts = StudioAccount::active()->usableBy($this->uid())->with('brand')->whereIn('id', array_unique($ids))->get()
             ->filter(fn (StudioAccount $a) => ! StudioPlatforms::isOff((string) $a->platform))->keyBy('id');
         if ($accounts->isEmpty()) {
             return $this->fail('None of those accounts is connected any more.');
@@ -1478,7 +1480,7 @@ class StudioSchedulerController extends StudioBaseController
         foreach ((array) $request->input('accountIds') as $id) {
             $counts[(int) $id] = ($counts[(int) $id] ?? 0) + 1;
         }
-        $accounts = StudioAccount::active()->whereIn('id', array_keys($counts))->get()
+        $accounts = StudioAccount::active()->usableBy($this->uid())->whereIn('id', array_keys($counts))->get()
             ->filter(fn (StudioAccount $a) => ! StudioPlatforms::isOff((string) $a->platform))->values();
         if ($accounts->isEmpty()) {
             return $this->fail('None of those accounts is connected any more.');

@@ -336,7 +336,7 @@ class StudioFlowsController extends StudioBaseController
         // to publish or activated, no need to include it": a platform the company posts to that has an
         // account connected, or posts in this period.
         $otherKeys = array_values(array_filter($brand->platformKeys(), fn ($k) => $k !== 'facebook'));
-        $accounts = StudioAccount::active()->where('brandId', $brand->id)->whereIn('platform', $otherKeys ?: ['-'])->get()->groupBy('platform');
+        $accounts = StudioAccount::active()->where('brandId', $brand->id)->whereIn('platform', $otherKeys ?: ['-'])->usableBy($this->uid())->get()->groupBy('platform');
         $otherTargets = $otherKeys ? StudioPostTarget::active()->whereIn('platform', $otherKeys)->whereIn('postId', $brandPosts())
             ->where(fn ($q) => $q->whereIn('status', ['scheduled', 'publishing', 'processing'])
                 ->orWhere('publishedAt', '>=', $since)
