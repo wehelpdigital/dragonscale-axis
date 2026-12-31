@@ -304,7 +304,8 @@ class FbCommentsTest extends StudioTestCase
         $notes = StudioVoice::learnComments($uid);
         $this->assertSame("- Short, one line.\n- Calls people po, bro or sis.\n- Invites them to message for details.", $notes);
         Http::assertSent(fn (HttpRequest $r) => str_contains($r->body(), 'What it answered: Post: New website') && str_contains($r->body(), 'Their reply: Hala salamat bro!'));
-        $this->assertSame(3, StudioVoice::commentNotes()['from']);
+        $this->assertSame(3, StudioVoice::commentNotes($uid)['from']);
+        $this->assertNull(StudioVoice::commentNotes($this->admin('mira@example.test')->id), 'another admin\'s notes are their own (2026-12-31)');
         $this->assertStringContainsString('How they answer comments:', StudioVoice::commentBlock($uid));
         $this->assertStringContainsString('Calls people po, bro or sis.', StudioVoice::block(null, ['fbprofile'], $uid), 'your personality goes into the posts\' writer too');
     }

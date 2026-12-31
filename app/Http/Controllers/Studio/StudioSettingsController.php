@@ -30,6 +30,8 @@ class StudioSettingsController extends StudioBaseController
         if (! $this->installed()) {
             return view('studio.not-installed');
         }
+        // (2026-12-31) every admin has a personal account of their own, to connect their own profiles on
+        StudioBrand::personalFor($this->uid(), true);
         $apps = [];
         foreach (StudioPlatforms::offeredApps() as $key => $app) {
             $apps[$key] = $app + [
@@ -48,7 +50,7 @@ class StudioSettingsController extends StudioBaseController
         }
 
         return view('studio.settings', [
-            'brands' => StudioBrand::active()->ordered()->with(['accounts', 'theme'])->get(),
+            'brands' => StudioBrand::active()->visibleTo($this->uid())->ordered()->with(['accounts', 'theme'])->get(),
             'themes' => $this->themes(),
             'apps' => $apps,
             'platforms' => StudioPlatforms::offered(),
@@ -158,13 +160,16 @@ class StudioSettingsController extends StudioBaseController
     /** action=save (with or without id) | delete. Multipart (logo). */
     public function brand(Request $request)
     {
-        $brand = $request->filled('id') ? StudioBrand::active()->find((int) $request->input('id')) : null;
+        $brand = $request->filled('id') ? StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('id')) : null;
         if ($request->filled('id') && ! $brand) {
             return $this->fail('Company not found.', 404);
         }
         if ($request->input('action') === 'delete') {
             if (! $brand) {
                 return $this->fail('Company not found.', 404);
+            }
+            if ($brand->isPersonal()) {
+                return $this->fail('Your personal account stays: disconnect its accounts instead, or untick the platforms it posts to.');
             }
             $brand->update(['delete_status' => 'deleted']);
             StudioAccount::active()->where('brandId', $brand->id)->update(['delete_status' => 'deleted', 'accessToken' => null, 'refreshToken' => null]);
@@ -317,7 +322,7 @@ class StudioSettingsController extends StudioBaseController
     public function account(Request $request)
     {
         if ($request->input('action') === 'add') {
-            $brand = StudioBrand::active()->find((int) $request->input('brand'));
+            $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brand'));
             $platform = (string) $request->input('platform');
             // TikTok (2026-12-26): its API stays for accounts signed in with it; one added here is posted by the extension
             if (! $brand || ! (StudioPlatforms::viaExtension($platform) || $platform === 'tiktok') || StudioPlatforms::isOff($platform)) {
@@ -334,15 +339,21 @@ class StudioSettingsController extends StudioBaseController
 
             return $this->ok(['id' => $account->id], $account->platformInfo()['label'] . ' ' . $account->displayName() . ' added to ' . $brand->name . '.');
         }
-        $account = StudioAccount::active()->find((int) $request->input('id'));
-        if (! $account) {
+        $account = StudioAccount::active()->with('brand')->find((int) $request->input('id'));
+        // (2026-12-31) another admin's personal account is theirs alone
+        if (! $account || ($account->brand && ! $account->brand->visibleTo($this->uid()))) {
             return $this->fail('Account not found.', 404);
         }
         if ($request->input('action') === 'disconnect') {
             // the LinkedIn profile is one sign-in for every company: it goes from all of them
-            $rows = StudioPlatforms::oneForAll((string) $account->platform)
-                ? StudioAccount::active()->where('platform', $account->platform)->where('externalId', $account->externalId)->get()
+            // (2026-12-31: from the brands that share it, never from another admin's personal account)
+            $sharing = StudioBrand::active()->get()->filter(fn (StudioBrand $b) => $b->sharesOneForAll())->pluck('id')->all();
+            $rows = StudioPlatforms::oneForAll((string) $account->platform) && (! $account->brand || $account->brand->sharesOneForAll())
+                ? StudioAccount::active()->where('platform', $account->platform)->where('externalId', $account->externalId)->whereIn('brandId', $sharing ?: [0])->get()
                 : collect([$account]);
+            if (! $rows->contains('id', $account->id)) {
+                $rows->push($account);
+            }
             foreach ($rows as $row) {
                 $row->forceFill(['delete_status' => 'deleted', 'accessToken' => null, 'refreshToken' => null, 'status' => 'expired'])->save();
             }
@@ -362,7 +373,7 @@ class StudioSettingsController extends StudioBaseController
     public function oauthStart(Request $request)
     {
         $appKey = (string) $request->query('app');
-        $brand = StudioBrand::active()->find((int) $request->query('brand'));
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->query('brand'));
         if (! $brand || ! array_key_exists($appKey, StudioPlatforms::offeredApps())) {
             return redirect()->route('studio-settings.index')->with('error', 'Pick a company and a platform to connect.');
         }
@@ -396,7 +407,7 @@ class StudioSettingsController extends StudioBaseController
         if (empty($saved['state']) || ! hash_equals((string) $saved['state'], (string) $request->input('state')) || time() - (int) ($saved['at'] ?? 0) > 1800) {
             return $back->with('error', 'The sign-in could not be matched to this page (or took too long). Press Connect again.');
         }
-        $brand = StudioBrand::active()->find((int) $saved['brand']);
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $saved['brand']);
         if (! $brand) {
             return $back->with('error', 'That company was removed meanwhile.');
         }
@@ -443,7 +454,7 @@ class StudioSettingsController extends StudioBaseController
         if ($request->input('cancel')) {
             return $back->with('success', 'Nothing was connected.');
         }
-        $brand = StudioBrand::active()->find((int) $pick['brand']);
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $pick['brand']);
         if (! $brand) {
             return $back->with('error', 'That company was removed meanwhile.');
         }

@@ -95,7 +95,7 @@ class StudioAiController extends StudioBaseController
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
         }
-        $brand = $request->filled('brandId') ? StudioBrand::active()->find((int) $request->input('brandId')) : null;
+        $brand = $request->filled('brandId') ? StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId')) : null;
         try {
             if ($request->input('kind') === 'trivia') {
                 $topic = trim((string) $request->input('topic'));

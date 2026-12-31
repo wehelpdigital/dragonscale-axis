@@ -235,7 +235,10 @@ class FbFriends
     {
         $lines = [];
         foreach ($brands as $brand) {
-            $lines[] = self::LOOK_FOR[$brand->brandKey] ?? trim('People with a following in the field of ' . $brand->name . '. ' . (string) $brand->description);
+            // (2026-12-31) another admin's own personal account: its own words, else people like the admin's business circle
+            $lines[] = self::LOOK_FOR[$brand->brandKey] ?? ($brand->isPersonal()
+                ? (trim((string) $brand->description) !== '' ? 'People with a following in the admin\'s own field: ' . trim((string) $brand->description) : self::LOOK_FOR['johntugare'])
+                : trim('People with a following in the field of ' . $brand->name . '. ' . (string) $brand->description));
         }
 
         return implode("\n", array_values(array_unique(array_filter($lines))));

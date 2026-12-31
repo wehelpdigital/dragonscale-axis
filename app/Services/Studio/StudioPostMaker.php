@@ -165,7 +165,7 @@ TXT;
         $max = (int) config('studio.platforms.' . $platform . '.captionMax', 2200);
         $site = $brand->website ? preg_replace('#^https?://(www\.)?#', '', rtrim((string) $brand->website, '/')) : '';
         $who = $brand->isPersonal() || $platform === 'fbprofile'
-            ? 'It is posted on ' . $brand->name . '\'s OWN profile: write in the first person ("I"), as ' . $brand->name . ', not as a company. Never make up things he did or experienced.'
+            ? 'It is posted on ' . $brand->name . '\'s OWN profile: write in the first person ("I"), as ' . $brand->name . ', not as a company. Never make up things they did or experienced.'
             : 'It is posted on ' . $brand->name . '\'s page: speak as the brand ("we" or no pronoun). Opinions may say "our take"; never made-up experiences.';
         $system = 'You write social media captions.'
             . "\n" . self::brandBlock($brand)

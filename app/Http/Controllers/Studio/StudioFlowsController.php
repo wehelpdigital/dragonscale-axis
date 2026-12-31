@@ -67,7 +67,7 @@ class StudioFlowsController extends StudioBaseController
         if (! $this->installed()) {
             return view('studio.not-installed');
         }
-        $brands = StudioBrand::active()->ordered()->with('theme')->get();
+        $brands = StudioBrand::active()->visibleTo($this->uid())->ordered()->with('theme')->get();
         $pick = $brands->firstWhere('id', (int) $request->query('brand'));
         if (! $pick) {
             $waiting = collect($this->tabs($brands))->first(fn ($t) => $t['review'] > 0);
@@ -101,7 +101,7 @@ class StudioFlowsController extends StudioBaseController
     /** ?brand=&days=7|30|90 — one company's flow, and a little about every company for the tabs. */
     public function data(Request $request)
     {
-        $brands = StudioBrand::active()->ordered()->with('theme')->get();
+        $brands = StudioBrand::active()->visibleTo($this->uid())->ordered()->with('theme')->get();
         $days = $this->days($request);
         if ($brands->isEmpty()) {
             return $this->ok(['days' => $days, 'brand' => null, 'tabs' => []]);

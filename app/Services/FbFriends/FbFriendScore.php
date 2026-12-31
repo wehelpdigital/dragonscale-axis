@@ -97,7 +97,9 @@ class FbFriendScore
             ], fn ($v) => $v !== null && $v !== '' && $v !== []);
         }
         $topics = $batch ? $batch->topicList() : [];
-        $system = $friends ? self::friendsPrompt() : self::groupsPrompt($need);
+        $first = $people ? reset($people) : null;
+        $who = self::who((int) ($batch->usersId ?? ($first->usersId ?? 0)));
+        $system = $friends ? self::friendsPrompt($who) : self::groupsPrompt($need, $who);
         $user = 'Batch: ' . ($batch->name ?? 'not set') . "\n"
             . ($friends ? 'Topics: ' . ($topics ? implode('; ', $topics) : 'none given, use the words below') . "\n" : '')
             . 'Who we look for: ' . (trim((string) ($batch->lookFor ?? '')) ?: ($friends ? 'people with a real interest or role in the topics' : '')) . "\n\n"
@@ -148,9 +150,20 @@ class FbFriendScore
         return array_values(array_filter($topics, fn ($t) => in_array(mb_strtolower($t), $said, true)));
     }
 
-    private static function groupsPrompt(array $need): string
+    /**
+     * (2026-12-31) Whose profile the requests go from: the name the extension read on it (friend_self),
+     * else the admin's own name. Every admin has their own.
+     */
+    private static function who(int $uid): string
     {
-        return 'You help John Tugare choose people to send Facebook friend requests to from his personal profile, so he reaches more '
+        $name = $uid ? trim((string) (FbfSetting::where('usersId', $uid)->value('selfName') ?: \App\Models\User::whereKey($uid)->value('name'))) : '';
+
+        return $name !== '' ? mb_substr($name, 0, 80) : 'the admin';
+    }
+
+    private static function groupsPrompt(array $need, string $who = 'the admin'): string
+    {
+        return 'You help ' . $who . ' choose people to send Facebook friend requests to from their own personal profile, so they reach more '
             . 'followers in his fields. Rate each person on two things, each 0-100. influence: how many people they reach '
             . '(followers, how much their posts get reactions, comments and shares, how often they post; a creator, public figure '
             . 'or community leader counts; about ' . number_format(max(1000, $need['minFollowers'])) . ' followers with few reactions is the low end, many times that with '
@@ -160,9 +173,9 @@ class FbFriendScore
             . '"reason": "one short plain line, at most 18 words"}, one item for every person given.';
     }
 
-    private static function friendsPrompt(): string
+    private static function friendsPrompt(string $who = 'the admin'): string
     {
-        return 'You help John Tugare choose friends of his friends to send Facebook friend requests to from his personal profile. '
+        return 'You help ' . $who . ' choose friends of their friends to send Facebook friend requests to from their own personal profile. '
             . 'Rate each person on two things, each 0-100. influence: how many people they reach (friends and followers, how much their '
             . 'posts get reactions, comments and shares, how active they are). fit: how strongly they are interested in or connected '
             . 'to the topics given: their work, bio, category and posts are about one of them (high), they lead, sell to or serve people in it '

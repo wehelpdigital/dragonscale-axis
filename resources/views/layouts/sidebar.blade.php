@@ -661,7 +661,7 @@
                 </li>
                 @endif
 
-                <!-- Facebook (2026-12-17): John Tugare's Facebook growth, apart from Studio but run through it (the Sharer extension,
+                <!-- Facebook (2026-12-17): the signed-in admin's own Facebook growth (each admin their own, 2026-12-31), apart from Studio but run through it (the Sharer extension,
                      the Studio's companies and groups). 2026-12-23: in three parts: Group manager (the groups he is in, the group
                      campaign), Friend finder, and Marketplace manager (his Marketplace listings and its inbox, answered by flows).
                      2026-12-29: Comments manager (the comments on his posts answered by the AI's replies he approves, and Invite people) -->

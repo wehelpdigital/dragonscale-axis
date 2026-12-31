@@ -185,7 +185,7 @@ class StudioCustomWritingTest extends StudioTestCase
         $this->sample('Third one: kung may tanong ka sa abono, comment lang, sasagutin ko isa-isa this weekend.');
 
         $this->assertTrue(StudioVoice::learnIfDue());
-        $this->assertSame('- Short lines.', StudioVoice::notes()['text']);
+        $this->assertSame('- Short lines.', StudioVoice::notes($this->admin()->id)['text']);
         $this->assertFalse(StudioVoice::learnIfDue(), 'nothing new since');
         Http::assertSentCount(1);
     }
@@ -196,7 +196,7 @@ class StudioCustomWritingTest extends StudioTestCase
         $jt = $this->brand('johntugare');
         $this->sample(self::MINE, $this->brand()->id, 'facebook');
         $this->sample('My own profile post: I tried something new on the farm today and wrote down every step.', $jt->id, 'linkedin');
-        StudioSetting::put('voice.notes', "- Opens with \"Real talk\".\n- Ends with a question.");
+        StudioSetting::put(StudioVoice::key('notes', $this->admin()->id), "- Opens with \"Real talk\".\n- Ends with a question.");
 
         $this->actingAs($this->admin())->postJson(route('studio-ai.text'), [
             'kind' => 'caption', 'about' => 'Watering before fertilizing', 'brandId' => $this->brand()->id, 'platforms' => ['facebook'],
@@ -216,9 +216,13 @@ class StudioCustomWritingTest extends StudioTestCase
 
     public function test_no_posts_of_my_own_means_no_block(): void
     {
-        $this->assertSame('', StudioVoice::block($this->brand(), ['facebook']));
+        $uid = $this->admin()->id;
+        $this->assertSame('', StudioVoice::block($this->brand(), ['facebook'], $uid));
         $this->sample(self::MINE);
-        $this->assertStringContainsString('HOW THE ADMIN WRITES', StudioVoice::block($this->brand(), ['facebook']));
+        $this->assertStringContainsString('HOW THE ADMIN WRITES', StudioVoice::block($this->brand(), ['facebook'], $uid));
+        // (2026-12-31) another admin's writer never gets my posts, and nobody's when no admin is given
+        $this->assertSame('', StudioVoice::block($this->brand(), ['facebook'], $this->admin('mira@example.test')->id));
+        $this->assertSame('', StudioVoice::block($this->brand(), ['facebook']));
     }
 
     public function test_a_text_only_caption_has_no_emoji_and_lots_asks_for_more(): void

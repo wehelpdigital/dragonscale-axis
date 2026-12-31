@@ -236,7 +236,7 @@ class StudioGroupsController extends StudioBaseController
             return $this->ok(['id' => $g->id], 'Saved.');
         }
 
-        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId'));
         if (! $brand) {
             return $this->fail('Pick the company this group is for.');
         }

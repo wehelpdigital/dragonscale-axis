@@ -103,7 +103,7 @@ class StudioMakeController extends StudioPostsController
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
         }
-        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId'));
         if (! $brand) {
             return $this->fail('Pick the company.');
         }
@@ -138,7 +138,7 @@ class StudioMakeController extends StudioPostsController
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
         }
-        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId'));
         if (! $brand) {
             return $this->fail('Pick the company.');
         }
@@ -188,7 +188,7 @@ class StudioMakeController extends StudioPostsController
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
         }
-        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId'));
         $pillar = StudioPostPillar::active()->find((int) $request->input('pillarId'));
         if (! $brand || ! $pillar) {
             return $this->fail('Pick the company and the pillar.');

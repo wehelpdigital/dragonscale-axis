@@ -151,7 +151,7 @@ class StudioPostsController extends StudioBaseController
      */
     private function syncStarter(int $uid, int $brandId): void
     {
-        $brand = StudioBrand::active()->find($brandId);
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find($brandId);
         $count = $brand ? (int) (StudioPostLibrary::starterCounts()[$brand->brandKey] ?? 0) : 0;
         if (! $count) {
             return;
@@ -334,7 +334,7 @@ class StudioPostsController extends StudioBaseController
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
         }
-        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId'));
         $pillar = StudioPostPillar::active()->find((int) $request->input('pillarId'));
         if (! $brand || ! $pillar) {
             return $this->fail('Pick the company and the pillar.');
@@ -570,7 +570,7 @@ class StudioPostsController extends StudioBaseController
     /** {brandId}: the company's ready-made posts into your library. */
     public function starter(Request $request)
     {
-        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId'));
         if (! $brand) {
             return $this->fail('Pick the company.', 404);
         }
@@ -693,7 +693,7 @@ class StudioPostsController extends StudioBaseController
      */
     protected function designConfig(?StudioLibraryPost $post = null): array
     {
-        $brands = StudioBrand::active()->ordered()->with('theme')->get()->map(fn (StudioBrand $b) => [
+        $brands = StudioBrand::active()->visibleTo($this->uid())->ordered()->with('theme')->get()->map(fn (StudioBrand $b) => [
             'id' => $b->id,
             'name' => $b->name,
             'website' => $b->website ? preg_replace('#^https?://(www\.)?#', '', rtrim($b->website, '/')) : '',

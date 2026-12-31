@@ -96,7 +96,7 @@ class StudioController extends StudioBaseController
         $presets = (array) config('studio.presets');
         $key = array_key_exists((string) $request->input('presetKey'), $presets) ? (string) $request->input('presetKey') : 'tiktok';
         $preset = $presets[$key];
-        $brand = $request->filled('brandId') ? StudioBrand::active()->find((int) $request->input('brandId')) : null;
+        $brand = $request->filled('brandId') ? StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId')) : null;
         $name = trim((string) $request->input('name')) ?: ($media ? pathinfo($media->name, PATHINFO_FILENAME) : $preset['label'] . ' video ' . now('Asia/Manila')->format('M j'));
 
         $project = new StudioProject([

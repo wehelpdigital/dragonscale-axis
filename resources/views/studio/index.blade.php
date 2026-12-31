@@ -52,7 +52,7 @@
             </button>
             <a class="st-action design" href="{{ route('studio-design.index') }}">
                 <i class="bx bx-palette big"></i><b>Design a post</b>
-                <span>Branded image posts from templates: anee.io, John Tugare, Dragon Scale Games.</span>
+                <span>Branded image posts from templates: for each company and your personal account.</span>
             </a>
         </div>
 
@@ -145,7 +145,7 @@
                                 </div>
                             </div>
                         @empty
-                            <p class="text-secondary mb-0 small">Nothing scheduled. Export a video in the editor, then schedule it to anee.io, John Tugare or Dragon Scale Games.</p>
+                            <p class="text-secondary mb-0 small">Nothing scheduled. Export a video in the editor, then schedule it to a company or your personal account.</p>
                         @endforelse
                     </div>
                 </div>

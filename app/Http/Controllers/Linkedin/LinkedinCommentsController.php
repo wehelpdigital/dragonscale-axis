@@ -14,16 +14,30 @@ use Illuminate\Support\Facades\Validator;
  * LinkedIn > Comments: the comments found on the admin's posts (approve, edit,
  * skip, or reply by hand), the rules that answer them, and which posts are
  * answered. The posts themselves are made in Studio's scheduler.
+ *
+ * (2026-12-31) A comments manager like Facebook's: a comment no rule answers gets
+ * a reply the AI writes after reading the post and the comments around it (the
+ * "AI writes a reply for every comment" switch, commentsAiAll), for the admin to
+ * approve, change, write again with a note, or skip; "Approve every reply shown"
+ * approves them together. A reply approved in the admin's own words is kept in
+ * Studio > My writing (StudioVoice::addComment, platform linkedin), from which the
+ * AI learns how they answer people.
  */
 class LinkedinCommentsController extends LinkedinController
 {
-    public function index()
+    /** Statuses whose reply the admin can still change and approve. */
+    private const OPEN = ['new', 'held', 'drafting', 'failed', 'skipped'];
+
+    public function index(Request $request)
     {
         if (! $this->installed()) {
             return $this->notInstalled('Comments');
         }
+        $tab = (string) $request->query('tab', 'review');
 
         return view('linkedin.comments', [
+            'tab' => in_array($tab, ['review', 'queued', 'replied', 'other', 'all'], true) ? $tab : 'review',
+            'manager' => LinkedinComment::managerReady(),
             'settings' => $this->settings(),
             'statuses' => LinkedinComment::STATUSES,
             'fields' => LinkedinMerge::FIELDS,
@@ -57,8 +71,9 @@ class LinkedinCommentsController extends LinkedinController
             'replied' => $query->where('status', 'replied'),
             'other' => $query->whereIn('status', ['new', 'skipped', 'failed']),
             'all' => $query,
-            default => $query->where('status', 'held'),
+            default => $query->whereIn('status', ['held', 'drafting']),
         };
+        $manager = LinkedinComment::managerReady();
         $rows = $query->orderByDesc('commentedAt')->orderByDesc('id')->limit(100)->get();
         $posts = LinkedinPost::whereIn('id', $rows->pluck('postId')->unique())->get()->keyBy('id');
         $rules = LinkedinReplyRule::whereIn('id', $rows->pluck('ruleId')->filter()->unique())->pluck('name', 'id');
@@ -85,10 +100,21 @@ class LinkedinCommentsController extends LinkedinController
                 'dmText' => $c->dmText,
                 'dmStatus' => $c->dmStatus,
                 'lastError' => $c->lastError,
-                'post' => isset($posts[$c->postId]) ? ['id' => $c->postId, 'excerpt' => $posts[$c->postId]->excerpt(80), 'url' => $posts[$c->postId]->linkedinUrl()] : null,
+                'post' => isset($posts[$c->postId]) ? ['id' => $c->postId, 'excerpt' => $posts[$c->postId]->excerpt(80), 'url' => $posts[$c->postId]->linkedinUrl(),
+                    'text' => $posts[$c->postId]->excerpt(400)] : null,
+                // (2026-12-31) the conversation the AI read, and what it thought
+                'thread' => $manager ? array_values(array_map(fn ($x) => [
+                    'name' => (string) ($x['name'] ?? ''), 'text' => (string) ($x['text'] ?? ''), 'mine' => ! empty($x['mine']),
+                    'reply' => ! empty($x['reply']), 'answers' => ! empty($x['answers']),
+                ], array_filter((array) ($c->thread ?? []), 'is_array'))) : [],
+                'aiSkip' => $manager && (bool) $c->aiSkip,
+                'aiWhy' => $manager ? $c->aiWhy : null,
+                'aiNote' => $manager ? $c->aiNote : null,
+                'aiWritten' => $manager && $c->aiDraft !== null && trim((string) $c->replyText) === trim((string) $c->aiDraft),
             ])->values(),
+            'aiAll' => $this->settings()->aiWritesEveryReply(),
             'counts' => [
-                'review' => (int) ($counts['held'] ?? 0),
+                'review' => (int) (($counts['held'] ?? 0) + ($counts['drafting'] ?? 0)),
                 'queued' => (int) ($counts['queued'] ?? 0),
                 'replied' => (int) ($counts['replied'] ?? 0),
                 'other' => (int) (($counts['new'] ?? 0) + ($counts['skipped'] ?? 0) + ($counts['failed'] ?? 0)),
@@ -96,17 +122,23 @@ class LinkedinCommentsController extends LinkedinController
         ]);
     }
 
-    /** approve (with the text as edited) | skip | retry | draft (ask the AI now) */
+    /**
+     * approve (with the text as edited) | skip | retry | draft (ask the AI now, with an optional note)
+     * | approve_all (ids: the replies shown, as they are written)
+     */
     public function action(Request $request)
     {
+        $action = (string) $request->input('action');
+        if ($action === 'approve_all') {
+            return $this->approveAll($request);
+        }
         $comment = LinkedinComment::active()->forUser($this->userId())->find((int) $request->input('id'));
         if (! $comment) {
             return $this->fail('Comment not found.', 404);
         }
-        $action = (string) $request->input('action');
 
         if ($action === 'approve') {
-            if (! in_array($comment->status, ['new', 'held', 'failed', 'skipped'], true)) {
+            if (! in_array($comment->status, self::OPEN, true)) {
                 return $this->fail('This comment is already ' . strtolower(LinkedinComment::STATUSES[$comment->status] ?? $comment->status) . '.');
             }
             $text = trim(str_replace("\r\n", "\n", (string) $request->input('replyText', $comment->replyText)));
@@ -116,11 +148,17 @@ class LinkedinCommentsController extends LinkedinController
             if (mb_strlen($text) > 1250) {
                 return $this->fail('A comment reply can be up to 1,250 characters.');
             }
+            // your own words (changed from what the AI or the rule wrote, or written with none): the AI learns from them
+            $was = (LinkedinComment::managerReady() ? $comment->aiDraft : null) ?? (trim((string) $comment->replyText) !== '' ? (string) $comment->replyText : null);
+            $edited = $was === null || ! self::sameWords($was, $text);
             $comment->update(['status' => 'queued', 'replyText' => $text, 'likeIt' => $request->has('like') ? $request->boolean('like') : $comment->likeIt,
-                'attempts' => 0, 'lastError' => null, 'statusNote' => 'Approved by you']);
+                'attempts' => 0, 'lastError' => null, 'statusNote' => $edited ? 'Approved by you, in your words' : 'Approved by you']);
+            $learned = $edited && class_exists(\App\Services\Studio\StudioVoice::class)
+                && \App\Services\Studio\StudioVoice::addComment($this->userId(), $text, (int) $comment->id, $this->contextFor($comment), 'linkedin');
             $hint = $this->settings()->commentsEnabled ? '' : ' Comment replies are switched off in Settings, so it waits until you switch them on.';
 
-            return $this->json(null, 'Reply queued; the extension posts it shortly.' . $hint);
+            return $this->json(['learned' => $learned], 'Reply queued; the extension posts it shortly.'
+                . ($learned ? ' Your words are kept in Studio > My writing, so the AI learns how you answer.' : '') . $hint);
         }
         if ($action === 'skip') {
             if (in_array($comment->status, ['replied'], true)) {
@@ -131,18 +169,89 @@ class LinkedinCommentsController extends LinkedinController
             return $this->json(null, 'Skipped.');
         }
         if ($action === 'draft') {
+            if (! in_array($comment->status, self::OPEN, true)) {
+                return $this->fail($comment->status === 'replied' ? 'This comment was already answered.' : 'Its reply is approved already: cancel it first to write another.');
+            }
+            $note = mb_substr(trim((string) $request->input('note')), 0, 500);
             $post = LinkedinPost::find($comment->postId);
             $rule = $comment->ruleId ? LinkedinReplyRule::find($comment->ruleId) : null;
             try {
-                $text = (new LinkedinAi($this->settings()))->replyToComment($comment, (string) optional($post)->body, optional($rule)->aiInstructions);
+                $w = (new LinkedinAi($this->settings()))->replyInThread($comment, (string) optional($post)->body, optional($rule)->aiInstructions, $note !== '' ? $note : null);
             } catch (\RuntimeException $e) {
                 return $this->fail($e->getMessage(), 422);
             }
+            if (LinkedinComment::managerReady()) {
+                $comment->update(['replyText' => $w['reply'] !== '' ? $w['reply'] : $comment->replyText, 'aiDraft' => $w['reply'] !== '' ? $w['reply'] : null,
+                    'aiSkip' => $w['skip'], 'aiWhy' => $w['why'], 'aiNote' => $note !== '' ? $note : null, 'draftedAt' => \App\Models\LinkedinSetting::now(),
+                    'lastError' => null, 'attempts' => 0]
+                    + ($comment->status !== 'held' ? ['status' => 'held', 'statusNote' => $w['skip'] ? 'The AI advises skipping this one' : 'Written by the AI: check it, then approve'] : []));
+            }
 
-            return $this->json(['text' => $text], 'Draft written; check it, then approve.');
+            return $this->json(['text' => $w['reply'], 'skip' => $w['skip'], 'why' => $w['why']],
+                $w['skip'] ? 'The AI advises skipping this one' . ($w['why'] ? ': ' . $w['why'] : '') . '. A reply is written in case you want it.' : 'Reply written; check it, then approve.');
         }
 
         return $this->fail('Unknown action.');
+    }
+
+    /** Approve every reply shown, as it is written (the ones without words are left). */
+    private function approveAll(Request $request)
+    {
+        $ids = array_slice(array_values(array_unique(array_map('intval', (array) $request->input('ids', [])))), 0, 100);
+        if (! $ids) {
+            return $this->fail('Pick the replies to approve.');
+        }
+        $rows = LinkedinComment::active()->forUser($this->userId())->whereIn('id', $ids)->whereIn('status', self::OPEN)->get();
+        $done = 0;
+        $empty = 0;
+        foreach ($rows as $c) {
+            $text = trim((string) $c->replyText);
+            if ($text === '' || mb_strlen($text) > 1250) {
+                $empty++;
+                continue;
+            }
+            $c->update(['status' => 'queued', 'attempts' => 0, 'lastError' => null, 'statusNote' => 'Approved by you']);
+            $done++;
+        }
+        if (! $done) {
+            return $this->fail($empty ? 'None of them has a reply written yet.' : 'Those replies are approved or answered already.');
+        }
+        $hint = $this->settings()->commentsEnabled ? '' : ' Comment replies are switched off in Settings, so they wait until you switch them on.';
+
+        return $this->json(['approved' => $done], ($done === 1 ? '1 reply is' : $done . ' replies are') . ' queued; the extension posts them one by one.'
+            . ($empty ? ' ' . ($empty === 1 ? '1 has' : $empty . ' have') . ' no reply yet and waits.' : '') . $hint);
+    }
+
+    /** The "AI writes a reply for every comment" switch. */
+    public function aiAll(Request $request)
+    {
+        if (! LinkedinComment::managerReady()) {
+            return $this->fail('The comments manager is not set up here yet (its migration has not run).', 503);
+        }
+        $s = $this->settings();
+        $s->update(['commentsAiAll' => $request->boolean('on')]);
+        $on = $s->aiWritesEveryReply();
+
+        return $this->json(['aiAll' => $on], $on
+            ? 'The AI writes a reply for every new comment no rule answers; they wait in To approve for your OK.' . ($s->hasAi() ? '' : ' Set up the AI in Settings first.')
+            : 'Off: comments no rule answers are only listed, for you to answer.');
+    }
+
+    /** What a reply answered, kept beside it in My writing: the post (shortened) and the comment. */
+    private function contextFor(LinkedinComment $c): string
+    {
+        $post = trim((string) optional(LinkedinPost::find($c->postId))->body);
+        $first = trim((string) strtok(trim((string) $c->authorName), ' ')) ?: 'someone';
+
+        return trim(($post !== '' ? 'LinkedIn post: ' . mb_substr($post, 0, 600) . (mb_strlen($post) > 600 ? ' […]' : '') . "\n" : '')
+            . 'Comment by ' . $first . ': ' . mb_substr(trim((string) $c->body), 0, 800));
+    }
+
+    private static function sameWords(string $a, string $b): bool
+    {
+        $n = fn ($s) => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $s)));
+
+        return $n($a) === $n($b);
     }
 
     // ------------------------------------------------------------------

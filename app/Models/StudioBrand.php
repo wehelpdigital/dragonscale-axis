@@ -2,17 +2,25 @@
 
 namespace App\Models;
 
+use Illuminate\Support\Facades\Schema;
+
 /**
- * A company the Studio posts for (anee.io, John Tugare, Dragon Scale Games):
- * its default theme and its connected social accounts. Shared by every admin.
+ * A company the Studio posts for (anee.io, Dragon Scale Games...): its default theme and its
+ * connected social accounts, shared by every admin; or (2026-12-31) an admin's own "Personal
+ * account" (ownerId: their own Facebook profile, Instagram and LinkedIn), which only that admin
+ * sees. John Tugare's is the first admin's; every other admin gets one of their own
+ * (brandKey personal-{id}) when they open Studio > Settings.
  */
 class StudioBrand extends BaseModel
 {
     protected $table = 'studio_brands';
 
-    protected $fillable = ['usersId', 'brandKey', 'name', 'website', 'themeId', 'logoPath', 'description', 'defaultHashtags', 'platforms', 'sortOrder', 'delete_status'];
+    protected $fillable = ['usersId', 'ownerId', 'brandKey', 'name', 'website', 'themeId', 'logoPath', 'description', 'defaultHashtags', 'platforms', 'sortOrder', 'delete_status'];
 
-    protected $casts = ['themeId' => 'integer', 'sortOrder' => 'integer', 'platforms' => 'array'];
+    protected $casts = ['themeId' => 'integer', 'sortOrder' => 'integer', 'platforms' => 'array', 'ownerId' => 'integer'];
+
+    /** The brandKey of an admin's own personal account: personal-{their id}. */
+    public const PERSONAL_PREFIX = 'personal-';
 
     public function scopeActive($query)
     {
@@ -27,6 +35,75 @@ class StudioBrand extends BaseModel
     public function scopeOrdered($query)
     {
         return $query->orderBy('sortOrder')->orderBy('id');
+    }
+
+    /**
+     * (2026-12-31) What one admin sees: every company and their own personal account (never another
+     * admin's). A personal brand from before owners were kept (no ownerId) is everyone's.
+     */
+    public function scopeVisibleTo($query, ?int $userId)
+    {
+        if (! self::hasOwners()) {
+            return $query;
+        }
+
+        return $query->where(fn ($q) => $q->whereNull('ownerId')->orWhere('ownerId', (int) $userId));
+    }
+
+    public function visibleTo(?int $userId): bool
+    {
+        return empty($this->ownerId) || (int) $this->ownerId === (int) $userId;
+    }
+
+    private static ?bool $owners = null;
+
+    /** True once studio_brands.ownerId is there (migration 2026_12_31_300000). */
+    public static function hasOwners(): bool
+    {
+        try {
+            return self::$owners ??= Schema::hasColumn('studio_brands', 'ownerId');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    public static function forgetOwners(): void
+    {
+        self::$owners = null;
+    }
+
+    /**
+     * (2026-12-31) The admin's own personal account: theirs, else a personal brand from before owners
+     * were kept (shared). With $create, one is made for them when they have none: named after them,
+     * posting on their own Facebook profile, Instagram and LinkedIn (one removed before comes back).
+     */
+    public static function personalFor(?int $userId, bool $create = false): ?self
+    {
+        if (! $userId) {
+            return null;
+        }
+        if (self::hasOwners()) {
+            $own = self::active()->where('ownerId', $userId)->ordered()->first();
+            if ($own) {
+                return $own;
+            }
+        }
+        $legacy = self::active()->ordered()->get()->first(fn (self $b) => $b->isPersonal() && empty($b->ownerId));
+        if ($legacy || ! $create || ! self::hasOwners()) {
+            return $legacy;
+        }
+        $name = trim((string) User::whereKey($userId)->value('name'));
+        $key = self::PERSONAL_PREFIX . $userId;
+        $row = self::where('brandKey', $key)->first() ?? new self(['brandKey' => $key]);
+        $row->forceFill([
+            'usersId' => $userId, 'ownerId' => $userId,
+            'name' => $row->exists && trim((string) $row->name) !== '' ? $row->name : (mb_substr($name !== '' ? $name : 'My personal account', 0, 80)),
+            'platforms' => $row->exists && is_array($row->platforms) ? $row->platforms : self::defaultPlatforms($key),
+            'sortOrder' => $row->exists ? (int) $row->sortOrder : (int) (self::active()->get()->filter(fn (self $b) => $b->isPersonal())->min('sortOrder') ?? 0),
+            'delete_status' => 'active',
+        ])->save();
+
+        return $row;
     }
 
     public function theme()
@@ -60,17 +137,32 @@ class StudioBrand extends BaseModel
         return in_array($platform, $this->platformKeys(), true);
     }
 
-    /** True for a personal brand (posts on the admin's own profiles): John Tugare. */
+    /** True for a personal brand (posts on the admin's own profiles): John Tugare's, and since 2026-12-31 each admin's own. */
     public function isPersonal(): bool
     {
-        return in_array((string) $this->brandKey, (array) config('studio.brand_platforms.personal_keys', []), true);
+        return ! empty($this->ownerId) || self::isPersonalKey((string) $this->brandKey);
+    }
+
+    public static function isPersonalKey(string $brandKey): bool
+    {
+        return in_array($brandKey, (array) config('studio.brand_platforms.personal_keys', []), true) || str_starts_with($brandKey, self::PERSONAL_PREFIX);
+    }
+
+    /**
+     * (2026-12-31) True when this brand's one-for-all account (the LinkedIn profile the companies post on)
+     * is shared with the companies: a company, or the first admin's own (personal_keys: John Tugare's).
+     * Another admin's personal account keeps its own profiles to itself and never gets someone else's.
+     */
+    public function sharesOneForAll(): bool
+    {
+        return ! $this->isPersonal() || in_array((string) $this->brandKey, (array) config('studio.brand_platforms.personal_keys', []), true);
     }
 
     /** @return list<string> */
     public static function defaultPlatforms(string $brandKey): array
     {
         $cfg = (array) config('studio.brand_platforms', []);
-        $personal = in_array($brandKey, (array) ($cfg['personal_keys'] ?? []), true);
+        $personal = self::isPersonalKey($brandKey);
 
         return array_values((array) ($cfg[$personal ? 'personal' : 'company'] ?? []));
     }

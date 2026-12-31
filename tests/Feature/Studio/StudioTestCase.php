@@ -84,6 +84,7 @@ abstract class StudioTestCase extends TestCase
         Http::preventStrayRequests();
         Storage::fake('public');
         StudioSetting::forget();
+        StudioBrand::forgetOwners();
         $this->travelTo(Carbon::parse(self::NOW, 'Asia/Manila'));
         $this->createTables();
     }
@@ -217,6 +218,8 @@ abstract class StudioTestCase extends TestCase
         (require base_path('database/migrations/2026_12_24_700000_johntugare_facets_theme.php'))->up();
         (require base_path('database/migrations/2026_12_26_200000_studio_post_series.php'))->up();
         (require base_path('database/migrations/2026_12_27_100000_studio_group_finder_batches.php'))->up();
+        // (2026-12-31) each admin's own personal account; run before the users table, so no brand gets an owner here
+        (require base_path('database/migrations/2026_12_31_300000_studio_personal_accounts.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

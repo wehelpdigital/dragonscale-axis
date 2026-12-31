@@ -40,7 +40,7 @@ class StudioDesignController extends StudioBaseController
             $project->forceFill(['lastOpenedAt' => now('Asia/Manila')])->saveQuietly();
         }
 
-        $brands = StudioBrand::active()->ordered()->with('theme')->get()->map(fn (StudioBrand $b) => [
+        $brands = StudioBrand::active()->visibleTo($this->uid())->ordered()->with('theme')->get()->map(fn (StudioBrand $b) => [
             'id' => $b->id,
             'name' => $b->name,
             'website' => $b->website ? preg_replace('#^https?://(www\.)?#', '', rtrim($b->website, '/')) : '',
@@ -153,7 +153,7 @@ class StudioDesignController extends StudioBaseController
         if (! $size) {
             return $this->fail('Pick one of the sizes.');
         }
-        $brand = $request->filled('brandId') ? StudioBrand::active()->find((int) $request->input('brandId')) : null;
+        $brand = $request->filled('brandId') ? StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId')) : null;
         $doc = $this->readDoc($request->input('doc'));
         if ($request->filled('doc') && $doc === null) {
             return $this->fail('The design could not be read.');

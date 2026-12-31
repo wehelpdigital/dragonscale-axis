@@ -57,7 +57,7 @@ class MeetlyStudioApiController extends Controller
             return $this->say('DS AXIS has no user to put the video under.', 404);
         }
         $platforms = collect(StudioPlatforms::offered())->filter(fn ($p) => ! empty($p['video']));
-        $brands = StudioBrand::active()->ordered()->with('accounts')->get()->map(fn (StudioBrand $b) => [
+        $brands = StudioBrand::active()->visibleTo((int) $owner->id)->ordered()->with('accounts')->get()->map(fn (StudioBrand $b) => [
             'id' => $b->id,
             'name' => $b->name,
             'icon' => $b->iconUrl(),

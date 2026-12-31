@@ -146,7 +146,7 @@ class StudioGroupCampaignController extends StudioBaseController
         if (! $this->ready()) {
             return $this->fail(self::NOT_INSTALLED);
         }
-        $brand = StudioBrand::active()->find((int) $request->query('brandId'));
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->query('brandId'));
         if (! $brand) {
             return $this->fail('Pick a company first.', 404);
         }
@@ -212,7 +212,7 @@ class StudioGroupCampaignController extends StudioBaseController
                 return $this->fail('An ended campaign cannot be changed. Copy it to run it again.');
             }
         }
-        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId'));
         if (! $brand) {
             return $this->fail('Pick the company this campaign is for.');
         }

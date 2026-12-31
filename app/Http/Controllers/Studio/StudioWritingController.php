@@ -26,7 +26,7 @@ class StudioWritingController extends StudioBaseController
         if (! $this->installed() || ! StudioVoice::installed()) {
             return view('studio.not-installed');
         }
-        $brands = StudioBrand::active()->ordered()->get();
+        $brands = StudioBrand::active()->visibleTo($this->uid())->ordered()->get();
 
         return view('studio.writing', [
             'brands' => $brands,
@@ -62,7 +62,10 @@ class StudioWritingController extends StudioBaseController
         $samples = $rows->map(function (StudioVoiceSample $s) use ($brands, $posts, $library) {
             $b = $s->brandId ? $brands->get($s->brandId) : null;
             $from = null;
-            if ($s->source === 'comment' && $s->sourceId && \Illuminate\Support\Facades\Route::has('fb-comments.index')) {
+            if ($s->source === 'comment' && $s->platform === 'linkedin' && \Illuminate\Support\Facades\Route::has('linkedin-comments.index')) {
+                // (2026-12-31) a reply approved on LinkedIn > Comments
+                $from = ['label' => 'LinkedIn comments', 'url' => route('linkedin-comments.index', ['tab' => 'replied'])];
+            } elseif ($s->source === 'comment' && $s->sourceId && \Illuminate\Support\Facades\Route::has('fb-comments.index')) {
                 $from = ['label' => 'Comments manager', 'url' => route('fb-comments.index', ['id' => $s->sourceId])];
             } elseif ($s->source === 'post' && ($p = $posts->get($s->sourceId)) && $p->delete_status === 'active') {
                 $from = ['label' => $p->title ?: 'Scheduler post', 'url' => route('studio-scheduler.index') . '?post=' . $p->id];
@@ -86,14 +89,14 @@ class StudioWritingController extends StudioBaseController
             ];
         })->values();
 
-        $notes = StudioVoice::notes();
-        $talk = StudioVoice::commentNotes();
+        $notes = StudioVoice::notes($uid);
+        $talk = StudioVoice::commentNotes($uid);
 
         return $this->ok([
             'samples' => $samples,
             'count' => (clone $all)->count(),
             'notes' => $notes ? ['text' => $notes['text'], 'at' => $notes['at'] ? date('M j, Y g:i A', strtotime($notes['at'])) : null, 'from' => $notes['from']] : null,
-            'stale' => StudioVoice::stale(),
+            'stale' => StudioVoice::stale($uid),
             'commentNotes' => $talk ? ['text' => $talk['text'], 'at' => $talk['at'] ? date('M j, Y g:i A', strtotime($talk['at'])) : null, 'from' => $talk['from']] : null,
             'byBrand' => (object) (clone $all)->selectRaw('brandId, count(*) as n')->groupBy('brandId')->pluck('n', 'brandId')->map(fn ($n) => (int) $n)->all(),
         ]);
@@ -111,7 +114,7 @@ class StudioWritingController extends StudioBaseController
             return $this->fail($v->errors()->first());
         }
         $brandId = $request->filled('brandId') ? (int) $request->input('brandId') : null;
-        if ($brandId && ! StudioBrand::active()->whereKey($brandId)->exists()) {
+        if ($brandId && ! StudioBrand::active()->visibleTo($this->uid())->whereKey($brandId)->exists()) {
             return $this->fail('That company was not found.');
         }
         $platform = (string) $request->input('platform');

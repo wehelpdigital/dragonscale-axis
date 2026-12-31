@@ -36,7 +36,7 @@ class StudioAnalyticsController extends StudioBaseController
         }
 
         return view('studio.analytics', [
-            'brands' => StudioBrand::active()->ordered()->get(),
+            'brands' => StudioBrand::active()->visibleTo($this->uid())->ordered()->get(),
             'platforms' => \App\Services\Studio\Platforms\StudioPlatforms::offered(),
             'installed' => StudioInsights::installed(),
             'textAi' => StudioText::available(),

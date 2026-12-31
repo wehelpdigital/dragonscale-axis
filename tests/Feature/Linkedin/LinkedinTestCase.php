@@ -268,6 +268,9 @@ abstract class LinkedinTestCase extends TestCase
         (require base_path('database/migrations/2026_12_14_170000_create_linkedin_flows.php'))->up();
         (require base_path('database/migrations/2026_12_14_170100_create_linkedin_my_stats.php'))->up();
         (require base_path('database/migrations/2026_12_14_170200_fold_linkedin_campaigns_and_engage_into_flows.php'))->up();
+        (require base_path('database/migrations/2026_12_31_200000_linkedin_comments_manager.php'))->up();
+        \App\Models\LinkedinComment::forgetManagerReady();
+        \App\Models\StudioBrand::forgetOwners();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

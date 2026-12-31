@@ -1715,7 +1715,7 @@
                     + (L.deco === 'sun' ? '<optgroup label="Older"><option value="sun">Sun and stars (not for ads: RA 8491)</option></optgroup>' : '') + '</select></div>'
                     + (L.deco === 'sun' ? '<p class="se-hint text-danger">The sun and stars are elements of the flag, which RA 8491 keeps out of advertising. Pick Ribbons and doves instead.</p>' : '')
                     + (Array.isArray(L.colors) && L.colors.length ? '<label class="se-check"><input type="checkbox" data-bool="brandColors"' + (L.brandColors ? ' checked' : '') + '> Use the brand\'s colours</label>' : '')
-                    + '<p class="se-hint">Decorations in the company\'s look: glows for anee.io, sparkles for the games, faceted triangles for John Tugare. For celebrations: a parol, banderitas, fireworks and more.</p>';
+                    + '<p class="se-hint">Decorations in the company\'s look: glows for anee.io, sparkles for the games, faceted triangles for the facets look. For celebrations: a parol, banderitas, fireworks and more.</p>';
             } else if (L.type === 'chart') {
                 const rows = (L.data || []).map((d) => (Array.isArray(d) ? d[0] + ', ' + d[1] : (d.label + ', ' + d.value))).join('\n');
                 html += fieldOf('Chart', pickList('chart', D.CHART_KINDS || [['bar', 'Bars']]))

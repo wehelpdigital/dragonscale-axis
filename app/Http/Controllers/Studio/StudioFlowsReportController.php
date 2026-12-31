@@ -54,7 +54,7 @@ class StudioFlowsReportController extends StudioBaseController
         if (! $this->installed()) {
             return $this->fail('Studio is not installed on this server yet (php artisan migrate).', 404);
         }
-        $brands = StudioBrand::active()->ordered()->get();
+        $brands = StudioBrand::active()->visibleTo($this->uid())->ordered()->get();
         $brandId = $request->filled('brand') ? (int) $request->query('brand') : null;
         if ($brandId && ! $brands->contains('id', $brandId)) {
             return $this->fail('That company was not found. It may have been removed in Studio > Settings.', 404);

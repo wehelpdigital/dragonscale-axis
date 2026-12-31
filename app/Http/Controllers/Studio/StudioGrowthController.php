@@ -57,7 +57,7 @@ class StudioGrowthController extends StudioBaseController
         }
 
         return view('studio.growth', [
-            'brands' => StudioBrand::active()->ordered()->get(),
+            'brands' => StudioBrand::active()->visibleTo($this->uid())->ordered()->get(),
             'platforms' => \App\Services\Studio\Platforms\StudioPlatforms::offered(),
             'networks' => self::NETWORK_INFO,
             'ranges' => self::RANGES,
@@ -111,6 +111,8 @@ class StudioGrowthController extends StudioBaseController
         $accountIds = $this->ints($request->input('accounts'));
 
         $all = StudioAccountStats::installed() ? StudioAccountStats::accounts()->load('brand') : collect();
+        // (2026-12-31) the companies' pages and the admin's own personal account, never another admin's
+        $all = $all->filter(fn (StudioAccount $a) => ! $a->brand || $a->brand->visibleTo($this->uid()))->values();
         // each level narrows the next: the pages to pick from are the ones the company / network / kind leave
         $choices = $all->filter(fn (StudioAccount $a) => (! $brandIds || in_array((int) $a->brandId, $brandIds, true))
             && (! $networks || in_array($this->network($a), $networks, true))
@@ -276,7 +278,9 @@ class StudioGrowthController extends StudioBaseController
         return [
             'id' => $a->id,
             // the same page or profile when it is connected for more than one company
-            'same' => $a->platform . ':' . (trim((string) $a->externalId) !== '' ? mb_strtolower(trim((string) $a->externalId)) : '#' . $a->id),
+            // (2026-12-31: a Facebook profile is "me" for everyone: it is the same one only for the same admin)
+            'same' => $a->platform . ':' . ($a->platform === 'fbprofile' ? 'u' . (int) $a->usersId
+                : (trim((string) $a->externalId) !== '' ? mb_strtolower(trim((string) $a->externalId)) : '#' . $a->id)),
             'name' => $a->name ?: ($a->username ?: $info['label']),
             'username' => $a->username,
             'platform' => $a->platform,

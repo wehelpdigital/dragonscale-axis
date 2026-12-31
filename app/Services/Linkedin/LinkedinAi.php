@@ -45,6 +45,82 @@ class LinkedinAi
         return LinkedinMerge::fit($this->clean($this->complete($system, $user, 300, 0.7)), 1250);
     }
 
+    /**
+     * (2026-12-31, the comments manager) A reply to a comment on the admin's own post, written after
+     * reading the post, the other comments on it (the thread kept when it was read) and, for a reply in
+     * a thread, the comment it answers; in the admin's way of answering (their own LinkedIn replies,
+     * Studio > My writing). The AI may also advise skipping it (spam, a bot, nothing to answer).
+     *
+     * @return array{reply: string, skip: bool, why: ?string}
+     */
+    public function replyInThread(LinkedinComment $comment, string $postText, ?string $instructions = null, ?string $note = null): array
+    {
+        $uid = (int) $comment->usersId;
+        $system = $this->voice()
+            . "\n\nYou write the replies this person posts under the comments people leave on their own LinkedIn posts. You write AS them, in the first person: never say you are an AI or an assistant."
+            . "\nRead the post first, then the other comments, then the comment to answer (and, for a reply in a thread, the comment it answers), so the reply fits the conversation."
+            . "\n- Short like a real LinkedIn reply: one to three sentences, under 60 words; one line for a simple thanks."
+            . "\n- Warm, professional and specific to what they said: a question gets a real, short answer; a compliment gets thanks and one thing to add; a different view gets a respectful answer."
+            . "\n- Use their first name once if it reads naturally. Write in the comment's language (English unless they wrote in another)."
+            . "\n- If they ask something the post does not answer (a price, a date, something private), never make it up: invite them to send a message."
+            . "\n- No hashtags, no links, no sales pitch, no em dashes. An emoji only if they used one."
+            . "\n- Never invent facts, results, clients, numbers or promises. Never copy the post's words back. Never repeat another reply word for word."
+            . "\nSKIP: set \"skip\" to true (and still write a short reply in case they want one) when the comment is spam, a bot, an ad for something else, hateful, or needs no answer from them (people talking to each other, only tagging someone)."
+            . \App\Services\Studio\StudioVoice::commentBlock($uid, 'linkedin')
+            . "\nAnswer with JSON only, no other words: {\"reply\": \"the reply\", \"skip\": false, \"why\": \"a few words on what you answered, or why to skip\"}.";
+
+        $user = 'THE POST:' . "\n" . (trim($postText) !== '' ? mb_substr(trim($postText), 0, 3000) : '(its words were not read: answer from the comment alone, and keep it general)');
+        $around = [];
+        $answers = null;
+        foreach (array_slice((array) ($comment->thread ?? []), 0, LinkedinReplyEngine::THREAD_MAX) as $x) {
+            if (! is_array($x) || trim((string) ($x['text'] ?? '')) === '') {
+                continue;
+            }
+            $who = ! empty($x['mine']) ? 'YOU (the owner)' : (trim((string) ($x['name'] ?? '')) ?: 'Someone');
+            if (! empty($x['answers'])) {
+                $answers = $who . ': ' . mb_substr((string) $x['text'], 0, 600);
+                continue;
+            }
+            $around[] = '- ' . $who . (! empty($x['reply']) ? ' (a reply)' : '') . ': ' . mb_substr((string) $x['text'], 0, 400);
+        }
+        if ($around) {
+            $user .= "\n\nOTHER COMMENTS ON IT (for the feel of the talk; do not answer them):\n" . implode("\n", $around);
+        }
+        if ($answers !== null) {
+            $user .= "\n\nTHE COMMENT IT ANSWERS (in the same thread):\n" . $answers;
+        }
+        $user .= "\n\nTHE COMMENT TO ANSWER, by " . ($comment->authorName ?: 'a LinkedIn member')
+            . ($comment->authorHeadline ? ' (' . mb_substr((string) $comment->authorHeadline, 0, 200) . ')' : '') . ":\n" . mb_substr(trim((string) $comment->body), 0, 2000);
+        if (trim((string) $instructions) !== '') {
+            $user .= "\n\nHOW I WANT TO ANSWER (follow it):\n" . trim((string) $instructions);
+        }
+        if (trim((string) $note) !== '') {
+            $user .= "\n\nMY NOTE FOR THIS REPLY (follow it): " . trim((string) $note);
+            if (trim((string) $comment->replyText) !== '') {
+                $user .= "\n\nThe reply written before (write a new one): " . mb_substr((string) $comment->replyText, 0, 600);
+            }
+        }
+
+        $raw = $this->complete($system, $user, 600, 0.7);
+        $json = null;
+        if (preg_match('/\{.*\}/su', $raw, $m)) {
+            $json = json_decode($m[0], true);
+        }
+        if (is_array($json) && (isset($json['reply']) || ! empty($json['skip']))) {
+            $reply = trim((string) ($json['reply'] ?? ''), " \t\n\r\0\x0B\"“”");
+            $why = trim((string) ($json['why'] ?? ''));
+
+            return ['reply' => $reply !== '' ? LinkedinMerge::fit($this->clean($reply), 1250) : '', 'skip' => ! empty($json['skip']),
+                'why' => $why !== '' ? mb_substr($why, 0, 400) : null];
+        }
+        $reply = $this->clean($raw);
+        if ($reply === '') {
+            throw new RuntimeException('The AI did not write a reply. Try again.');
+        }
+
+        return ['reply' => LinkedinMerge::fit($reply, 1250), 'skip' => false, 'why' => null];
+    }
+
     /** commentOnPost's answer when the post is not one to comment on (sensitive news, a job ad, nothing worth adding). */
     public const SKIP = 'SKIP';
 

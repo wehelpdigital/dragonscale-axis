@@ -64,7 +64,7 @@
             'In that use case open <b>API setup with Instagram login</b> and add the permissions <code>instagram_business_basic</code> and <code>instagram_business_content_publish</code>, plus <code>instagram_business_manage_insights</code> if "Read views and reach" (on the Facebook + Instagram app) is on.',
             'Under <b>3. Set up Instagram business login &gt; Business login settings</b>, put the redirect address below in <b>OAuth redirect URIs</b> and save. The same screen shows the <b>Instagram app ID</b> and <b>Instagram app secret</b>: copy those here. Do not use the App ID from App settings &gt; Basic; that one is for Facebook.',
             'While the app is in Development mode, the Instagram account needs a role on it: <b>App roles &gt; Roles &gt; Add People &gt; Instagram Tester</b>, type the username, then accept the invite in Instagram (on instagram.com on a computer: <b>Settings &gt; Apps and websites &gt; Tester invites</b>). Alternatively, use <b>Generate access tokens &gt; Add account</b> in the use case. Accounts you own need no App Review.',
-            'First sign in to <a href="https://www.instagram.com/" target="_blank" rel="noopener">instagram.com</a> in this browser as that account (log out of any other). Then press <b>Connect &gt; Instagram (no Page)</b> on John Tugare: Instagram asks only to <b>Allow</b> and comes back here. (Signing in on Instagram\'s own page from Connect often lands on the Instagram feed instead of coming back: if that happens, come back here and press Connect again.) The sign-in lasts 60 days and the Studio renews it by itself (Page growth reads the account every day).',
+            'First sign in to <a href="https://www.instagram.com/" target="_blank" rel="noopener">instagram.com</a> in this browser as that account (log out of any other). Then press <b>Connect &gt; Instagram (no Page)</b> on your Personal account (or on the company without a Page): Instagram asks only to <b>Allow</b> and comes back here. (Signing in on Instagram\'s own page from Connect often lands on the Instagram feed instead of coming back: if that happens, come back here and press Connect again.) The sign-in lasts 60 days and the Studio renews it by itself (Page growth reads the account every day).',
         ],
         'pinterest' => [
             'Pinterest apps need a <b>business account</b>: sign in to Pinterest as the account that owns the company\'s boards and switch it to a free business account (<a href="https://www.pinterest.com/business/convert/" target="_blank" rel="noopener">pinterest.com/business/convert</a>, or Settings &gt; Account management &gt; Convert to a business account). Make at least one <b>board</b> there for the company\'s pins.',
@@ -78,9 +78,10 @@
     ];
     $pageData = ['themes' => $themeData, 'routes' => ['save' => route('studio-settings.save'), 'brand' => route('studio-settings.brand'), 'theme' => route('studio-settings.theme'), 'account' => route('studio-settings.account'),
         'shareSave' => route('studio-share.save'), 'shareToken' => route('studio-share.token'), 'shareTest' => route('studio-share.test'), 'shareStatus' => route('studio-share.status')]];
-    $brandRows = $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'website' => $b->website, 'themeId' => $b->themeId, 'description' => $b->description, 'defaultHashtags' => $b->defaultHashtags,
+    $brandRows = $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'personal' => $b->isPersonal(), 'website' => $b->website, 'themeId' => $b->themeId, 'description' => $b->description, 'defaultHashtags' => $b->defaultHashtags,
         'logoUrl' => $b->logoUrl(), 'platforms' => $b->platformKeys()])->keyBy('id');
     $themeMarks = $themes->mapWithKeys(fn ($t) => [$t->id => $t->logoUrl()]);
+    $lowerName = trim((string) optional(auth()->user())->name) ?: 'Your name'; // the themes' lower-third sample
 @endphp
 
 @section('content')
@@ -149,8 +150,14 @@
                             <div class="st-brand mb-3">
                                 @include('studio._brand-logo', ['b' => $b])
                                 <div class="flex-fill" style="min-width:0">
-                                    <b class="text-dark d-block">{{ $b->name }}</b>
-                                    <small class="text-secondary">{{ $b->website ?: 'No website' }} · theme {{ optional($b->theme)->name ?: 'none' }}</small>
+                                    @if ($b->isPersonal())
+                                        {{-- (2026-12-31) each admin's own: their Facebook profile, Instagram and LinkedIn --}}
+                                        <b class="text-dark d-block">Personal account</b>
+                                        <small class="text-secondary">{{ $b->name }} · your own profiles · theme {{ optional($b->theme)->name ?: 'none' }}</small>
+                                    @else
+                                        <b class="text-dark d-block">{{ $b->name }}</b>
+                                        <small class="text-secondary">{{ $b->website ?: 'No website' }} · theme {{ optional($b->theme)->name ?: 'none' }}</small>
+                                    @endif
                                 </div>
                                 <button type="button" class="btn btn-sm btn-light" data-brand-edit="{{ $b->id }}" title="Edit"><i class="bx bx-edit"></i></button>
                             </div>
@@ -166,12 +173,12 @@
                                             @elseif ($days !== null && $days <= 10) · <span class="text-warning">sign-in ends in {{ max(0, $days) }} day(s)</span>
                                             @else · <span class="text-success">connected</span>@endif
                                             @if (! empty($a->meta['sandbox'])) <span class="badge bg-warning text-dark" title="Made with a Trial-access app: its pins go to Pinterest's sandbox, seen only by you">Sandbox</span>@endif
-                                            @if (\App\Services\Studio\Platforms\StudioPlatforms::oneForAll((string) $a->platform)) <span class="badge bg-light text-dark border" title="Your one LinkedIn profile posts for every company that posts to LinkedIn">all companies</span>@endif
+                                            @if (\App\Services\Studio\Platforms\StudioPlatforms::oneForAll((string) $a->platform) && $b->sharesOneForAll()) <span class="badge bg-light text-dark border" title="This LinkedIn profile posts for every company that posts to LinkedIn">all companies</span>@endif
                                         </small>
                                         @if ($a->lastError)<small class="d-block text-danger" title="{{ $a->lastError }}">{{ \Illuminate\Support\Str::limit($a->lastError, 90) }}</small>@endif
                                     </span>
                                     @if ($a->profileUrl)<a class="btn btn-sm btn-light" href="{{ $a->profileUrl }}" target="_blank" rel="noopener" title="Open"><i class="bx bx-link-external"></i></a>@endif
-                                    <button type="button" class="btn btn-sm btn-light text-danger" data-disconnect="{{ $a->id }}" data-name="{{ $info['label'] ?? '' }} {{ $a->displayName() }}{{ \App\Services\Studio\Platforms\StudioPlatforms::oneForAll((string) $a->platform) ? ' from every company' : '' }}" title="Disconnect"><i class="bx bx-unlink"></i></button>
+                                    <button type="button" class="btn btn-sm btn-light text-danger" data-disconnect="{{ $a->id }}" data-name="{{ $info['label'] ?? '' }} {{ $a->displayName() }}{{ \App\Services\Studio\Platforms\StudioPlatforms::oneForAll((string) $a->platform) && $b->sharesOneForAll() ? ' from every company' : '' }}" title="Disconnect"><i class="bx bx-unlink"></i></button>
                                 </div>
                             @empty
                                 <p class="text-secondary small">No accounts connected yet.</p>
@@ -194,7 +201,7 @@
                                     @continue($app === 'instagram' && in_array('facebook', $uses, true)) {{-- a company with a Page connects its Instagram through it --}}
                                     @php $label = $app === 'meta' && ! in_array('facebook', $uses, true) ? 'Instagram (through a Page)' : $label; @endphp
                                     <a class="btn btn-sm {{ $apps[$app]['configured'] ? 'btn-outline-primary' : 'btn-outline-secondary' }}" href="{{ route('studio-oauth.start', ['app' => $app, 'brand' => $b->id]) }}"
-                                       title="{{ $apps[$app]['configured'] ? ($app === 'linkedin' ? 'Your own LinkedIn profile: connect it once and it posts for every company that posts to LinkedIn' : 'Sign in with ' . $label) : 'Set up the ' . $apps[$app]['label'] . ' app below first' }}"><i class="bx {{ $icon }}"></i>{{ $label }}</a>
+                                       title="{{ $apps[$app]['configured'] ? ($app === 'linkedin' ? ($b->sharesOneForAll() ? 'Your own LinkedIn profile: connect it once and it posts for every company that posts to LinkedIn' : 'Your own LinkedIn profile, for your personal posts only') : 'Sign in with ' . $label) : 'Set up the ' . $apps[$app]['label'] . ' app below first' }}"><i class="bx {{ $icon }}"></i>{{ $label }}</a>
                                 @endforeach
                                 @if (isset($apps['instagram']) && $apps['instagram']['configured'] && in_array('instagram', $uses, true) && ! in_array('facebook', $uses, true))
                                     <a class="btn btn-sm btn-link px-1" href="{{ route('studio-oauth.start', ['app' => 'instagram', 'brand' => $b->id, 'fresh' => 1]) }}" title="Asks for the Instagram username and password (if Instagram then shows its feed, come back and press Instagram (no Page) again)">another Instagram account</a>
@@ -368,7 +375,7 @@
                     @endif
                 </div>
                 <p class="text-secondary small">When a company's Facebook Page post goes live, the <b>DS AXIS Facebook Sharer</b> Chrome extension shares it to your own Facebook profile with a few words the AI writes in your voice. It does it in your own signed-in Chrome, the way you would by hand (Facebook lets apps post only to Pages, never to a personal profile): it waits a random time after the Page post, shares only in your sharing hours, and never more than your daily limit.</p>
-                <p class="text-secondary small">The same extension also posts what you schedule to a <b>Facebook profile</b> account (John Tugare's own posts), to your <b>subreddits</b> and, since version 1.18.0, to a <b>TikTok</b> account added with "My TikTok (through the extension)", at the scheduled time while Chrome is open. It needs no app from Facebook, Reddit or TikTok: keep Chrome signed in to them.</p>
+                <p class="text-secondary small">The same extension also posts what you schedule to a <b>Facebook profile</b> account (your own posts, on your Personal account), to your <b>subreddits</b> and, since version 1.18.0, to a <b>TikTok</b> account added with "My TikTok (through the extension)", at the scheduled time while Chrome is open. It needs no app from Facebook, Reddit or TikTok: keep Chrome signed in to them.</p>
                 @if (! $share)
                     <div class="alert alert-warning text-dark mb-0"><i class="bx bx-info-circle me-1"></i>Not installed on this server yet (php artisan migrate).</div>
                 @else
@@ -461,7 +468,7 @@
                                     </div>
                                     <div class="col-12">
                                         <label class="form-label text-dark small mb-1">About you, for the AI <span class="text-secondary">(optional)</span></label>
-                                        <textarea class="form-control form-control-sm" name="voice" rows="3" maxlength="1500" placeholder="e.g. I'm John, founder of anee.io and Dragon Scale Games. Friendly, a bit funny, I write in Taglish. I like to thank my team.">{{ $share->voice }}</textarea>
+                                        <textarea class="form-control form-control-sm" name="voice" rows="3" maxlength="1500" placeholder="e.g. I'm the founder of anee.io and Dragon Scale Games. Friendly, a bit funny, I write in Taglish. I like to thank my team.">{{ $share->voice }}</textarea>
                                         <div class="form-text">Who you are and how you talk, so the words sound like you.</div>
                                     </div>
                                 </div>
@@ -820,8 +827,8 @@ $(function () {
         ['id', 'name', 'website', 'themeId', 'description', 'defaultHashtags'].forEach((k) => (f.elements[k].value = b[k] || ''));
         const using = id ? (b.platforms || []) : (window.STUDIO_DEFAULT_PLATFORMS || []);
         $(f).find('[name="platforms[]"]').each(function () { this.checked = using.indexOf(this.value) !== -1; });
-        $('#stBrandTitle').text(id ? 'Edit ' + b.name : 'Add a company');
-        $('#stBrandDelete').toggle(!!id);
+        $('#stBrandTitle').text(id ? (b.personal ? 'Edit your personal account' : 'Edit ' + b.name) : 'Add a company');
+        $('#stBrandDelete').toggle(!!id && !b.personal); // (2026-12-31) a personal account stays
         paintBrandLogo();
         $('#stBrandModal').modal('show');
     });
@@ -897,7 +904,7 @@ $(function () {
     const sample = (theme, variant) => ({
         id: 'pv-' + variant, type: 'text', start: 0, in: 0, out: 6, speed: 1,
         box: variant === 'trivia' ? { x: 0.5, y: 0.36, w: 0.86, rot: 0 } : variant === 'title' ? { x: 0.5, y: 0.14, w: 0.9, rot: 0 } : { x: 0.45, y: 0.82, w: 0.8, rot: 0 },
-        text: { variant, themeId: theme.id, size: 1, label: variant === 'trivia' ? theme.triviaLabel : variant === 'lower' ? 'John Tugare' : '', body: variant === 'trivia' ? 'Rice plants are a type of *grass*, related to wheat and corn.' : variant === 'title' ? 'Did *you* know?' : 'Founder, Dragon Scale', answer: '' },
+        text: { variant, themeId: theme.id, size: 1, label: variant === 'trivia' ? theme.triviaLabel : variant === 'lower' ? @json($lowerName) : '', body: variant === 'trivia' ? 'Rice plants are a type of *grass*, related to wheat and corn.' : variant === 'title' ? 'Did *you* know?' : 'Founder, Dragon Scale', answer: '' },
     });
     function drawPreview(canvas, theme) {
         const g = canvas.getContext('2d');

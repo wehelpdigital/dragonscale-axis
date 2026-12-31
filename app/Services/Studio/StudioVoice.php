@@ -35,6 +35,10 @@ use Throwable;
  *   Replies are no examples of posts: they are left out of the posts' notes and examples, have
  *   notes of their own (how the admin talks to people in comments: learnComments, voice.commentNotes)
  *   and are what commentBlock() gives the AI that writes the replies, with the posts' notes.
+ * - (2026-12-31) Each admin's writing is their own: the notes are kept per admin (key(): voice.notes.u{id}...),
+ *   learnIfDue() learns each admin's from their own samples, and replies to LinkedIn comments (LinkedIn >
+ *   Comments) are kept too (platform linkedin), the examples a reply's prompt gets coming from the same
+ *   network (commentBlock($uid, 'linkedin')).
  */
 class StudioVoice
 {
@@ -125,16 +129,17 @@ class StudioVoice
             'usersId' => $uid, 'brandId' => $brandId, 'platform' => $platform ?: null, 'text' => $text, 'textHash' => $hash,
             'source' => 'manual', 'sourceId' => null, 'words' => self::words($text), 'delete_status' => 'active',
         ]);
-        self::changed();
+        self::changed($uid);
 
         return $row;
     }
 
     /**
      * (2026-12-29) A reply to a Facebook comment the admin wrote or changed (Comments manager),
-     * with what it answered. False when it is too short or kept already.
+     * with what it answered. False when it is too short or kept already. (2026-12-31) Also a reply
+     * to a LinkedIn comment ($platform linkedin), both on the admin's own personal account.
      */
-    public static function addComment(int $uid, string $text, ?int $commentId, string $context): bool
+    public static function addComment(int $uid, string $text, ?int $commentId, string $context, string $platform = 'fbprofile'): bool
     {
         if (! self::installed()) {
             return false;
@@ -147,16 +152,16 @@ class StudioVoice
         if (StudioVoiceSample::active()->forUser($uid)->where('textHash', $hash)->exists()) {
             return false;
         }
-        $personal = StudioBrand::active()->get()->first(fn (StudioBrand $b) => $b->isPersonal());
+        $personal = StudioBrand::personalFor($uid);
         $fill = [
-            'usersId' => $uid, 'brandId' => $personal?->id, 'platform' => 'fbprofile', 'text' => $text, 'textHash' => $hash,
+            'usersId' => $uid, 'brandId' => $personal?->id, 'platform' => $platform === 'linkedin' ? 'linkedin' : 'fbprofile', 'text' => $text, 'textHash' => $hash,
             'source' => 'comment', 'sourceId' => $commentId, 'words' => self::words($text), 'delete_status' => 'active',
         ];
         if (self::hasContext()) {
             $fill['context'] = mb_substr(trim($context), 0, 2000) ?: null;
         }
         StudioVoiceSample::create($fill);
-        StudioSetting::put('voice.commentStale', '1');
+        StudioSetting::put(self::key('commentStale', $uid), '1');
 
         return true;
     }
@@ -180,9 +185,9 @@ class StudioVoice
         }
         $row->update(['delete_status' => 'deleted']);
         if ($row->source === 'comment') {
-            StudioSetting::put('voice.commentStale', '1');
+            StudioSetting::put(self::key('commentStale', $uid), '1');
         } else {
-            self::changed();
+            self::changed($uid);
         }
 
         return true;
@@ -228,36 +233,47 @@ class StudioVoice
             $changed = true;
         }
         if ($changed) {
-            self::changed();
+            self::changed($uid);
         }
 
         return StudioVoiceSample::active()->forUser($uid)->where('source', $source)->where('sourceId', $sourceId)->count();
     }
 
-    /** The notes are written again on the next AI run. */
-    private static function changed(): void
+    /** The admin's notes are written again on the next AI run. */
+    private static function changed(int $uid): void
     {
-        StudioSetting::put('voice.stale', '1');
+        StudioSetting::put(self::key('stale', $uid), '1');
+    }
+
+    /**
+     * (2026-12-31) Where one admin's notes are kept: voice.{name}.u{id} (the signed-in admin's when none
+     * is given). Before, one set was everyone's (voice.{name}); it became the first admin's.
+     */
+    public static function key(string $name, ?int $uid = null): string
+    {
+        $uid ??= Auth::id();
+
+        return 'voice.' . $name . ($uid ? '.u' . (int) $uid : '');
     }
 
     // ------------------------------------------------------------------
     // What the AI learned
     // ------------------------------------------------------------------
 
-    /** {text, at, from} of the last notes, or null. */
-    public static function notes(): ?array
+    /** {text, at, from} of the admin's last notes, or null. */
+    public static function notes(?int $uid = null): ?array
     {
-        $text = trim((string) StudioSetting::get('voice.notes'));
+        $text = trim((string) StudioSetting::get(self::key('notes', $uid)));
         if ($text === '') {
             return null;
         }
 
-        return ['text' => $text, 'at' => StudioSetting::get('voice.notesAt'), 'from' => (int) StudioSetting::get('voice.notesFrom')];
+        return ['text' => $text, 'at' => StudioSetting::get(self::key('notesAt', $uid)), 'from' => (int) StudioSetting::get(self::key('notesFrom', $uid))];
     }
 
-    public static function stale(): bool
+    public static function stale(?int $uid = null): bool
     {
-        return StudioSetting::get('voice.stale') === '1';
+        return StudioSetting::get(self::key('stale', $uid)) === '1';
     }
 
     /**
@@ -266,6 +282,10 @@ class StudioVoice
      */
     public static function learn(?int $uid = null): string
     {
+        $uid ??= Auth::id();
+        if (! $uid) {
+            throw new RuntimeException('Whose writing? Sign in first.');
+        }
         $rows = self::pool($uid)->sortByDesc('id')->take(self::NOTES_FROM)->values();
         if ($rows->count() < self::MIN_FOR_NOTES) {
             throw new RuntimeException('Tag at least ' . self::MIN_FOR_NOTES . ' posts you wrote as Custom (or add them on this page) first. ' . ($rows->count() ? 'There ' . ($rows->count() === 1 ? 'is 1' : 'are ' . $rows->count()) . ' so far.' : 'There are none yet.'));
@@ -288,23 +308,23 @@ class StudioVoice
         if ($notes === '') {
             throw new RuntimeException('The AI did not describe the writing. Try again.');
         }
-        StudioSetting::put('voice.notes', $notes);
-        StudioSetting::put('voice.notesAt', now('Asia/Manila')->format('Y-m-d H:i:s'));
-        StudioSetting::put('voice.notesFrom', (string) $rows->count());
-        StudioSetting::put('voice.stale', null);
+        StudioSetting::put(self::key('notes', $uid), $notes);
+        StudioSetting::put(self::key('notesAt', $uid), now('Asia/Manila')->format('Y-m-d H:i:s'));
+        StudioSetting::put(self::key('notesFrom', $uid), (string) $rows->count());
+        StudioSetting::put(self::key('stale', $uid), null);
 
         return $notes;
     }
 
     /** {text, at, from} of the notes on how the admin answers comments, or null. */
-    public static function commentNotes(): ?array
+    public static function commentNotes(?int $uid = null): ?array
     {
-        $text = trim((string) StudioSetting::get('voice.commentNotes'));
+        $text = trim((string) StudioSetting::get(self::key('commentNotes', $uid)));
         if ($text === '') {
             return null;
         }
 
-        return ['text' => $text, 'at' => StudioSetting::get('voice.commentNotesAt'), 'from' => (int) StudioSetting::get('voice.commentNotesFrom')];
+        return ['text' => $text, 'at' => StudioSetting::get(self::key('commentNotesAt', $uid)), 'from' => (int) StudioSetting::get(self::key('commentNotesFrom', $uid))];
     }
 
     /**
@@ -313,15 +333,21 @@ class StudioVoice
      */
     public static function learnComments(?int $uid = null): string
     {
+        $uid ??= Auth::id();
+        if (! $uid) {
+            throw new RuntimeException('Whose replies? Sign in first.');
+        }
         $rows = self::commentPool($uid)->take(self::COMMENT_NOTES_FROM)->values();
         if ($rows->count() < self::MIN_FOR_NOTES) {
             throw new RuntimeException('Approve at least ' . self::MIN_FOR_NOTES . ' comment replies in your own words first (' . $rows->count() . ' so far).');
         }
-        $list = $rows->map(fn (StudioVoiceSample $s, $i) => '--- REPLY ' . ($i + 1) . " ---\n"
+        $both = $rows->contains(fn ($s) => $s->platform === 'linkedin') && $rows->contains(fn ($s) => $s->platform !== 'linkedin');
+        $list = $rows->map(fn (StudioVoiceSample $s, $i) => '--- REPLY ' . ($i + 1) . ($s->platform === 'linkedin' ? ' (on LinkedIn)' : ' (on Facebook)') . " ---\n"
             . (trim((string) $s->context) !== '' ? 'What it answered: ' . mb_substr((string) $s->context, 0, 900) . "\n" : '')
             . 'Their reply: ' . mb_substr($s->text, 0, 800))->implode("\n\n");
-        $system = 'You study how one person answers the comments people leave on their Facebook posts, so another writer can answer new comments the way they do.'
+        $system = 'You study how one person answers the comments people leave on their own Facebook and LinkedIn posts, so another writer can answer new comments the way they do.'
             . "\nRead their replies (each with the comment it answered) and describe THEIR way of answering in 6 to 10 short bullet points, each starting with \"- \": length, how they greet or address the person (name, po/opo, bro, sis), the mix of English and Filipino (Taglish), tone and humour, how they thank, answer a question, take a compliment, handle a complaint or a question they cannot answer in public, emoji (how many, which), whether they ask something back, and how they end."
+            . ($both ? "\nIf they answer differently on LinkedIn and on Facebook, say how in one point." : '')
             . "\nDescribe habits, never topics or facts. Quote at most three words at a time. Plain text, no headings, no markdown, no bold.";
         $text = trim(StudioText::complete($system, "Their replies:\n\n" . $list, 900, 0.3, [], 90, 'medium'));
         $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', str_replace(['**', '__'], '', $text)) ?: []), fn ($l) => $l !== ''));
@@ -330,46 +356,47 @@ class StudioVoice
         if ($notes === '') {
             throw new RuntimeException('The AI did not describe the replies. Try again.');
         }
-        StudioSetting::put('voice.commentNotes', $notes);
-        StudioSetting::put('voice.commentNotesAt', now('Asia/Manila')->format('Y-m-d H:i:s'));
-        StudioSetting::put('voice.commentNotesFrom', (string) $rows->count());
-        StudioSetting::put('voice.commentStale', null);
+        StudioSetting::put(self::key('commentNotes', $uid), $notes);
+        StudioSetting::put(self::key('commentNotesAt', $uid), now('Asia/Manila')->format('Y-m-d H:i:s'));
+        StudioSetting::put(self::key('commentNotesFrom', $uid), (string) $rows->count());
+        StudioSetting::put(self::key('commentStale', $uid), null);
 
         return $notes;
     }
 
     /**
      * `studio:run --ai`: the notes again after new samples (at most every ten minutes, never
-     * while the AI has no key). True when it wrote them. (2026-12-29: the comment replies' notes too.)
+     * while the AI has no key). True when it wrote some. (2026-12-29: the comment replies' notes too;
+     * 2026-12-31: each admin's own, from their own samples.)
      */
     public static function learnIfDue(): bool
     {
-        if (self::installed() && StudioSetting::get('voice.commentStale') === '1' && StudioText::available()
-            && self::commentPool(null)->count() >= self::MIN_FOR_NOTES && Cache::add('studio-voice-learn-comments', 1, 600)) {
+        if (! self::installed() || ! StudioText::available()) {
+            return false;
+        }
+        $wrote = false;
+        foreach (StudioVoiceSample::active()->whereNotNull('usersId')->distinct()->pluck('usersId') as $uid) {
+            $uid = (int) $uid;
+            if (StudioSetting::get(self::key('commentStale', $uid)) === '1' && self::commentPool($uid)->count() >= self::MIN_FOR_NOTES
+                && Cache::add('studio-voice-learn-comments.u' . $uid, 1, 600)) {
+                try {
+                    self::learnComments($uid);
+                } catch (Throwable $e) {
+                    Log::warning('Studio: the AI could not learn how comments are answered', ['user' => $uid, 'error' => $e->getMessage()]);
+                }
+            }
+            if (! self::stale($uid) || self::pool($uid)->count() < self::MIN_FOR_NOTES || ! Cache::add('studio-voice-learn.u' . $uid, 1, 600)) {
+                continue;
+            }
             try {
-                self::learnComments(null);
+                self::learn($uid);
+                $wrote = true;
             } catch (Throwable $e) {
-                Log::warning('Studio: the AI could not learn how comments are answered', ['error' => $e->getMessage()]);
+                Log::warning('Studio: the AI could not learn the writing style', ['user' => $uid, 'error' => $e->getMessage()]);
             }
         }
-        if (! self::installed() || ! self::stale() || ! StudioText::available()) {
-            return false;
-        }
-        if (self::pool(null)->count() < self::MIN_FOR_NOTES) {
-            return false;
-        }
-        if (! Cache::add('studio-voice-learn', 1, 600)) {
-            return false;
-        }
-        try {
-            self::learn(null);
 
-            return true;
-        } catch (Throwable $e) {
-            Log::warning('Studio: the AI could not learn the writing style', ['error' => $e->getMessage()]);
-
-            return false;
-        }
+        return $wrote;
     }
 
     // ------------------------------------------------------------------
@@ -385,11 +412,12 @@ class StudioVoice
         if (! self::installed()) {
             return '';
         }
+        $uid ??= Auth::id();
         try {
             $examples = self::examples($brand, $platforms, $uid);
-            $notes = self::notes();
+            $notes = self::notes($uid);
             // (2026-12-29) how they talk to people in comments says something about their personality too
-            $talk = self::commentNotes();
+            $talk = self::commentNotes($uid);
         } catch (Throwable $e) {
             Log::warning('Studio: the admin\'s own writing could not be read', ['error' => $e->getMessage()]);
 
@@ -473,38 +501,49 @@ class StudioVoice
     }
 
     /**
-     * The admin's own posts (every admin's when no one is signed in: the AI runs in the background
-     * too). Comment replies are no posts: they are left out (commentPool).
+     * The admin's own posts (the signed-in admin's; since 2026-12-31 nobody's when no admin is given,
+     * never every admin's together). Comment replies are no posts: they are left out (commentPool).
      */
     private static function pool(?int $uid)
     {
         $uid ??= Auth::id();
+        if (! $uid) {
+            return collect();
+        }
 
-        return StudioVoiceSample::active()->where('source', '!=', 'comment')->when($uid, fn ($q) => $q->where('usersId', $uid))->orderByDesc('id')->limit(300)->get();
+        return StudioVoiceSample::active()->where('source', '!=', 'comment')->where('usersId', $uid)->orderByDesc('id')->limit(300)->get();
     }
 
-    /** The admin's comment replies, newest first. */
-    private static function commentPool(?int $uid)
+    /** The admin's comment replies, newest first; with a network (linkedin, or fbprofile for Facebook), only its own. */
+    private static function commentPool(?int $uid, ?string $platform = null)
     {
         $uid ??= Auth::id();
+        if (! $uid) {
+            return collect();
+        }
 
-        return StudioVoiceSample::active()->where('source', 'comment')->when($uid, fn ($q) => $q->where('usersId', $uid))->orderByDesc('id')->limit(200)->get();
+        return StudioVoiceSample::active()->where('source', 'comment')->where('usersId', $uid)
+            ->when($platform === 'linkedin', fn ($q) => $q->where('platform', 'linkedin'))
+            ->when($platform !== null && $platform !== 'linkedin', fn ($q) => $q->where(fn ($w) => $w->whereNull('platform')->orWhere('platform', '!=', 'linkedin')))
+            ->orderByDesc('id')->limit(200)->get();
     }
 
     /**
      * (2026-12-29) What the AI that answers comments gets: how the admin writes (the posts' notes),
      * how they answer people (the replies' notes) and some of their own replies with what each
-     * answered (the newest first). '' when there is nothing yet.
+     * answered (the newest first). '' when there is nothing yet. (2026-12-31) The replies shown are
+     * the ones on the same network: Facebook's (fbprofile) or LinkedIn's (linkedin).
      */
-    public static function commentBlock(?int $uid = null): string
+    public static function commentBlock(?int $uid = null, string $platform = 'fbprofile'): string
     {
         if (! self::installed()) {
             return '';
         }
+        $uid ??= Auth::id();
         try {
-            $notes = self::notes();
-            $talk = self::commentNotes();
-            $replies = self::commentPool($uid)->take(self::COMMENT_EXAMPLES)->values();
+            $notes = self::notes($uid);
+            $talk = self::commentNotes($uid);
+            $replies = self::commentPool($uid, $platform)->take(self::COMMENT_EXAMPLES)->values();
         } catch (Throwable $e) {
             Log::warning('Studio: the admin\'s own replies could not be read', ['error' => $e->getMessage()]);
 

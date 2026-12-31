@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * What every Studio page shares: the signed-in admin's own rows (media,
- * projects, posts are per admin; brands, themes and accounts are shared),
- * the JSON envelope, and the routes the JavaScript calls.
+ * projects, posts are per admin; the companies, themes and their accounts are
+ * shared; since 2026-12-31 each admin's personal account is theirs alone:
+ * StudioBrand::visibleTo), the JSON envelope, and the routes the JavaScript calls.
  */
 abstract class StudioBaseController extends Controller
 {
@@ -50,7 +51,7 @@ abstract class StudioBaseController extends Controller
 
     protected function brands()
     {
-        return StudioBrand::active()->ordered()->get();
+        return StudioBrand::active()->visibleTo($this->uid())->ordered()->get();
     }
 
     protected function themes()

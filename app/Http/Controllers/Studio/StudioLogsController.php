@@ -38,7 +38,7 @@ class StudioLogsController extends StudioBaseController
         }
 
         return view('studio.logs', [
-            'brands' => StudioBrand::active()->ordered()->get(),
+            'brands' => StudioBrand::active()->visibleTo($this->uid())->ordered()->get(),
             'brandId' => $request->filled('brand') ? (int) $request->query('brand') : null,
             'type' => in_array($request->query('type'), self::TYPES, true) ? $request->query('type') : 'all',
             'status' => in_array($request->query('status'), ['done', 'upcoming', 'problem'], true) ? $request->query('status') : 'all',

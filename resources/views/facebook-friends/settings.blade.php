@@ -216,7 +216,7 @@
                             @if ($pageData['self'])
                                 <p class="text-dark mb-1">The extension is signed in to Facebook as
                                     @if ($pageData['self']['url'])<a href="{{ $pageData['self']['url'] }}" target="_blank" rel="noopener">{{ $pageData['self']['name'] }}</a>@else{{ $pageData['self']['name'] }}@endif.</p>
-                                <small class="text-secondary">Friend requests go from that profile. Make sure it is John Tugare's.</small>
+                                <small class="text-secondary">Friend requests go from that profile. Make sure it is your own.</small>
                             @else
                                 <p class="text-dark mb-1">Not read yet.</p>
                                 <small class="text-secondary">Once on, the extension reads your own profile (name and follower count) once a day. Friend requests go from the Facebook account Chrome is signed in to.</small>

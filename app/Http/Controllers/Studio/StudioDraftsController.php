@@ -30,7 +30,7 @@ class StudioDraftsController extends StudioSchedulerController
         if (! $this->installed()) {
             return view('studio.not-installed');
         }
-        $brands = StudioBrand::active()->ordered()->get();
+        $brands = StudioBrand::active()->visibleTo($this->uid())->ordered()->get();
 
         return view('studio.drafts', [
             'brands' => $brands,

@@ -179,7 +179,7 @@ class StudioGroupFinderController extends StudioBaseController
         if ($request->filled('maxMembers') && (int) $request->input('maxMembers') <= (int) $request->input('minMembers')) {
             return $this->fail('"At most" members must be more than "at least".');
         }
-        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
+        $brand = StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('brandId'));
         if (! $brand) {
             return $this->fail('Pick the company the batch is for.');
         }

@@ -4,6 +4,19 @@
 
 @section('css')
 @include('linkedin._styles', ['tables' => false])
+<style>
+    /* the comments manager (2026-12-31): the conversation the AI read, its advice, the note box */
+    #li .lc-thread { border: 1px solid var(--bs-border-color); border-radius: .6rem; padding: .45rem .7rem; background: var(--bs-tertiary-bg); }
+    #li .lc-thread summary { cursor: pointer; font-weight: 500; }
+    #li .lc-thread .lc-line { font-size: .84rem; padding: .35rem 0 .35rem .6rem; border-left: 2px solid var(--bs-border-color); margin-top: .4rem; white-space: pre-wrap; word-break: break-word; }
+    #li .lc-thread .lc-line.is-reply { margin-left: .9rem; }
+    #li .lc-thread .lc-line.is-mine { border-left-color: var(--bs-primary); }
+    #li .lc-thread .lc-post { font-size: .84rem; margin-top: .4rem; white-space: pre-wrap; word-break: break-word; }
+    #li .lc-parent { font-size: .84rem; border-left: 3px solid var(--bs-info); padding: .15rem 0 .15rem .65rem; margin-bottom: .45rem; white-space: pre-wrap; word-break: break-word; }
+    #li .lc-advice { font-size: .84rem; border-radius: .5rem; padding: .4rem .65rem; background: rgb(var(--bs-warning-rgb) / .18); margin-bottom: .5rem; }
+    #li .lc-writing { font-size: .85rem; border-radius: .5rem; padding: .45rem .7rem; background: rgb(var(--bs-primary-rgb) / .08); margin-bottom: .5rem; }
+    #li .lc-pick { width: 1.1rem; height: 1.1rem; margin-top: .2rem; }
+</style>
 @endsection
 
 @section('content')
@@ -27,10 +40,19 @@
         <div class="card">
             <div class="card-body">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-                    <div>
+                    <div class="min-w-0">
                         <h4 class="card-title mb-1 text-dark">Comments on your posts</h4>
-                        <p class="text-secondary mb-0 small">The extension reads the comments on your posts from the last {{ $settings->commentLookbackDays }} days and answers them using your reply rules. Replies set to "Hold for my approval" wait here for your OK. Times are Philippine time.</p>
+                        <p class="text-secondary mb-0 small">The extension reads the comments on your posts from the last {{ $settings->commentLookbackDays }} days and answers them using your reply rules.
+                            @if ($manager) A comment no rule answers gets a reply the AI writes after reading your post and the comments around it; it waits in "To approve" for your OK. Replies you approve in your own words teach the AI how you answer (Studio &rsaquo; My writing).@else Replies set to "Hold for my approval" wait here for your OK.@endif
+                            Times are Philippine time.</p>
                     </div>
+                    @if ($manager)
+                        <div class="form-check form-switch mb-0 ms-auto">
+                            <input class="form-check-input" type="checkbox" id="liAiAll" {{ $settings->aiWritesEveryReply() ? 'checked' : '' }}>
+                            <label class="form-check-label text-dark small" for="liAiAll">AI writes a reply for every comment</label>
+                            @unless ($settings->hasAi())<div class="small text-danger">Set up the AI in <a href="{{ route('linkedin-settings.index') }}">Settings</a> first.</div>@endunless
+                        </div>
+                    @endif
                 </div>
 
                 <ul class="nav nav-tabs nav-tabs-custom mb-3" role="tablist">
@@ -44,7 +66,8 @@
                     <div class="tab-pane active" id="tabComments" role="tabpanel">
                         <div class="bar">
                             <div class="chips" id="liTabs"></div>
-                            <button type="button" class="btn btn-sm btn-outline-secondary push" id="liRefresh"><i class="bx bx-refresh me-1"></i>Refresh</button>
+                            <button type="button" class="btn btn-sm btn-success push d-none" id="liApproveAll"><i class="bx bx-check-double me-1"></i>Approve every reply shown</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="liRefresh"><i class="bx bx-refresh me-1"></i>Refresh</button>
                         </div>
                         <div id="liComments"><div class="skel"></div><div class="skel"></div></div>
                     </div>
@@ -54,7 +77,7 @@
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                             <ul class="small text-dark mb-0 ps-3">
                                 <li>Rules are tried in order, lowest number first. The first rule that matches a comment decides the reply.</li>
-                                <li><strong>Hold for my approval</strong> puts the reply in "Needs your OK"; <strong>Send automatically</strong> posts it without asking.</li>
+                                <li><strong>Hold for my approval</strong> puts the reply in "To approve"; <strong>Send automatically</strong> posts it without asking (unless the AI advises skipping it: then it waits for you).</li>
                                 <li>The optional direct message goes only to commenters who are already your 1st-degree connections, like "Comment GUIDE and I'll send it to you".</li>
                                 <li>A person gets one reply per post, and comments from before you switched replies on are left alone.</li>
                             </ul>
@@ -212,6 +235,26 @@
         </div>
     </div>
 
+    {{-- Approve every reply shown --}}
+    <div class="modal fade li-modal" id="liAllModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark"><i class="bx bx-check-double text-success me-2"></i>Approve every reply shown</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-dark mb-1">Approve <strong id="liAllN"></strong> as they are written now?</p>
+                    <small class="text-secondary">The extension posts them one by one. Changes you typed into a reply box and did not approve are not saved: approve those on their own first.</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-success" id="liAllGo"><i class="bx bx-check-double me-1"></i>Approve them</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{-- Delete rule --}}
     <div class="modal fade li-modal" id="liDelete" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -251,7 +294,9 @@ $(document).ready(function () {
         saveRule: @json(route('linkedin-comments.rule-save')),
         deleteRule: @json(route('linkedin-comments.rule-delete')),
         autoReply: @json(route('linkedin-comments.autoreply')),
+        aiAll: @json(route('linkedin-comments.ai')),
     };
+    const MANAGER = @json($manager);
 
     $('#tabPosts').on('change', '[data-autoreply]', function () {
         const $sw = $(this), on = $sw.is(':checked');
@@ -265,9 +310,29 @@ $(document).ready(function () {
     const APPROVALS = @json($approvalLabels);
     const DISTANCE = { F: '1st', S: '2nd', O: '3rd+' };
     const DM_BADGES = { queued: ['bg-info text-white', 'Message queued'], sent: ['bg-success', 'Message sent'], skipped: ['bg-secondary', 'Message skipped'], failed: ['bg-danger', 'Message failed'] };
-    const TABS = [['review', 'Needs your OK'], ['queued', 'Queued'], ['replied', 'Replied'], ['other', 'Other'], ['all', 'All']];
-    let tab = 'review';
+    const TABS = [['review', 'To approve'], ['queued', 'Replying'], ['replied', 'Done'], ['other', 'Skipped & other'], ['all', 'All']];
+    let tab = @json($tab);
     let comments = [];
+    let again = null;
+
+    $('#liAiAll').on('change', function () {
+        const $sw = $(this), on = $sw.is(':checked');
+        post(U.aiAll, { on: on ? 1 : 0 })
+            .done((r) => toastr.success(r.message || 'Saved.'))
+            .fail((xhr) => { $sw.prop('checked', !on); fail(xhr, 'Could not save.'); });
+    });
+
+    // the conversation the AI read before it wrote: the post, the comment answered, the others
+    function threadHtml(c) {
+        const others = (c.thread || []).filter((x) => !x.answers);
+        const postText = c.post && c.post.text ? '<div class="lc-post"><span class="meta">Your post</span><div class="text-dark">' + esc(c.post.text) + '</div></div>' : '';
+        if (!others.length && !postText) { return ''; }
+        const lines = others.map((x) => '<div class="lc-line' + (x.reply ? ' is-reply' : '') + (x.mine ? ' is-mine' : '') + '">'
+            + '<strong class="text-dark">' + esc(x.mine ? 'You' : (x.name || 'Someone')) + '</strong>' + (x.reply ? ' <span class="meta">(a reply)</span>' : '')
+            + '<div class="text-dark">' + esc(x.text) + '</div></div>').join('');
+        return '<details class="lc-thread mb-2"><summary class="small text-primary">The conversation the AI reads'
+            + (others.length ? ' · ' + esc(num(others.length)) + ' other comment' + (others.length === 1 ? '' : 's') : '') + '</summary>' + postText + lines + '</details>';
+    }
 
     // ------------------------------------------------------------------
     // Comments
@@ -284,9 +349,11 @@ $(document).ready(function () {
     }
 
     function commentCard(c) {
-        const editable = ['held', 'new', 'failed', 'skipped'].includes(c.status);
+        const editable = ['held', 'new', 'failed', 'skipped', 'drafting'].includes(c.status);
+        const pick = tab === 'review' && c.status === 'held' && (c.replyText || '').trim() !== '';
         const head = '<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">'
-            + '<div class="min-w-0">'
+            + (pick ? '<input type="checkbox" class="form-check-input lc-pick" data-pick="' + esc(c.id) + '" checked aria-label="Approve this one with the others">' : '')
+            + '<div class="min-w-0 me-auto">'
             +   '<h6>' + (c.authorUrl ? '<a href="' + esc(c.authorUrl) + '" target="_blank" rel="noopener" class="text-dark">' + esc(c.authorName) + '</a>' : esc(c.authorName))
             +     (c.distance && DISTANCE[c.distance] ? ' ' + badge('bg-light text-dark', DISTANCE[c.distance]) : '') + '</h6>'
             +   (c.authorHeadline ? '<div class="meta text-truncate" style="max-width: 36rem;">' + esc(c.authorHeadline) + '</div>' : '')
@@ -298,18 +365,28 @@ $(document).ready(function () {
             +   (c.rule ? '<div class="meta mt-1">Rule: ' + esc(c.rule) + '</div>' : '')
             + '</div>'
             + '</div>';
+        const parent = (c.thread || []).find((x) => x.answers);
         const quote = (c.isReply ? '<div class="meta mb-1"><i class="bx bx-subdirectory-right me-1"></i>A reply in a thread</div>' : '')
+            + (parent ? '<div class="lc-parent"><span class="meta">It answers ' + esc(parent.mine ? 'you' : (parent.name || 'someone')) + ':</span><div class="text-dark">' + esc(parent.text) + '</div></div>' : '')
             + '<div class="quote mb-2">' + esc(c.body) + '</div>';
-        const notes = (c.statusNote ? '<div class="meta mb-2"><i class="bx bx-info-circle me-1"></i>' + esc(c.statusNote) + '</div>' : '')
+        const notes = (c.statusNote && c.status !== 'drafting' ? '<div class="meta mb-2"><i class="bx bx-info-circle me-1"></i>' + esc(c.statusNote) + '</div>' : '')
             + (c.lastError ? '<div class="small text-danger mb-2"><i class="bx bx-error-circle me-1"></i>' + esc(c.lastError) + '</div>' : '');
+        const advice = !editable ? '' : (c.status === 'drafting'
+            ? '<div class="lc-writing text-dark"><i class="bx bx-loader-alt bx-spin me-1"></i>The AI is reading the conversation and writing a reply. It shows here in a minute or two; you can write your own meanwhile.</div>'
+            : (c.aiSkip ? '<div class="lc-advice text-dark"><i class="bx bx-error me-1"></i><strong>The AI advises skipping this one</strong>' + (c.aiWhy ? ': ' + esc(c.aiWhy) : '') + '. A reply is written below in case you want it.</div>'
+                : (c.aiWhy && c.aiWritten ? '<div class="meta mb-2"><i class="bx bx-bot me-1"></i>' + esc(c.aiWhy) + '</div>' : '')));
 
         let body = '';
         if (editable) {
-            body = '<label class="form-label text-dark small mb-1" for="reply' + esc(c.id) + '">Your reply</label>'
+            const written = (c.replyText || '').trim() !== '';
+            body = threadHtml(c) + advice
+                + '<label class="form-label text-dark small mb-1" for="reply' + esc(c.id) + '">Your reply' + (c.aiWritten ? ' <span class="meta">(written by the AI)</span>' : '') + '</label>'
                 + '<textarea class="form-control mb-2" id="reply' + esc(c.id) + '" rows="2" maxlength="1250" data-reply="' + esc(c.id) + '" placeholder="Write a reply…">' + esc(c.replyText || '') + '</textarea>'
+                + (HAS_AI ? '<div class="input-group input-group-sm mb-2"><input type="text" class="form-control" maxlength="500" data-note="' + esc(c.id) + '" value="' + esc(c.aiNote || '') + '" placeholder="A note for the AI (optional), e.g. shorter, ask what they grow, thank them in Filipino" aria-label="A note for the AI">'
+                    + '<button type="button" class="btn btn-outline-primary" data-draft="' + esc(c.id) + '"><i class="bx bx-bot me-1"></i>' + (written ? 'Write again' : 'Write with AI') + '</button></div>' : '')
                 + '<div class="d-flex flex-wrap align-items-center gap-2">'
                 +   '<button type="button" class="btn btn-sm btn-success" data-approve="' + esc(c.id) + '"><i class="bx bx-check me-1"></i>Approve &amp; send</button>'
-                +   '<button type="button" class="btn btn-sm btn-outline-primary" data-draft="' + esc(c.id) + '"' + (HAS_AI ? '' : ' disabled title="Set up the AI in Settings first"') + '><i class="bx bx-bot me-1"></i>Write with AI</button>'
+                +   (HAS_AI ? '' : '<button type="button" class="btn btn-sm btn-outline-primary" disabled title="Set up the AI in Settings first"><i class="bx bx-bot me-1"></i>Write with AI</button>')
                 +   (c.status !== 'skipped' ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-skip="' + esc(c.id) + '">Skip</button>' : '')
                 +   '<div class="form-check ms-sm-2 mb-0"><input class="form-check-input" type="checkbox" id="like' + esc(c.id) + '" data-like="' + esc(c.id) + '"' + (c.likeIt ? ' checked' : '') + '>'
                 +     '<label class="form-check-label small text-dark" for="like' + esc(c.id) + '">Like their comment too</label></div>'
@@ -328,21 +405,55 @@ $(document).ready(function () {
     }
 
     const EMPTY = {
-        review: ['bx-check-circle', 'Nothing waiting for your OK.', 'Replies held by your rules show up here.'],
+        review: ['bx-check-circle', 'Nothing waiting for your OK.', MANAGER ? 'The AI\'s replies and the ones your rules hold show up here.' : 'Replies held by your rules show up here.'],
         queued: ['bx-time-five', 'No replies waiting to go out.', ''],
         replied: ['bx-comment-check', 'No replies sent yet.', ''],
         other: ['bx-comment', 'Nothing here.', 'Comments no rule matched, skipped ones and failures show up here.'],
         all: ['bx-comment-dots', 'No comments found yet.', 'Once the extension reads your recent posts, their comments appear here.'],
     };
 
+    function picked() {
+        return $('#liComments [data-pick]:checked').map((i, el) => $(el).data('pick')).get();
+    }
+    function showApproveAll() {
+        const n = picked().length;
+        $('#liApproveAll').toggleClass('d-none', !(tab === 'review' && n > 0))
+            .html('<i class="bx bx-check-double me-1"></i>Approve ' + (n === $('#liComments [data-pick]').length ? 'every reply shown' : n + ' ticked') + ' (' + n + ')');
+    }
+
     function loadComments() {
+        clearTimeout(again);
         return $.get(U.data, { tab: tab }).done((r) => {
             const d = r.data || {};
             comments = d.comments || [];
             tabChips(d.counts);
             $('#liComments').html(comments.length ? comments.map(commentCard).join('') : emptyBox(...EMPTY[tab]));
+            showApproveAll();
+            // the AI is still writing some: look again shortly
+            if (comments.some((c) => c.status === 'drafting')) {
+                again = setTimeout(() => { if (!$('#liComments textarea:focus, #liComments input:focus').length) { loadComments(); } }, 30000);
+            }
         }).fail((x) => { $('#liComments').html(emptyBox('bx-error', 'The comments could not be loaded.', 'Press Refresh to try again.')); fail(x, 'The comments could not be loaded.'); });
     }
+
+    $('#liComments').on('change', '[data-pick]', showApproveAll);
+    const allModal = new bootstrap.Modal(document.getElementById('liAllModal'));
+    $('#liApproveAll').on('click', function () {
+        const n = picked().length;
+        if (!n) { return; }
+        $('#liAllN').text(n === 1 ? '1 reply' : n + ' replies');
+        allModal.show();
+    });
+    $('#liAllGo').on('click', function () {
+        const ids = picked();
+        if (!ids.length) { allModal.hide(); return; }
+        const $btn = $(this);
+        busy($btn, true, 'Approving');
+        post(U.action, { action: 'approve_all', ids: ids })
+            .done((r) => { allModal.hide(); toastr.success(r.message || 'Approved.', 'Approved'); loadComments(); })
+            .fail((x) => fail(x, 'They could not be approved.'))
+            .always(() => busy($btn, false));
+    });
 
     $('#liTabs').on('click', '[data-tab]', function () {
         tab = String($(this).data('tab'));
@@ -365,10 +476,18 @@ $(document).ready(function () {
         const id = $(this).data('draft');
         const $btn = $(this);
         busy($btn, true, 'Writing');
-        post(U.action, { id: id, action: 'draft' })
-            .done((r) => { $('[data-reply="' + id + '"]').val((r.data && r.data.text) || '').trigger('focus'); toastr.info(r.message || 'Draft written.', 'AI'); })
+        post(U.action, { id: id, action: 'draft', note: ($('[data-note="' + id + '"]').val() || '').trim() })
+            .done((r) => {
+                const d = r.data || {};
+                if (MANAGER) { toastr[d.skip ? 'warning' : 'info'](r.message || 'Reply written.', 'AI'); loadComments(); return; }
+                $('[data-reply="' + id + '"]').val(d.text || '').trigger('focus');
+                toastr.info(r.message || 'Draft written.', 'AI');
+            })
             .fail((x) => fail(x, 'The AI could not write a reply.'))
             .always(() => busy($btn, false));
+    });
+    $('#liComments').on('keydown', '[data-note]', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); $('[data-draft="' + $(this).data('note') + '"]').trigger('click'); }
     });
     $('#liComments').on('click', '[data-skip]', function () {
         const $btn = $(this);
@@ -413,7 +532,7 @@ $(document).ready(function () {
         return $.get(U.rules).done((r) => {
             rules = r.data || [];
             $('#liRules').html(rules.length ? rules.map(ruleCard).join('')
-                : emptyBox('bx-list-check', 'No reply rules yet.', 'Without a rule, comments are only listed here for you to answer by hand.'));
+                : emptyBox('bx-list-check', 'No reply rules yet.', MANAGER ? 'Without a rule, the AI writes a reply to each comment for your OK (the switch at the top), or they are listed for you to answer.' : 'Without a rule, comments are only listed here for you to answer by hand.'));
         }).fail((x) => { $('#liRules').html(emptyBox('bx-error', 'The rules could not be loaded.', '')); fail(x, 'The rules could not be loaded.'); });
     }
 
@@ -424,7 +543,7 @@ $(document).ready(function () {
         $('#rAiBox').toggleClass('d-none', !ai);
         $('#rApprovalHint').text($('#rApproval').val() === 'auto'
             ? 'Replies go out without asking you. Start with "Hold for my approval" until you trust the rule.'
-            : 'Each reply waits in "Needs your OK" until you approve it.');
+            : 'Each reply waits in "To approve" until you approve it.');
     };
     $('#rMatch, #rMode, #rApproval').on('change', showBoxes);
     countInto($('#rBody'), $('#rBodyCounter'), 1250);

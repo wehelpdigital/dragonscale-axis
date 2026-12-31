@@ -1137,6 +1137,7 @@ Route::get('/linkedin-comments', [App\Http\Controllers\Linkedin\LinkedinComments
 Route::get('/linkedin-comments-data', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'data'])->name('linkedin-comments.data')->middleware('auth');
 Route::post('/linkedin-comments-action', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'action'])->name('linkedin-comments.action')->middleware('auth');
 Route::post('/linkedin-comments-autoreply', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'autoReply'])->name('linkedin-comments.autoreply')->middleware('auth');
+Route::post('/linkedin-comments-ai', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'aiAll'])->name('linkedin-comments.ai')->middleware('auth');
 Route::get('/linkedin-comments-rules', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'rules'])->name('linkedin-comments.rules')->middleware('auth');
 Route::post('/linkedin-comments-rule-save', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'saveRule'])->name('linkedin-comments.rule-save')->middleware('auth');
 Route::post('/linkedin-comments-rule-delete', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'deleteRule'])->name('linkedin-comments.rule-delete')->middleware('auth');

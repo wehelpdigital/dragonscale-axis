@@ -63,7 +63,7 @@ class LinkedinSetting extends BaseModel
     protected $fillable = [
         'usersId', 'agentTokenHash', 'agentTokenHint', 'agentLastSeenAt', 'agentVersion', 'agentState', 'agentMessage', 'agentCommentSeen',
         'meProfileId', 'mePublicId', 'meFirstName', 'meLastName', 'meHeadline', 'mePictureUrl', 'meSyncedAt',
-        'outreachEnabled', 'messagesEnabled', 'commentsEnabled', 'commentsEnabledAt',
+        'outreachEnabled', 'messagesEnabled', 'commentsEnabled', 'commentsEnabledAt', 'commentsAiAll',
         'dailyInviteLimit', 'weeklyInviteLimit', 'dailyMessageLimit', 'dailyReplyLimit', 'dailySearchLimit', 'dailyWithdrawLimit',
         'minDelaySeconds', 'maxDelaySeconds', 'activeDays', 'activeFrom', 'activeTo', 'withdrawAfterDays',
         'connectionsCheckMinutes', 'repliesCheckMinutes', 'postsCheckMinutes', 'commentLookbackDays',
@@ -83,6 +83,7 @@ class LinkedinSetting extends BaseModel
         'outreachEnabled' => 'boolean',
         'messagesEnabled' => 'boolean',
         'commentsEnabled' => 'boolean',
+        'commentsAiAll' => 'boolean',
         'engageEnabled' => 'boolean',
         'engageLike' => 'boolean',
         'engageContacts' => 'boolean',
@@ -345,6 +346,15 @@ class LinkedinSetting extends BaseModel
         }
 
         return $mode;
+    }
+
+    /**
+     * (2026-12-31) The comments manager: the AI writes a reply for every new comment no rule
+     * answers, for the admin to approve. On unless switched off on LinkedIn > Comments.
+     */
+    public function aiWritesEveryReply(): bool
+    {
+        return LinkedinComment::managerReady() && $this->commentsAiAll !== false;
     }
 
     public function myName(): string

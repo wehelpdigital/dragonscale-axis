@@ -130,11 +130,18 @@ final class LinkedinMyStats
             . ($s->myStatsNote ? ' Last try: ' . $s->myStatsNote : '')];
     }
 
-    /** The LinkedIn settings the account's numbers come from: its admin's, else the only one with the extension. */
+    /**
+     * The LinkedIn settings the account's numbers come from: its admin's, else the only one with the
+     * extension; (2026-12-31) never someone else's for an admin's own personal account.
+     */
     public static function settingFor(StudioAccount $a): ?LinkedinSetting
     {
         $own = LinkedinSetting::active()->where('usersId', $a->usersId)->first();
         if ($own && $own->agentTokenHash) {
+            return $own;
+        }
+        $brand = \App\Models\StudioBrand::find($a->brandId);
+        if ($brand && $brand->isPersonal() && ! $brand->sharesOneForAll()) {
             return $own;
         }
         $withAgent = LinkedinSetting::active()->whereNotNull('agentTokenHash')->limit(2)->get();

@@ -8,7 +8,8 @@ namespace App\Models;
  * source: post (a Scheduler post tagged Custom), library (a Post library post
  * tagged Custom), manual (pasted on Studio > My writing) or (2026-12-29) comment:
  * a reply to a comment the admin wrote or changed in Facebook > Comments manager,
- * with the comment it answered (and its post) in context.
+ * with the comment it answered (and its post) in context; since 2026-12-31 also one
+ * approved on LinkedIn > Comments (platform linkedin).
  */
 class StudioVoiceSample extends BaseModel
 {
@@ -18,7 +19,7 @@ class StudioVoiceSample extends BaseModel
         'post' => 'Scheduler post',
         'library' => 'Post library',
         'manual' => 'Added here',
-        'comment' => 'Facebook comment reply',
+        'comment' => 'Comment reply',
     ];
 
     protected $fillable = ['usersId', 'brandId', 'platform', 'text', 'context', 'textHash', 'source', 'sourceId', 'words', 'delete_status'];
