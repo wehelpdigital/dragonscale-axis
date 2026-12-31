@@ -13,11 +13,17 @@ use Illuminate\Support\Facades\Schema;
  * removed Streamr's, never store sales). ANI- orders are anee.io's old checkout,
  * counted as anee.io's. A store order's payment is verified in E-commerce > Orders,
  * not here.
+ *
+ * A refund in part (E-commerce > Refunds, 2026-12-31): the store marks the whole order
+ * refunded, but here it stays a paid sale worth the rest, with what was sent back
+ * (the processed refund requests' amounts) beside it.
  */
 class StoreSales extends SaleSource
 {
     /** Order numbers that belong to another source, or to none. */
     public const SKIP_PREFIXES = ['SAL-', 'MLY-', 'STR-'];
+
+    private ?bool $hasRefunds = null;
 
     public function key(): string
     {
@@ -36,7 +42,12 @@ class StoreSales extends SaleSource
 
     public function changed(?Carbon $since): iterable
     {
-        $query = $this->query()->when($since, fn ($q) => $q->where('o.updated_at', '>=', $since->format('Y-m-d H:i:s')));
+        // An order is read again when it changed, or when one of its refund requests did.
+        $query = $this->query()->when($since, function ($q) use ($since) {
+            $at = $since->format('Y-m-d H:i:s');
+            $q->where(fn ($w) => $w->where('o.updated_at', '>=', $at)
+                ->when($this->refunds(), fn ($w) => $w->orWhereIn('o.id', DB::table('ecom_refund_requests')->select('orderId')->where('updated_at', '>=', $at))));
+        });
         foreach ($query->lazyById(500, 'o.id', 'id') as $row) {
             yield $this->row($row);
         }
@@ -64,8 +75,21 @@ class StoreSales extends SaleSource
                 'itemCount' => DB::table('ecom_order_items as i')->selectRaw('COUNT(*)')->whereColumn('i.orderId', 'o.id')->where('i.deleteStatus', 1),
             ]);
         }
+        if ($this->refunds()) {
+            $processed = fn () => DB::table('ecom_refund_requests as r')->whereColumn('r.orderId', 'o.id')->where('r.status', 'processed')->where('r.deleteStatus', 1);
+            $query->addSelect([
+                'refundedSum' => $processed()->selectRaw('COALESCE(SUM(r.approvedAmount), 0)'),
+                'fullRefunds' => $processed()->where('r.refundType', 'full')->selectRaw('COUNT(*)'),
+            ]);
+        }
 
         return $query;
+    }
+
+    /** E-commerce's refund requests are in this database. */
+    private function refunds(): bool
+    {
+        return $this->hasRefunds ??= Schema::hasTable('ecom_refund_requests');
     }
 
     private function row(object $o): array
@@ -82,9 +106,11 @@ class StoreSales extends SaleSource
         $status = (string) ($o->orderStatus ?? 'pending');
         $verify = (string) ($o->paymentVerificationStatus ?? 'not_required');
         $sentProof = ! empty($o->paymentScreenshot) || ! empty($o->paymentReferenceNumber);
+        $refunded = round((float) ($o->refundedSum ?? 0), 2);
+        $inPart = $status === 'refunded' && (int) ($o->fullRefunds ?? 0) === 0 && $refunded > 0 && $refunded < $total;
         $ledger = match (true) {
             $status === 'cancelled' => SalesOrder::CANCELLED,
-            $status === 'refunded' => SalesOrder::REFUNDED,
+            $status === 'refunded' => $inPart ? SalesOrder::PAID : SalesOrder::REFUNDED,
             $verify === 'rejected' => SalesOrder::REJECTED,
             in_array($status, ['paid', 'complete'], true) => SalesOrder::PAID,
             $verify === 'pending' && $sentProof => SalesOrder::REVIEW,
@@ -117,6 +143,8 @@ class StoreSales extends SaleSource
             'amount' => $total,
             'currency' => 'PHP',
             'amountPhp' => $total,
+            'refundedAmount' => $inPart ? $refunded : null,
+            'refundedPhp' => $inPart ? $refunded : null,
             'method' => $method,
             'payAccountId' => null,
             'payAccountLabel' => self::cut(trim(implode(' · ', array_filter([$o->paymentBankName ?? null, $o->paymentBankAccountNumber ?? null]))), 120),

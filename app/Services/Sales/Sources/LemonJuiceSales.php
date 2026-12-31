@@ -63,6 +63,12 @@ class LemonJuiceSales extends SaleSource
                 ? trim(($account['bankName'] ?? 'Bank').' · '.(strlen($digits) > 4 ? '···· '.substr($digits, -4) : $digits))
                 : 'GCash · '.PayAccount::spaced($digits, true);
         }
+        $amount = round((float) $p->amount, 2);
+        $currency = strtoupper((string) ($p->currency ?: 'PHP'));
+        // A payment in US dollars keeps its worth in pesos at that day's rate (meetly_payments.amountPhp).
+        $amountPhp = $currency === 'PHP' ? $amount : ($p->amountPhp !== null ? round((float) $p->amountPhp, 2) : null);
+        // Refunded in part (LemonJuice › Payments › Refund): it stays paid, worth the rest.
+        $refunded = $p->status === MeetlyPayment::PAID ? min($amount, round((float) $p->refundedAmount, 2)) : 0.0;
 
         return [
             'source' => $this->key(),
@@ -76,10 +82,11 @@ class LemonJuiceSales extends SaleSource
             'buyerName' => self::cut($p->name, 150),
             'buyerEmail' => self::cut($p->email, 191),
             'buyerRef' => self::cut($p->ref, 100),
-            'amount' => round((float) $p->amount, 2),
-            'currency' => strtoupper((string) ($p->currency ?: 'PHP')),
-            // A payment in US dollars keeps its worth in pesos at that day's rate (meetly_payments.amountPhp).
-            'amountPhp' => strtoupper((string) ($p->currency ?: 'PHP')) === 'PHP' ? round((float) $p->amount, 2) : ($p->amountPhp !== null ? round((float) $p->amountPhp, 2) : null),
+            'amount' => $amount,
+            'currency' => $currency,
+            'amountPhp' => $amountPhp,
+            'refundedAmount' => $refunded > 0 ? $refunded : null,
+            'refundedPhp' => $refunded > 0 && $amountPhp !== null && $amount > 0 ? round($refunded * $amountPhp / $amount, 2) : null,
             'method' => self::cut($p->method, 20),
             'payAccountId' => $p->payAccountId ?: null,
             'payAccountLabel' => self::cut($accountLabel, 120),

@@ -39,7 +39,7 @@
         <div class="card">
             <div class="card-body">
                 @include('sales._head', ['tab' => 'report'])
-                <p class="text-secondary small mb-3">Paid sales of every business, in pesos, for the filters below{{ $f['tests'] ? ', tests included' : ' (tests left out)' }}. By {{ strtolower($unit) }}, Philippine time, {{ $f['by'] === 'paid' ? 'by when they were paid' : 'by when they were ordered' }}. Each company keeps its colour in every chart. Every chart has a table view, and both exports take these filters.</p>
+                <p class="text-secondary small mb-3">Paid sales of every business, in pesos (less what was sent back of a sale refunded in part), for the filters below{{ $f['tests'] ? ', tests included' : ' (tests left out)' }}. By {{ strtolower($unit) }}, Philippine time, {{ $f['by'] === 'paid' ? 'by when they were paid' : 'by when they were ordered' }}. Each company keeps its colour in every chart. Every chart has a table view, and both exports take these filters.</p>
 
                 @include('sales._filters', ['action' => route('sales-orders.report'), 'withSort' => false])
 
@@ -48,7 +48,7 @@
                     <div class="axc-tile"><div class="axc-tile-label">Average sale</div><div class="axc-tile-value">{{ $peso($kpis['average']) }}</div><div class="axc-tile-note">per paid order</div></div>
                     <div class="axc-tile"><div class="axc-tile-label">Need a person</div><div class="axc-tile-value">{{ number_format($kpis['review']) }}</div><div class="axc-tile-note">{{ $peso($kpis['reviewPhp']) }} waiting to be checked</div></div>
                     <div class="axc-tile"><div class="axc-tile-label">Waiting for payment</div><div class="axc-tile-value">{{ number_format($kpis['pending']) }}</div><div class="axc-tile-note">orders not paid yet</div></div>
-                    <div class="axc-tile"><div class="axc-tile-label">Refunded</div><div class="axc-tile-value">{{ number_format($kpis['refunded']) }}</div><div class="axc-tile-note">{{ $peso($kpis['refundedPhp']) }} given back</div></div>
+                    <div class="axc-tile"><div class="axc-tile-label">Refunded</div><div class="axc-tile-value">{{ number_format($kpis['refunded']) }}</div><div class="axc-tile-note">{{ $peso($kpis['refundedPhp']) }} given back{{ $kpis['partlyRefunded'] ? ' · '.number_format($kpis['partlyRefunded']).' in part' : '' }}</div></div>
                 </div>
                 @if ($kpis['noPhp'])
                     <p class="sub mb-3"><i class="bx bx-info-circle me-1"></i>{{ $kpis['noPhp'] }} paid {{ $kpis['noPhp'] === 1 ? 'sale is' : 'sales are' }} in another currency with no peso value yet: counted in the orders, not in the pesos.</p>

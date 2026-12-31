@@ -461,6 +461,7 @@ abstract class MeetlyTestCase extends TestCase
         (require base_path('database/migrations/2026_12_29_200000_create_pay_settings.php'))->up();
         (require base_path('database/migrations/2026_12_29_300000_create_sales_orders.php'))->up();
         (require base_path('database/migrations/2026_12_29_400000_sales_orders_ignore.php'))->up();
+        (require base_path('database/migrations/2026_12_31_300000_sales_orders_refunded_part.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

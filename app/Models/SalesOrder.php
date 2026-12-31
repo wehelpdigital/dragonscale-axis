@@ -75,7 +75,7 @@ class SalesOrder extends BaseModel
 
     protected $fillable = [
         'source', 'sourceId', 'orderNo', 'businessKey', 'company', 'product', 'itemType', 'itemTitle',
-        'buyerName', 'buyerEmail', 'buyerRef', 'amount', 'currency', 'amountPhp', 'method', 'payAccountId', 'payAccountLabel',
+        'buyerName', 'buyerEmail', 'buyerRef', 'amount', 'currency', 'amountPhp', 'refundedAmount', 'refundedPhp', 'method', 'payAccountId', 'payAccountLabel',
         'reference', 'channel', 'status', 'sourceStatus', 'aiVerdict', 'isTest', 'orderedAt', 'paidAt', 'decidedAt', 'syncedAt',
         'ignoredAt', 'ignoredBy', 'ignoredStatus', 'ignoreNote', 'delete_status',
     ];
@@ -84,6 +84,8 @@ class SalesOrder extends BaseModel
         'sourceId' => 'integer',
         'amount' => 'decimal:2',
         'amountPhp' => 'decimal:2',
+        'refundedAmount' => 'decimal:2',
+        'refundedPhp' => 'decimal:2',
         'payAccountId' => 'integer',
         'isTest' => 'boolean',
         'orderedAt' => 'datetime',
@@ -159,6 +161,24 @@ class SalesOrder extends BaseModel
     public function money(): string
     {
         return self::formatMoney((float) $this->amount, (string) $this->currency);
+    }
+
+    /** Paid, with part of it sent back (a refund in part): it is worth the rest. */
+    public function isPartlyRefunded(): bool
+    {
+        return $this->status === self::PAID && (float) $this->refundedAmount > 0;
+    }
+
+    /** What was sent back of it, as money() writes it. */
+    public function refundedMoney(): string
+    {
+        return self::formatMoney((float) $this->refundedAmount, (string) $this->currency);
+    }
+
+    /** What it still brings in after a refund in part, as money() writes it. */
+    public function keptMoney(): string
+    {
+        return self::formatMoney(max(0.0, (float) $this->amount - (float) $this->refundedAmount), (string) $this->currency);
     }
 
     public static function formatMoney(float $amount, string $currency = 'PHP'): string

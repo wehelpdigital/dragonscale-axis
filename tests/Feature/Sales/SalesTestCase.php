@@ -269,9 +269,12 @@ abstract class SalesTestCase extends TestCase
         (require base_path('database/migrations/2026_12_08_120000_add_credits_to_meetly_payments_table.php'))->up();
         (require base_path('database/migrations/2026_12_22_100000_meetly_webinar_time_and_storage.php'))->up();
         (require base_path('database/migrations/2026_12_29_100000_meetly_paypal_sandbox.php'))->up();
+        (require base_path('database/migrations/2026_12_30_100000_meetly_usd_payments.php'))->up();
+        (require base_path('database/migrations/2026_12_31_200000_meetly_partial_refunds.php'))->up();
         (require base_path('database/migrations/2026_12_29_200000_create_pay_settings.php'))->up();
         (require base_path('database/migrations/2026_12_29_300000_create_sales_orders.php'))->up();
         (require base_path('database/migrations/2026_12_29_400000_sales_orders_ignore.php'))->up();
+        (require base_path('database/migrations/2026_12_31_300000_sales_orders_refunded_part.php'))->up();
         // Sales & Orders' email flows run on the Email flows' tables
         (require base_path('database/migrations/2026_12_23_800000_create_mailflow_tables.php'))->up();
 
@@ -318,6 +321,17 @@ abstract class SalesTestCase extends TestCase
             $table->unsignedBigInteger('orderId');
             $table->string('productName');
             $table->string('productStore')->nullable();
+            $table->integer('deleteStatus')->default(1);
+            $table->timestamps();
+        });
+        Schema::create('ecom_refund_requests', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('orderId');
+            $table->string('refundNumber')->unique();
+            $table->string('status')->default('pending');      // pending | approved | rejected | processed
+            $table->string('refundType')->nullable();          // full | partial
+            $table->decimal('orderSubtotal', 15, 2)->default(0);
+            $table->decimal('approvedAmount', 15, 2)->default(0);
             $table->integer('deleteStatus')->default(1);
             $table->timestamps();
         });

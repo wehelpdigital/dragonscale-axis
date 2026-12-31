@@ -6,7 +6,8 @@
     $peso = fn ($v) => '₱'.number_format((float) $v, 2);
     $failed = array_filter($states, fn ($s) => ! empty($s['error']));
     $lastRead = collect($states)->pluck('lastTriedAt')->filter()->min();
-    $statusQuery = fn (?string $status, bool $ignored = false) => array_filter(array_replace($query, ['status' => $status ? [$status] : null, 'page' => null, 'ignored' => $ignored ? 1 : null]), fn ($v) => $v !== null && $v !== []);
+    $statusQuery = fn (?string $status, bool $ignored = false) => array_filter(array_replace($query, ['status' => $status ? [$status] : null, 'page' => null, 'ignored' => $ignored ? 1 : null, 'refunds' => null]), fn ($v) => $v !== null && $v !== []);
+    $refundsQuery = array_filter(array_replace($query, ['status' => null, 'page' => null, 'ignored' => null, 'refunds' => 1]), fn ($v) => $v !== null && $v !== []);
     $back = request()->fullUrl();
     $canIgnore = SalesLedger::canIgnore();
     $listed = array_filter($statuses, fn ($s) => empty($s['ignored']));
@@ -57,11 +58,17 @@
                         <a href="{{ route('sales-orders.index', $statusQuery(SalesOrder::PENDING)) }}" class="stat"><i class="bx bx-time-five"></i><div><b>{{ number_format($kpis['pending']) }}</b><span>Waiting for payment</span></div></a>
                     </div>
                     <div class="col-6 col-lg">
-                        <a href="{{ route('sales-orders.index', $statusQuery(SalesOrder::REFUNDED)) }}" class="stat"><i class="bx bx-undo"></i><div><b>{{ number_format($kpis['refunded']) }}</b><span>Refunded · {{ $peso($kpis['refundedPhp']) }}</span></div></a>
+                        <a href="{{ route('sales-orders.index', $refundsQuery) }}" class="stat" title="Refunded in full or in part"><i class="bx bx-undo"></i><div><b>{{ number_format($kpis['refunded']) }}</b><span>Refunded · {{ $peso($kpis['refundedPhp']) }}{{ $kpis['partlyRefunded'] ? ' · '.number_format($kpis['partlyRefunded']).' in part' : '' }}</span></div></a>
                     </div>
                 </div>
                 @if ($kpis['noPhp'])
                     <p class="sub mt-n2 mb-3"><i class="bx bx-info-circle me-1"></i>{{ $kpis['noPhp'] }} paid {{ $kpis['noPhp'] === 1 ? 'sale is' : 'sales are' }} in another currency with no peso value yet: counted, not added to the total.</p>
+                @endif
+                @if ($kpis['partlyRefunded'])
+                    <p class="sub mt-n2 mb-3"><i class="bx bx-undo me-1"></i>Paid sales count what was kept: the {{ $peso($kpis['partlyRefundedPhp']) }} sent back of {{ $kpis['partlyRefunded'] === 1 ? 'the sale' : 'the '.number_format($kpis['partlyRefunded']).' sales' }} refunded in part is taken off.</p>
+                @endif
+                @if (! empty($f['refunds']))
+                    <p class="sub mt-n2 mb-3"><i class="bx bx-undo me-1"></i>Only the sales refunded, in full or in part. <a href="{{ route('sales-orders.index', array_filter(array_replace($query, ['refunds' => null, 'page' => null]), fn ($v) => $v !== null && $v !== [])) }}">Show every sale</a>.</p>
                 @endif
 
                 <div class="chips mb-3">
@@ -146,6 +153,7 @@
                                         <td class="text-end text-nowrap">
                                             <b class="text-dark">{{ $o->money() }}</b>
                                             @if (strtoupper((string) $o->currency) !== 'PHP' && $o->amountPhp !== null)<div class="sub">{{ $peso($o->amountPhp) }}</div>@endif
+                                            @if ($o->isPartlyRefunded())<div class="sub" title="{{ $o->keptMoney() }} kept"><i class="bx bx-undo" aria-hidden="true"></i> {{ $o->refundedMoney() }} refunded</div>@endif
                                             @if ($o->isTest)<div><span class="badge bg-warning text-dark">Test</span></div>@endif
                                         </td>
                                         <td>

@@ -18,12 +18,14 @@ use Illuminate\Support\Facades\DB;
  *   was made; paid: when the money came), business[], product, method[], status[],
  *   channel, account (a Settings > Payments account), tests (1: count test payments
  *   too), q (order number, buyer, email, reference, item), min / max (pesos), sort,
- *   ignored (1: the Ignored tab, only the ignored sales; else they are left out).
+ *   ignored (1: the Ignored tab, only the ignored sales; else they are left out),
+ *   refunds (1: only the sales refunded, in full or in part).
  *
  * The tiles and the report's charts never count an ignored sale; the status counts
  * give the ignored ones their own line.
  *
- * Money totals are in pesos (amountPhp) and count paid sales only; a sale in another
+ * Money totals are in pesos (amountPhp) and count paid sales only, less what was sent
+ * back of a sale refunded in part (refundedPhp): what was kept. A sale in another
  * currency with no peso value is counted and said, not summed. Days are Philippine.
  */
 final class SalesReport
@@ -81,6 +83,7 @@ final class SalesReport
             'max' => $money('max'),
             'sort' => array_key_exists((string) $request->input('sort'), self::SORTS) ? (string) $request->input('sort') : 'newest',
             'ignored' => $request->boolean('ignored') && SalesLedger::canIgnore(),
+            'refunds' => $request->boolean('refunds'),
         ];
     }
 
@@ -110,6 +113,7 @@ final class SalesReport
             'max' => $f['max'],
             'sort' => $f['sort'] !== 'newest' ? $f['sort'] : null,
             'ignored' => ! empty($f['ignored']) ? 1 : null,
+            'refunds' => ! empty($f['refunds']) ? 1 : null,
         ], fn ($v) => $v !== null);
 
         return array_filter(array_replace($q, $over), fn ($v) => $v !== null && $v !== '' && $v !== []);
@@ -118,7 +122,7 @@ final class SalesReport
     /** How many filters beyond the range are set (for "Clear filters"). */
     public static function narrowed(array $f): int
     {
-        return count(array_filter([$f['business'], $f['product'], $f['method'], $f['status'], $f['channel'], $f['account'], $f['tests'], $f['q'], $f['min'], $f['max']],
+        return count(array_filter([$f['business'], $f['product'], $f['method'], $f['status'], $f['channel'], $f['account'], $f['tests'], $f['q'], $f['min'], $f['max'], ! empty($f['refunds'])],
             fn ($v) => $v !== null && $v !== '' && $v !== [] && $v !== 0 && $v !== false));
     }
 
@@ -139,6 +143,7 @@ final class SalesReport
             ->when($f['account'], fn ($q) => $q->where('payAccountId', $f['account']))
             ->when($f['min'] !== null, fn ($q) => $q->where('amountPhp', '>=', $f['min']))
             ->when($f['max'] !== null, fn ($q) => $q->where('amountPhp', '<=', $f['max']))
+            ->when(! empty($f['refunds']), fn ($q) => $q->where(fn ($w) => self::refundedOnly($w)))
             ->when($f['q'] !== '', function ($q) use ($f) {
                 $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $f['q']).'%';
                 $q->where(fn ($w) => $w->where('orderNo', 'like', $like)->orWhere('buyerName', 'like', $like)->orWhere('buyerEmail', 'like', $like)
@@ -146,6 +151,19 @@ final class SalesReport
             });
 
         return $withStatus ? $query->when($f['status'], fn ($q) => $q->whereIn('status', $f['status'])) : $query;
+    }
+
+    /** Refunded in full, or paid with part of it sent back. */
+    private static function refundedOnly(Builder $query): void
+    {
+        $query->where('status', SalesOrder::REFUNDED)
+            ->when(SalesLedger::hasRefunds(), fn ($q) => $q->orWhere(fn ($w) => $w->where('status', SalesOrder::PAID)->where('refundedAmount', '>', 0)));
+    }
+
+    /** What a paid sale brought in, in pesos, as SQL: its worth less what was sent back of it. */
+    private static function kept(): string
+    {
+        return SalesLedger::hasRefunds() ? '(amountPhp - COALESCE(refundedPhp, 0))' : 'amountPhp';
     }
 
     public static function sorted(Builder $query, array $f): Builder
@@ -160,17 +178,25 @@ final class SalesReport
         };
     }
 
-    /** The tiles: paid sales, orders, average, waiting for a person, waiting for money, refunded. */
+    /**
+     * The tiles: paid sales (what was kept), orders, average, waiting for a person, waiting
+     * for money, refunded (in full, or in part: partlyRefunded of them, partlyRefundedPhp sent back).
+     */
     public static function kpis(array $f): array
     {
         $f = self::counted($f);
         $paid = self::base($f)->where('status', SalesOrder::PAID);
-        $sum = (clone $paid)->selectRaw('COUNT(*) AS n, COALESCE(SUM(amountPhp), 0) AS php, SUM(CASE WHEN amountPhp IS NULL THEN 1 ELSE 0 END) AS noPhp')->first();
+        $sum = (clone $paid)->selectRaw('COUNT(*) AS n, COALESCE(SUM('.self::kept().'), 0) AS php, SUM(CASE WHEN amountPhp IS NULL THEN 1 ELSE 0 END) AS noPhp')->first();
         $review = self::base($f, false)->where('status', SalesOrder::REVIEW)->when($f['status'], fn ($q) => $q->whereIn('status', $f['status']))
             ->selectRaw('COUNT(*) AS n, COALESCE(SUM(amountPhp), 0) AS php')->first();
         $pending = self::base($f, false)->where('status', SalesOrder::PENDING)->when($f['status'], fn ($q) => $q->whereIn('status', $f['status']))->count();
-        $refunded = self::base($f, false)->where('status', SalesOrder::REFUNDED)->when($f['status'], fn ($q) => $q->whereIn('status', $f['status']))
-            ->selectRaw('COUNT(*) AS n, COALESCE(SUM(amountPhp), 0) AS php')->first();
+        $refunded = self::base($f, false)->where(fn ($q) => self::refundedOnly($q))->when($f['status'], fn ($q) => $q->whereIn('status', $f['status']))
+            ->when(SalesLedger::hasRefunds(),
+                fn ($q) => $q->selectRaw('COUNT(*) AS n, COALESCE(SUM(CASE WHEN status = ? THEN amountPhp ELSE refundedPhp END), 0) AS php,'
+                    .' SUM(CASE WHEN status = ? THEN 0 ELSE 1 END) AS part, COALESCE(SUM(CASE WHEN status = ? THEN 0 ELSE refundedPhp END), 0) AS partPhp',
+                    [SalesOrder::REFUNDED, SalesOrder::REFUNDED, SalesOrder::REFUNDED]),
+                fn ($q) => $q->selectRaw('COUNT(*) AS n, COALESCE(SUM(amountPhp), 0) AS php, 0 AS part, 0 AS partPhp'))
+            ->first();
         $n = (int) ($sum->n ?? 0);
         $php = round((float) ($sum->php ?? 0), 2);
 
@@ -184,6 +210,8 @@ final class SalesReport
             'pending' => (int) $pending,
             'refunded' => (int) ($refunded->n ?? 0),
             'refundedPhp' => round((float) ($refunded->php ?? 0), 2),
+            'partlyRefunded' => (int) ($refunded->part ?? 0),
+            'partlyRefundedPhp' => round((float) ($refunded->partPhp ?? 0), 2),
         ];
     }
 
@@ -209,7 +237,9 @@ final class SalesReport
     public static function byStatus(array $f): array
     {
         $counted = self::counted($f);
-        $rows = self::base($counted, false)->selectRaw('status, COUNT(*) AS n, COALESCE(SUM(amountPhp), 0) AS php')->groupBy('status')->get()->keyBy('status');
+        // A paid sale counts what was kept of it.
+        $rows = self::base($counted, false)->selectRaw('status, COUNT(*) AS n, COALESCE(SUM(CASE WHEN status = ? THEN '.self::kept().' ELSE amountPhp END), 0) AS php', [SalesOrder::PAID])
+            ->groupBy('status')->get()->keyBy('status');
         $out = [];
         foreach (SalesOrder::STATUSES as $key => $label) {
             $out[] = ['key' => $key, 'label' => $label, 'n' => (int) ($rows[$key]->n ?? 0), 'php' => round((float) ($rows[$key]->php ?? 0), 2),
@@ -236,7 +266,7 @@ final class SalesReport
         $date = $f['by'] === 'paid' ? 'paidAt' : 'orderedAt';
         $paid = self::base($f)->where('status', SalesOrder::PAID);
 
-        $rows = (clone $paid)->get(['businessKey', 'company', 'product', 'itemTitle', 'method', 'channel', 'amountPhp', $date]);
+        $rows = (clone $paid)->get(array_merge(['businessKey', 'company', 'product', 'itemTitle', 'method', 'channel', 'amountPhp', $date], SalesLedger::hasRefunds() ? ['refundedPhp'] : []));
         $first = $f['from'] ?? ($rows->min($date) ? Carbon::parse($rows->min($date), self::TZ) : Carbon::now(self::TZ));
         $last = $f['to'] ?? Carbon::now(self::TZ);
         $days = (int) $first->copy()->startOfDay()->diffInDays($last->copy()->startOfDay()) + 1;
@@ -270,7 +300,7 @@ final class SalesReport
         $byProduct = [];
         $byChannel = [];
         foreach ($rows as $row) {
-            $php = (float) ($row->amountPhp ?? 0);
+            $php = $row->amountPhp !== null ? (float) $row->amountPhp - (float) ($row->refundedPhp ?? 0) : 0.0;
             $at = $row->{$date} ? Carbon::parse($row->{$date}, self::TZ) : null;
             $key = $at ? self::periodKey($at, $group) : null;
             if ($key !== null && isset($orders[$key])) {
@@ -355,15 +385,19 @@ final class SalesReport
     public static function exportRows(array $f, callable $write): void
     {
         $write(['Order', 'Company', 'Product', 'Item', 'Item type', 'Buyer', 'Email', 'Buyer ref', 'Amount', 'Currency', 'Amount (PHP)',
-            'Paid with', 'Paid into', 'Reference', 'Channel', 'Status', 'Status in its business', 'AI check', 'Test', 'Ordered', 'Paid', 'Decided',
+            'Paid with', 'Paid into', 'Reference', 'Channel', 'Status', 'Status in its business', 'Refunded', 'Refunded (PHP)', 'AI check', 'Test', 'Ordered', 'Paid', 'Decided',
             'Ignored', 'Why ignored', 'Source', 'Source id']);
         self::sorted(self::base($f), $f)->chunk(1000, function ($orders) use ($write) {
             foreach ($orders as $o) {
                 /** @var SalesOrder $o */
+                $all = $o->status === SalesOrder::REFUNDED;
+                $refunded = $all ? $o->amount : $o->refundedAmount;
+                $refundedPhp = $all ? $o->amountPhp : $o->refundedPhp;
                 $write([
                     $o->orderNo, $o->company, $o->product, $o->itemTitle, $o->itemType, $o->buyerName, $o->buyerEmail, $o->buyerRef,
                     number_format((float) $o->amount, 2, '.', ''), $o->currency, $o->amountPhp !== null ? number_format((float) $o->amountPhp, 2, '.', '') : '',
-                    $o->methodLabel(), $o->payAccountLabel, $o->reference, $o->channelLabel(), $o->statusLabel(), $o->sourceStatus, $o->aiVerdict,
+                    $o->methodLabel(), $o->payAccountLabel, $o->reference, $o->channelLabel(), $o->statusLabel(), $o->sourceStatus,
+                    $refunded !== null ? number_format((float) $refunded, 2, '.', '') : '', $refundedPhp !== null ? number_format((float) $refundedPhp, 2, '.', '') : '', $o->aiVerdict,
                     $o->isTest ? 'yes' : '', $o->orderedAt?->format('Y-m-d H:i:s'), $o->paidAt?->format('Y-m-d H:i:s'), $o->decidedAt?->format('Y-m-d H:i:s'),
                     $o->ignoredAt?->format('Y-m-d H:i:s'), $o->ignoreNote, $o->source, $o->sourceId,
                 ]);
@@ -394,7 +428,7 @@ final class SalesReport
     public static function totalsByCompany(array $f): array
     {
         return self::base(self::counted($f))->where('status', SalesOrder::PAID)
-            ->select('businessKey', DB::raw('COUNT(*) AS n'), DB::raw('COALESCE(SUM(amountPhp), 0) AS php'))
+            ->select('businessKey', DB::raw('COUNT(*) AS n'), DB::raw('COALESCE(SUM('.self::kept().'), 0) AS php'))
             ->groupBy('businessKey')->get()->keyBy('businessKey')->all();
     }
 }

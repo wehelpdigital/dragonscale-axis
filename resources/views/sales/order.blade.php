@@ -55,6 +55,9 @@
                                 <h4 class="text-dark mb-0">{{ $order->money() }}
                                     @if (strtoupper((string) $order->currency) !== 'PHP' && $order->amountPhp !== null)<small class="text-secondary fs-6">≈ ₱{{ number_format((float) $order->amountPhp, 2) }}</small>@endif
                                 </h4>
+                                @if ($order->isPartlyRefunded())
+                                    <div class="text-dark small"><i class="bx bx-undo" aria-hidden="true"></i> Refunded in part: {{ $order->refundedMoney() }} sent back, {{ $order->keptMoney() }} kept</div>
+                                @endif
                                 <div class="text-dark">{{ $order->product }}@if ($order->itemTitle) · {{ $order->itemTitle }}@endif</div>
                             </div>
                             <div class="text-end">

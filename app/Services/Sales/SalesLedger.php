@@ -79,10 +79,18 @@ final class SalesLedger
         'sourceStatus', 'aiVerdict', 'isTest', 'orderedAt', 'paidAt', 'decidedAt', 'delete_status',
     ];
 
+    /**
+     * What was sent back of a sale that stays paid (a refund in part, 2026-12-31), once its
+     * migration ran (hasRefunds()). A source that never refunds in part leaves them out: nothing.
+     */
+    private const REFUND_COLUMNS = ['refundedAmount', 'refundedPhp'];
+
     /** Asked on every page (the sidebar's badge): a yes is remembered for the request. */
     private static bool $installed = false;
 
     private static bool $ignorable = false;
+
+    private static bool $refundable = false;
 
     public static function installed(): bool
     {
@@ -222,8 +230,10 @@ final class SalesLedger
             return 0;
         }
         $now = now()->format('Y-m-d H:i:s');
-        $rows = array_map(function (array $row) use ($now) {
-            $row = array_intersect_key($row, array_flip(array_merge(['source', 'sourceId'], self::COLUMNS)));
+        $columns = self::columns();
+        $rows = array_map(function (array $row) use ($now, $columns) {
+            $row += array_fill_keys(self::REFUND_COLUMNS, null);
+            $row = array_intersect_key($row, array_flip(array_merge(['source', 'sourceId'], $columns)));
             $row['isTest'] = ! empty($row['isTest']) ? 1 : 0;
             $row['syncedAt'] = $now;
             $row['created_at'] = $now;
@@ -231,7 +241,7 @@ final class SalesLedger
 
             return $row;
         }, $rows);
-        DB::table('sales_orders')->upsert($rows, ['source', 'sourceId'], array_merge(self::COLUMNS, ['syncedAt', 'updated_at']));
+        DB::table('sales_orders')->upsert($rows, ['source', 'sourceId'], array_merge($columns, ['syncedAt', 'updated_at']));
         self::bringBack();
         self::forgetCounts();
 
@@ -415,6 +425,25 @@ final class SalesLedger
         } catch (\Throwable $e) {
             return false;
         }
+    }
+
+    /** The refunded-in-part columns are there (their migration ran): a yes is remembered. */
+    public static function hasRefunds(): bool
+    {
+        if (self::$refundable) {
+            return true;
+        }
+        try {
+            return self::$refundable = self::installed() && Schema::hasColumn('sales_orders', 'refundedAmount');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /** The columns a source writes here. */
+    private static function columns(): array
+    {
+        return self::hasRefunds() ? array_merge(self::COLUMNS, self::REFUND_COLUMNS) : self::COLUMNS;
     }
 
     public static function forgetCounts(): void

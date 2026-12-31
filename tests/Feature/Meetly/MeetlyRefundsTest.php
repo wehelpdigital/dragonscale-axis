@@ -81,6 +81,9 @@ class MeetlyRefundsTest extends MeetlyTestCase
         $this->assertStringContainsString('partly refunded in LemonJuice > Payments: ₱100.00', DB::table('ecom_order_audit_logs')->where('actionType', 'partial_refund')->value('description'));
         $totals = app(MeetlySalesReport::class)->build(now()->subDay(), now()->addDay())['totals'];
         $this->assertSame([249.0, 1, 100.0], [$totals['paidAmount'], $totals['refundedCount'], $totals['refundedAmount']]);
+        // Sales & Orders: still paid, with the part sent back beside it
+        $sale = SalesOrder::where('source', 'lemonjuice')->where('sourceId', $payment->id)->firstOrFail();
+        $this->assertSame([SalesOrder::PAID, '100.00', '100.00'], [$sale->status, $sale->refundedAmount, $sale->refundedPhp]);
 
         // more than is left, or not a number: refused
         $this->actingAs($admin)->post(route('meetly-payments.refund'), ['id' => $payment->id, 'amount' => '300'])
@@ -95,6 +98,8 @@ class MeetlyRefundsTest extends MeetlyTestCase
         $body = collect($this->meetlyEvents('payment.updated'))->last()[1];
         $this->assertSame(['refunded', 349.0], [$body['data']['status'], (float) $body['data']['refundedAmount']]);
         $this->assertSame('refunded', DB::table('ecom_orders')->where('id', $payment->ecomOrderId)->value('orderStatus'));
+        $sale->refresh();
+        $this->assertSame([SalesOrder::REFUNDED, null], [$sale->status, $sale->refundedAmount]);
     }
 
     public function test_a_partial_refund_of_its_order_refunds_part_of_the_payment(): void

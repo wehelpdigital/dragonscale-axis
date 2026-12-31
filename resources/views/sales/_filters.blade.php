@@ -138,6 +138,12 @@
                         <label class="form-check-label text-dark" for="fTests">Include tests (PayPal Sandbox, test purchases)</label>
                     </div>
                 </div>
+                <div class="col-sm-6 col-lg-4 d-flex align-items-end">
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="fRefunds" name="refunds" value="1" @checked(! empty($f['refunds']))>
+                        <label class="form-check-label text-dark" for="fRefunds">Only refunded sales (in full or in part)</label>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
