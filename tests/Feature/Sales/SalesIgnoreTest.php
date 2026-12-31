@@ -158,4 +158,36 @@ class SalesIgnoreTest extends SalesTestCase
         $this->actingAs($admin)->get(route('sales-orders.index'))->assertOk()->assertDontSee('not in this view', false);
         $this->actingAs($admin)->get(route('sales-orders.index'))->assertOk()->assertDontSee('title="Sales waiting for a person to check"', false);
     }
+
+    /**
+     * The user (2026-12-31): "i ignored the sales in the orders and sales but i still see the
+     * counter on the left navigation". The sidebar's red number sits on "Needs a person", which
+     * opens every sale it counts, of every date (the Orders list shows the last 30 days), and
+     * it is counted on each page, so an ignore takes it off on the very next one.
+     */
+    public function test_the_sidebar_number_opens_every_sale_it_counts_and_drops_at_once(): void
+    {
+        $admin = $this->admin();
+        $oldId = $this->meetlyPayment(499, MeetlyPayment::REVIEW, $this->ago(200));
+        SalesLedger::sync(null, true);
+        $old = SalesOrder::where('source', 'lemonjuice')->where('sourceId', $oldId)->firstOrFail();
+        $needs = route('sales-orders.index', ['status' => [SalesOrder::REVIEW], 'range' => 'all']);
+
+        $page = $this->actingAs($admin)->get(route('sales-orders.index'))->assertOk();
+        $page->assertSee('key="t-sales-orders-needs">Needs a person</span>', false)->assertSee($needs)
+            ->assertSee('title="Sales waiting for a person to check, of every date">1</span>', false)
+            ->assertSee('id="soWaitingElsewhere"', false)->assertDontSee($old->orderNo, false);
+        $this->actingAs($admin)->get($needs)->assertOk()->assertSee($old->orderNo, false)->assertDontSee('not in this view', false);
+
+        // a number kept from before the ignore is not what the next page shows
+        \Illuminate\Support\Facades\Cache::put('sales-ledger-waiting', 1, 60);
+        $this->actingAs($admin)->postJson(route('sales-orders.ignore'), ['ids' => [$old->id]])->assertOk();
+        \Illuminate\Support\Facades\Cache::put('sales-ledger-waiting', 1, 60);
+        $this->actingAs($admin)->get(route('sales-orders.index'))->assertOk()
+            ->assertDontSee('title="Sales waiting for a person to check', false)
+            ->assertDontSee('key="t-sales-orders-needs"', false);
+        // on its own page, the item stays (no number) until another page is opened
+        $this->actingAs($admin)->get($needs)->assertOk()->assertSee('key="t-sales-orders-needs">Needs a person</span>', false)
+            ->assertDontSee('title="Sales waiting for a person to check', false);
+    }
 }

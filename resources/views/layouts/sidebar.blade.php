@@ -1037,6 +1037,11 @@
                 @if (\Illuminate\Support\Facades\Route::has('sales-orders.index'))
                 @php
                     $soWaiting = \App\Services\Sales\SalesLedger::waitingCount();
+                    // the red number opens what it counts: every sale that needs a person, of every date
+                    // (2026-12-31: the Orders list shows the last 30 days, so older ones were missed)
+                    $soNeedsUrl = route('sales-orders.index', ['status' => [\App\Models\SalesOrder::REVIEW], 'range' => 'all']);
+                    $soNeedsOn = request()->is('sales-orders') && request()->query('range') === 'all'
+                        && in_array(\App\Models\SalesOrder::REVIEW, (array) request()->query('status', []), true);
                     $soFlows = request()->is('sales-flows') || request()->is('sales-email-*');
                     $soOn = request()->is('sales-order*') || request()->is('sales-report*') || $soFlows;
                 @endphp
@@ -1047,13 +1052,21 @@
                         @if ($soWaiting)<span class="badge rounded-pill bg-danger float-end ms-auto me-2" title="Sales waiting for a person to check">{{ $soWaiting > 99 ? '99+' : $soWaiting }}</span>@endif
                     </a>
                     <ul class="sub-menu {{ $soOn ? 'mm-show' : '' }}" aria-expanded="{{ $soOn ? 'true' : 'false' }}">
-                        <li class="{{ request()->is('sales-order*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('sales-orders.index') }}" class="waves-effect {{ request()->is('sales-order*') ? 'active' : '' }}">
+                        <li class="{{ request()->is('sales-order*') && ! $soNeedsOn ? 'mm-active' : '' }}">
+                            <a href="{{ route('sales-orders.index') }}" class="waves-effect {{ request()->is('sales-order*') && ! $soNeedsOn ? 'active' : '' }}">
                                 <i class="bx bx-receipt"></i>
                                 <span key="t-sales-orders-list">Orders</span>
-                                @if ($soWaiting)<span class="badge rounded-pill bg-danger float-end ms-auto" title="Sales waiting for a person to check">{{ $soWaiting > 99 ? '99+' : $soWaiting }}</span>@endif
                             </a>
                         </li>
+                        @if ($soWaiting || $soNeedsOn)
+                        <li class="{{ $soNeedsOn ? 'mm-active' : '' }}">
+                            <a href="{{ $soNeedsUrl }}" class="waves-effect {{ $soNeedsOn ? 'active' : '' }}" data-so-needs>
+                                <i class="bx bx-user-check"></i>
+                                <span key="t-sales-orders-needs">Needs a person</span>
+                                @if ($soWaiting)<span class="badge rounded-pill bg-danger float-end ms-auto" title="Sales waiting for a person to check, of every date">{{ $soWaiting > 99 ? '99+' : $soWaiting }}</span>@endif
+                            </a>
+                        </li>
+                        @endif
                         <li class="{{ request()->is('sales-report*') ? 'mm-active' : '' }}">
                             <a href="{{ route('sales-orders.report') }}" class="waves-effect {{ request()->is('sales-report*') ? 'active' : '' }}">
                                 <i class="bx bx-bar-chart-alt-2"></i>

@@ -77,7 +77,7 @@
                     @endforeach
                 </div>
                 @if (! empty($waitingElsewhere))
-                    <p class="sub mt-n2 mb-3 text-dark" id="soWaitingElsewhere"><i class="bx bx-info-circle me-1"></i>{{ $waitingElsewhere }} more {{ $waitingElsewhere === 1 ? 'sale needs' : 'sales need' }} a person but {{ $waitingElsewhere === 1 ? 'is' : 'are' }} not in this view (an older date or another filter). The sidebar's number counts {{ $waitingElsewhere === 1 ? 'it' : 'them' }} too.
+                    <p class="alert alert-warning text-dark py-2 mb-3" id="soWaitingElsewhere"><i class="bx bx-error me-1"></i>{{ $waitingElsewhere }} more {{ $waitingElsewhere === 1 ? 'sale needs' : 'sales need' }} a person but {{ $waitingElsewhere === 1 ? 'is' : 'are' }} not in this view (an older date or another filter). The sidebar's number counts {{ $waitingElsewhere === 1 ? 'it' : 'them' }} too.
                         <a href="{{ route('sales-orders.index', ['status' => [SalesOrder::REVIEW], 'range' => 'all']) }}" class="fw-semibold">Show every sale that needs a person</a>.</p>
                 @endif
                 @if ($f['ignored'])

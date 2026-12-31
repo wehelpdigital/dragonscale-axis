@@ -376,14 +376,22 @@ final class SalesLedger
         return $out;
     }
 
-    /** How many sales need a person (the sidebar's badge). */
+    /**
+     * How many sales need a person (the sidebar's badge). Counted on every page, not kept
+     * (2026-12-31, the user: "i ignored the sales ... but i still see the counter"): a cached
+     * number could stay a minute on another server after an ignore or a decision.
+     */
     public static function waitingCount(): int
     {
         if (! self::installed()) {
             return 0;
         }
 
-        return (int) Cache::remember('sales-ledger-waiting', 60, fn () => self::waiting()->count());
+        try {
+            return (int) self::waiting()->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
     }
 
     /**
@@ -411,7 +419,7 @@ final class SalesLedger
 
     public static function forgetCounts(): void
     {
-        Cache::forget('sales-ledger-waiting');
+        Cache::forget('sales-ledger-waiting');   // kept until 2026-12-31: gone within the minute anyway
         // LemonJuice's own badge leaves out the payments ignored here
         \App\Services\Meetly\MeetlyBadges::forget();
     }
