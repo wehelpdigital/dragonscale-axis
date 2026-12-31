@@ -114,6 +114,28 @@
                         </div>
                     </div>
 
+                    <h5 class="text-dark mt-4 mb-1" id="team-accounts">Team accounts</h5>
+                    <p class="text-secondary small mb-2">An upgrade on top of any plan: the account's owner adds people who work in the account (meetings, webinars, bookings and the rest, as the owner allows each one). Members use the owner's plan and never see billing or settings. Bought for 1 or 12 months at the monthly price.</p>
+                    <div class="form-check form-switch mb-2">
+                        <input type="hidden" name="teamPack[enabled]" value="0">
+                        <input class="form-check-input" type="checkbox" id="teamEnabled" name="teamPack[enabled]" value="1" @checked(old('teamPack.enabled', $teamPack['enabled']))>
+                        <label class="form-check-label text-dark" for="teamEnabled">Team accounts on sale</label>
+                    </div>
+                    <div class="row g-2" style="max-width: 48rem;">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label text-dark" for="teamPrice">₱ a month</label>
+                            <input type="number" step="0.01" min="1" class="form-control @error('teamPack.price') is-invalid @enderror" id="teamPrice" name="teamPack[price]" value="{{ old('teamPack.price', $teamPack['price']) }}" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label text-dark" for="teamPriceUsd">US$ a month</label>
+                            <input type="number" step="0.01" min="0" class="form-control @error('teamPack.priceUsd') is-invalid @enderror" id="teamPriceUsd" name="teamPack[priceUsd]" value="{{ old('teamPack.priceUsd', $teamPack['priceUsd']) }}" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label text-dark" for="teamSeats">Members per account</label>
+                            <input type="number" min="1" max="1000" class="form-control @error('teamPack.seats') is-invalid @enderror" id="teamSeats" name="teamPack[seats]" value="{{ old('teamPack.seats', $teamPack['seats']) }}" required>
+                        </div>
+                    </div>
+
                     <h5 class="text-dark mt-4 mb-1" id="storage">Extra storage</h5>
                     <p class="text-secondary small mb-2">More room for logos, slides, pictures and shared files in Meetly, for {{ $storagePacks[0]['validDays'] ?? 30 }} days a pack. A price of 0 takes a pack off sale.</p>
                     <div class="row g-2" style="max-width: 48rem;">

@@ -73,7 +73,7 @@ class MeetlyCheckoutTest extends MeetlyTestCase
         $this->postCheckout(['type' => 'plan', 'plan' => 'platinum', 'months' => 1])->assertStatus(422);
         $this->postCheckout(['type' => 'plan', 'plan' => 'pro', 'months' => 3])->assertStatus(422)->assertJsonStructure(['errors' => ['item.months']]);
         $gift = $this->postCheckout(['type' => 'gift'])->assertStatus(422)->assertJsonStructure(['errors' => ['item.type']]);
-        $this->assertSame('Choose a plan, webinar time, AI credits or storage.', $gift->json('errors')['item.type'][0]);
+        $this->assertSame('Choose a plan, webinar time, AI credits, team accounts or storage.', $gift->json('errors')['item.type'][0]);
         $this->postCheckout(['type' => 'credits', 'credits' => 50])->assertStatus(422)->assertJsonStructure(['errors' => ['item.type']]);
         $this->postCheckout(['type' => 'hours'])->assertStatus(422)->assertJsonStructure(['errors' => ['item.packs']]);
         $this->postCheckout(['type' => 'storage'])->assertStatus(422)->assertJsonStructure(['errors' => ['item.pack']]);

@@ -16,10 +16,10 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * LemonJuice (meetly_payments): plans, webinar time and extra storage, paid with
- * GCash, a bank transfer or PayPal. Approving runs LemonJuice's own approve
- * (MeetlyPayments): the payment is paid, Meetly is told, and Meetly gives the plan,
- * the hours or the storage.
+ * LemonJuice (meetly_payments): plans, webinar time, AI credits, team accounts and
+ * extra storage, paid with GCash, a bank transfer or PayPal. Approving runs
+ * LemonJuice's own approve (MeetlyPayments): the payment is paid, Meetly is told,
+ * and Meetly gives what was bought.
  */
 class LemonJuiceSales extends SaleSource
 {
@@ -151,6 +151,8 @@ class LemonJuiceSales extends SaleSource
             'gives' => match ($p->itemType) {
                 'hours' => 'Approving it tells LemonJuice, which adds '.MeetlyPayments::hoursText((int) $p->hours).' of webinar time to the account.',
                 'storage' => 'Approving it tells LemonJuice, which adds '.MeetlyPayments::storageText((int) $p->storageMb).' of extra storage for '.(int) $p->validDays.' days.',
+                'ai' => 'Approving it tells LemonJuice, which adds '.MeetlyPayments::aiText((int) $p->credits).' to the account.',
+                'team' => 'Approving it tells LemonJuice, which starts or extends team accounts for '.MeetlyPayments::monthsText((int) $p->months).'.',
                 'credits' => 'Approving it tells LemonJuice, which adds the credits.',
                 default => 'Approving it tells LemonJuice, which starts or extends the '.ucfirst((string) $p->plan).' plan.',
             },

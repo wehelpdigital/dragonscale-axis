@@ -176,6 +176,7 @@ class MeetlySalesReport
                     str_starts_with($key, 'plan:') => ($plans[substr($key, 5)]['name'] ?? ucfirst(substr($key, 5))).' plan',
                     $key === 'hours' => 'Webinar time',
                     $key === 'ai' => 'AI credits',
+                    $key === 'team' => 'Team accounts',
                     $key === 'storage' => 'Extra storage',
                     $key === 'credits' => 'Credits (retired)',
                     default => ucfirst($key),

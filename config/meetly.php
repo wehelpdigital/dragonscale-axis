@@ -93,6 +93,16 @@ return [
         'maxPacks' => 20,
     ],
 
+    // Team accounts (the "team" item, 2026-12-31): an upgrade that lets the account's owner add people who work in the
+    // account (meetings, webinars, bookings... as the owner allows each one), bought for 1 or 12 months. Members use
+    // the owner's plan; seats is how many members one account may have.
+    'team_pack' => [
+        'enabled' => true,
+        'price' => 349,
+        'priceUsd' => 6,
+        'seats' => 10,
+    ],
+
     // Extra storage for Meetly's library (the "storage" item), each pack for validDays days. Priced about 10%
     // over what the storage costs Meetly (about $0.02 per GB a month, PHP 1.17, so PHP 1.29 per GB).
     // gcashOnly: PayPal's fee (about PHP 17 a payment) is more than these packs cost, so they are paid with GCash only
