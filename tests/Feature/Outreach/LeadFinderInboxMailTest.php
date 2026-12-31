@@ -822,11 +822,29 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertSame(0, $waiting()['count']);
 
         // every page shows the number: the top bar's envelope and the sidebar
-        $this->incoming($this->lead(3)->email, 'Is there a free trial?');
+        $three = $this->lead(3);
+        $this->incoming($three->email, 'Is there a free trial?');
         $this->assertSame(1, $waiting()['count']);
         $this->get(route('mailbox.index'))->assertOk()
             ->assertSee('id="lfWaitingBtn"', false)->assertSee('Waiting for your answer')
-            ->assertSee('data-lf-waiting-count title="Emails waiting for your answer">1</span>', false);
+            ->assertSee('<span class="badge bg-danger rounded-pill" data-lf-waiting-count title="New emails waiting for your answer">1</span>', false)
+            ->assertSee('<span class="badge rounded-pill bg-danger float-end ms-auto me-2" data-lf-waiting-count title="New emails waiting for your answer">1</span>', false);
+
+        // read, it still waits in the envelope's list, but the red numbers leave it out
+        // (the user: "if emails are set as read no need to put the red counter of those in the navigation")
+        $this->postJson(route('mailbox.read'), ['conversationId' => $waiting()['items'][0]['conversationId']])->assertOk();
+        $data = $waiting();
+        $this->assertSame(1, $data['count']);
+        $this->assertSame(0, $data['unread']);
+        $this->assertFalse($data['items'][0]['unread']);
+        $this->get(route('mailbox.index'))->assertOk()
+            ->assertSee('<span class="badge bg-danger rounded-pill d-none" data-lf-waiting-count title="New emails waiting for your answer">0</span>', false)
+            ->assertSee('<span class="badge rounded-pill bg-danger float-end ms-auto me-2 d-none" data-lf-waiting-count title="New emails waiting for your answer">0</span>', false)
+            ->assertDontSee('data-lf-waiting-count title="New emails waiting for your answer">1</span>', false);
+
+        // a new email from them is not read yet: the red number is back
+        $this->incoming($three->email, 'And how long is it?', ['subject' => 'Re: Hello there']);
+        $this->assertSame(1, $waiting()['unread']);
     }
 
     public function test_the_inbox_page_has_the_mailbox_tools(): void

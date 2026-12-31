@@ -613,7 +613,7 @@ $(document).ready(function () {
     toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4000, escapeHtml: true };
     $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } });
 
-    window.LF_WAITING_TITLE = true;   // "(3) Inbox": how many wait for an answer, in this tab's title
+    window.LF_WAITING_TITLE = true;   // "(3) Inbox": how many wait for an answer and are not read yet, in this tab's title
 
     var URLS = {
         threads: '{{ route('mailbox.threads') }}',

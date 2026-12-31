@@ -18,8 +18,10 @@ use Illuminate\Support\Str;
  * can answer (bounces, no-reply senders, DMARC reports) never counts.
  *
  * The number shows on every page: the top bar's envelope (with the newest few in its menu) and
- * Mailbox > Inbox in the sidebar. Pages read it kept for KEEP_SECONDS; the envelope asks for
- * it fresh every minute (the Inbox page, every time its list loads).
+ * Mailbox > Inbox in the sidebar. Their red numbers are `unread` (2026-12-31, the user: "if emails
+ * are set as read no need to put the red counter of those in the navigation"): a read one still
+ * waits in the envelope's list, without a number. Pages read it kept for KEEP_SECONDS; the
+ * envelope asks for it fresh every minute (the Inbox page, every time its list loads).
  */
 class Waiting
 {

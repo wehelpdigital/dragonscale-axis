@@ -1077,21 +1077,22 @@
                      company mailboxes, DNS & DMARC, the webhook. URLs start /mailbox. -->
                 @if (\Illuminate\Support\Facades\Route::has('mailbox.index'))
                 @php
-                    // emails waiting for an answer (the top bar's envelope keeps these up to date)
-                    $lfWaitingCount = \App\Modules\OutreachEngine\Services\Inbox\Waiting::summary((int) Auth::id())['count'];
+                    // emails waiting for an answer that are not read yet (the top bar's envelope keeps these up to date;
+                    // read ones still wait in its list, with no red number: the user, 2026-12-31)
+                    $lfWaitingCount = \App\Modules\OutreachEngine\Services\Inbox\Waiting::summary((int) Auth::id())['unread'];
                 @endphp
                 <li class="{{ request()->is('mailbox*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('mailbox*') ? 'mm-active' : '' }}">
                         <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/mailbox.svg') }}" alt=""></i>
                         <span key="t-mailbox">Mailbox</span>
-                        <span class="badge rounded-pill bg-danger float-end ms-auto me-2{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="Emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
+                        <span class="badge rounded-pill bg-danger float-end ms-auto me-2{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="New emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
                     </a>
                     <ul class="sub-menu {{ request()->is('mailbox*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('mailbox*') ? 'true' : 'false' }}">
                         <li class="{{ request()->routeIs('mailbox.index') ? 'mm-active' : '' }}">
                             <a href="{{ route('mailbox.index') }}" class="waves-effect {{ request()->routeIs('mailbox.index') ? 'active' : '' }}">
                                 <i class="bx bx-envelope-open"></i>
                                 <span key="t-mailbox-inbox">Inbox</span>
-                                <span class="badge rounded-pill bg-danger float-end ms-auto{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="Emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
+                                <span class="badge rounded-pill bg-danger float-end ms-auto{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="New emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
                             </a>
                         </li>
                         <li class="{{ request()->routeIs('mailbox.settings') ? 'mm-active' : '' }}">

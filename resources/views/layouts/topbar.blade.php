@@ -60,14 +60,15 @@
 
 
 
-        <!-- Mailbox: the emails waiting for an answer (Services/Inbox/Waiting), on every page -->
+        <!-- Mailbox: the emails waiting for an answer (Services/Inbox/Waiting), on every page; the red number
+             counts the ones not read yet, the list shows the read ones too (2026-12-31) -->
         @if (\Illuminate\Support\Facades\Route::has('mailbox.waiting'))
             @php $lfWaiting = \App\Modules\OutreachEngine\Services\Inbox\Waiting::summary((int) Auth::id()); @endphp
             <div class="dropdown d-inline-block" id="lfWaiting">
                 <button type="button" class="btn header-item noti-icon waves-effect" id="lfWaitingBtn"
                     data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Emails waiting for your answer">
                     <i class="bx bx-envelope"></i>
-                    <span class="badge bg-danger rounded-pill{{ $lfWaiting['count'] ? '' : ' d-none' }}" data-lf-waiting-count>{{ $lfWaiting['count'] > 99 ? '99+' : $lfWaiting['count'] }}</span>
+                    <span class="badge bg-danger rounded-pill{{ $lfWaiting['unread'] ? '' : ' d-none' }}" data-lf-waiting-count title="New emails waiting for your answer">{{ $lfWaiting['unread'] > 99 ? '99+' : $lfWaiting['unread'] }}</span>
                 </button>
                 <div class="dropdown-menu dropdown-menu-lg dropdown-menu-end p-0" aria-labelledby="lfWaitingBtn">
                     <div class="p-3 border-bottom">
@@ -109,13 +110,14 @@
 
                 function render(d) {
                     data = d || { count: 0, unread: 0, items: [] };
-                    var n = data.count || 0, items = data.items || [];
+                    var n = data.count || 0, unread = data.unread || 0, items = data.items || [];
+                    // the red numbers count only what is not read yet: a read email still waits in the list
                     document.querySelectorAll('[data-lf-waiting-count]').forEach(function (el) {
-                        el.textContent = n > 99 ? '99+' : String(n);
-                        el.classList.toggle('d-none', !n);
+                        el.textContent = unread > 99 ? '99+' : String(unread);
+                        el.classList.toggle('d-none', !unread);
                     });
                     var sub = document.getElementById('lfWaitingSub');
-                    if (sub) sub.textContent = n ? n + (n === 1 ? ' conversation' : ' conversations') + (data.unread ? ', ' + data.unread + ' not read yet' : '') : '';
+                    if (sub) sub.textContent = n ? n + (n === 1 ? ' conversation' : ' conversations') + (unread ? ', ' + unread + ' not read yet' : ', all read') : '';
                     var list = document.getElementById('lfWaitingList');
                     if (list) {
                         list.innerHTML = items.length
@@ -124,7 +126,7 @@
                               '<p class="text-dark mt-1 mb-1">Nothing is waiting for an answer.</p><small class="text-secondary">New emails show here within a minute.</small></div>';
                     }
                     // the Inbox page also puts the number in its tab's title
-                    if (window.LF_WAITING_TITLE) document.title = (n ? '(' + n + ') ' : '') + document.title.replace(/^\(\d+\+?\)\s*/, '');
+                    if (window.LF_WAITING_TITLE) document.title = (unread ? '(' + unread + ') ' : '') + document.title.replace(/^\(\d+\+?\)\s*/, '');
                 }
 
                 function refresh() {
