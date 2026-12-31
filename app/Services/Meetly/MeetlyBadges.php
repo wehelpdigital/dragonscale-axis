@@ -7,8 +7,10 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The sidebar's Meetly badges: payments waiting for a person (less the ones
- * ignored in Sales & Orders), and open support tickets. Kept for a minute. Any error (the tables not made yet on
- * this host, the database busy) gives zeros, so the sidebar always renders.
+ * ignored in Sales & Orders), and open support tickets. Counted on every page since
+ * 2026-12-31 (the user: closing tickets "should remove the counter as well"): a number
+ * kept for a minute could stay on another server after a close or an ignore. Any error
+ * (the tables not made yet on this host, the database busy) gives zeros, so the sidebar always renders.
  */
 final class MeetlyBadges
 {
@@ -18,7 +20,7 @@ final class MeetlyBadges
     public static function counts(): array
     {
         try {
-            $counts = Cache::remember(self::CACHE_KEY, 60, fn () => self::fresh());
+            $counts = self::fresh();
         } catch (\Throwable $e) {
             $counts = null;
         }
@@ -32,6 +34,7 @@ final class MeetlyBadges
         return ['reviews' => $reviews, 'support' => $support, 'total' => $reviews + $support];
     }
 
+    /** Clears the number kept before 2026-12-31 (nothing keeps it now). */
     public static function forget(): void
     {
         try {

@@ -6,6 +6,7 @@ use App\Models\MeetlyClient;
 use App\Models\MeetlyEvent;
 use App\Models\MeetlySupportTicket;
 use App\Models\User;
+use App\Services\Meetly\MeetlyBadges;
 use App\Services\Meetly\MeetlySupport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\Validator;
  * A reply written here goes to Meetly (ticket.message), which shows it on the
  * customer's Help & support page and e-mails them; their answer comes back
  * into the thread (MeetlySupport). A new status is sent as ticket.status.
+ * A ticket is closed from its page (Close ticket) or several at once from the
+ * list (ticked, Close them): close().
  */
 class MeetlySupportController extends MeetlyController
 {
@@ -84,6 +87,56 @@ class MeetlySupportController extends MeetlyController
         app(MeetlySupport::class)->setStatus($ticket, (string) $request->input('status'), $request->input('internalNotes'), true, (int) Auth::id());
 
         return redirect()->route('meetly-support.show', ['id' => $ticket->id])->with('success', 'Ticket saved.');
+    }
+
+    /**
+     * Close one ticket (its page's Close ticket) or the ticked ones (the list's Close them),
+     * 2026-12-31, the user: "for the support like in lemon juice, also have an option to close it
+     * and have a check multiple to close as well and it should remove the counter as well". The
+     * sidebar's number counts open tickets, so a closed one leaves it on the next page; Meetly
+     * hears each as ticket.status (several: sent after the answer). Closed ones are skipped.
+     */
+    public function close(Request $request, MeetlySupport $support)
+    {
+        $single = ! $request->has('ids');
+        $validator = Validator::make($request->all(), [
+            'ids' => ['required_without:id', 'array', 'max:200'],
+            'ids.*' => ['integer'],
+            'id' => ['required_without:ids', 'integer'],
+        ], [
+            'ids.required_without' => 'Tick the tickets to close.',
+            'id.required_without' => 'Tick the tickets to close.',
+            'ids.max' => 'Close at most 200 tickets at once.',
+        ]);
+        if ($validator->fails()) {
+            return $request->expectsJson()
+                ? $this->fail($validator->errors()->first())
+                : redirect()->route('meetly-support.index')->with('error', $validator->errors()->first());
+        }
+
+        $ids = $single ? [$this->id($request->input('id'))] : array_map(fn ($id) => $this->id($id), (array) $request->input('ids'));
+        $ids = array_values(array_unique(array_filter($ids)));
+        $tickets = MeetlySupportTicket::active()->whereIn('id', $ids)->where('status', '!=', MeetlySupportTicket::CLOSED)->get();
+        foreach ($tickets as $ticket) {
+            $support->setStatus($ticket, MeetlySupportTicket::CLOSED, null, false, (int) Auth::id(), $tickets->count() > 1);
+        }
+        MeetlyBadges::forget();
+
+        $closed = $tickets->count();
+        $skipped = count($ids) - $closed;
+        $message = $closed === 0
+            ? 'Nothing was closed: '.(count($ids) === 1 ? 'that ticket is' : 'those tickets are').' closed already or not there.'
+            : ($closed === 1 ? 'Ticket '.$tickets->first()->number.' is closed.' : $closed.' tickets are closed.')
+                .' The client'.($closed === 1 ? ' sees it' : 's see them').' as closed in Meetly.'
+                .($skipped > 0 ? ' '.$skipped.' '.($skipped === 1 ? 'was' : 'were').' closed already.' : '');
+
+        if ($request->expectsJson()) {
+            return $closed === 0 ? $this->fail($message, 409, ['closed' => 0, 'skipped' => $skipped])
+                : $this->json(['closed' => $closed, 'skipped' => $skipped], $message);
+        }
+        $back = $single && $ids !== [] ? redirect()->route('meetly-support.show', ['id' => $ids[0]]) : redirect()->route('meetly-support.index');
+
+        return $back->with($closed === 0 ? 'error' : 'success', $message);
     }
 
     /** Staff answer on the thread: Meetly shows it to the customer and e-mails them. */

@@ -54,6 +54,7 @@ Route::get('/saas-meetly-support', [MeetlySupportController::class, 'index'])->n
 Route::get('/saas-meetly-ticket', [MeetlySupportController::class, 'show'])->name('meetly-support.show')->middleware('auth');
 Route::post('/saas-meetly-ticket-save', [MeetlySupportController::class, 'save'])->name('meetly-support.save')->middleware('auth');
 Route::post('/saas-meetly-ticket-reply', [MeetlySupportController::class, 'reply'])->name('meetly-support.reply')->middleware('auth');
+Route::post('/saas-meetly-tickets-close', [MeetlySupportController::class, 'close'])->name('meetly-support.close')->middleware('auth');
 
 // Account actions on a Meetly user (2026-12-08): a signed call to Meetly, never stored.
 Route::post('/saas-meetly-client-account', [MeetlyAccountController::class, 'action'])->name('meetly-clients.account')->middleware(['auth', 'throttle:30,1']);

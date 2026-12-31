@@ -1141,7 +1141,7 @@ Responses are `{data: …}` on success and `{message, errors?}` on failure. The 
 - `/saas-meetly-clients` (+ `-data` Yajra), `/saas-meetly-client?ref=` (+ `-live`, POST `-action` plan/suspend/activate/hours/notes)
 - `/saas-meetly-payments`, `/saas-meetly-payment?id=` (+ `-proof`, POST `-approve`, `-reject`, `-recheck`, `-resend`), POST `/saas-meetly-event-retry`
 - `/saas-meetly-settings` (+ POST `-plans`, `-pay`, `-test`)
-- `/saas-meetly-support`, `/saas-meetly-ticket?id=` (+ POST `-save`)
+- `/saas-meetly-support`, `/saas-meetly-ticket?id=` (+ POST `-save`); POST `/saas-meetly-tickets-close` (`meetly-support.close`, 2026-12-31: `id` from the ticket page's Close ticket, or `ids[]` from the list's ticks / a row's Close, each through `MeetlySupport::setStatus` closed, several sent to Meetly after the answer; closed ones skipped, 409 when none). The sidebar's Support number counts open tickets (`MeetlyBadges`, counted on every page since 2026-12-31, not kept a minute), so a close takes it off at once; a client's new message opens a ticket again (`customerReply`). Test: `MeetlySupportTest::test_tickets_are_closed_one_or_ticked_many_and_leave_the_sidebar_number`.
 
 Views are in `resources/views/meetly/` (styles scoped under `#ml`). The sidebar has a "Meetly" entry with review and support badges.
 

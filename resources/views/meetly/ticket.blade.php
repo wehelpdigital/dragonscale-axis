@@ -29,7 +29,12 @@
                 <h4 class="text-dark mb-1">{{ $ticket->subject }} <span class="badge {{ $ticket->statusBadge() }} align-middle">{{ $ticket->statusLabel() }}</span></h4>
                 <div class="text-secondary"><span class="mono">{{ $ticket->number }}</span> · {{ $ticket->categoryLabel() }} · {{ MeetlyTime::show($ticket->created_at) }}</div>
             </div>
-            <a href="{{ route('meetly-support.index') }}" class="btn btn-outline-secondary"><i class="bx bx-arrow-back me-1"></i>All tickets</a>
+            <div class="d-flex flex-wrap gap-2">
+                @if ($ticket->status !== MeetlySupportTicket::CLOSED)
+                    <button type="button" class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#tkCloseModal"><i class="bx bx-check-circle me-1"></i>Close ticket</button>
+                @endif
+                <a href="{{ route('meetly-support.index') }}" class="btn btn-outline-secondary"><i class="bx bx-arrow-back me-1"></i>All tickets</a>
+            </div>
         </div>
 
         <div class="row g-3">
@@ -108,4 +113,27 @@
             </div>
         </div>
     </div>
+
+    @if ($ticket->status !== MeetlySupportTicket::CLOSED)
+        <div class="modal fade" id="tkCloseModal" tabindex="-1" aria-labelledby="tkCloseTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form method="POST" action="{{ route('meetly-support.close') }}" class="modal-content">
+                    @csrf
+                    <input type="hidden" name="id" value="{{ $ticket->id }}">
+                    <div class="modal-header">
+                        <h5 class="modal-title text-dark" id="tkCloseTitle"><i class="bx bx-check-circle text-success me-2"></i>Close {{ $ticket->number }}?</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-dark mb-1">The client sees it as closed in Meetly, and it leaves the sidebar's number.</p>
+                        <small class="text-secondary">If the client writes again, it opens again by itself. You can also open it again here (Status: Open). Your internal notes stay as they are.</small>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-dark"><i class="bx bx-check-circle me-1"></i>Close ticket</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 @endsection

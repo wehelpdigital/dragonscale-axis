@@ -498,7 +498,7 @@
                             <a href="{{ route('meetly-support.index') }}" class="waves-effect {{ request()->is('saas-meetly-support*', 'saas-meetly-ticket*') ? 'active' : '' }}">
                                 <i class="bx bx-help-circle"></i>
                                 <span key="t-meetly-support">Support</span>
-                                @if ($meetlyBadges['support'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $meetlyBadges['support'] }}</span>@endif
+                                @if ($meetlyBadges['support'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto" title="Open support tickets">{{ $meetlyBadges['support'] }}</span>@endif
                             </a>
                         </li>
                         <li class="{{ request()->is('saas-meetly-settings*') ? 'mm-active' : '' }}">

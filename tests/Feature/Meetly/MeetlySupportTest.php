@@ -71,4 +71,53 @@ class MeetlySupportTest extends MeetlyTestCase
         $this->actingAs($admin)->get(route('meetly-support.index'))->assertOk()->assertDontSee('Cannot start a large room');
         $this->actingAs($admin)->get(route('meetly-support.index', ['status' => 'closed']))->assertOk()->assertSee('Cannot start a large room');
     }
+
+    /**
+     * The user (2026-12-31): "for the support like in lemon juice, also have an option to close it
+     * and have a check multiple to close as well and it should remove the counter as well".
+     */
+    public function test_tickets_are_closed_one_or_ticked_many_and_leave_the_sidebar_number(): void
+    {
+        $admin = $this->admin();
+        $one = $this->ticket(['subject' => 'Cannot share my screen'])->assertOk()->json('data.id');
+        $two = $this->ticket(['subject' => 'Invoice please'])->assertOk()->json('data.id');
+        $three = $this->ticket(['subject' => 'Change my plan'])->assertOk()->json('data.id');
+        $this->assertSame(3, \App\Services\Meetly\MeetlyBadges::counts()['support']);
+
+        $list = $this->actingAs($admin)->get(route('meetly-support.index'))->assertOk();
+        $list->assertSee('id="tkTickAll"', false)->assertSee('value="'.$one.'"', false)->assertSee('Close them')
+            ->assertSee('title="Open support tickets">3</span>', false);
+        $this->actingAs($admin)->get(route('meetly-support.show', ['id' => $one]))->assertOk()->assertSee('Close ticket')
+            ->assertSee('action="'.route('meetly-support.close').'"', false);
+
+        // one, from its page: back to the page, closed, and Meetly hears it
+        $this->actingAs($admin)->post(route('meetly-support.close'), ['id' => $one])
+            ->assertRedirect(route('meetly-support.show', ['id' => $one]))->assertSessionHas('success');
+        $ticket = MeetlySupportTicket::findOrFail($one);
+        $this->assertSame(['closed', $admin->id], [$ticket->status, (int) $ticket->handledBy]);
+        $this->assertNotNull($ticket->closedAt);
+        $this->assertSame(2, \App\Services\Meetly\MeetlyBadges::counts()['support']);
+        $this->actingAs($admin)->get(route('meetly-support.show', ['id' => $one]))->assertOk()->assertDontSee('data-bs-target="#tkCloseModal"', false);
+        $this->assertSame('closed', collect($this->meetlyEvents('ticket.status'))->last()[1]['data']['status']);
+
+        // the ticked ones from the list, with the closed one among them skipped
+        $this->actingAs($admin)->postJson(route('meetly-support.close'), ['ids' => [$one, $two, $three]])->assertOk()
+            ->assertJsonPath('data.closed', 2)->assertJsonPath('data.skipped', 1)
+            ->assertJsonPath('message', '2 tickets are closed. The clients see them as closed in Meetly. 1 was closed already.');
+        $this->assertSame(['closed', 'closed'], MeetlySupportTicket::whereIn('id', [$two, $three])->pluck('status')->all());
+        $this->assertSame(0, \App\Services\Meetly\MeetlyBadges::counts()['support']);
+        $this->actingAs($admin)->get(route('meetly-support.index'))->assertOk()
+            ->assertDontSee('title="Open support tickets"', false)->assertDontSee('Invoice please');
+
+        // nothing left to close, or nothing ticked
+        $this->actingAs($admin)->postJson(route('meetly-support.close'), ['ids' => [$two]])->assertStatus(409)->assertJsonPath('success', false);
+        $this->actingAs($admin)->postJson(route('meetly-support.close'), ['ids' => []])->assertStatus(422);
+
+        // the client writes again: it opens again and is counted again
+        $this->signedJson('POST', '/api/meetly/v1/support/'.MeetlySupportTicket::findOrFail($two)->number.'/messages', [
+            'ref' => 'u_123', 'body' => 'Still waiting for the invoice.',
+        ])->assertOk();
+        $this->assertSame('open', MeetlySupportTicket::findOrFail($two)->status);
+        $this->assertSame(1, \App\Services\Meetly\MeetlyBadges::counts()['support']);
+    }
 }
