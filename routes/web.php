@@ -1066,6 +1066,7 @@ Route::get('/games-salpakan-support-data', [App\Http\Controllers\Games\SalpakanS
 Route::get('/games-salpakan-support-show', [App\Http\Controllers\Games\SalpakanSupportController::class, 'show'])->name('games-salpakan-support.show')->middleware('auth');
 Route::post('/games-salpakan-support-reply', [App\Http\Controllers\Games\SalpakanSupportController::class, 'reply'])->name('games-salpakan-support.reply')->middleware('auth');
 Route::post('/games-salpakan-support-status', [App\Http\Controllers\Games\SalpakanSupportController::class, 'status'])->name('games-salpakan-support.status')->middleware('auth');
+Route::post('/games-salpakan-support-close', [App\Http\Controllers\Games\SalpakanSupportController::class, 'close'])->name('games-salpakan-support.close')->middleware('auth');
 Route::get('/games-salpakan-settings', [App\Http\Controllers\Games\SalpakanSettingsController::class, 'index'])->name('games-salpakan-settings.index')->middleware('auth');
 Route::post('/games-salpakan-settings-analytics', [App\Http\Controllers\Games\SalpakanSettingsController::class, 'saveAnalytics'])->name('games-salpakan-settings.analytics')->middleware('auth');
 Route::post('/games-salpakan-settings-analytics-refresh', [App\Http\Controllers\Games\SalpakanSettingsController::class, 'refreshAnalytics'])->name('games-salpakan-settings.analytics-refresh')->middleware('auth');

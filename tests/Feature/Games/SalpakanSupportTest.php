@@ -46,6 +46,7 @@ class SalpakanSupportTest extends GamesTestCase
         }
         $this->post(route('games-salpakan-support.reply'), ['id' => 41, 'message' => 'Hello'])->assertRedirect(route('login'));
         $this->post(route('games-salpakan-support.status'), ['id' => 41, 'status' => 'closed'])->assertRedirect(route('login'));
+        $this->post(route('games-salpakan-support.close'), ['ids' => [41]])->assertRedirect(route('login'));
 
         $this->assertSame([], $this->calls);
     }
@@ -193,6 +194,33 @@ class SalpakanSupportTest extends GamesTestCase
 
         $this->actingAs($admin)->postJson(route('games-salpakan-support.status'), ['id' => 41, 'status' => 'deleted'])->assertStatus(422);
         $this->assertCount(2, $this->callsTo('PUT', 'support/41'));
+    }
+
+    public function test_ticked_requests_are_closed_together_and_leave_waiting_for_us(): void
+    {
+        $admin = $this->admin();
+        $this->assertSame(2, $this->counts()['awaiting_team']);
+
+        $this->actingAs($admin)->postJson(route('games-salpakan-support.close'), ['ids' => [41, 42, 41]])
+            ->assertOk()
+            ->assertJson(['success' => true, 'message' => '2 requests are closed.', 'data' => ['closed' => [41, 42], 'missing' => []]]);
+        $this->assertSame(['status' => 'closed'], $this->callsTo('PUT', 'support/41')[0]['body']);
+        $this->assertCount(1, $this->callsTo('PUT', 'support/41'), 'A request ticked twice is closed once.');
+        $this->assertSame('closed', $this->tickets[42]['status']);
+        $this->assertSame(0, $this->counts()['awaiting_team']);
+        $this->assertSame(0, $this->counts()['open']);
+
+        // One from its row, and one the game no longer has.
+        $this->tickets[41]['status'] = 'open';
+        $this->actingAs($admin)->postJson(route('games-salpakan-support.close'), ['ids' => [41, 999]])
+            ->assertOk()
+            ->assertJson(['success' => true, 'data' => ['closed' => [41], 'missing' => [999]]])
+            ->assertJsonPath('message', "Request #41 is closed. Request #999 wasn't found (deleted along with the player's account?).");
+
+        $this->actingAs($admin)->postJson(route('games-salpakan-support.close'), ['ids' => [999]])->assertNotFound()->assertJson(['success' => false]);
+        $this->actingAs($admin)->postJson(route('games-salpakan-support.close'), ['ids' => []])->assertStatus(422)
+            ->assertJsonPath('message', 'Tick the requests to close first.');
+        $this->actingAs($admin)->postJson(route('games-salpakan-support.close'), ['ids' => range(1, 51)])->assertStatus(422);
     }
 
     public function test_the_game_refusing_the_token_is_shown_not_hidden(): void

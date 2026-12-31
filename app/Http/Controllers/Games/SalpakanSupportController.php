@@ -167,6 +167,80 @@ class SalpakanSupportController extends SalpakanController
     }
 
     /**
+     * Close several requests at once: the ones ticked on the list, or the one
+     * whose Close was pressed on its row. Each goes to the game on its own
+     * (PUT /support/{id}, as the request's own Close does); one the game no
+     * longer has is said and skipped, and when the game can't be reached the
+     * rest are not tried. Sending an answer opens a closed request again.
+     */
+    public function close(Request $request, SalpakanApiClient $api): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'ids' => 'required|array|min:1|max:50',
+            'ids.*' => 'integer|min:1',
+        ], [
+            'ids.required' => 'Tick the requests to close first.',
+            'ids.array' => 'Tick the requests to close first.',
+            'ids.min' => 'Tick the requests to close first.',
+            'ids.max' => 'Close at most 50 requests at a time.',
+            'ids.*' => 'Which request? A number is missing.',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+
+        $ids = array_values(array_unique(array_map('intval', (array) $request->input('ids'))));
+        $closed = [];
+        $missing = [];
+        $refused = [];
+        foreach ($ids as $id) {
+            try {
+                $api->setSupportStatus($id, 'closed');
+                $closed[] = $id;
+            } catch (SalpakanApiException $e) {
+                Log::warning('[Games] Salpakan support close #' . $id . ': ' . $e->getMessage());
+                if ($e->status === 404) {
+                    $missing[] = $id;
+                } elseif ($e->status === 422) {
+                    $refused[$id] = $e->getMessage();
+                } else {
+                    $message = 'The game could not be reached: ' . $e->getMessage();
+
+                    return response()->json(['success' => false, 'message' => $closed
+                        ? $this->closedSentence($closed) . ' The rest were not closed. ' . $message
+                        : 'Nothing was closed. ' . $message, 'data' => ['closed' => $closed]], $closed ? 200 : 502);
+                }
+            } catch (\Throwable $e) {
+                Log::error('[Games] Salpakan support close failed: ' . $e->getMessage());
+
+                return response()->json(['success' => false, 'message' => ($closed ? $this->closedSentence($closed) . ' The rest were not closed.' : 'Nothing was closed.')
+                    . ' The game could not be reached.', 'error' => $e->getMessage(), 'data' => ['closed' => $closed]], $closed ? 200 : 500);
+            }
+        }
+
+        $notes = [];
+        if ($missing) {
+            $notes[] = (count($missing) === 1 ? 'Request #' . $missing[0] . " wasn't found" : count($missing) . " requests weren't found")
+                . ' (deleted along with the player\'s account?).';
+        }
+        foreach ($refused as $id => $why) {
+            $notes[] = 'The game did not close #' . $id . ': ' . $why;
+        }
+
+        if (! $closed) {
+            return response()->json(['success' => false, 'message' => 'Nothing was closed. ' . implode(' ', $notes)], $refused ? 422 : 404);
+        }
+
+        return response()->json(['success' => true, 'message' => trim($this->closedSentence($closed) . ' ' . implode(' ', $notes)),
+            'data' => ['closed' => $closed, 'missing' => $missing, 'refused' => array_keys($refused)]]);
+    }
+
+    private function closedSentence(array $closed): string
+    {
+        return count($closed) === 1 ? 'Request #' . $closed[0] . ' is closed.' : count($closed) . ' requests are closed.';
+    }
+
+    /**
      * Run a call to the game and answer with what it gives back, or with what
      * went wrong: 404 for a request that isn't there, 422 for what the game
      * refused, 502 when it couldn't be reached or the token is missing.

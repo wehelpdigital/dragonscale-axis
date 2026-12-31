@@ -21,6 +21,10 @@
     #gs .counter.is-near { color: var(--bs-warning-text-emphasis); }
     #gs .counter.is-full { color: var(--bs-danger-text-emphasis); font-weight: 600; }
     @media (max-width: 575.98px) { #gs .msg { max-width: 100%; } }
+    #gs .gs-tick { width: 2.25rem; }
+    #gs .gs-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem .75rem; margin-bottom: .75rem;
+        border: 1px solid var(--bs-primary-border-subtle); background: var(--bs-primary-bg-subtle); border-radius: .5rem; }
+    #gs .gs-bulk.d-none { display: none !important; }
 </style>
 @endsection
 
@@ -79,10 +83,18 @@
 
                     <div class="alert alert-danger d-none" id="gsListError" role="alert"></div>
 
+                    {{-- Tick requests (their box on the left), then close them in one go. --}}
+                    <div class="gs-bulk d-none" id="gsBulk" role="region" aria-label="The ticked requests">
+                        <span class="text-dark"><b id="gsBulkN">0</b> ticked</span>
+                        <button type="button" class="btn btn-sm btn-dark" id="gsBulkClose"><i class="bx bx-lock-alt me-1"></i>Close them</button>
+                        <button type="button" class="btn btn-sm btn-light" id="gsBulkClear">Untick all</button>
+                    </div>
+
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
+                                    <th class="gs-tick"><input type="checkbox" class="form-check-input" id="gsTickAll" aria-label="Tick every request shown that is not closed"></th>
                                     <th>#</th>
                                     <th>Request</th>
                                     <th>Player</th>
@@ -90,10 +102,11 @@
                                     <th>Status</th>
                                     <th>Platform</th>
                                     <th>Last message</th>
+                                    <th class="text-end"><span class="visually-hidden">Close</span></th>
                                 </tr>
                             </thead>
                             <tbody id="gsRows">
-                                <tr><td colspan="7" class="text-center text-secondary py-4">{{ $tokenSet ? 'Loading…' : 'Nothing to show until the sync token is set.' }}</td></tr>
+                                <tr><td colspan="9" class="text-center text-secondary py-4">{{ $tokenSet ? 'Loading…' : 'Nothing to show until the sync token is set.' }}</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -104,6 +117,25 @@
                             <button type="button" class="btn btn-sm btn-light" id="gsPrev"><i class="bx bx-chevron-left"></i> Newer</button>
                             <button type="button" class="btn btn-sm btn-light" id="gsNext">Older <i class="bx bx-chevron-right"></i></button>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="gsCloseModal" tabindex="-1" aria-labelledby="gsCloseTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title text-dark" id="gsCloseTitle"><i class="bx bx-lock-alt text-secondary me-2"></i>Close <span id="gsCloseWhat">this request</span>?</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-dark mb-1">The player sees it as closed in the game, and it leaves Waiting for us and Open.</p>
+                        <small class="text-secondary">Sending an answer opens a closed request again, and so does Reopen on its page.</small>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-dark" id="gsCloseGo"><i class="bx bx-lock-alt me-1"></i>Close</button>
                     </div>
                 </div>
             </div>
@@ -191,7 +223,8 @@ $(document).ready(function () {
         data: @json(route('games-salpakan-support.data')),
         show: @json(route('games-salpakan-support.show')),
         reply: @json(route('games-salpakan-support.reply')),
-        status: @json(route('games-salpakan-support.status'))
+        status: @json(route('games-salpakan-support.status')),
+        close: @json(route('games-salpakan-support.close'))
     };
     const tokenSet = @json($tokenSet);
     const messageMax = @json($messageMax);
@@ -234,13 +267,15 @@ $(document).ready(function () {
         if (state.ticket) { renderChat(state.ticket); renderHint(state.ticket); }
     };
 
-    const emptyRow = (text) => '<tr><td colspan="7" class="text-center py-5"><i class="bx bx-support text-secondary" style="font-size: 2.2rem;"></i><p class="text-dark mt-2 mb-0">' + esc(text) + '</p></td></tr>';
+    const emptyRow = (text) => '<tr><td colspan="9" class="text-center py-5"><i class="bx bx-support text-secondary" style="font-size: 2.2rem;"></i><p class="text-dark mt-2 mb-0">' + esc(text) + '</p></td></tr>';
 
     const rowHtml = (row) => {
         const name = personName(row);
         const by = row.last_author === 'team' ? 'Team' : name;
         const preview = row.last_preview ? '<div class="sub preview" title="' + esc(row.last_preview) + '"><b>' + esc(by) + ':</b> ' + esc(row.last_preview) + '</div>' : '';
+        const open = row.status !== 'closed';
         return '<tr class="is-clickable" data-id="' + Number(row.id) + '">' +
+            '<td class="gs-tick">' + (open ? '<input type="checkbox" class="form-check-input gs-tick-one" value="' + Number(row.id) + '" aria-label="Tick request #' + Number(row.id) + '">' : '') + '</td>' +
             '<td class="mono text-dark">#' + Number(row.id) + '</td>' +
             '<td class="ticket-subject"><div class="text-dark fw-semibold">' + esc(row.subject) + '</div>' + preview + '</td>' +
             '<td><span class="text-dark">' + esc(name) + '</span>' + (row.guest ? ' <span class="badge bg-light text-dark">guest</span>' : '') +
@@ -249,6 +284,7 @@ $(document).ready(function () {
             '<td class="text-nowrap">' + statusBadge(row.status, row.statusLabel) + (row.awaiting_team ? ' ' + waitingBadge : '') + '</td>' +
             '<td class="text-dark">' + (row.platformLabel ? esc(row.platformLabel) : dash) + '</td>' +
             '<td class="text-dark text-nowrap">' + timeHtml(row.last_message_at) + '<div class="sub">' + plural(row.message_count, 'message', 'messages') + '</div></td>' +
+            '<td class="text-end">' + (open ? '<button type="button" class="btn btn-sm btn-light gs-close-one" data-id="' + Number(row.id) + '" title="Close this request"><i class="bx bx-lock-alt me-1"></i>Close</button>' : '') + '</td>' +
             '</tr>';
     };
 
@@ -264,7 +300,7 @@ $(document).ready(function () {
         if (!tokenSet) { return; }
         const seq = ++listSeq;
         const filters = filterValues($filters);
-        if (!$rows.children('.is-clickable').length) { $rows.html('<tr><td colspan="7" class="text-center text-secondary py-4"><i class="bx bx-loader-alt bx-spin me-1"></i>Loading…</td></tr>'); }
+        if (!$rows.children('.is-clickable').length) { $rows.html('<tr><td colspan="9" class="text-center text-secondary py-4"><i class="bx bx-loader-alt bx-spin me-1"></i>Loading…</td></tr>'); }
         $.get(routes.data, Object.assign({ view: state.view, page: state.page }, filters))
             .done((r) => {
                 if (seq !== listSeq) { return; }
@@ -272,6 +308,7 @@ $(document).ready(function () {
                 renderCounts(r.counts);
                 if (!r.data.length && state.page > 1) { state.page = 1; loadList(); return; }
                 const filtered = Object.keys(filters).length > 0;
+                showBulk(false);
                 $rows.html(r.data.length ? r.data.map(rowHtml).join('') : emptyRow(filtered ? 'No requests match.'
                     : ({ waiting: 'Nothing is waiting for an answer.', open: 'No open requests.', answered: 'No answered requests.', closed: 'No closed requests.' }[state.view] || 'No requests yet.')));
                 renderPager(r.meta);
@@ -301,7 +338,50 @@ $(document).ready(function () {
     $('#gsRefresh').on('click', () => loadList());
     $('#gsPrev').on('click', () => { state.page = Math.max(1, state.page - 1); loadList(); });
     $('#gsNext').on('click', () => { state.page += 1; loadList(); });
-    $rows.on('click', 'tr[data-id]', function () { openTicket(Number($(this).data('id')), true); });
+    $rows.on('click', 'tr[data-id]', function (e) {
+        if ($(e.target).closest('.gs-tick, .gs-close-one').length) { return; }
+        openTicket(Number($(this).data('id')), true);
+    });
+
+    // Close: one (its row's button) or the ticked ones
+    const ticked = () => $rows.find('.gs-tick-one:checked').map(function () { return parseInt(this.value, 10); }).get();
+    function showBulk(keep) {
+        if (keep === false) { $('#gsTickAll').prop('checked', false); }
+        const n = keep === false ? 0 : ticked().length;
+        $('#gsBulkN').text(num(n));
+        $('#gsBulk').toggleClass('d-none', n === 0);
+        $('#gsBulkClose').html('<i class="bx bx-lock-alt me-1"></i>' + (n === 1 ? 'Close it' : 'Close them'));
+        if (keep !== false) { $('#gsTickAll').prop('checked', n > 0 && n === $rows.find('.gs-tick-one').length); }
+    }
+    $rows.on('change', '.gs-tick-one', () => showBulk());
+    $('#gsTickAll').on('change', function () { $rows.find('.gs-tick-one').prop('checked', this.checked); showBulk(); });
+    $('#gsBulkClear').on('click', () => { $rows.find('.gs-tick-one').prop('checked', false); showBulk(); });
+
+    let toClose = [];
+    const askClose = (ids, what) => {
+        toClose = ids;
+        $('#gsCloseWhat').text(what);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gsCloseModal')).show();
+    };
+    $rows.on('click', '.gs-close-one', function () { const id = Number($(this).data('id')); askClose([id], 'request #' + id); });
+    $('#gsBulkClose').on('click', () => {
+        const ids = ticked();
+        if (ids.length) { askClose(ids, ids.length === 1 ? 'request #' + ids[0] : num(ids.length) + ' requests'); }
+    });
+    $('#gsCloseGo').on('click', function () {
+        if (!toClose.length) { return; }
+        const $b = $(this);
+        busy($b, true, 'Closing…');
+        $.ajax({ url: routes.close, type: 'POST', data: { _token: csrf, ids: toClose } })
+            .done((r) => {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('gsCloseModal')).hide();
+                if (r.success) { toastr.success(r.message, 'Done'); } else { toastr.warning(r.message, 'Partly done'); }
+                toClose = [];
+                loadList();
+            })
+            .fail((xhr) => fail(xhr, 'The requests could not be closed.'))
+            .always(() => busy($b, false));
+    });
 
     // ------------------------------------------------------------ one request
 
