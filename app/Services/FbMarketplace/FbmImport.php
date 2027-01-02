@@ -143,6 +143,35 @@ class FbmImport
         return $out;
     }
 
+    /**
+     * (2027-01-01) The admin's own Messenger chats that came in as Marketplace chats, out of DS AXIS (the chat and its
+     * messages, out of any flow, each logged): found in Messenger (context.source), and nothing in them names a
+     * Marketplace item (no listing of yours, no item title, no listing link read in the chat), and neither you nor a flow
+     * wrote in them here. FbMarketplace::takeChats keeps such chats out from now on. The migration 2027_01_01_100000
+     * runs it once per admin. @return int how many
+     */
+    public static function takeOutPersonal(int $uid): int
+    {
+        $out = 0;
+        foreach (FbmThread::where('usersId', $uid)->where('delete_status', 'active')->whereNull('listingId')->orderBy('id')->get() as $t) {
+            $ctx = (array) ($t->context ?? []);
+            if (($ctx['source'] ?? '') !== 'messenger' || trim((string) $t->listingTitle) !== '' || ! empty($ctx['itemId']) || $t->role === 'selling'
+                || FbmMessage::where('threadId', $t->id)->where('delete_status', 'active')->whereIn('author', ['flow', 'admin'])->exists()) {
+                continue;
+            }
+            FbmMessage::where('threadId', $t->id)->where('delete_status', 'active')->update(['delete_status' => 'deleted']);
+            $t->forceFill(['delete_status' => 'deleted', 'runStatus' => in_array($t->runStatus, ['active', 'waiting'], true) ? 'stopped' : $t->runStatus, 'nextAt' => null,
+                'needsRead' => false, 'unread' => false, 'unseen' => false, 'unanswered' => false])->save();
+            FbMarketplace::log($uid, 'inbox', 'The chat with ' . ($t->buyerName ?: 'someone') . ' was taken out of the Inbox: it was one of your own Messenger chats, not a Marketplace chat.', (int) $t->id);
+            $out++;
+        }
+        if ($out) {
+            FbmWaiting::forget($uid);
+        }
+
+        return $out;
+    }
+
     public const MINE_URL = 'https://www.facebook.com/marketplace/you/selling';
 
     public static function profileUrl(string $fbUserId): string

@@ -20,12 +20,17 @@
  *             there (task.max) and Add friend for fewer (task.friends), a person's pause between
  *             each; never "Invite all"; people in task.skip are left alone.
  *
+ * 1.21.0 (2027-01-01): a comment's id is its own however Facebook writes it ("1234", "987_1234" or the newer
+ * links' base64 of "comment:987_1234": cidOf), so a comment drawn twice on the page (as a comment and as the
+ * dashboard's row) is read once, and DS AXIS, which keeps each comment once by that id, never takes one the
+ * admin left aside or answered for a new one.
+ *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit: DS AXIS
  * then stops the Comments manager and Invite people for days. Facebook can still restrict an
  * account that does these things; DS AXIS keeps the pace of one person (the day's plan).
  */
 (() => {
-  const V = 1;
+  const V = 2;
   if (globalThis.__axisComments && globalThis.__axisComments.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit || !fb.kit.readComment) return;
@@ -95,6 +100,27 @@
     await pause(1000, 2200);
   }
 
+  /**
+   * 1.21.0: a comment's own id however Facebook writes it: "1234", "987_1234" (its post's id and its own) or the newer
+   * links' base64 of "comment:987_1234" all give "1234" (as DS AXIS's FbComments::commentIdOf); null for none.
+   */
+  function cidOf(raw) {
+    let s = String(raw == null ? '' : raw).trim();
+    if (!s || s.length > 200) return null;
+    if (!/^(\d{1,30}_)*\d{3,30}$/.test(s)) {
+      try {
+        // (url-safe letters, and a "+" the address's query read as a space)
+        const b = s.replace(/[ -]/g, '+').replace(/_/g, '/');
+        const m = atob(b + '==='.slice((b.length + 3) % 4)).match(/^comment:((?:\d{1,30}_)*\d{3,30})$/);
+        if (!m) return null;
+        s = m[1];
+      } catch (e) {
+        return null;
+      }
+    }
+    return s.split('_').pop();
+  }
+
   // ---- who is who ----
 
   const me = (task) => ({ key: String((task.me && task.me.key) || '').toLowerCase(), name: key((task.me && task.me.name) || '') });
@@ -114,6 +140,7 @@
       if (!isCommentArticle(a) || !a.getClientRects().length) continue;
       const c = readComment(a);
       if (!c || (!c.text && !c.media)) continue;
+      c.id = cidOf(c.id);
       c.mine = isMine(c, a, my);
       out.push({ c, art: a });
     }
@@ -158,7 +185,7 @@
       if (!/(^|\.)facebook\.com$/i.test(u.hostname)) continue;
       const cid = u.searchParams.get('reply_comment_id') || u.searchParams.get('comment_id');
       if (cid && !link) {
-        id = /^\d{3,30}(_\d{3,30})?$/.test(cid) ? cid : null;
+        id = cidOf(cid);
         link = u.href;
         const t = norm(l.innerText || ariaOf(l));
         if (TIME_TEXT.test(t)) when = t;
@@ -279,7 +306,7 @@
 
   /** The comment asked for: by its id, else by who wrote it and its first words. */
   function findTarget(list, task) {
-    const id = String(task.commentId || '');
+    const id = cidOf(task.commentId) || String(task.commentId || '');
     if (id) {
       const hit = list.find((x) => x.c.id && (x.c.id === id || x.c.id.endsWith('_' + id) || id.endsWith('_' + x.c.id)));
       if (hit) return hit;

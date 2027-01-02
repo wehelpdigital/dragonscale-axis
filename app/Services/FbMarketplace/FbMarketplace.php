@@ -84,8 +84,10 @@ class FbMarketplace
     /**
      * 2026-12-24: the inbox read that takes new unread chats (1.14.0-1.17.0 left out a row starting with Facebook's
      * hidden "Unread") and never Facebook's "New notification" pop-up; older ones still read, the Overview asks for it.
+     * 2027-01-01: 1.21.0, which reads only Messenger's Marketplace chats, never your own (DS AXIS keeps those out from
+     * any extension too: marketplaceRow), and never reads or answers another chat than the one asked for.
      */
-    public const INBOX_AGENT = '1.17.1';
+    public const INBOX_AGENT = '1.21.0';
 
     public static function agentInbox(?StudioShareSetting $ss): bool
     {
@@ -991,7 +993,8 @@ class FbMarketplace
 
             return $msg;
         }
-        $msg = 'Inbox read' . $where . ': ' . $seen . ' chat(s), ' . $got['new'] . ' new, ' . $got['changed'] . ' with something new.' . ($ai ? ' The AI reads the page next.' : '');
+        $mine = $got['personal'] ? ' ' . $got['personal'] . ' of your own Messenger chat(s) left out (no Marketplace item on their row).' : '';
+        $msg = 'Inbox read' . $where . ': ' . $seen . ' chat(s), ' . $got['new'] . ' new, ' . $got['changed'] . ' with something new.' . $mine . ($ai ? ' The AI reads the page next.' : '');
         if ($got['new'] || $got['changed']) {
             self::log($uid, 'inbox', $msg);
         }
@@ -1011,7 +1014,7 @@ class FbMarketplace
     public static function takeChats(int $uid, array $list, string $source, bool $import, bool $first, Carbon $now, ?Carbon $since = null): array
     {
         $enabled = self::settings($uid)['enabled'];
-        $n = ['taken' => 0, 'new' => 0, 'changed' => 0, 'quiet' => 0, 'notices' => 0];
+        $n = ['taken' => 0, 'new' => 0, 'changed' => 0, 'quiet' => 0, 'notices' => 0, 'personal' => 0];
         $done = [];
         // the chats here a row may be without its address (or the other way round), looked through once
         $pool = FbmThread::active()->forUser($uid)->whereNotNull('buyerName')->where('buyerName', '!=', '')->orderByDesc('id')->limit(500)->get();
@@ -1069,8 +1072,22 @@ class FbMarketplace
             }
             // (a quarter of an hour's room: a message that came while that read was going)
             $old = $latest !== null && $since !== null && $latest->lt($since->copy()->subMinutes(15));
-            $t = self::chatFor($uid, $key, $name !== '' ? $name : ($title === '' ? $openName : ''), $title, $linked, $pool);
+            // (2027-01-01) a Messenger row with no item on it is never taken for a chat here by the name alone: it may be
+            // your own chat with the same person, whose address would then be kept for their Marketplace chat
+            $byName = $source === 'messenger' && $title === '' ? '' : ($name !== '' ? $name : ($title === '' ? $openName : ''));
+            $t = self::chatFor($uid, $key, $byName, $title, $linked, $pool);
             $isNew = ! $t->exists;
+            // (2027-01-01) a chat DS AXIS took out (one of Facebook's notifications, one of your own chats): never back
+            if (! $isNew && $t->delete_status !== 'active') {
+                continue;
+            }
+            // (2027-01-01, the user: "there are times it gets chat history and not marketplace chats") Messenger lists your own
+            // chats too, and at times its "Marketplace" was not open yet when the list was read: a chat new here from Messenger
+            // comes in only when its row shows a Marketplace item ("Pedro Lim · Mountain bike") or one of your listings
+            if ($isNew && $source === 'messenger' && ! self::marketplaceRow($uid, $r, $name, $title, $titles)) {
+                $n['personal']++;
+                continue;
+            }
             if ($isNew) {
                 $pool->prepend($t);
             }
@@ -1202,6 +1219,22 @@ class FbMarketplace
             && ! FbmMessage::where('threadId', $t->id)->where('delete_status', 'active')->whereNotNull('facebookAt')->exists()) {
             $t->lastMessageAt = $at;
         }
+    }
+
+    /**
+     * (2027-01-01) Does an inbox row from Messenger show a Marketplace chat? Sharer 1.21.0 says whether its first line was
+     * "Buyer · Item" (`dot`), the way Messenger names a Marketplace chat; an older one (and the AI) gives the item as the
+     * title. Else only a row that names one of your listings ($name / $title as takeChats has them, the row's picture).
+     * Your own chats with friends and family name no item.
+     */
+    public static function marketplaceRow(int $uid, array $r, string $name, string $title, array $titles): bool
+    {
+        if (array_key_exists('dot', $r) ? ! empty($r['dot']) : $title !== '') {
+            return true;
+        }
+
+        return ($name !== '' && self::titleLike($titles, $name)) || ($title !== '' && self::titleLike($titles, $title))
+            || self::listingNamed($uid, (string) ($r['alt'] ?? '')) !== null;
     }
 
     /** Your listings' titles as compared (titleLike), once per inbox read. */

@@ -124,6 +124,11 @@
  *   (1.20.0, 2026-12-31) post_metrics with task.find: a post or share whose own address was never
  *     read (your profile, or the group's "your posts" list, is opened) is looked for down the page by
  *     its words, read there, and its own link sent back when it shows; it may take 6 minutes
+ *   (1.21.0, 2027-01-01) the Marketplace inbox reads only Marketplace chats, never your own: Messenger's
+ *     "Marketplace" is waited for until its list is there, only a chat named "Buyer · Item" is read in
+ *     Messenger, and a chat opened from its row must be the one asked for (else nothing is read or sent:
+ *     wrong_chat); the Comments manager reads a comment's id the same however Facebook writes it, so a
+ *     comment is never taken twice (see marketplace.js and comments.js)
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters

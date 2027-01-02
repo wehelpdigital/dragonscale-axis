@@ -105,11 +105,22 @@
  *          1.17.0 took for a menu's word and left the row out: such lines ("Unread", "Active now") are skipped and
  *          make the row unread.
  *
+ * 1.21.0 (2027-01-01): only Marketplace chats, never your own. Messenger lists your own chats too, and 1.14.0-1.20.0
+ *          at times read them as Marketplace chats: a "Marketplace" heading on the page was taken for its folder being
+ *          open, and the list was read right after "Marketplace" was pressed, before Messenger had put its Marketplace
+ *          chats in it. Now "Marketplace" is pressed and the list beside it is waited for until it changed, and in
+ *          Messenger only a chat named "Buyer · Item" (how Messenger names a Marketplace chat) is read; each row says
+ *          whether it was (`dot`). A chat opened from its row must be the one asked for: the row with its item first
+ *          (in Messenger never a row without one, which is your own chat with that person), and once open, in Messenger
+ *          the chat has to show a Marketplace item (its "Buyer · Item" name, the listing's link, "View buyer's profile"
+ *          or Facebook's Marketplace lines), and anywhere no other item in its name; else nothing is read or sent
+ *          (wrong_chat). A chat read says whether its name showed the item (`titleSeen`).
+ *
  * Facebook's limit messages ("You can't use this feature right now"...) answer fb_limit:
  * DS AXIS stops the Marketplace manager for 12 hours.
  */
 (() => {
-  const V = 11;
+  const V = 12;
   if (globalThis.__axisMarketplace && globalThis.__axisMarketplace.v >= V) return;
   const fb = globalThis.__axisFacebook;
   if (!fb || !fb.kit) return;
@@ -331,7 +342,9 @@
     }
     // "Is this still available? · 2h": the time at the end goes
     snippet = snippet.replace(/\s+·\s+[^·]{1,16}$/, (m) => (TIME_LINE.test(norm(m.replace(/^\s+·\s+/, ''))) ? '' : m));
-    return { name: name.slice(0, 160), title: title.slice(0, 200), snippet: snippet.slice(0, 300), unread: rowUnread(el, snippet), when: when.slice(0, 40), alt: rowAlt(el, name).slice(0, 200) };
+    // (1.21.0) dot: the first line is "Buyer · Item", the way Messenger names a Marketplace chat (never your own chats)
+    return { name: name.slice(0, 160), title: title.slice(0, 200), snippet: snippet.slice(0, 300), unread: rowUnread(el, snippet), when: when.slice(0, 40), alt: rowAlt(el, name).slice(0, 200),
+      dot: parts.length >= 2 && letters(parts.slice(1).join(' ')).length >= 2 };
   }
 
   /** (1.13.x's way, kept for DS AXIS's tests) a row that links to its chat. */
@@ -461,11 +474,19 @@
     if (buttons.length && steps) steps.push('Closed ' + buttons.length + ' chat box(es)');
   }
 
-  /** Messenger's "Marketplace" chats are open: its address, the entry pressed, or its heading beside the list. */
-  function folderOpen(entry) {
+  /** 1.21.0: the "Marketplace" headings shown now (outside the top bar and the open chat). */
+  const mpHeads = () => Array.from(document.querySelectorAll('h1, h2, h3, [role="heading"]')).filter((h) => visible(h) && !h.closest('[role="banner"], [role="main"]') && MP_ENTRY.test(textOf(h)));
+  /** 1.21.0: the chats Messenger lists beside the open chat now (their addresses). */
+  const listedChats = () => new Set(threadLinks(document).filter((a) => !a.closest('[role="main"], [role="complementary"]')).map((a) => String(a.getAttribute('href') || '')));
+
+  /**
+   * Messenger's "Marketplace" chats are open: its address, the entry pressed, or (1.21.0) a "Marketplace" heading
+   * that was not there before it was pressed (1.14.0-1.20.0 took any such heading, there before the press too).
+   */
+  function folderOpen(entry, headsBefore) {
     if (/marketplace/i.test(location.pathname)) return true;
     if (entry && entry.isConnected && selected(entry)) return true;
-    return Array.from(document.querySelectorAll('h1, h2, h3, [role="heading"]')).some((h) => visible(h) && !h.closest('[role="banner"], [role="main"]') && MP_ENTRY.test(textOf(h)));
+    return !!headsBefore && mpHeads().some((h) => !headsBefore.has(h));
   }
 
   /** Messenger's "Marketplace" (beside or above its chats), never the top bar's Marketplace. */
@@ -479,14 +500,31 @@
       }) || null;
   }
 
+  /**
+   * Messenger's "Marketplace" pressed, and (1.21.0) its chats waited for: the list beside it changed (a chat that was
+   * not there, most of them gone, or none left). 1.14.0-1.20.0 read the list right after the press, which at times was
+   * still all your own chats.
+   */
   async function messengerFolder(steps) {
-    if (folderOpen(null)) return true;
+    if (/marketplace/i.test(location.pathname)) return true;
     const entry = folderEntry();
     if (!entry) return false;
+    if (selected(entry)) return true;
+    const headsBefore = new Set(mpHeads());
+    const before = listedChats();
     await humanPress(entry);
-    const ok = await waitFor(() => folderOpen(entry), 10000, 500);
-    if (ok) { steps.push('Opened Messenger\'s "Marketplace" chats'); await pause(1200, 2400); }
-    return !!ok;
+    const ok = await waitFor(() => folderOpen(entry, headsBefore), 10000, 500);
+    if (!ok) return false;
+    const changed = await waitFor(() => {
+      const now = listedChats();
+      if (!before.size || !now.size) return true;
+      let kept = 0;
+      for (const h of now) if (before.has(h)) kept++;
+      return kept < now.size || kept <= before.size / 2;
+    }, 9000, 500);
+    steps.push(changed ? 'Opened Messenger\'s "Marketplace" chats' : 'Opened Messenger\'s "Marketplace" (its list looked as before: only Marketplace chats are read)');
+    await pause(1200, 2400);
+    return true;
   }
 
   /** What the inbox page showed, for DS AXIS to say when no chat was found. */
@@ -552,10 +590,14 @@
     const max = Math.max(1, Math.min(task.import ? 300 : 80, Number(task.max) || 40));
     const scrolls = task.import ? 45 : 4;
     const found = new Map();
+    // (1.21.0) Messenger's chats that are not Marketplace ones (no "Buyer · Item"): your own, never read
+    const own = new Set();
     const collect = () => {
       for (const row of inboxRows(kind)) {
         const r = readAny(row, role);
-        if (r && !found.has(r.key)) found.set(r.key, r);
+        if (!r || found.has(r.key)) continue;
+        if (kind === 'messenger' && !r.dot) { own.add(r.key); continue; }
+        found.set(r.key, r);
       }
     };
     collect();
@@ -574,10 +616,10 @@
     }
     const threads = Array.from(found.values()).slice(0, max);
     const bare = threads.filter((t) => !t.url).length;
-    steps.push('Read ' + threads.length + ' chat(s)' + (bare ? ' (' + bare + ' without an address: each is opened from its row)' : ''));
+    steps.push('Read ' + threads.length + ' chat(s)' + (bare ? ' (' + bare + ' without an address: each is opened from its row)' : '') + (own.size ? '; left out ' + own.size + ' of your own chat(s) (no Marketplace item)' : ''));
     // the page's words for the AI on DS AXIS, when bringing everything in or when no row was found
     const text = kind === 'inbox' && (task.import || !threads.length) ? words.join('\n').slice(0, 30000) : '';
-    return { ok: true, result: { threads, source: kind, seen: inboxSeen(kind, { folder, role, found: threads.length, bare }), text, steps } };
+    return { ok: true, result: { threads, source: kind, seen: inboxSeen(kind, { folder, role, found: threads.length, bare, own: own.size }), text, steps } };
   }
 
   // ---- one chat ----
@@ -606,14 +648,19 @@
     return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 6 && (x.startsWith(y) || y.startsWith(x))));
   }
 
-  /** The row of the chat with this buyer (about this item): by its words, else the smallest thing to press that shows them. */
+  /**
+   * The row of the chat with this buyer (about this item): by its words, else the smallest thing to press that shows them.
+   * 1.21.0: the row with its item first; one that shows no item only on the inbox page, never in Messenger (there it is
+   * your own chat with the same person).
+   */
   function findRow(want, kind) {
-    for (const row of inboxRows(kind)) {
-      const p = parseRow(row.el);
-      if (p && sameName(p.name, want.name) && (!want.title || !p.title || sameName(p.title, want.title))) return row;
-    }
+    const same = inboxRows(kind).map((row) => ({ row, p: parseRow(row.el) })).filter((x) => x.p && sameName(x.p.name, want.name));
+    const hit = same.find((x) => (want.title ? !!x.p.title && sameName(x.p.title, want.title) : (kind !== 'messenger' || x.p.dot)))
+      || (kind !== 'messenger' ? same.find((x) => !want.title || !x.p.title) : null);
+    if (hit) return hit.row;
     const name = letters(want.name);
     const title = letters(want.title).slice(0, 24);
+    if (kind === 'messenger' && !title) return null;
     const hits = clickables(document.body).concat(Array.from(document.querySelectorAll('[role="row"], [role="listitem"], a[href]')).filter(visible))
       .filter((el) => !el.closest('[role="banner"], [role="navigation"]') && !inChat(el) && String(el.innerText || '').length < 600)
       .filter((el) => { const t = letters(el.innerText); return t.includes(name) && (!title || t.includes(title)); });
@@ -665,6 +712,13 @@
     // its own page: the chat is there (beside the list when the list stays)
     const el = got === 'page' ? await waitFor(fresh, 4000, 400) : got;
     chatBox = el ? boxAround(el) : null;
+    // 1.21.0: the chat that opened is the one asked for (never your own chat with the same person): nothing read or sent in another
+    await pause(600, 1200);
+    const wrong = otherChat(want, kind);
+    if (wrong) {
+      await closeBox();
+      throw new FbError('wrong_chat', wrong);
+    }
     const own = pageThread() || (chatBox ? (Array.from(chatBox.querySelectorAll('a[href*="/t/"]')).map(threadUrl).find(Boolean) || null) : null) || (row.link ? threadUrl(row.link) : null);
     await pause(1200, 2400);
     return own ? own.url : '';
@@ -694,7 +748,46 @@
     const top = heads[0] || '';
     const parts = top.split(/\s+·\s+/);
     const known = String(task.buyerName || (task.open && task.open.name) || '');
-    return parts.length >= 2 ? { name: parts[0], title: parts.slice(1).join(' · ') } : { name: top || known, title: String((task.open && task.open.title) || '') };
+    // (1.21.0) seen: the item is in the chat's own name, not the one DS AXIS gave
+    return parts.length >= 2 ? { name: parts[0], title: parts.slice(1).join(' · '), seen: true } : { name: top || known, title: String((task.open && task.open.title) || ''), seen: false };
+  }
+
+  /**
+   * 1.21.0: the chat open now shows it is a Marketplace chat: the item in its name ("Buyer · Item"), the link to the
+   * listing, a "View buyer's profile", or one of Facebook's Marketplace lines (its scam notice, "... started this chat").
+   */
+  function marketplaceChat(h) {
+    if (h.seen || chatItem()) return true;
+    const pane = chatPane();
+    if (Array.from(pane.querySelectorAll('a[href], [role="link"], [role="button"]')).some((a) => PROFILE_LINK.test(norm(ariaOf(a) || textOf(a))))) return true;
+    return linesOf(pane).slice(0, 80).some((l) => FB_LINE.test(l));
+  }
+
+  /** 1.21.0: the open chat's name as its own part of the page shows it (a "Buyer · Item" heading first): {name, title, seen}. */
+  function paneHead() {
+    const heads = Array.from(chatPane().querySelectorAll('h1, h2, h3, [role="heading"]')).filter(visible).map(textOf)
+      .filter((t) => t && t.length < 200 && !/^(chats|marketplace|messages|mga chat|mga mensahe|inbox)$/i.test(t));
+    const dotted = heads.find((t) => /\s·\s/.test(t));
+    if (!dotted) return { name: heads[0] || '', title: '', seen: false };
+    const parts = dotted.split(/\s+·\s+/);
+    return { name: parts[0], title: parts.slice(1).join(' · '), seen: true };
+  }
+
+  /**
+   * 1.21.0: why the chat open now is not the one asked for ({name, title}), or '' when it is (or it cannot be told).
+   * In Messenger, where your own chats are too (the inbox page holds Marketplace chats only, and a row's second line
+   * there is not always its item).
+   */
+  function otherChat(want, kind) {
+    if (kind !== 'messenger') return '';
+    const h = paneHead();
+    if (h.seen && want.title && !sameName(h.title, want.title) && !letters(h.title).includes(letters(want.title).slice(0, 24))) {
+      return 'Another chat opened (' + (h.name + ' · ' + h.title).slice(0, 120) + '), not the one about ' + want.title.slice(0, 80) + ': nothing was read or sent.';
+    }
+    if (!marketplaceChat(h)) {
+      return 'The chat that opened (' + (h.name || 'no name').slice(0, 80) + ') shows no Marketplace item: it may be your own chat with ' + want.name.slice(0, 60) + '. Nothing was read or sent.';
+    }
+    return '';
   }
 
   /** The link to the listing a Marketplace chat shows at its top (1.14.1: never a message). */
@@ -864,7 +957,7 @@
     const h = header(task);
     const area = chatArea();
     const out = {
-      name: h.name.slice(0, 160), title: h.title.slice(0, 200), messages: messages.slice(-40),
+      name: h.name.slice(0, 160), title: h.title.slice(0, 200), titleSeen: !!h.seen, messages: messages.slice(-40),
       item: chatItem(),
       // 1.15.0: the buyer's profile ({url, id}), for DS AXIS to link and to read once (mp_buyer)
       profile: chatProfile(h.name),

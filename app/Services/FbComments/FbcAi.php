@@ -135,7 +135,9 @@ final class FbcAi
         $v = (array) $row->values;
         $words = trim((string) ($v['pageWords'] ?? ''));
         $first = ! empty($v['pageWordsFirst']);
-        unset($v['pageWords'], $v['pageWordsAt'], $v['pageWordsFirst']);
+        // (2027-01-01) the read before the one these words are from: an older comment new here stays aside
+        $since = ! empty($v['pageWordsSince']) && is_string($v['pageWordsSince']) ? Carbon::parse($v['pageWordsSince'], 'Asia/Manila') : null;
+        unset($v['pageWords'], $v['pageWordsAt'], $v['pageWordsFirst'], $v['pageWordsSince']);
         $row->forceFill(['values' => $v])->save();
         if ($words === '' || ! StudioText::available()) {
             return 0;
@@ -169,7 +171,7 @@ final class FbcAi
             }
             $rows[] = ['name' => $name, 'text' => $text, 'when' => (string) ($x['when'] ?? ''), 'postText' => (string) ($x['post'] ?? ''), 'answered' => ! empty($x['answered'])];
         }
-        $taken = FbComments::takeComments($uid, $rows, $now, $first);
+        $taken = FbComments::takeComments($uid, $rows, $now, $first, $since);
         FbComments::log($uid, 'read', 'The AI read the Comments manager\'s words: ' . count($rows) . ' comment' . (count($rows) === 1 ? '' : 's') . ', ' . $taken['new'] . ' new.');
 
         return $taken['new'];

@@ -2038,6 +2038,70 @@ class FbMarketplaceTest extends StudioTestCase
         $this->assertTrue($this->actingAs($admin)->getJson(route('fb-marketplace.data'))->assertOk()->json('data.status.extension.inbox'));
     }
 
+    /** (2027-01-01, the user: "in facebook marketplace manager, there are times it gets chat history and not marketplace chats") */
+    public function test_your_own_messenger_chats_never_come_in_as_marketplace_chats_and_the_ones_in_are_taken_out(): void
+    {
+        $uid = $this->uid();
+        $pump = $this->listing(['title' => 'DC Solar Pump 1500w', 'status' => 'listed']);
+        $row = fn (string $id, array $over) => array_merge(['key' => $id, 'url' => 'https://www.facebook.com/messages/t/' . $id . '/', 'snippet' => 'Hello', 'unread' => true, 'when' => '2h'], $over);
+        // a chat here already, read from the inbox page without its address
+        $maria = $this->thread(['threadKey' => 'p-maria', 'threadUrl' => null, 'buyerName' => 'Maria Santos', 'listingTitle' => '', 'context' => ['source' => 'inbox', 'open' => ['name' => 'Maria Santos', 'title' => '']]]);
+
+        // Messenger's list read before its Marketplace chats showed: your own chats (no item on their row) stay out
+        $got = FbMarketplace::takeChats($uid, [
+            $row('6601', ['name' => 'Tita Baby', 'title' => '', 'snippet' => 'Kumain ka na?']),
+            $row('6602', ['name' => 'Pedro Lim', 'title' => 'Mountain bike', 'snippet' => 'Is this still available?']),
+            $row('6603', ['name' => $pump->title, 'title' => '', 'snippet' => 'Wala pa po']),   // (a row whose first line is one of your listings)
+            $row('6604', ['name' => 'Carlo Dee', 'title' => 'Barkada 2010', 'dot' => false]),   // (1.21.0: no "Buyer · Item" line on the row)
+            $row('6605', ['name' => 'Ana Reyes', 'title' => 'Water pump', 'dot' => true]),
+            // your own chat with a buyer who is here: never taken for their Marketplace chat by the name alone
+            $row('6606', ['name' => 'Maria Santos', 'title' => '', 'snippet' => 'Ingat ka']),
+        ], 'messenger', false, false, $this->now());
+        $this->assertSame([3, 3, 3], [$got['taken'], $got['new'], $got['personal']]);
+        $this->assertEqualsCanonicalizing(['p-maria', '6602', '6603', '6605'], FbmThread::active()->forUser($uid)->pluck('threadKey')->all());
+        $this->assertSame(['p-maria', ''], [$maria->fresh()->threadKey, (string) $maria->fresh()->threadUrl]);
+        $this->assertSame($pump->id, (int) FbmThread::where('threadKey', '6603')->value('listingId'));
+
+        // a chat that is here already is still read, whatever its row shows
+        $lito = $this->thread(['threadKey' => '6610', 'threadUrl' => 'https://www.facebook.com/messages/t/6610/', 'buyerName' => 'Lito Ramos', 'listingTitle' => 'Rice thresher', 'context' => ['source' => 'messenger']]);
+        $again = FbMarketplace::takeChats($uid, [$row('6610', ['name' => 'Lito Ramos', 'title' => '', 'snippet' => 'Sige po, bukas'])], 'messenger', false, false, $this->now());
+        $this->assertSame([1, 0, 0], [$again['taken'], $again['new'], $again['personal']]);
+        $this->assertSame('Sige po, bukas', $lito->fresh()->snippet);
+        // and the Marketplace inbox page's rows are its chats, with or without the item on them
+        $inbox = FbMarketplace::takeChats($uid, [['key' => 'p-lola', 'url' => '', 'name' => 'Lola Nena', 'title' => '', 'snippet' => 'Magkano po?', 'unread' => true, 'role' => 'selling', 'when' => '1h',
+            'open' => ['name' => 'Lola Nena', 'title' => '']]], 'inbox', false, false, $this->now());
+        $this->assertSame([1, 1, 0], [$inbox['taken'], $inbox['new'], $inbox['personal']]);
+
+        // the regular read says what it left out
+        FbmThread::where('usersId', $uid)->update(['needsRead' => false]);
+        $this->paired();
+        $this->on();
+        $t = $this->next()['task'];
+        $this->assertSame('mi-' . $uid, $t['id']);
+        $said = $this->report($t['id'], true, ['source' => 'messenger', 'threads' => [$row('6620', ['name' => 'Kuya Jun', 'title' => ''])]])->assertOk()->json('data.message');
+        $this->assertStringContainsString('1 of your own Messenger chat(s) left out', $said);
+        $this->assertFalse(FbmThread::where('threadKey', '6620')->exists());
+
+        // the ones that came in before: out with their messages, each logged; a chat with an item, your answer or a listing stays
+        $own = $this->thread(['threadKey' => '7701', 'buyerName' => 'Tita Baby', 'listingTitle' => '', 'role' => 'unsure', 'context' => ['source' => 'messenger']]);
+        FbmMessage::create(['usersId' => $uid, 'threadId' => $own->id, 'direction' => 'in', 'body' => 'Kumain ka na?', 'fingerprint' => FbMarketplace::fingerprint('in', 'Kumain ka na?'), 'status' => 'read', 'delete_status' => 'active']);
+        $answered = $this->thread(['threadKey' => '7702', 'buyerName' => 'Ben Cruz', 'listingTitle' => '', 'context' => ['source' => 'messenger']]);
+        FbmMessage::create(['usersId' => $uid, 'threadId' => $answered->id, 'direction' => 'out', 'author' => 'admin', 'body' => 'Available pa po', 'fingerprint' => FbMarketplace::fingerprint('out', 'Available pa po'), 'status' => 'sent', 'delete_status' => 'active']);
+        $item = $this->thread(['threadKey' => '7703', 'buyerName' => 'Rosa Lim', 'listingTitle' => 'Water pump', 'context' => ['source' => 'messenger']]);
+        $onListing = $this->thread(['threadKey' => '7704', 'buyerName' => 'Jose Tan', 'listingTitle' => '', 'listingId' => $pump->id, 'context' => ['source' => 'messenger']]);
+        (require base_path('database/migrations/2027_01_01_100000_fb_comments_and_marketplace_repeats.php'))->up();
+        $this->assertSame('deleted', $own->fresh()->delete_status);
+        $this->assertSame(0, FbmMessage::where('threadId', $own->id)->where('delete_status', 'active')->count());
+        $this->assertTrue(FbmLog::where('usersId', $uid)->where('threadId', $own->id)->where('message', 'like', '%one of your own Messenger chats%')->exists());
+        foreach ([$answered, $item, $onListing, $maria, $lito] as $x) {
+            $this->assertSame('active', $x->fresh()->delete_status, $x->buyerName);
+        }
+        // never back, however Messenger shows it again
+        FbMarketplace::takeChats($uid, [$row('7701', ['name' => 'Tita Baby', 'title' => 'Mountain bike'])], 'messenger', false, false, $this->now());
+        $this->assertSame('deleted', $own->fresh()->delete_status);
+        $this->assertSame(0, FbmImport::takeOutPersonal($uid));
+    }
+
     /** (2026-12-25, the user: "in the marketplace inbox can you have a button to recheck inbox manually") */
     public function test_check_the_inbox_now_reads_it_before_its_time_outside_the_hours_and_with_the_manager_off(): void
     {

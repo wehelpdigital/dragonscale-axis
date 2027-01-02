@@ -497,6 +497,120 @@ class FbCommentsTest extends StudioTestCase
         $this->assertSame(['cr-' . $jose->id, FbComments::MANAGER_URL, 'manager', 'Magkano po ang booking?'], [$r['id'], $r['url'], $r['via'], $r['words']]);
     }
 
+    public function test_a_comment_is_kept_once_however_a_read_writes_it_and_an_old_one_seen_late_stays_aside(): void
+    {
+        // 2027-01-01, the user: "in comments manager it repeatedly gets comments that are already old or already set as ignored"
+        $this->paired();
+        $this->on();
+        $this->plan();
+        $uid = $this->uid();
+        $t1 = $this->next()['task'];
+        $this->report($t1['id'], true, ['comments' => [
+            ['id' => '1234567890', 'name' => 'Maria Santos', 'key' => '100001', 'text' => 'Ang ganda po! Saan po ito? Gusto ko pong pumunta diyan', 'when' => '2h',
+                'link' => self::POST . '?comment_id=1234567890'],
+            ['name' => 'Old Friend', 'text' => 'Nice one', 'when' => '3w', 'link' => self::POST . '?comment_id=222333444'],
+            // the newer links: the comment's id in base64 ("comment:<post>_<comment>")
+            ['name' => 'Jose Cruz', 'key' => '100002', 'text' => 'Magkano po ang booking?', 'when' => '1h', 'link' => self::POST . '?comment_id=' . urlencode(base64_encode('comment:111_5550001'))],
+        ]])->assertOk();
+        $maria = FbcComment::where('authorName', 'Maria Santos')->firstOrFail();
+        $this->assertSame(['5550001', '222333444'], [FbcComment::where('authorName', 'Jose Cruz')->value('fbCommentId'), FbcComment::where('authorName', 'Old Friend')->value('fbCommentId')],
+            'its own id, however its link writes it');
+        $this->assertSame('skipped', FbcComment::where('authorName', 'Old Friend')->value('status'), 'older than a week on the first read');
+        FbComments::skip($maria);
+        $this->assertSame(3, FbcComment::count());
+
+        // later reads write the same comments other ways: none of them comes back to To approve
+        $this->travel(50)->minutes();
+        FbComments::takeComments($uid, [
+            // another address for its post, the id in the newer base64 form (no "=" at the end), the words cut short by "See more"
+            ['name' => 'Maria Santos', 'key' => '100001', 'text' => 'Ang ganda po! Saan po ito? Gusto ko… See more', 'when' => '3h',
+                'link' => 'https://www.facebook.com/permalink.php?story_fbid=99&id=1&comment_id=' . rtrim(base64_encode('comment:999_1234567890'), '=')],
+            // the AI reading the page's words: no address, no link, the name as the page shows it
+            ['name' => 'maria santos', 'text' => 'Ang ganda po!  Saan po ito? Gusto ko pong pumunta diyan', 'when' => '3h'],
+            // its post's id and its own
+            ['id' => '111_5550001', 'name' => 'Jose Cruz', 'text' => 'Magkano po ang booking?', 'when' => '2h'],
+            ['name' => 'Old Friend', 'text' => 'Nice one', 'when' => '3w'],
+        ], $this->now(), false, $this->now()->subMinutes(50));
+        $this->assertSame(3, FbcComment::count(), 'nothing twice');
+        $this->assertSame(['skipped', 'skipped', 'context'], [$maria->fresh()->status, FbcComment::where('authorName', 'Old Friend')->value('status'), FbcComment::where('authorName', 'Jose Cruz')->value('status')]);
+        $this->assertSame(0, FbComments::toApproveCount($uid));
+
+        // new here but older than the read before (and a day): left aside; a new one comes in; the same words by the same person
+        // in another comment (its own id) are a comment of their own
+        $taken = FbComments::takeComments($uid, [
+            ['id' => '777000111', 'name' => 'Late Comer', 'text' => 'Nakita ko lang po ito', 'when' => '5d', 'link' => self::POST . '?comment_id=777000111'],
+            ['id' => '777000112', 'name' => 'New Person', 'text' => 'Ang galing!', 'when' => '20m', 'link' => self::POST . '?comment_id=777000112'],
+            ['id' => '1234567891', 'name' => 'Maria Santos', 'key' => '100001', 'text' => 'Ang ganda po! Saan po ito? Gusto ko pong pumunta diyan', 'when' => '5m',
+                'link' => self::POST . '?comment_id=1234567891'],
+        ], $this->now(), false, $this->now()->subMinutes(45));
+        $this->assertSame(['new' => 2, 'aside' => 1], $taken);
+        $late = FbcComment::where('authorName', 'Late Comer')->firstOrFail();
+        $this->assertSame('skipped', $late->status);
+        $this->assertStringContainsString('Already old when it was first seen (5d)', (string) $late->lastError);
+        $this->assertSame(2, FbcComment::where('authorName', 'Maria Santos')->count());
+
+        // a few words by the same person under two posts are two comments; read again without their post, they are one of them
+        $thanks = fn (string $post) => ['name' => 'Lito Reyes', 'key' => '100009', 'text' => 'Salamat po!', 'when' => '10m', 'postUrl' => 'https://www.facebook.com/permalink.php?story_fbid=' . $post . '&id=1'];
+        FbComments::takeComments($uid, [$thanks('801'), $thanks('802')], $this->now(), false, $this->now()->subMinutes(30));
+        $this->assertSame(2, FbcComment::where('authorName', 'Lito Reyes')->count());
+        FbComments::takeComments($uid, [['name' => 'Lito Reyes', 'text' => 'Salamat po', 'when' => '12m']], $this->now(), false, $this->now()->subMinutes(30));
+        $this->assertSame(2, FbcComment::where('authorName', 'Lito Reyes')->count());
+
+        // the AI reading the page's words keeps the read before too
+        $this->travel(60)->minutes();
+        $this->report('ca-' . $uid, true, ['comments' => [], 'words' => "Maria Santos\nAng ganda po! Saan po ito? Gusto ko pong pumunta diyan\n4h"])->assertOk();
+        $this->assertNotEmpty(FbComments::row($uid)->values['pageWordsSince'] ?? null);
+
+        // how old a comment seen for the first time may be
+        $now = $this->now();
+        $this->assertEquals(168.0, FbComments::oldHours(true, null, $now));
+        $this->assertEquals(48.0, FbComments::oldHours(false, $now->copy()->subHour(), $now));
+        $this->assertEquals(72.0, FbComments::oldHours(false, $now->copy()->subHours(48), $now));
+        $this->assertEquals(168.0, FbComments::oldHours(false, $now->copy()->subDays(30), $now));
+        foreach (['1234' => '1234', '987_1234' => '1234', base64_encode('comment:987_1234') => '1234', rtrim(strtr(base64_encode('comment:999_88888'), '+/', '-_'), '=') => '88888',
+            'Y29tbWVudA' => null, 'x' => null, '12' => null] as $raw => $want) {
+            $this->assertSame($want, FbComments::commentIdOf((string) $raw), (string) $raw);
+        }
+    }
+
+    public function test_the_migration_takes_out_repeated_comments_and_leaves_old_ones_aside(): void
+    {
+        $uid = $this->uid();
+        $this->travelTo(Carbon::parse(self::NOW, 'Asia/Manila'));
+        $first = $this->now()->subDays(10);
+        $later = $first->copy()->addDays(3);
+        $make = fn (array $over) => FbcComment::create(array_merge(['usersId' => $uid, 'postUrl' => self::POST, 'whenText' => '2h', 'foundAt' => $first, 'status' => 'review',
+            'delete_status' => 'active'], $over));
+        // the first read: one you left aside, and one you brought back
+        $a = $make(['commentKey' => 'c1234001', 'fbCommentId' => '1234001', 'authorName' => 'Maria Santos', 'authorKey' => '100001', 'text' => 'Ang ganda po! Saan po ito?', 'status' => 'skipped', 'skippedAt' => $first]);
+        $back = $make(['commentKey' => 'c1234009', 'fbCommentId' => '1234009', 'authorName' => 'Brought Back', 'text' => 'Matagal na ito', 'whenText' => '3w']);
+        // later reads: hers again, by the newer link and as the AI read her
+        $b = $make(['commentKey' => 'hb', 'commentUrl' => self::POST . '?comment_id=' . urlencode(base64_encode('comment:999_1234001')), 'authorName' => 'Maria Santos', 'authorKey' => '100001',
+            'text' => 'Ang ganda po! Saan po ito?', 'foundAt' => $later]);
+        $c = $make(['commentKey' => 'hc', 'authorName' => 'Maria Santos', 'text' => 'Ang ganda po! Saan po ito?', 'foundAt' => $later, 'status' => 'drafting']);
+        // replied to, then kept again with its post's id in front
+        $d = $make(['commentKey' => 'c5555001', 'fbCommentId' => '5555001', 'authorName' => 'Jose Cruz', 'text' => 'Magkano po?', 'status' => 'done', 'reply' => 'Message ko po kayo!', 'foundAt' => $later]);
+        $e = $make(['commentKey' => 'c77_5555001', 'fbCommentId' => '77_5555001', 'authorName' => 'Jose Cruz', 'text' => 'Magkano po?', 'foundAt' => $later->copy()->addHour()]);
+        // three weeks old when it was first seen; a new one; someone else with the same words
+        $old = $make(['commentKey' => 'c8888001', 'fbCommentId' => '8888001', 'authorName' => 'Late Comer', 'text' => 'Nakita ko lang', 'whenText' => '3w', 'foundAt' => $later]);
+        $fresh = $make(['commentKey' => 'c8888002', 'fbCommentId' => '8888002', 'authorName' => 'New Person', 'text' => 'Galing!', 'foundAt' => $later]);
+        $other = $make(['commentKey' => 'c8888003', 'fbCommentId' => '8888003', 'authorName' => 'Ana Reyes', 'text' => 'Ang ganda po! Saan po ito?', 'foundAt' => $later]);
+
+        (require base_path('database/migrations/2027_01_01_100000_fb_comments_and_marketplace_repeats.php'))->up();
+
+        $state = fn (FbcComment $x) => [$x->fresh()->delete_status, $x->fresh()->status];
+        $this->assertSame(['active', 'skipped'], $state($a), 'the one you left aside stays');
+        $this->assertSame([['deleted', 'review'], ['deleted', 'drafting']], [$state($b), $state($c)], 'its copies go');
+        $this->assertSame('1234001', $b->fresh()->fbCommentId);
+        $this->assertSame([['active', 'done'], ['deleted', 'review'], '5555001'], [$state($d), $state($e), $e->fresh()->fbCommentId]);
+        $this->assertSame(['active', 'skipped'], $state($old));
+        $this->assertStringContainsString('Already old when it was first seen (3w)', (string) $old->fresh()->lastError);
+        $this->assertSame([['active', 'review'], ['active', 'review'], ['active', 'review']], [$state($fresh), $state($other), $state($back)]);
+        $this->assertSame(3, FbcLog::where('usersId', $uid)->where('message', 'like', '%kept twice%')->count());
+        // once is enough
+        $this->assertSame(['ids' => 0, 'repeats' => 0, 'old' => 0], FbComments::tidy($uid, $this->now()));
+    }
+
     public function test_invite_people_invites_a_few_and_its_friend_requests_count_in_the_friend_finders_day(): void
     {
         $s = $this->paired();

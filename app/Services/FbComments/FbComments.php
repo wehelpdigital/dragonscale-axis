@@ -55,6 +55,16 @@ final class FbComments
 
     public const FIRST_READ_DAYS = 7;
 
+    /**
+     * (2027-01-01) A comment seen here for the first time after the first read is old, and left aside, when Facebook
+     * says it is older than the read before it (and this margin), and at least OLD_MIN_HOURS: a new comment is seen
+     * at the next read, so an older one never seen is one the earlier reads had (and the admin had left aside or
+     * answered) under another name, or one far down the list.
+     */
+    public const OLD_MARGIN_HOURS = 24;
+
+    public const OLD_MIN_HOURS = 48;
+
     /** Post reads (fc_thread) an hour at most, and the breath after any other step of the extension (seconds). */
     public const POST_READS_PER_HOUR = 12;
 
@@ -336,6 +346,140 @@ final class FbComments
         }
     }
 
+    /**
+     * Facebook's id of a comment, the same however a page writes it (2027-01-01): "1234", "987_1234" (its post's id
+     * and its own) and the newer links' base64 "Y29tbWVudDo5ODdfMTIzNA==" ("comment:987_1234") all give "1234".
+     * Null when it is none of these.
+     */
+    public static function commentIdOf($raw): ?string
+    {
+        $raw = is_scalar($raw) ? trim((string) $raw) : '';
+        if ($raw === '' || strlen($raw) > 200) {
+            return null;
+        }
+        if (! preg_match('/^(\d{1,30}_)*\d{3,30}$/', $raw)) {
+            // (url-safe letters, and a "+" a query string read as a space)
+            $b64 = strtr($raw, ' -_', '++/');
+            $plain = base64_decode($b64 . str_repeat('=', (4 - strlen($b64) % 4) % 4), true);
+            if (! is_string($plain) || ! preg_match('/^comment:((?:\d{1,30}_)*\d{3,30})$/', $plain, $m)) {
+                return null;
+            }
+            $raw = $m[1];
+        }
+        $parts = explode('_', $raw);
+
+        return (string) end($parts);
+    }
+
+    /** A comment's id from its link: reply_comment_id (a reply's own), else comment_id. */
+    public static function commentIdFromUrl(?string $url): ?string
+    {
+        $p = parse_url(trim((string) $url));
+        if (! $p || empty($p['query'])) {
+            return null;
+        }
+        parse_str((string) $p['query'], $q);
+        foreach (['reply_comment_id', 'comment_id'] as $k) {
+            if (($id = self::commentIdOf($q[$k] ?? null)) !== null) {
+                return $id;
+            }
+        }
+
+        return null;
+    }
+
+    /** A name as compared: its letters and digits, lower case. */
+    public static function nameKey(?string $name): string
+    {
+        return mb_strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', '', (string) $name));
+    }
+
+    /** A comment's words as compared: without Facebook's "See more" at the end, letters and digits only, lower case. */
+    public static function wordsKey(?string $text): string
+    {
+        $t = (string) preg_replace('/(\.\.\.|…)?\s*(see more|see translation|tingnan pa|higit pa|magbasa pa)\s*$/iu', '', trim((string) $text));
+
+        return mb_substr(mb_strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', '', $t)), 0, 160);
+    }
+
+    /** The same words: the same, or (16 letters or more) one the start of the other (a row cut it short with "See more"). */
+    public const SHORT_WORDS = 16;
+
+    public static function sameWordsKey(string $a, string $b): bool
+    {
+        if ($a === '' || $b === '') {
+            return false;
+        }
+
+        return $a === $b || (min(mb_strlen($a), mb_strlen($b)) >= self::SHORT_WORDS && (str_starts_with($a, $b) || str_starts_with($b, $a)));
+    }
+
+    /**
+     * (2027-01-01) The comments kept for an admin, as takeComments compares them: [id, fbId, key (their address on
+     * Facebook), name, words, active]. 1.19.0-1.20.0 kept one comment more than once when a read wrote it another way
+     * (its id in the newer base64 form, a row cut short, the AI reading the page's words, another address for its
+     * post): a comment the admin had left aside or answered came back to To approve.
+     * @return array<int, array{id: int, fbId: ?string, key: string, name: string, words: string, post: ?string, active: bool}>
+     */
+    public static function pool(int $uid): array
+    {
+        $out = [];
+        foreach (FbcComment::where('usersId', $uid)->orderByDesc('id')->limit(5000)->get(['id', 'fbCommentId', 'commentUrl', 'postKey', 'authorName', 'authorKey', 'text', 'delete_status']) as $x) {
+            $out[] = self::poolRow($x);
+        }
+
+        // the ones not taken out first, then the oldest: a comment goes to the row it came in as first
+        usort($out, fn ($a, $b) => [$b['active'], $a['id']] <=> [$a['active'], $b['id']]);
+
+        return $out;
+    }
+
+    private static function poolRow(FbcComment $x): array
+    {
+        return ['id' => (int) $x->id, 'fbId' => self::commentIdOf($x->fbCommentId) ?? self::commentIdFromUrl($x->commentUrl),
+            'key' => mb_strtolower(trim((string) $x->authorKey)), 'name' => self::nameKey($x->authorName), 'words' => self::wordsKey($x->text),
+            'post' => $x->postKey ?: null, 'active' => $x->delete_status === 'active'];
+    }
+
+    /**
+     * The comment kept already that this one is: the same id on Facebook; else, when one of the two has no id, the same
+     * person (their address, else their name) with the same words. A comment with no words (a sticker, a photo) only by
+     * its id; a short one ("Salamat po!", under SHORT_WORDS letters) by its words only on the same post, or when one of
+     * the two has no post (the same person may write it under two posts). The pool's index, or null.
+     */
+    public static function findIn(array $pool, ?string $fbId, ?string $authorKey, string $name, string $text, ?string $postKey = null): ?int
+    {
+        if ($fbId !== null) {
+            foreach ($pool as $i => $x) {
+                if ($x['fbId'] === $fbId) {
+                    return $i;
+                }
+            }
+        }
+        $words = self::wordsKey($text);
+        $who = self::nameKey($name);
+        $key = mb_strtolower(trim((string) $authorKey));
+        if ($words === '' || ($who === '' && $key === '')) {
+            return null;
+        }
+        $short = mb_strlen($words) < self::SHORT_WORDS;
+        $postKey = $postKey ?: null;
+        foreach ($pool as $i => $x) {
+            if ($fbId !== null && $x['fbId'] !== null) {
+                continue;   // two ids that differ: two comments
+            }
+            if ($short && $postKey !== null && ($x['post'] ?? null) !== null && $postKey !== $x['post']) {
+                continue;   // a few words under another post: another comment
+            }
+            $same = $key !== '' && $x['key'] !== '' ? $key === $x['key'] : ($who !== '' && $who === $x['name']);
+            if ($same && self::sameWordsKey($words, $x['words'])) {
+                return $i;
+            }
+        }
+
+        return null;
+    }
+
     // ==================== the extension's steps ====================
 
     public static function ownsTaskId(string $id): bool
@@ -599,8 +743,10 @@ final class FbComments
             return $note;
         }
         $first = $row->lastReadAt === null;
+        // (the read before this one: an older comment never seen by it is an old one)
+        $since = $row->lastReadAt?->copy();
         $list = array_values(array_filter((array) ($result['comments'] ?? []), 'is_array'));
-        $taken = self::takeComments($uid, $list, $now, $first);
+        $taken = self::takeComments($uid, $list, $now, $first, $since);
         $words = trim(mb_substr((string) ($result['words'] ?? ''), 0, 40000));
         $v = (array) $row->values;
         // the page's words for the AI (fb:comments), when no comment could be picked out of them
@@ -608,8 +754,9 @@ final class FbComments
             $v['pageWords'] = $words;
             $v['pageWordsAt'] = $now->format('Y-m-d H:i:s');
             $v['pageWordsFirst'] = $first;
+            $v['pageWordsSince'] = $since?->format('Y-m-d H:i:s');
         } else {
-            unset($v['pageWords'], $v['pageWordsAt'], $v['pageWordsFirst']);
+            unset($v['pageWords'], $v['pageWordsAt'], $v['pageWordsFirst'], $v['pageWordsSince']);
         }
         $note = count($list) . ' comment' . (count($list) === 1 ? '' : 's') . ' read' . ($taken['new'] ? ', ' . $taken['new'] . ' new' : ', none new')
             . ($taken['aside'] ? ' (' . $taken['aside'] . ' older ones left aside)' : '') . ($list === [] && $words !== '' ? '; the AI reads the page\'s words' : '') . '.';
@@ -625,13 +772,18 @@ final class FbComments
      * Comments read on the Comments manager (or by the AI from its words) kept: once each, the
      * admin's own left out; a new one waits for its post to be read, or for the AI when the post
      * is known already. On the first read, comments older than FIRST_READ_DAYS stay aside.
+     * (2027-01-01) Once each however a read writes it (findIn: its id, else who and the words), and
+     * after the first read a comment seen for the first time that Facebook says is older than the
+     * read before ($since, oldHours) stays aside too: it never comes to To approve again.
      * @return array{new: int, aside: int}
      */
-    public static function takeComments(int $uid, array $list, Carbon $now, bool $first): array
+    public static function takeComments(int $uid, array $list, Carbon $now, bool $first, ?Carbon $since = null): array
     {
         $new = 0;
         $aside = 0;
         $me = self::me($uid);
+        $pool = self::pool($uid);
+        $oldAfter = self::oldHours($first, $since, $now);
         foreach (array_slice($list, 0, 200) as $r) {
             $one = fn ($k, $n) => mb_substr(trim((string) preg_replace('/[ \t]+/u', ' ', (string) ($r[$k] ?? ''))), 0, $n);
             if (! empty($r['mine']) || self::isMe($me, $one('key', 80) ?: null, $one('name', 190) ?: null)) {
@@ -643,16 +795,20 @@ final class FbComments
             if ($name === '' || ($text === '' && ! $media)) {
                 continue;
             }
-            $fbId = preg_match('/^\d{3,30}(_\d{3,30})?$/', (string) ($r['id'] ?? '')) ? (string) $r['id'] : null;
             $commentUrl = self::fbUrl($r['link'] ?? null);
+            // (2027-01-01) its own id however the page wrote it (the newer links' base64 too), else the one in its link
+            $fbId = self::commentIdOf($r['id'] ?? null) ?? self::commentIdFromUrl($commentUrl);
             $postUrl = self::fbUrl($r['postUrl'] ?? null) ?? $commentUrl;
             $postKey = self::postKeyOf($postUrl) ?? self::postKeyOf($commentUrl);
             $authorKey = $one('key', 80) ?: null;
             $key = $fbId ? 'c' . $fbId : 'h' . substr(sha1(mb_strtolower(($authorKey ?: $name) . '|' . preg_replace('/\s+/u', ' ', $text) . '|' . ($postKey ?? ''))), 0, 40);
-            $have = FbcComment::where('usersId', $uid)->where('commentKey', $key)->first();
+            $at = self::findIn($pool, $fbId, $authorKey, $name, $text, $postKey);
+            $have = FbcComment::where('usersId', $uid)->where('commentKey', $key)->first()
+                ?? ($at !== null ? FbcComment::where('usersId', $uid)->find($pool[$at]['id']) : null);
             if ($have) {
                 $fill = array_filter(['whenText' => $one('when', 60) ?: null, 'commentUrl' => $have->commentUrl ?: $commentUrl, 'postUrl' => $have->postUrl ?: $postUrl,
-                    'postKey' => $have->postKey ?: $postKey], fn ($x) => $x !== null);
+                    'postKey' => $have->postKey ?: $postKey, 'fbCommentId' => $have->fbCommentId ? null : $fbId, 'authorKey' => $have->authorKey ? null : $authorKey],
+                    fn ($x) => $x !== null);
                 // (you answered it on Facebook meanwhile: it needs no reply here)
                 if (! empty($r['answered']) && in_array($have->status, ['new', 'context', 'drafting', 'review'], true)) {
                     $fill['status'] = 'answered';
@@ -662,7 +818,7 @@ final class FbComments
                 continue;
             }
             $hours = self::hoursAgo($r['when'] ?? null, $now);
-            $old = $first && $hours !== null && $hours > self::FIRST_READ_DAYS * 24;
+            $old = $hours !== null && $hours > $oldAfter;
             $status = ! empty($r['answered']) ? 'answered' : ($old || $new >= self::NEW_PER_READ ? 'skipped' : 'context');
             $postText = trim(mb_substr((string) ($r['postText'] ?? ''), 0, 6000));
             // the post was read already for another comment on it: no need to open it again
@@ -670,16 +826,19 @@ final class FbComments
             if ($status === 'context' && ($known || (! $commentUrl && ! $postUrl))) {
                 $status = 'drafting';
             }
-            FbcComment::create([
+            $made = FbcComment::create([
                 'usersId' => $uid, 'commentKey' => $key, 'fbCommentId' => $fbId, 'commentUrl' => $commentUrl, 'postUrl' => $postUrl, 'postKey' => $postKey,
                 'postText' => $known?->postText ?? ($postText !== '' ? $postText : null), 'postAuthor' => $known?->postAuthor ?? ($one('postAuthor', 190) ?: null),
                 'contextAt' => $known ? $now : null,
                 'authorName' => $name, 'authorKey' => $authorKey, 'authorUrl' => self::fbUrl($r['url'] ?? null), 'text' => $text !== '' ? $text : null, 'hasMedia' => $media,
                 'whenText' => $one('when', 60) ?: null, 'foundAt' => $now, 'status' => $status,
                 'skippedAt' => $status === 'skipped' ? $now : null,
-                'lastError' => $status === 'skipped' ? ($old ? 'From before the Comments manager started (older than ' . self::FIRST_READ_DAYS . ' days).' : 'More new comments than one read takes (' . self::NEW_PER_READ . ').') : null,
+                'lastError' => $status === 'skipped' ? ($old ? ($first ? 'From before the Comments manager started (older than ' . self::FIRST_READ_DAYS . ' days).'
+                    : 'Already old when it was first seen (' . ($one('when', 60) ?: 'long ago') . '): left aside.') : 'More new comments than one read takes (' . self::NEW_PER_READ . ').') : null,
                 'delete_status' => 'active',
             ]);
+            // (the same comment again in this read, written another way: this row)
+            array_unshift($pool, self::poolRow($made));
             if ($status === 'skipped') {
                 $aside++;
             } elseif ($status !== 'answered') {
@@ -689,6 +848,21 @@ final class FbComments
         self::forgetCount($uid);
 
         return ['new' => $new, 'aside' => $aside];
+    }
+
+    /**
+     * How old (hours, by Facebook's time) a comment seen for the first time may be and still be answered: on the first
+     * read FIRST_READ_DAYS; after it, the time since the read before and OLD_MARGIN_HOURS, at least OLD_MIN_HOURS and
+     * at most FIRST_READ_DAYS (the manager off for weeks: the last week, as on a first read).
+     */
+    public static function oldHours(bool $first, ?Carbon $since, Carbon $now): float
+    {
+        $most = self::FIRST_READ_DAYS * 24.0;
+        if ($first || $since === null) {
+            return $most;
+        }
+
+        return max((float) self::OLD_MIN_HOURS, min($most, $since->diffInMinutes($now, true) / 60 + self::OLD_MARGIN_HOURS));
     }
 
     private static function reportThread(FbcComment $comment, bool $ok, string $code, string $said, array $result, Carbon $now): string
@@ -861,6 +1035,93 @@ final class FbComments
         $c->forceFill(['status' => 'drafting', 'aiNote' => trim((string) $note) !== '' ? mb_substr(trim((string) $note), 0, 400) : null, 'draftTries' => 0, 'lastError' => null,
             'approvedAt' => null, 'skippedAt' => null])->save();
         self::forgetCount((int) $c->usersId);
+    }
+
+    /** A status as tidy() ranks the copies of one comment: the lower, the more the admin did with it (the one kept). */
+    private const KEEP_RANK = ['done' => 0, 'replying' => 1, 'queued' => 2, 'unsure' => 3, 'failed' => 4, 'answered' => 5, 'skipped' => 6,
+        'review' => 8, 'drafting' => 9, 'context' => 10, 'new' => 11];
+
+    /**
+     * (2027-01-01) What 1.19.0-1.20.0's reads left, put right once per admin (migration 2027_01_01_100000):
+     *  - each comment's id as takeComments writes it now (its own id, from its link when it had none);
+     *  - a comment kept more than once: the copy the admin did something with stays (replied, approved, left aside...;
+     *    else the first one), and the other copies still to approve or left aside are taken out;
+     *  - a comment still to approve that was already older than FIRST_READ_DAYS when it was first seen (by Facebook's
+     *    time when it was last read) is left aside, as a read now does. The first read's comments had that rule already.
+     * @return array{ids: int, repeats: int, old: int}
+     */
+    public static function tidy(int $uid, Carbon $now): array
+    {
+        $out = ['ids' => 0, 'repeats' => 0, 'old' => 0];
+        $rows = FbcComment::where('usersId', $uid)->where('delete_status', 'active')->orderBy('id')->get();
+        foreach ($rows as $c) {
+            $id = self::commentIdOf($c->fbCommentId) ?? self::commentIdFromUrl($c->commentUrl);
+            if ($id !== null && $id !== (string) $c->fbCommentId) {
+                $c->forceFill(['fbCommentId' => $id])->save();
+                $out['ids']++;
+            }
+        }
+        // the copies of each comment, found as a read finds them now
+        $pool = [];
+        $groups = [];
+        foreach ($rows as $c) {
+            $at = self::findIn($pool, self::commentIdOf($c->fbCommentId), $c->authorKey, (string) $c->authorName, (string) $c->text, $c->postKey);
+            if ($at === null) {
+                $pool[] = self::poolRow($c);
+                $groups[] = [$c];
+            } else {
+                $groups[$at][] = $c;
+            }
+        }
+        $rank = fn (FbcComment $c) => (self::KEEP_RANK[$c->status] ?? 12) + ($c->status === 'skipped' && $c->lastError !== null ? 1 : 0);
+        foreach ($groups as $copies) {
+            if (count($copies) < 2) {
+                continue;
+            }
+            usort($copies, fn ($a, $b) => [$rank($a), $a->id] <=> [$rank($b), $b->id]);
+            $keep = array_shift($copies);
+            foreach ($copies as $c) {
+                if (! in_array($c->status, ['new', 'context', 'drafting', 'review', 'skipped'], true)) {
+                    continue;
+                }
+                $c->forceFill(['delete_status' => 'deleted', 'stepAt' => null, 'contextStepAt' => null])->save();
+                self::log($uid, 'read', ($c->authorName ?: 'A comment') . ': it was kept twice (Facebook\'s page wrote it another way); the copy ' . ($keep->status === 'review' ? 'to approve' : 'marked "' . (FbcComment::STATUSES[$keep->status] ?? $keep->status) . '"') . ' stays.', (int) $keep->id);
+                $out['repeats']++;
+            }
+        }
+        // still to approve, and already old when it was first seen
+        $all = FbcComment::where('usersId', $uid)->where('delete_status', 'active');
+        $firstFound = (clone $all)->min('foundAt');
+        if ($firstFound === null) {
+            self::forgetCount($uid);
+
+            return $out;
+        }
+        $firstFound = Carbon::parse($firstFound, 'Asia/Manila');
+        foreach ((clone $all)->whereIn('status', ['new', 'context', 'drafting', 'review'])->whereNull('aiNote')->whereNotNull('foundAt')->whereNotNull('whenText')->get() as $c) {
+            if ($c->foundAt->lte($firstFound->copy()->addMinutes(30))) {
+                continue;   // (the first read: its own rule)
+            }
+            // when Facebook's time ("3w", "December 5") was read: the row's last change, which a read of it makes
+            $readAt = ($c->updated_at ?? $c->foundAt)->copy()->timezone('Asia/Manila');
+            $hours = self::hoursAgo($c->whenText, $readAt);
+            if ($hours === null) {
+                continue;
+            }
+            $ageWhenFound = $hours - $c->foundAt->diffInMinutes($readAt, true) / 60;
+            if ($ageWhenFound <= self::FIRST_READ_DAYS * 24) {
+                continue;
+            }
+            $c->forceFill(['status' => 'skipped', 'skippedAt' => $now, 'stepAt' => null, 'contextStepAt' => null,
+                'lastError' => 'Already old when it was first seen (' . $c->whenText . '): left aside.'])->save();
+            $out['old']++;
+        }
+        if ($out['old']) {
+            self::log($uid, 'read', $out['old'] . ' comment' . ($out['old'] === 1 ? ' that was' : 's that were') . ' already old when first seen left To approve (Skipped: "Bring it back" returns one).');
+        }
+        self::forgetCount($uid);
+
+        return $out;
     }
 
     /** "Read the Comments manager now": at the extension's next step, outside the hours too. */
