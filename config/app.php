@@ -186,6 +186,10 @@ return [
         App\Modules\OutreachEngine\OutreachEngineServiceProvider::class,
         // SEO Manager (/seo-*), also above RouteServiceProvider for the same reason.
         App\Modules\SeoManager\SeoManagerServiceProvider::class,
+        // Veterinary Dentistry (/vd-*), also above RouteServiceProvider for the same reason.
+        App\Modules\VetDentistry\VetDentistryServiceProvider::class,
+        // CRM (/crm-*), also above RouteServiceProvider for the same reason.
+        App\Modules\Crm\CrmServiceProvider::class,
 
         App\Providers\RouteServiceProvider::class,
 

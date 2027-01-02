@@ -2809,8 +2809,20 @@
     await waitFor(() => !going(), 300000, 1000);
   }
 
-  async function profilePost(task, steps) {
+  /**
+   * 1.22.0 (2027-01-02): a scheduled post written in a Facebook group's own "Write something..." box
+   * (the Group Poster): the same post box as the profile's, so the same steps, with the group's own
+   * checks first (the group is there, the profile is a member, members may post) and its answer
+   * after (a group that holds new posts for its admins: posted, pending). Never looked for again
+   * when an earlier try was lost: a post waiting for the admins is not in the group.
+   */
+  async function groupPost(task, steps) {
+    return profilePost(task, steps, true);
+  }
+
+  async function profilePost(task, steps, inGroup = false) {
     const step = (t) => steps.push(t);
+    const where = inGroup ? 'the group' : 'your profile';
     const caption = String(task.caption || '').trim();
     const want = matchKeyOf(caption);
     // 1.6.0: words only, or several photos in one post
@@ -2830,7 +2842,18 @@
     step('Signed in to Facebook');
     await pageReady();
 
-    if (task.again) {
+    if (inGroup) {
+      if (task.again) {
+        throw new FbError('unsure', 'An earlier try may have posted this in the group (the extension stopped half-way). Look at the group (and its posts waiting for the admins); press Retry only if it is not there.');
+      }
+      if (groupMissing()) throw new FbError('cannot_post', 'Facebook says this group is not available (deleted, or the address is wrong).');
+      await lookAround(1, 2);
+      await backToTop();
+      step('Looked through the group');
+      const state = membership();
+      if (state === 'not_member') throw new FbError('not_member', 'The Facebook account signed in to Chrome is not a member of this group (Facebook shows "Join group"). Join it first, then press Retry.');
+      if (state === 'requested') throw new FbError('not_member', 'Your request to join this group is still waiting for its admins. Press Retry once they let you in.');
+    } else if (task.again) {
       // an earlier try never said how it went: it may have posted it, so look first (never twice)
       if (want.length < 8) {
         throw new FbError('unsure', 'An earlier try may have posted this (the extension stopped half-way), and it has too few words to look for on your profile. Look at your profile; press Retry only if it is not there.');
@@ -2859,7 +2882,8 @@
     const trigger = await waitFor(() => composerTrigger(), 10000, 500);
     if (!trigger) {
       gate();
-      throw new FbError('no_composer', 'The "What’s on your mind?" box was not found (' + pageDiag() + '). Is Facebook set to English? (Facebook > Settings > Language)');
+      if (inGroup && onlyAdmins()) throw new FbError('cannot_post', 'Only the group’s admins can post in this group.');
+      throw new FbError('no_composer', (inGroup ? 'The group’s "Write something..." box' : 'The "What’s on your mind?" box') + ' was not found (' + pageDiag() + '). Is Facebook set to English? (Facebook > Settings > Language)');
     }
     step('Found the "' + said(trigger).slice(0, 40) + '" box');
     before = new Set(editors());
@@ -2868,9 +2892,12 @@
     if (!c) throw new FbError('no_composer', 'Facebook’s post box did not open after pressing "' + said(trigger).slice(0, 40) + '".');
     const dialog = c.dialog;
     step('The post box opened');
+    // 1.22.0: the group's box may say its admins review new posts first
+    const g = inGroup ? { where, expectPending: PENDING.test(noticesText(c)) || APPROVAL.test(noticesText(c)) } : null;
+    if (g && g.expectPending) step('The group says its admins review new posts');
     await pause(700, 1500);
 
-    if (wordsOnly) return await wordsOnlyPost(task, c, caption, want, step, steps);
+    if (wordsOnly) return await wordsOnlyPost(task, c, caption, want, step, steps, g);
 
     // the file, through the box's own input (behind its "Photo/video" button when it is not there yet)
     let input = fileInput(dialog);
@@ -2908,11 +2935,13 @@
         step('Test run: stopped before pressing it (nothing was posted)');
         return { ok: true, result: { posted: false, dryRun: true, reel: shownIn.reel || r.box !== shownIn.box, permalink: null, steps } };
       }
-      const outcome = await postAndWatch(task, r.c, r.box, r.post, caption, step, 'your profile', 300000);
+      const outcome = await postAndWatch(task, r.c, r.box, r.post, caption, step, where, 300000);
+      if (g && outcome.pending) return pendingAnswer(step, steps, { reel: true });
       step(outcome.took ? 'Facebook took the video: ' + outcome.took : 'Facebook closed its box');
       await uploadDone(step);
       const mine = want.length >= 8 ? await waitFor(() => findPost(want, []), 10000, 700) : null;
-      let permalink = mine ? await ownPostLinkIn(mine) : null;
+      if (g && g.expectPending && !mine) return pendingAnswer(step, steps, { reel: true });
+      let permalink = mine ? await postLinkIn(mine, g) : null;
       if (!permalink) permalink = await waitFor(() => toastLink(), 3000, 500);
       step(permalink ? 'Saw the new post’s link' : 'The new post’s link did not show yet (Facebook may still be making the reel)');
       return { ok: true, result: { posted: true, reel: true, permalink: permalink || null, steps } };
@@ -2957,14 +2986,16 @@
       return { ok: true, result: { posted: false, dryRun: true, permalink: null, steps } };
     }
 
-    const outcome = await postAndWatch(task, c, box, post, caption, step, 'your profile', mixed ? 300000 : 0);
+    const outcome = await postAndWatch(task, c, box, post, caption, step, where, mixed ? 300000 : 0);
+    if (g && outcome.pending) return pendingAnswer(step, steps);
     step(outcome.took ? 'Facebook took the post: ' + outcome.took : 'Facebook closed the post box');
     // 1.17.0: the tab stays while Facebook goes on uploading the videos (closing it would stop them)
     if (mixed) await uploadDone(step);
 
-    // the new post's own address, when it shows on the profile (or in Facebook's note)
+    // the new post's own address, when it shows on the profile or in the group (or in Facebook's note)
     const mine = want.length >= 8 ? await waitFor(() => findPost(want, []), 10000, 700) : null;
-    let permalink = mine ? await ownPostLinkIn(mine) : null;
+    if (g && g.expectPending && !mine) return pendingAnswer(step, steps);
+    let permalink = mine ? await postLinkIn(mine, g) : null;
     if (!permalink) permalink = await waitFor(() => toastLink(), 3000, 500);
     step(permalink ? 'Saw the new post’s link' : 'The new post’s link did not show yet');
     return { ok: true, result: { posted: true, permalink: permalink || null, steps } };
@@ -3004,8 +3035,19 @@
     return !!shown;
   }
 
-  /** 1.6.0: a post with words only: the caption in the box, then Post (some boxes ask Next first). 1.9.0: a link post too. */
-  async function wordsOnlyPost(task, c, caption, want, step, steps) {
+  /** 1.22.0: a group post Facebook holds for the group's admins: posted, waiting for them (no link yet). */
+  function pendingAnswer(step, steps, extra = {}) {
+    step('Facebook says the post waits for the group’s admins');
+    return { ok: true, result: Object.assign({ posted: true, pending: true, permalink: null, steps }, extra) };
+  }
+
+  /** The new post's own address: on the profile its own post's link, in a group the group post's (1.22.0). */
+  async function postLinkIn(container, g) {
+    return g ? permalinkIn(container) : ownPostLinkIn(container);
+  }
+
+  /** 1.6.0: a post with words only: the caption in the box, then Post (some boxes ask Next first). 1.9.0: a link post too. 1.22.0: in a group (g). */
+  async function wordsOnlyPost(task, c, caption, want, step, steps, g = null) {
     const dialog = c.dialog;
     c = composerIn(dialog) || c;
     if (norm(c.box.innerText)) clearBox(c.box);
@@ -3037,10 +3079,13 @@
       step('Test run: stopped before pressing it (nothing was posted)');
       return { ok: true, result: Object.assign({ posted: false, dryRun: true, permalink: null, steps }, link ? { linkCard: card } : {}) };
     }
-    const outcome = await postAndWatch(task, c, box, post, caption || link, step, 'your profile');
+    const outcome = await postAndWatch(task, c, box, post, caption || link, step, g ? g.where : 'your profile');
+    const cardNote = link ? { linkCard: card } : {};
+    if (g && outcome.pending) return pendingAnswer(step, steps, cardNote);
     step(outcome.took ? 'Facebook took the post: ' + outcome.took : 'Facebook closed the post box');
     const mine = want.length >= 8 ? await waitFor(() => findPost(want, []), 10000, 700) : null;
-    let permalink = mine ? await ownPostLinkIn(mine) : null;
+    if (g && g.expectPending && !mine) return pendingAnswer(step, steps, cardNote);
+    let permalink = mine ? await postLinkIn(mine, g) : null;
     if (!permalink) permalink = await waitFor(() => toastLink(), 3000, 500);
     step(permalink ? 'Saw the new post’s link' : 'The new post’s link did not show yet');
     return { ok: true, result: Object.assign({ posted: true, permalink: permalink || null, steps }, link ? { linkCard: card } : {}) };
@@ -3049,7 +3094,7 @@
   // ---- the step ----
 
   const STEPS = { share, group_verify: groupVerify, group_share: groupShare, group_check: groupCheck, post_metrics: postMetrics, group_search: groupSearch, group_join: groupJoin,
-    profile_post: profilePost };
+    profile_post: profilePost, group_post: groupPost };
 
   async function run(task) {
     const steps = [];

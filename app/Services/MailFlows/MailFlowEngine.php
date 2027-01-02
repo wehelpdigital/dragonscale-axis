@@ -8,6 +8,7 @@ use App\Models\MailFlow;
 use App\Models\MailFlowContact;
 use App\Models\MailFlowRun;
 use App\Models\MailFlowSend;
+use App\Modules\Crm\Services\CrmFlows;
 use App\Services\Sales\SalesFlows;
 use Illuminate\Support\Carbon;
 
@@ -47,7 +48,7 @@ class MailFlowEngine
         if (! MailFlows::installed()) {
             return $out;
         }
-        foreach (MailFlows::AUDIENCES as $audience) {
+        foreach (MailFlows::all() as $audience) {
             $this->settings[$audience] = MailFlows::settings($audience);
         }
 
@@ -144,6 +145,12 @@ class MailFlowEngine
         if (SalesFlows::is($flow->audience) && ($why = SalesFlows::check($run, (array) ($graph->start()['data'] ?? []), $now)) !== null) {
             // the sale was paid, a receipt came in, it was ignored or removed: no more emails about it
             $this->finish($run, 'done', $why, $now);
+
+            return $res;
+        }
+        if (CrmFlows::is($flow->audience) && ($why = CrmFlows::check($run, (array) ($graph->start()['data'] ?? []), $now)) !== null) {
+            // the CRM may not email them any more (Do not email, bounced, unsubscribed, deleted, no longer of the company)
+            $this->finish($run, 'stopped', $why, $now);
 
             return $res;
         }
@@ -349,6 +356,9 @@ class MailFlowEngine
     public function met(MailFlowRun $run, MailFlowContact $contact, string $condition, Carbon $since): bool
     {
         if (SalesFlows::is($run->audience) && ($answer = SalesFlows::met($run, $contact, $condition, $since)) !== null) {
+            return $answer;
+        }
+        if (CrmFlows::is($run->audience) && ($answer = CrmFlows::met($run, $contact, $condition, $since)) !== null) {
             return $answer;
         }
         $data = (array) ($contact->data ?? []);

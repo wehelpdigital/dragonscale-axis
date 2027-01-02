@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\User;
+use App\Support\ModuleAccess;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -17,7 +18,7 @@ class UsersController extends Controller
      */
     public function index()
     {
-        $users = User::select('id', 'name', 'email', 'created_at', 'allow_multiple_logins')
+        $users = User::select(array_merge(['id', 'name', 'email', 'created_at', 'allow_multiple_logins'], ModuleAccess::hasColumns() ? ['accountType', 'modules'] : []))
                     ->where('delete_status', 'active')
                     ->orderBy('created_at', 'desc')
                     ->paginate(10);
@@ -132,6 +133,13 @@ class UsersController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
+        $access = $this->accessFrom($request, null);
+        if (is_string($access)) {
+            return $request->ajax()
+                ? response()->json(['success' => false, 'message' => $access, 'errors' => ['accountType' => [$access]]], 422)
+                : redirect()->back()->withErrors(['accountType' => $access])->withInput();
+        }
+
         try {
             $user = User::create([
                 'name' => $request->name,
@@ -141,7 +149,7 @@ class UsersController extends Controller
                 'avatar' => 'images/avatar-1.jpg', // Default avatar
                 'email_verified_at' => now(), // Mark email as verified
                 'delete_status' => 'active',
-            ]);
+            ] + $access);
 
             // Check if it's an AJAX request
             if ($request->ajax()) {
@@ -259,6 +267,11 @@ class UsersController extends Controller
             ], 422);
         }
 
+        $access = $this->accessFrom($request, $user);
+        if (is_string($access)) {
+            return response()->json(['success' => false, 'message' => $access, 'errors' => ['accountType' => [$access]]], 422);
+        }
+
         try {
             $updateData = [
                 'name' => $request->name,
@@ -266,7 +279,7 @@ class UsersController extends Controller
                 // Checkbox: present in POST body when checked, absent when
                 // not — coerce to 0/1 so unchecking actually persists.
                 'allow_multiple_logins' => $request->boolean('allow_multiple_logins') ? 1 : 0,
-            ];
+            ] + $access;
 
             // Only update password if provided
             if (!empty($password)) {
@@ -274,6 +287,7 @@ class UsersController extends Controller
             }
 
             $user->update($updateData);
+            ModuleAccess::forget((int) $user->id);
 
             // If the admin JUST turned multi-login OFF, clear the stale
             // session_id so a fresh single-session enforcement starts
@@ -395,6 +409,38 @@ class UsersController extends Controller
                 'error' => $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * The account type and modules from the form (2027-01-02, config/modules.php): the fields to save,
+     * or the reason they cannot be saved. Your own account, and the last admin, stay admins.
+     */
+    private function accessFrom(Request $request, ?User $user)
+    {
+        if (! ModuleAccess::hasColumns() || ! $request->has('accountType')) {
+            return [];
+        }
+        $type = (string) $request->input('accountType');
+        if (! in_array($type, [ModuleAccess::ADMIN, ModuleAccess::SUB], true)) {
+            return 'Pick the account type: Admin or Sub account.';
+        }
+        $asked = array_map('strval', array_filter((array) $request->input('modules', []), 'is_scalar'));
+        $modules = ModuleAccess::clean($asked);
+        if (count($modules) !== count(array_unique($asked))) {
+            return 'One of the ticked modules is not known. Reload the page and tick them again.';
+        }
+        if ($type === ModuleAccess::SUB && $user) {
+            if ((int) $user->id === (int) Auth::id()) {
+                return 'Your own account stays an Admin, so you can always manage the accounts.';
+            }
+            $admins = User::where('delete_status', 'active')->where('id', '!=', $user->id)
+                ->where(fn ($q) => $q->whereNull('accountType')->orWhere('accountType', '!=', ModuleAccess::SUB))->count();
+            if ($admins === 0) {
+                return 'This is the only Admin account: make another account an Admin first.';
+            }
+        }
+
+        return ['accountType' => $type, 'modules' => $type === ModuleAccess::SUB ? $modules : null];
     }
 
         /**

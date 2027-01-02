@@ -15,6 +15,8 @@
     <div id="mf">
         @if (! empty($a['sales']))
             @include('mailflows._sales_nav')
+        @elseif (! empty($a['crm']))
+            @include('mailflows._crm_nav')
         @endif
         {{-- Who sends --}}
         @if (! $sender['type'])
@@ -39,6 +41,9 @@
                             @if (! empty($a['sales']))
                                 Emails to {{ $a['name'] }}'s buyers that go out by themselves: reminders when a checkout is not paid, and when a receipt comes in, a payment is not accepted or a sale is paid.
                                 The ready-made ones are here switched off: open each, check its words and switch it on when it is right. Ignored sales and test payments never get them.
+                            @elseif (! empty($a['crm']))
+                                Emails to {{ $a['name'] }}'s contacts in the CRM: an offer to everyone whose email is live, a welcome for new contacts, a follow-up when a tag goes on,
+                                and the people you put in from the CRM's contacts. Contacts marked Do not email, bounced or unsubscribed never get them.
                             @elseif ($a['key'] === 'touristguide')
                                 Emails that go out by themselves when a business sends an inquiry, a traveler or a business owner signs up, or a business goes live; and newsletters.
                             @else

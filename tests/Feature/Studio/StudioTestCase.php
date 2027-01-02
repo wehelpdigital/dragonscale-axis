@@ -85,6 +85,7 @@ abstract class StudioTestCase extends TestCase
         Storage::fake('public');
         StudioSetting::forget();
         StudioBrand::forgetOwners();
+        \App\Support\ModuleAccess::forget(); // (2027-01-02) its memo of each account's modules, by id
         $this->travelTo(Carbon::parse(self::NOW, 'Asia/Manila'));
         $this->createTables();
     }
@@ -220,6 +221,8 @@ abstract class StudioTestCase extends TestCase
         (require base_path('database/migrations/2026_12_27_100000_studio_group_finder_batches.php'))->up();
         // (2026-12-31) each admin's own personal account; run before the users table, so no brand gets an owner here
         (require base_path('database/migrations/2026_12_31_300000_studio_personal_accounts.php'))->up();
+        // (2027-01-02) the Trivia pillar, TouristGuide.ph and Veterinary Dentistry
+        (require base_path('database/migrations/2027_01_02_500000_studio_touristguide_and_vetdentistry.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();
@@ -238,5 +241,7 @@ abstract class StudioTestCase extends TestCase
             $table->rememberToken();
             $table->timestamps();
         });
+        // (2027-01-02) admin / sub accounts (App\Support\ModuleAccess)
+        (require base_path('database/migrations/2027_01_02_100000_users_account_type_and_modules.php'))->up();
     }
 }

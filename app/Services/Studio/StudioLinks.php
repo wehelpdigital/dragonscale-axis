@@ -56,6 +56,7 @@ class StudioLinks
         'linkedin_page' => ['LinkedIn Page', 'bxl-linkedin', '#004182'],
         'pinterest' => ['Pinterest', 'bxl-pinterest', '#e60023'],
         'reddit' => ['Reddit', 'bxl-reddit', '#ff4500'],
+        'fbgroup' => ['Facebook group post', 'bx-group', '#4267b2'], // 2027-01-02
         'group' => ['Facebook groups', 'bx-group', '#4267b2'],
         'profile' => ['My Facebook profile', 'bx-user-circle', '#5b7bd5'],
     ];

@@ -51,6 +51,8 @@ class StudioFlowsController extends StudioBaseController
         'linkedin' => 'LinkedIn', 'x' => 'X', 'group' => 'Facebook Groups', 'profile' => 'My Facebook profile',
         // 2026-12-09
         'fbprofile' => 'Facebook profile', 'linkedin_page' => 'LinkedIn Page', 'pinterest' => 'Pinterest', 'reddit' => 'Reddit',
+        // 2027-01-02: a post made for a Facebook group (the Group Poster), not a share of a Page post
+        'fbgroup' => 'Facebook group post',
     ];
 
     /** Badge classes for a group share (CLAUDE.md §12: readable text on every fill). */

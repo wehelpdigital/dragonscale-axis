@@ -62,7 +62,7 @@
 
         <!-- Mailbox: the emails waiting for an answer (Services/Inbox/Waiting), on every page; the red number
              counts the ones not read yet, the list shows the read ones too (2026-12-31) -->
-        @if (\Illuminate\Support\Facades\Route::has('mailbox.waiting'))
+        @if (\Illuminate\Support\Facades\Route::has('mailbox.waiting') && \App\Support\ModuleAccess::can('mailbox'))
             @php $lfWaiting = \App\Modules\OutreachEngine\Services\Inbox\Waiting::summary((int) Auth::id()); @endphp
             <div class="dropdown d-inline-block" id="lfWaiting">
                 <button type="button" class="btn header-item noti-icon waves-effect" id="lfWaitingBtn"
@@ -148,7 +148,9 @@
         @endif
 
         <!-- Facebook > Marketplace manager: the chats waiting for an answer (FbmWaiting), on every page -->
-        @include('facebook.marketplace._waiting-topbar')
+        @if (\App\Support\ModuleAccess::can('facebook'))
+            @include('facebook.marketplace._waiting-topbar')
+        @endif
 
         <div class="dropdown d-inline-block">
             <button type="button" class="btn header-item waves-effect" id="page-header-user-dropdown"

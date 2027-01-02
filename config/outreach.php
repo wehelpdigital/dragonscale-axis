@@ -80,6 +80,13 @@ return [
             'color' => '#0a6e99',
             'aliases' => ['ftt'],
         ],
+        // 2027-01-02: its own module too (app/Modules/VetDentistry, config/vetdentistry.php); its
+        // website is set where it is used (SEO Manager, Veterinary Dentistry > WordPress sites)
+        'vetdentistry' => [
+            'name' => 'Veterinary Dentistry',
+            'color' => '#0f766e',
+            'aliases' => ['vet dentistry', 'veterinary dentistry', 'vd'],
+        ],
     ],
 
 ];

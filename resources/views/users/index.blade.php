@@ -75,6 +75,14 @@
                                                         <i class="bx bx-devices"></i> Multi-login
                                                     </span>
                                                 @endif
+                                                @if(($user->accountType ?? 'admin') === 'sub')
+                                                    @php $mods = \App\Support\ModuleAccess::labels($user); @endphp
+                                                    <span class="badge bg-warning text-dark ms-2" title="{{ $mods ? 'Opens only: ' . implode(', ', $mods) : 'No module ticked yet' }}">
+                                                        <i class="bx bx-shield-quarter"></i> Sub account{{ $mods ? ' · ' . count($mods) : '' }}
+                                                    </span>
+                                                @else
+                                                    <span class="badge bg-light text-dark ms-2" title="Every part of DS AXIS, and the accounts"><i class="bx bx-shield"></i> Admin</span>
+                                                @endif
                                             </div>
                                         </td>
                                         <td>{{ $user->email }}</td>

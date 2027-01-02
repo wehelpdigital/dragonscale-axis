@@ -55,6 +55,7 @@
         anee: { libFoot: 'Sagot sa comments 👇' },
         johntugare: { libFoot: 'Tell me in the comments 👇' },
         fridaytech: { libFoot: 'Sagot sa comments 👇' },
+        touristguide: { libFoot: 'Tell us in the comments 👇' },
         dragonscale: { libFoot: 'Vote in the comments 👇' },
         salpakan: { libFoot: 'Vote in the comments 👇' },
     });
@@ -202,6 +203,86 @@
                 ];
                 column(words, st.col.x, st.col.w, st.range, { g });
                 return { bg: PAGE, layers: [...st.layers, ...words] };
+            },
+        },
+    });
+
+    /**
+     * Trivia (2027-01-02, TouristGuide.ph's trivia pillar): the words by role
+     * like the others: label ("DID YOU KNOW?"), headline (the fact or a
+     * question) and sub (the answer, the one-line why). libttri: a "?" with the
+     * label, the fact on a card, the answer on a highlighted card, a photo;
+     * libttri2: the trivia on a full, darkened photo with a "?" sticker.
+     */
+    D.addSamples({
+        generic: {
+            triLabel: 'DID YOU KNOW?', triHead: 'Your *surprising* fact goes here', triSub: 'One short line on why it is true.',
+            triAsk: 'A *question* people can guess?', triAnswer: 'The answer, in one short line.',
+        },
+        touristguide: {
+            triLabel: 'DID YOU KNOW?', triHead: 'The Philippines has *7,641* islands', triSub: 'A 2016 count by the national mapping agency found 534 more than the old 7,107.',
+            triAsk: 'Why are they called the *Chocolate Hills*?', triAnswer: 'In the dry season, the grass on these Bohol hills turns brown, like chocolate.',
+        },
+    });
+
+    D.addTemplates('photo', {
+        libttri: {
+            label: 'Trivia card + photo', hint: 'A "?" and the label, the fact on a card, the answer, a photo',
+            make(W, H, s) {
+                const g = shape(W, H);
+                // fromTemplate makes the words this much bigger on a wide or story canvas: the label beside the "?" keeps up
+                const grow = g.land ? 1.2 : g.tall ? 1.08 : 1;
+                const col = g.land ? { x: g.M, w: 0.43 } : { x: g.M, w: g.CW };
+                const range = pick(g, [0.18, 0.9], [0.13, 0.935], [0.12, 0.935], [0.11, 0.94]);
+                const pad = pick(g, 36, 40, 44, 46), bs = pick(g, 32, 36, 38, 42);
+                const mark = T({ name: 'Trivia mark', kind: 'badge', text: '?', size: bs });
+                const head = HEAD({ text: s.triHead, size: pick(g, 50, 56, 62, 76), color: 'k.panelInk', lh: 1.08 });
+                column([mark, head], col.x, col.w, range, { g });
+                // the label on the "?" row, rides with it (a label chip is about 1.8 times its size tall)
+                const lx = col.x + g.fx(bs * 2 * grow + 24);
+                const label = LABEL({ text: s.triLabel, x: lx, w: col.x + col.w - lx, y: mark.y + g.fy((bs * 2 - 54) / 2 * grow), with: mark.id });
+                // the fact on a card (only the headline in it: a post without a label or an answer keeps it)
+                head.x += g.fx(pad);
+                head.w -= g.fx(pad) * 2;
+                head.gap = 30 + pad;
+                const card = PANEL({ name: 'Fact card', x: col.x, w: col.w, wrap: [head.id], pad });
+                // the answer on a highlighted card under it
+                const a = badgeRow(g, col.x, col.w, '!', s.triSub, card.id, 20, { role: 'sub', name: 'Answer', badgeName: 'Answer mark', cardName: 'Answer card', cardTone: 'hl', size: pick(g, 26, 30, 32, 36) });
+                if (g.land) {
+                    return { bg: PAGE, layers: [P({ name: 'Photo', frame: 'kit', x: 0.53, y: 0.08, w: 0.42, h: 0.84 }), LOGO({ x: g.M, y: 0.07, w: 0.3, size: 34 }), mark, label, card, head, ...a] };
+                }
+                // the photo takes the room left under the words
+                const photo = P({ name: 'Photo', frame: 'kit', x: col.x, w: col.w, after: a[0].id, gap: 36, fillTo: range[1], minH: g.square ? 0.24 : 0.28, maxH: 0.7 });
+                return { bg: PAGE, layers: [LOGO({ x: g.M, y: 0.045, w: 0.4, size: g.square ? 36 : 40 }), mark, label, card, head, ...a, photo] };
+            },
+        },
+        libttri2: {
+            label: 'Trivia on a full photo', hint: 'The photo fills the post, a "?" sticker, the trivia on it',
+            make(W, H, s) {
+                const g = shape(W, H);
+                const grow = g.land ? 1.2 : g.tall ? 1.08 : 1;
+                const words = [
+                    LABEL({ text: s.triLabel, ink: 'k.hl' }),
+                    HEAD({ text: s.triAsk, size: pick(g, 60, 68, 74, 90), color: 'k.onDark', shadow: true }),
+                    SUB({ text: s.triAnswer, size: pick(g, 28, 32, 34, 40), color: 'white@0.9', shadow: true }),
+                ];
+                column(words, g.M, g.land ? 0.6 : g.CW, pick(g, [0.36, 0.93], [0.42, 0.93], [0.46, 0.94], [0.5, 0.93]), { g });
+                // the trivia sticker: a "?" on a burst in the top right corner (the "?" about half the burst's width)
+                const bw = pick(g, 0.12, 0.2, 0.22, 0.26), bh = g.sq(bw);
+                const bx = 1 - g.M - bw, by = pick(g, 0.06, 0.04, 0.035, 0.03);
+                const size = Math.round(bw * W / g.u * 0.5 / grow);
+                return {
+                    bg: { fill: 'black' },
+                    layers: [
+                        P({ name: 'Photo', x: 0, y: 0, w: 1, h: 1 }),
+                        S({ name: 'Shade', x: 0, y: 0, w: 1, h: 0.22, fill: 'black@0.45', fill2: 'black@0', angle: 90 }),
+                        S({ name: 'Shade', x: 0, y: g.land ? 0.18 : 0.3, w: 1, h: g.land ? 0.82 : 0.7, fill: 'black@0', fill2: 'black@0.9', angle: 90 }),
+                        LOGO({ x: g.M, y: 0.055, w: g.land ? 0.3 : 0.4, size: g.land ? 34 : 40, white: 'light' }),
+                        S({ name: 'Trivia sticker', shape: 'burst', fill: 'k.btn', kitOutline: true, shadow: true, x: bx, y: by, w: bw, h: bh, rot: -10 }),
+                        T({ name: 'Trivia mark', text: '?', x: bx, w: bw, y: by + bh / 2 - g.fy(size * grow * 0.52), size, weight: 900, color: 'k.btnInk', hl: '', align: 'center', lh: 1, rot: -10 }),
+                        ...words,
+                    ],
+                };
             },
         },
     });

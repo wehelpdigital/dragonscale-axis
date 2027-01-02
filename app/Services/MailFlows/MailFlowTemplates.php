@@ -2,6 +2,7 @@
 
 namespace App\Services\MailFlows;
 
+use App\Modules\Crm\Services\CrmFlows;
 use App\Services\Sales\SalesFlows;
 
 /**
@@ -15,6 +16,9 @@ class MailFlowTemplates
     {
         if (SalesFlows::is($audience)) {
             return self::sales($audience);
+        }
+        if (CrmFlows::is($audience)) {
+            return self::crm($audience);
         }
 
         return $audience === 'salpakan' ? self::salpakan() : self::touristguide();
@@ -65,6 +69,63 @@ class MailFlowTemplates
     private static function flow(array $steps): array
     {
         return ['version' => 1, 'steps' => $steps];
+    }
+
+    /** The CRM's (2027-01-02): an offer to live emails, a welcome for new contacts, a follow-up when a tag goes on. */
+    private static function crm(string $audience): array
+    {
+        self::$n = 0;
+        $name = CrmFlows::audience($audience)['name'];
+        $team = 'The ' . $name . ' team';
+
+        return [
+            'offer' => [
+                'name' => 'An offer to everyone whose email is live',
+                'about' => 'Everyone of ' . $name . ' who replied, clicked or opened gets an offer, then one reminder to those who did not open it. Write the offer first.',
+                'graph' => self::flow([
+                    self::start('newsletter', ['segment' => 'live', 'perDay' => 60]),
+                    self::email('{first_name|Hi}, something for {business_name|you}', "Hi {first_name|there},\n\n(Write the offer here: what it is, who it is for, and what they get.)\n\nIf it is not for you, just reply and tell me, and I will not bring it up again.\n\n" . $team),
+                    self::check('opened', 4, [self::end('Opened the offer')], [
+                        self::email('Re: {first_name|Hi}, something for {business_name|you}', "Hi {first_name|there},\n\nJust bringing this up once more in case it got buried.\n\n(One or two lines: the offer again, and the easiest way to say yes.)\n\n" . $team),
+                        self::end('Reminded once'),
+                    ]),
+                ]),
+            ],
+            'welcome' => [
+                'name' => 'Welcome a new contact',
+                'about' => 'Someone becomes a contact of ' . $name . ' (from Lead Finder, by hand or from a CSV): a short hello, then a second email a week later unless they wrote back.',
+                'graph' => self::flow([
+                    self::start('new_contact'),
+                    self::wait(1, 'days'),
+                    self::email('Thanks for being in touch, {first_name|there}', "Hi {first_name|there},\n\n(Say who you are in one line and what " . $name . " does for businesses like {business_name|yours}.)\n\n" . $team),
+                    self::check('replied', 7, [self::end('They wrote back')], [
+                        self::email('One thing that may help {business_name|you}', "Hi {first_name|there},\n\n(One useful tip or link for them, no selling.)\n\n" . $team),
+                        self::end('Welcomed'),
+                    ]),
+                ]),
+            ],
+            'tagged' => [
+                'name' => 'Follow up when a tag goes on',
+                'about' => 'The moment a contact gets the tag you pick (for example "Interested"), an email goes out; a reminder three days later if they did not open it.',
+                'graph' => self::flow([
+                    self::start('tagged'),
+                    self::email('{first_name|Hi}, here is what I promised', "Hi {first_name|there},\n\n(What this tag means they want, and the next step.)\n\n" . $team),
+                    self::check('opened', 3, [self::end('Opened')], [
+                        self::email('Re: {first_name|Hi}, here is what I promised', "Hi {first_name|there},\n\nIn case you missed it: (the next step again).\n\n" . $team),
+                        self::end('Reminded once'),
+                    ]),
+                ]),
+            ],
+            'manual' => [
+                'name' => 'People I put in from the CRM',
+                'about' => 'Nobody goes in by themselves: you put people in from the CRM\'s contacts (one, the ticked ones, or all that match a filter).',
+                'graph' => self::flow([
+                    self::start('manual'),
+                    self::email('{first_name|Hi}', "Hi {first_name|there},\n\n(Your email.)\n\n" . $team),
+                    self::end('Sent'),
+                ]),
+            ],
+        ];
     }
 
     private static function touristguide(): array

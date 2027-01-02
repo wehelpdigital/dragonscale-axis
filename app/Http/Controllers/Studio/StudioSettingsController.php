@@ -86,6 +86,10 @@ class StudioSettingsController extends StudioBaseController
     {
         $section = (string) $request->input('section');
         $uid = $this->uid();
+        // 2027-01-02: the platform apps and the AI keys are every admin's: a sub account cannot change them
+        if (in_array($section, ['apps', 'ai'], true) && \App\Support\ModuleAccess::sharedSettingsLocked($uid)) {
+            return $this->fail('The platform apps and the AI keys are set by an admin.', 403);
+        }
         if ($section === 'apps') {
             $app = (string) $request->input('app');
             if (! array_key_exists($app, StudioPlatforms::offeredApps())) {
@@ -167,6 +171,10 @@ class StudioSettingsController extends StudioBaseController
         $brand = $request->filled('id') ? StudioBrand::active()->visibleTo($this->uid())->find((int) $request->input('id')) : null;
         if ($request->filled('id') && ! $brand) {
             return $this->fail('Company not found.', 404);
+        }
+        // 2027-01-02: companies are every admin's: a sub account may change its own company's details, never add or remove one
+        if (\App\Support\ModuleAccess::sharedSettingsLocked($this->uid()) && (! $brand || $request->input('action') === 'delete')) {
+            return $this->fail('Only an admin adds or removes companies.', 403);
         }
         if ($request->input('action') === 'delete') {
             if (! $brand) {
@@ -250,6 +258,9 @@ class StudioSettingsController extends StudioBaseController
         if ($request->input('action') === 'delete') {
             if (! $theme) {
                 return $this->fail('Theme not found.', 404);
+            }
+            if (\App\Support\ModuleAccess::sharedSettingsLocked($this->uid())) {
+                return $this->fail('Only an admin removes themes.', 403);
             }
             if (StudioTheme::active()->count() <= 1) {
                 return $this->fail('Keep at least one theme.');
@@ -336,7 +347,7 @@ class StudioSettingsController extends StudioBaseController
                 return $this->fail($brand->name . ' does not post to ' . (config('studio.platforms.' . $platform . '.label') ?: $platform) . ' yet: tick it under the company (change) first.');
             }
             try {
-                $account = \App\Services\Studio\StudioExtensionPosts::addAccount($brand, $platform, $request->only(['subreddit', 'username', 'postAs', 'gapDays', 'flair', 'notes']), $this->uid());
+                $account = \App\Services\Studio\StudioExtensionPosts::addAccount($brand, $platform, $request->only(['subreddit', 'username', 'postAs', 'gapDays', 'flair', 'notes', 'groupUrl', 'groupName']), $this->uid());
             } catch (\InvalidArgumentException $e) {
                 return $this->fail($e->getMessage());
             }

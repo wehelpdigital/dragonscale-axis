@@ -271,6 +271,51 @@ class StudioPostLibraryTest extends StudioTestCase
         $this->assertSame('libwquote', StudioLibraryPost::find($id)->template);
     }
 
+    public function test_touristguide_ph_has_its_own_ready_made_posts_with_more_trivia_on_its_trivia_cards(): void
+    {
+        // 2027-01-02: the real files of database/data/studio-library/touristguideph
+        config(['studio.library.starter_dir' => database_path('data/studio-library')]);
+        $posts = StudioPostLibrary::starterPosts('touristguideph');
+        $this->assertGreaterThanOrEqual(50, count($posts));
+
+        $codes = StudioPostLibrary::PILLAR_CODES;
+        $hosts = (array) config('studio.library.photo_hosts');
+        $byPillar = [];
+        foreach ($posts as $p) {
+            $this->assertMatchesRegularExpression('/^touristguideph-([a-z]{3})-\d{3}$/', $p['key']);
+            $code = explode('-', $p['key'])[1];
+            $this->assertSame($codes[$code] ?? null, $p['pillar'], $p['key'] . ': its key names another pillar');
+            $this->assertNotSame('', trim((string) ($p['captions']['facebook'] ?? '')), $p['key'] . ' has no Facebook caption');
+            if (($p['words']['quoteType'] ?? '') !== 'original') { // a quote of its own has no source
+                $this->assertNotEmpty($p['sources'] ?? [], $p['key'] . ' says where its facts come from');
+            }
+            if (! empty($p['image']['url'])) {
+                $host = (string) parse_url($p['image']['url'], PHP_URL_HOST);
+                $this->assertTrue(collect($hosts)->contains(fn ($h) => $host === $h || str_ends_with($host, '.' . $h)), $p['key'] . ': photo from ' . $host);
+            }
+            $byPillar[$p['pillar']] = ($byPillar[$p['pillar']] ?? 0) + 1;
+        }
+        // more trivia than any other pillar
+        arsort($byPillar);
+        $this->assertSame('trivia', array_key_first($byPillar));
+
+        // its trivia posts take its own trivia cards, the other companies the shared list
+        $this->assertSame(['libttri', 'libttri2', 'libttri'], [
+            StudioPostLibrary::templateFor('trivia', 1, 'touristguideph'),
+            StudioPostLibrary::templateFor('trivia', 2, 'touristguideph'),
+            StudioPostLibrary::templateFor('trivia', 3, 'touristguideph'),
+        ]);
+        $this->assertSame('libtop', StudioPostLibrary::templateFor('trivia', 1, 'aneeio'));
+
+        $tg = $this->brand('touristguideph');
+        $this->actingAs($this->admin())->getJson(route('studio-posts.data', ['brandId' => $tg->id]))->assertOk()
+            ->assertJsonPath('data.loaded', count($posts));
+        $trivia = StudioPostPillar::where('pillarKey', 'trivia')->value('id');
+        $this->assertNotNull($trivia, 'the Trivia pillar is there for every company');
+        $this->assertSame(['libttri', 'libttri2'], StudioLibraryPost::where('brandId', $tg->id)->where('pillarId', $trivia)
+            ->distinct()->orderBy('template')->pluck('template')->all());
+    }
+
     public function test_a_caption_names_the_companys_current_website(): void
     {
         $caps = ['linkedin' => "Fix the first screen.\n\nMore on my site: {website}\n\nDoes yours pass?", 'x' => 'No link here.'];
@@ -489,7 +534,7 @@ class StudioPostLibraryTest extends StudioTestCase
     public function test_pillars_can_be_added_renamed_and_only_deleted_when_empty(): void
     {
         $admin = $this->admin();
-        $this->assertSame(9, StudioPostPillar::count()); // the 8 pillars of 2026-12-07 + PH celebrations
+        $this->assertSame(10, StudioPostPillar::count()); // the 8 pillars of 2026-12-07 + PH celebrations + Trivia (2027-01-02)
         $list = $this->actingAs($admin)->postJson(route('studio-posts.pillar'), ['op' => 'add', 'name' => 'Behind the scenes', 'color' => '#123456'])->assertOk()->json('data');
         $new = collect($list)->firstWhere('name', 'Behind the scenes');
         $this->assertSame(['behind_the_scenes', '#123456'], [$new['key'], $new['color']]);

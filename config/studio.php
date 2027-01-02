@@ -69,6 +69,9 @@ return [
         'linkedin' => ['label' => 'LinkedIn profile', 'icon' => 'bxl-linkedin-square', 'color' => '#0a66c2', 'app' => 'linkedin', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800, 'oneForAll' => true, 'text' => true, 'link' => true, 'images' => 20],
         'linkedin_page' => ['label' => 'LinkedIn Page', 'icon' => 'bxl-linkedin', 'color' => '#004182', 'app' => 'linkedin_pages', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800, 'off' => true, 'text' => true, 'link' => true, 'images' => 20], // off 2026-12-09: LinkedIn posts go on the admin's own profile
         'pinterest' => ['label' => 'Pinterest', 'icon' => 'bxl-pinterest', 'color' => '#e60023', 'app' => 'pinterest', 'video' => true, 'image' => true, 'captionMax' => 500, 'titleMax' => 100, 'maxSeconds' => 900, 'text' => false, 'link' => 'image', 'images' => 5],
+        // 2027-01-02: a Facebook group the company posts in (one account per group, its address in profileUrl), posted by
+        // the Sharer extension 1.22.0 in the group's own post box (Veterinary Dentistry's Group Poster)
+        'fbgroup' => ['label' => 'Facebook group', 'icon' => 'bx-group', 'color' => '#4267b2', 'app' => 'extension', 'video' => true, 'image' => true, 'captionMax' => 5000, 'maxSeconds' => 900, 'text' => true, 'link' => true, 'images' => 10, 'mixed' => true],
         'reddit' => ['label' => 'Reddit', 'icon' => 'bxl-reddit', 'color' => '#ff4500', 'app' => 'extension', 'video' => false, 'image' => true, 'captionMax' => 10000, 'titleMax' => 300, 'maxSeconds' => 0, 'text' => true, 'link' => true, 'images' => 20],
         'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'color' => '#000000', 'app' => 'x', 'video' => true, 'image' => true, 'captionMax' => 280, 'maxSeconds' => 140, 'off' => true, 'text' => true, 'link' => true, 'images' => 4],
     ],
@@ -105,6 +108,8 @@ return [
         'Lilita One', 'Fredoka',
         // John Tugare's site: headings and text
         'Raleway',
+        // touristguide.ph's own headings (2027-01-02)
+        'Plus Jakarta Sans',
     ],
 
     'upload' => [
@@ -177,6 +182,7 @@ return [
         // account platforms that post a file made for another one (same picture and caption)
         'file_for' => [
             'fbprofile' => 'facebook',
+            'fbgroup' => 'facebook',
             'linkedin_page' => 'linkedin',
         ],
         // the design template for each pillar (the Nth post takes the Nth, round)
@@ -190,11 +196,17 @@ return [
             'questions' => ['libask'],
             'myth_fact' => ['libmyth'],
             'ph_celebrations' => ['libfull', 'libtop', 'libsplit'],
+            // 2027-01-02: one surprising fact a post
+            'trivia' => ['libtop', 'libfull', 'libsplit'],
             '*' => ['libtop', 'libsplit', 'libfull'],
         ],
         // a company's own templates per pillar, over the ones above (2026-12-24: John Tugare's
         // posts are words only, in his facets look, on the libw* templates of studio-design-library.js)
         'brand_templates' => [
+            // 2027-01-02: TouristGuide.ph's trivia posts on its own trivia cards (studio-design-library.js)
+            'touristguideph' => [
+                'trivia' => ['libttri', 'libttri2'],
+            ],
             'johntugare' => [
                 'educational' => ['libwhead', 'libwpanel'],
                 'critical_opinion' => ['libwbold', 'libwhead'],

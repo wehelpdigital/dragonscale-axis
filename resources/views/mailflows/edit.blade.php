@@ -84,6 +84,8 @@ $(document).ready(function () {
     const pick = (list, v) => { const hit = (list || []).find((o) => String(o.value) === String(v)); return hit ? hit.label : null; };
     const isEvent = (d) => (CTX.eventTriggers || []).includes(d.trigger);
     const isSale = () => !!CTX.sales;
+    const isCrm = () => !!CTX.crm;
+    const needsTag = (d) => isCrm() && (d.trigger === 'tagged' || (d.trigger === 'newsletter' && d.segment === 'tag'));
 
     function stepPreview(node) {
         return new Promise(function (resolve, reject) {
@@ -107,11 +109,13 @@ $(document).ready(function () {
     const KINDS = {
         start: {
             label: 'Start', icon: 'bx bx-play-circle', color: '#34c38f', addable: false, fixed: true, single: true,
-            defaults: { trigger: '', days: 14, minGames: 1, segment: '', ongoing: false, backfillDays: 0, perDay: 200, hours: 2, itemType: '', alsoCancelled: false, keepGoingWhenPaid: false },
+            defaults: { trigger: '', days: 14, minGames: 1, segment: '', ongoing: false, backfillDays: 0, perDay: 200, hours: 2, itemType: '', alsoCancelled: false, keepGoingWhenPaid: false, tagId: 0, source: '' },
             title: function (d, n, ctx) { return pick(ctx.triggers, d.trigger) || 'Who goes in? (pick it)'; },
             summary: function (d, n, ctx) {
                 const bits = [];
                 if (d.trigger === 'inactive') { bits.push('No match for ' + dur(d.days, 'days') + (d.minGames > 0 ? ' · played ' + d.minGames + '+ matches before' : '')); }
+                if (needsTag(d)) { bits.push('Tag: ' + (pick(ctx.tags, d.tagId) || 'pick the tag')); }
+                if (isCrm() && d.trigger === 'new_contact' && d.source) { bits.push(pick(ctx.sources, d.source) || d.source); }
                 if (d.trigger === 'newsletter') {
                     bits.push('To: ' + (pick(ctx.segments, d.segment) || 'pick a group') + (['active', 'inactive'].includes(d.segment) ? ' (' + dur(d.days, 'days') + ')' : ''));
                     bits.push(d.ongoing ? 'People who join the group later go in too' : 'Once, to the people there are when it is switched on');
@@ -121,11 +125,14 @@ $(document).ready(function () {
                     bits.push(d.keepGoingWhenPaid ? 'Keeps going after they pay' : 'Stops when they pay, send a receipt or pay another order');
                 }
                 if (isSale() && d.itemType) { bits.push('Only: ' + (pick(ctx.itemTypes, d.itemType) || d.itemType)); }
-                if ((isEvent(d) || d.trigger === 'new_player' || isSale()) && d.backfillDays > 0) { bits.push('Also ' + (isSale() ? 'sales' : 'people') + ' from the ' + dur(d.backfillDays, 'days') + ' before it was switched on'); }
+                if ((isEvent(d) || d.trigger === 'new_player' || isSale() || (isCrm() && ['new_contact', 'tagged'].includes(d.trigger))) && d.backfillDays > 0) { bits.push('Also ' + (isSale() ? 'sales' : 'people') + ' from the ' + dur(d.backfillDays, 'days') + ' before it was switched on'); }
                 bits.push('Up to ' + (parseInt(d.perDay, 10) || 0) + ' new people a day');
                 return bits.join('\n');
             },
             get editorNote() {
+                if (isCrm()) {
+                    return 'A contact goes into a flow once (for "Someone gets a tag": each time the tag is put on again). Contacts marked Do not email, with a bounced address, unsubscribed or on Lead Finder\'s do-not-email list never go in, and marking one Do not email ends its emails.';
+                }
                 return isSale()
                     ? 'Each sale goes into a flow once, from the time the flow is first switched on. Test payments, ignored sales and buyers who unsubscribed never go in, and ignoring a sale ends its emails.'
                     : 'A person goes into a flow once (a player who stops playing again later goes in again). Unsubscribed people, and players who opted out of emails in the game, never go in.';
@@ -137,6 +144,9 @@ $(document).ready(function () {
                     { key: 'minGames', type: 'number', label: 'Only players with at least', suffix: 'matches', min: 0, max: 100000, col: 6, showIf: (d) => d.trigger === 'inactive',
                       help: '1 = everyone who ever played. 0 counts people who signed up and never played.' },
                     { key: 'segment', type: 'select', label: 'The group', placeholder: '- Pick a group -', options: ctx.segments, showIf: (d) => d.trigger === 'newsletter' },
+                    { key: 'tagId', type: 'select', label: 'The tag', placeholder: (ctx.tags || []).length ? '- Pick a tag -' : 'No tags yet (CRM > Fields & tags)', options: ctx.tags || [], showIf: (d) => needsTag(d) },
+                    { key: 'source', type: 'select', label: 'New contacts', options: ctx.sources || [], showIf: (d) => isCrm() && d.trigger === 'new_contact',
+                      help: 'Lead Finder puts in by itself everyone whose email is live (they replied, opened or got an email that did not bounce).' },
                     { key: 'days', type: 'number', label: 'Lately / stopped = in the last', suffix: 'days', min: 1, max: 365, col: 6,
                       showIf: (d) => d.trigger === 'newsletter' && ['active', 'inactive'].includes(d.segment) },
                     { key: 'ongoing', type: 'checkbox', label: 'People who join the group later go in too', showIf: (d) => d.trigger === 'newsletter',
@@ -148,7 +158,7 @@ $(document).ready(function () {
                     { key: 'keepGoingWhenPaid', type: 'checkbox', label: 'Keep going after they pay', showIf: (d) => isSale() && d.trigger === 'abandoned',
                       help: 'Off: the reminders stop the moment the order is paid, a receipt comes in, or they pay another order.' },
                     { key: 'backfillDays', type: 'number', label: isSale() ? 'When switched on, also take sales from the last' : 'When switched on, also take people from the last', suffix: 'days', min: 0, max: 365, col: 6,
-                      showIf: (d) => isEvent(d) || d.trigger === 'new_player' || isSale(), help: '0 = only what happens from now on.' },
+                      showIf: (d) => isEvent(d) || d.trigger === 'new_player' || isSale() || (isCrm() && ['new_contact', 'tagged'].includes(d.trigger)), help: '0 = only what happens from now on.' },
                     { key: 'perDay', type: 'number', label: 'New people a day, at most', min: 1, max: 5000, col: 6 },
                     { type: 'note', text: function () { return CTX.reachText || ''; }, showIf: function () { return !!CTX.reachText; } }
                 ];

@@ -1516,7 +1516,7 @@ class StudioGroupShares
     // Reports
     // ------------------------------------------------------------------
 
-    /** Task ids the extension may report: test, a profile share's number, gv-/gs-/gc-/gf-/gj-N, pm-gN / pm-pN / pm-tN (a profile post's numbers, 2026-12-30), pp-/rp-N (scheduled posts, 2026-12-09), tp-N (TikTok, 2026-12-26). */
+    /** Task ids the extension may report: test, a profile share's number, gv-/gs-/gc-/gf-/gj-N, pm-gN / pm-pN / pm-tN (a profile post's numbers, 2026-12-30), pp-/rp-N (scheduled posts, 2026-12-09), tp-N (TikTok, 2026-12-26), gp-N (a post in a Facebook group, 2027-01-02). */
     public static function validTaskId($taskId): bool
     {
         if (! is_scalar($taskId) || is_bool($taskId)) {
@@ -1524,7 +1524,8 @@ class StudioGroupShares
         }
         $id = (string) $taskId;
 
-        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj|pp|rp|tp)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gpt]\d{1,18}$/', $id)
+        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gpt]\d{1,18}$/', $id)
+            || StudioExtensionPosts::ownsTaskId($id) // pp-/rp-/tp-/gp-N: the scheduled posts the extension makes
             || FbFriends::ownsTaskId($id) // fs-/fl-/fa-/fc-/fx-/fm-N: the friend finder (2026-12-17)
             || FbMarketplace::ownsTaskId($id) // ms-/mt-/mi-/ml-N: the Marketplace manager (2026-12-23)
             || FbComments::ownsTaskId($id); // ca-/cp-/cr-/iv-N: the Comments manager and Invite people (2026-12-29)

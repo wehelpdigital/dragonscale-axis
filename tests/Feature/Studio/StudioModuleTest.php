@@ -102,9 +102,20 @@ class StudioModuleTest extends StudioTestCase
 
     public function test_the_migrations_seed_the_companies_and_their_themes(): void
     {
-        // three companies at first; Friday Tech Tambayan came 2026-12-09
-        $this->assertSame(['aneeio', 'johntugare', 'dragonscalegames', 'fridaytechtambayan'], \App\Models\StudioBrand::ordered()->pluck('brandKey')->all());
-        $this->assertSame(['anee', 'dragonscale', 'salpakan', 'johntugare', 'fridaytech'], \App\Models\StudioTheme::ordered()->pluck('themeKey')->all());
+        // three companies at first; Friday Tech Tambayan came 2026-12-09, TouristGuide.ph and Veterinary Dentistry 2027-01-02
+        $this->assertSame(['aneeio', 'johntugare', 'dragonscalegames', 'fridaytechtambayan', 'touristguideph', 'vetdentistry'], \App\Models\StudioBrand::ordered()->pluck('brandKey')->all());
+        $this->assertSame(['anee', 'dragonscale', 'salpakan', 'johntugare', 'fridaytech', 'touristguide', 'vetdentistry'], \App\Models\StudioTheme::ordered()->pluck('themeKey')->all());
+        $tg = $this->brand('touristguideph');
+        $this->assertSame(['TouristGuide.ph', 'https://touristguide.ph', 'touristguide', ['facebook', 'instagram', 'youtube', 'tiktok', 'pinterest', 'linkedin']],
+            [$tg->name, $tg->website, $tg->theme->themeKey, $tg->platforms]);
+        $this->assertSame(['fbgroup', 'facebook'], $this->brand('vetdentistry')->platforms);
+        foreach (['tg-mark.png', 'tg-logo.png', 'tg-logo-white.png'] as $f) {
+            $this->assertFileExists(public_path('studio-app/brands/' . $f));
+        }
+        // run again: nothing added twice
+        (require base_path('database/migrations/2027_01_02_500000_studio_touristguide_and_vetdentistry.php'))->up();
+        $this->assertSame(6, \App\Models\StudioBrand::count());
+        $this->assertSame(1, \App\Models\StudioPostPillar::where('pillarKey', 'trivia')->count());
         $this->assertNotNull($this->brand('dragonscalegames')->theme);
     }
 

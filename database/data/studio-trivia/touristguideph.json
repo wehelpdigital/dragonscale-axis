@@ -1,0 +1,479 @@
+{
+    "note": "Ready-made trivia cards for the Studio video editor (Trivia tab), for TouristGuide.ph. Every fact is true and checkable (source: the TouristGuide.ph page first, then the source it was checked against); no made-up numbers. *word* = highlight. Clear English for international travellers.",
+    "brandKey": "touristguideph",
+    "themeKey": "touristguide",
+    "topics": [
+        {
+            "key": "islands",
+            "label": "Islands & nature"
+        },
+        {
+            "key": "history",
+            "label": "History & heritage"
+        },
+        {
+            "key": "festivals",
+            "label": "Festivals"
+        },
+        {
+            "key": "food",
+            "label": "Food"
+        },
+        {
+            "key": "languages",
+            "label": "Languages & words"
+        },
+        {
+            "key": "crafts",
+            "label": "Culture & crafts"
+        },
+        {
+            "key": "wildlife",
+            "label": "Wildlife"
+        }
+    ],
+    "items": [
+        {
+            "key": "tg-001",
+            "topic": "islands",
+            "body": "By the newer count of the national mapping agency, the Philippines has *7,641* islands, not the 7,107 of old schoolbooks.",
+            "source": "TouristGuide.ph, Philippines geography facts (https://touristguide.ph/philippines-trivia/philippines-geography-facts); Wikipedia, List of islands of the Philippines (https://en.wikipedia.org/wiki/List_of_islands_of_the_Philippines)"
+        },
+        {
+            "key": "tg-002",
+            "topic": "islands",
+            "body": "What is the highest mountain in the Philippines?",
+            "answer": "*Mount Apo* in Mindanao, about 2,954 m",
+            "source": "TouristGuide.ph, Philippines geography facts (https://touristguide.ph/philippines-trivia/philippines-geography-facts); Wikipedia, Mount Apo (https://en.wikipedia.org/wiki/Mount_Apo)"
+        },
+        {
+            "key": "tg-003",
+            "topic": "islands",
+            "body": "The *Emden Deep* in the Philippine Trench lies 10,540 m below the sea, the third deepest spot on Earth.",
+            "source": "TouristGuide.ph, Philippines nature world records (https://touristguide.ph/philippines-trivia/philippines-nature-world-records); University of the Philippines Diliman, 1st Filipino to reach Emden Deep, 3rd deepest spot on Earth (https://upd.edu.ph/1st-filipino-to-reach-emden-deep-3rd-deepest-spot-on-earth/)"
+        },
+        {
+            "key": "tg-004",
+            "topic": "islands",
+            "body": "*Vulcan Point* is an island in a lake, on an island in a lake, on an island: Taal Volcano in Batangas.",
+            "source": "TouristGuide.ph, Guinness World Records in the Philippines (https://touristguide.ph/philippines-trivia/guinness-world-records-philippines); Wikipedia, Vulcan Point (https://en.wikipedia.org/wiki/Vulcan_Point)"
+        },
+        {
+            "key": "tg-005",
+            "topic": "islands",
+            "body": "The Puerto Princesa *underground river* runs 8.2 km, and its lower half rises and falls with the tide of the sea.",
+            "source": "TouristGuide.ph, Philippines nature world records (https://touristguide.ph/philippines-trivia/philippines-nature-world-records); City of Puerto Princesa, Puerto Princesa Underground River (https://undergroundriver.puertoprincesa.ph/)"
+        },
+        {
+            "key": "tg-006",
+            "topic": "islands",
+            "body": "Why are Bohol's Chocolate Hills called that?",
+            "answer": "In the dry season the grass on the mounds turns *chocolate brown*",
+            "source": "TouristGuide.ph, Philippines nature world records (https://touristguide.ph/philippines-trivia/philippines-nature-world-records); UNESCO World Heritage Centre, Chocolate Hills Natural Monument (https://whc.unesco.org/en/tentativelists/5024/)"
+        },
+        {
+            "key": "tg-007",
+            "topic": "islands",
+            "body": "*Tubbataha* in the Sulu Sea has over 360 coral species and almost 700 fish species. It has been a UNESCO site since 1993.",
+            "source": "TouristGuide.ph, Wonders of the Philippines (https://touristguide.ph/philippines-trivia/wonders-of-the-philippines); UNESCO World Heritage Centre, Tubbataha Reefs Natural Park (https://whc.unesco.org/en/list/653/)"
+        },
+        {
+            "key": "tg-008",
+            "topic": "islands",
+            "body": "The Philippine coastline runs about *36,289 km*, one of the longest in the world.",
+            "source": "TouristGuide.ph, Philippines nature world records (https://touristguide.ph/philippines-trivia/philippines-nature-world-records); PEMSEA, Philippines (https://pemsea.org/who-we-are/our-partners/country-partners/philippines)"
+        },
+        {
+            "key": "tg-009",
+            "topic": "islands",
+            "body": "The Philippines counts *24* active volcanoes: ones that erupted in the last 600 years, with people there to record it.",
+            "source": "TouristGuide.ph, Philippines nature world records (https://touristguide.ph/philippines-trivia/philippines-nature-world-records); Wikipedia, List of active volcanoes in the Philippines (https://en.wikipedia.org/wiki/List_of_active_volcanoes_in_the_Philippines)"
+        },
+        {
+            "key": "tg-010",
+            "topic": "islands",
+            "body": "What is the longest river in the Philippines?",
+            "answer": "The *Cagayan River* in northern Luzon, 505 km",
+            "source": "TouristGuide.ph, Philippines geography facts (https://touristguide.ph/philippines-trivia/philippines-geography-facts); Wikipedia, List of rivers of the Philippines (https://en.wikipedia.org/wiki/List_of_rivers_of_the_Philippines)"
+        },
+        {
+            "key": "tg-011",
+            "topic": "history",
+            "body": "The oldest known Philippine document is a *copper plate* dated 900 AD. It records that a debt was cancelled.",
+            "source": "TouristGuide.ph, Oldest places in the Philippines (https://touristguide.ph/philippines-trivia/oldest-places-in-the-philippines); Wikipedia, Laguna Copperplate Inscription (https://en.wikipedia.org/wiki/Laguna_Copperplate_Inscription)"
+        },
+        {
+            "key": "tg-012",
+            "topic": "history",
+            "body": "Which early human species was named after Luzon in 2019?",
+            "answer": "*Homo luzonensis*, from bones found in Callao Cave, Cagayan",
+            "source": "TouristGuide.ph, Oldest places in the Philippines (https://touristguide.ph/philippines-trivia/oldest-places-in-the-philippines); Wikipedia, Callao Cave (https://en.wikipedia.org/wiki/Callao_Cave)"
+        },
+        {
+            "key": "tg-013",
+            "topic": "history",
+            "body": "Finished in 1607, *San Agustin Church* in Intramuros was the only public building in Manila left undamaged by the 1863 earthquake.",
+            "source": "TouristGuide.ph, Oldest places in the Philippines (https://touristguide.ph/philippines-trivia/oldest-places-in-the-philippines); Wikipedia, San Agustin Church (Manila) (https://en.wikipedia.org/wiki/San_Agustin_Church_(Manila))"
+        },
+        {
+            "key": "tg-014",
+            "topic": "history",
+            "body": "The *Las Piñas Bamboo Organ*, finished in 1824, has 1,031 pipes. 902 of them are made of bamboo.",
+            "source": "TouristGuide.ph, Oldest places in the Philippines (https://touristguide.ph/philippines-trivia/oldest-places-in-the-philippines); Wikipedia, Las Piñas Bamboo Organ (https://en.wikipedia.org/wiki/Las_Pi%C3%B1as_Bamboo_Organ)"
+        },
+        {
+            "key": "tg-015",
+            "topic": "history",
+            "body": "By local tradition, the mosque of Sheikh Karimul Makhdum in *Simunul*, Tawi-Tawi, dates from 1380, the oldest in the country.",
+            "source": "TouristGuide.ph, Oldest places in the Philippines (https://touristguide.ph/philippines-trivia/oldest-places-in-the-philippines); Wikipedia, Sheikh Karimul Makhdum Mosque (https://en.wikipedia.org/wiki/Sheikh_Karimul_Makhdum_Mosque)"
+        },
+        {
+            "key": "tg-016",
+            "topic": "history",
+            "body": "Which Manila district is widely called the oldest Chinatown in the world?",
+            "answer": "*Binondo*, founded in 1594",
+            "source": "TouristGuide.ph, Oldest places in the Philippines (https://touristguide.ph/philippines-trivia/oldest-places-in-the-philippines); Wikipedia, Binondo (https://en.wikipedia.org/wiki/Binondo)"
+        },
+        {
+            "key": "tg-017",
+            "topic": "history",
+            "body": "The *Butuan boats*, the oldest known balangay, have been carbon-dated to between 689 and 988 AD.",
+            "source": "TouristGuide.ph, Oldest places in the Philippines (https://touristguide.ph/philippines-trivia/oldest-places-in-the-philippines); Wikipedia, Balangay (https://en.wikipedia.org/wiki/Balangay)"
+        },
+        {
+            "key": "tg-018",
+            "topic": "history",
+            "body": "*Vigan* is both a UNESCO World Heritage city, since 1999, and one of the New7Wonders Cities, since 2014.",
+            "source": "TouristGuide.ph, Wonders of the Philippines (https://touristguide.ph/philippines-trivia/wonders-of-the-philippines); Wikipedia, Vigan (https://en.wikipedia.org/wiki/Vigan)"
+        },
+        {
+            "key": "tg-019",
+            "topic": "history",
+            "body": "Why is Magellan's Cross in Cebu inside another cross?",
+            "answer": "People chipped off pieces, so in 1835 it was encased in *tindalo* wood",
+            "source": "TouristGuide.ph, Oldest places in the Philippines (https://touristguide.ph/philippines-trivia/oldest-places-in-the-philippines); Wikipedia, Magellan's Cross (https://en.wikipedia.org/wiki/Magellan%27s_Cross)"
+        },
+        {
+            "key": "tg-020",
+            "topic": "history",
+            "body": "The *University of Santo Tomas* in Manila, founded in 1611, has the oldest surviving university charter in Asia.",
+            "source": "TouristGuide.ph, Oldest places in the Philippines (https://touristguide.ph/philippines-trivia/oldest-places-in-the-philippines); Wikipedia, University of Santo Tomas (https://en.wikipedia.org/wiki/University_of_Santo_Tomas)"
+        },
+        {
+            "key": "tg-021",
+            "topic": "festivals",
+            "body": "*MassKara* joins mass, a multitude, and the Spanish cara, face: a festival of many faces, first held in Bacolod in 1980.",
+            "source": "TouristGuide.ph, MassKara Festival (https://touristguide.ph/fiestas/masskara); Wikipedia, MassKara Festival (https://en.wikipedia.org/wiki/MassKara_Festival)"
+        },
+        {
+            "key": "tg-022",
+            "topic": "festivals",
+            "body": "Which festival is called the mother of all Philippine festivals?",
+            "answer": "The *Ati-Atihan* of Kalibo, Aklan, every January",
+            "source": "TouristGuide.ph, Ati-Atihan Festival (https://touristguide.ph/fiestas/ati-atihan); Wikipedia, Ati-Atihan Festival (https://en.wikipedia.org/wiki/Ati-Atihan_Festival)"
+        },
+        {
+            "key": "tg-023",
+            "topic": "festivals",
+            "body": "Baguio's *Panagbenga* is named from a Kankanaey word for a season of blooming. It began in 1996, after the 1990 earthquake.",
+            "source": "TouristGuide.ph, Panagbenga Festival (https://touristguide.ph/fiestas/panagbenga); Wikipedia, Panagbenga Festival (https://en.wikipedia.org/wiki/Panagbenga_Festival)"
+        },
+        {
+            "key": "tg-024",
+            "topic": "festivals",
+            "body": "The name *Dinagyang* was coined in 1977 from the Hiligaynon dagyang, merrymaking. Before that it was the Iloilo Ati-Atihan.",
+            "source": "TouristGuide.ph, Dinagyang Festival (https://touristguide.ph/fiestas/dinagyang); Wikipedia, Dinagyang (https://en.wikipedia.org/wiki/Dinagyang)"
+        },
+        {
+            "key": "tg-025",
+            "topic": "festivals",
+            "body": "What are the colourful leaf-shaped wafers on Lucban's houses every May 15?",
+            "answer": "*Kiping*, made from rice, for the Pahiyas festival",
+            "source": "TouristGuide.ph, Pahiyas Festival (https://touristguide.ph/fiestas/pahiyas); Wikipedia, Kiping (https://en.wikipedia.org/wiki/Kiping)"
+        },
+        {
+            "key": "tg-026",
+            "topic": "festivals",
+            "body": "Davao's Kadayawan grew out of the *Apo Duwaling* festival, named after Mount Apo, the durian and the waling-waling orchid.",
+            "source": "TouristGuide.ph, Kadayawan Festival (https://touristguide.ph/fiestas/kadayawan); Wikipedia, Kadayawan Festival (https://en.wikipedia.org/wiki/Kadayawan_Festival)"
+        },
+        {
+            "key": "tg-027",
+            "topic": "festivals",
+            "body": "The masks of Marinduque's *Moriones* take their name from the morion, a helmet of the 16th and 17th centuries.",
+            "source": "TouristGuide.ph, Moriones Festival (https://touristguide.ph/fiestas/moriones); Wikipedia, Moriones Festival (https://en.wikipedia.org/wiki/Moriones_Festival)"
+        },
+        {
+            "key": "tg-028",
+            "topic": "festivals",
+            "body": "Where do carabaos kneel in front of a church?",
+            "answer": "In *Pulilan*, Bulacan, for San Isidro Labrador every May 14 and 15",
+            "source": "TouristGuide.ph, Pulilan Carabao Festival (https://touristguide.ph/fiestas/pulilan-carabao-festival); Wikipedia, Pulilan (https://en.wikipedia.org/wiki/Pulilan)"
+        },
+        {
+            "key": "tg-029",
+            "topic": "festivals",
+            "body": "In *Obando*, Bulacan, pilgrims dance in the streets every May to ask three patron saints for a child or a spouse.",
+            "source": "TouristGuide.ph, Obando Fertility Rites (https://touristguide.ph/fiestas/obando-fertility-rites); Wikipedia, Obando Fertility Rites (https://en.wikipedia.org/wiki/Obando_Fertility_Rites)"
+        },
+        {
+            "key": "tg-030",
+            "topic": "festivals",
+            "body": "The *giant lanterns* of San Fernando, Pampanga, are about 20 feet across, lit by thousands of bulbs run by steel rotors.",
+            "source": "TouristGuide.ph, Giant Lantern Festival (https://touristguide.ph/fiestas/giant-lantern-festival); Wikipedia, Giant Lantern Festival (https://en.wikipedia.org/wiki/Giant_Lantern_Festival)"
+        },
+        {
+            "key": "tg-031",
+            "topic": "food",
+            "body": "*Bicol express* was not born in Bicol. Cely Kalaw made it in her Manila restaurant and named it after a passing train.",
+            "source": "TouristGuide.ph, Filipino food trivia (https://touristguide.ph/philippines-trivia/filipino-food-trivia); The Philippine Star, The route that inspired the dish: Origin of Bicol Express (https://www.philstar.com/food-and-leisure/2026/04/09/2518243/route-inspired-dish-origin-bicol-express)"
+        },
+        {
+            "key": "tg-032",
+            "topic": "food",
+            "body": "Who is known as the inventor of banana ketchup?",
+            "answer": "*Maria Orosa*, a Filipino food chemist",
+            "source": "TouristGuide.ph, Filipino food trivia (https://touristguide.ph/philippines-trivia/filipino-food-trivia); U.S. National Park Service, Maria Ylagan Orosa (https://home.nps.gov/articles/000/maria-ylagan-orosa.htm)"
+        },
+        {
+            "key": "tg-033",
+            "topic": "food",
+            "body": "The word *sisig* appears in a Kapampangan dictionary from 1732, for a salad of green papaya or guava.",
+            "source": "TouristGuide.ph, Filipino food trivia (https://touristguide.ph/philippines-trivia/filipino-food-trivia); Wikipedia, Sisig (https://en.wikipedia.org/wiki/Sisig)"
+        },
+        {
+            "key": "tg-034",
+            "topic": "food",
+            "body": "No law names a national dish, but *adobo* is the unofficial one. Its name comes from the Spanish adobar, to marinate.",
+            "source": "TouristGuide.ph, Filipino food trivia (https://touristguide.ph/philippines-trivia/filipino-food-trivia); Wikipedia, Philippine adobo (https://en.wikipedia.org/wiki/Philippine_adobo)"
+        },
+        {
+            "key": "tg-035",
+            "topic": "food",
+            "body": "*Halo-halo* means mix-mix. It is traced to Japanese residents before the war and the Japanese shaved ice called kakigori.",
+            "source": "TouristGuide.ph, Filipino food trivia (https://touristguide.ph/philippines-trivia/filipino-food-trivia); Wikipedia, Halo-halo (https://en.wikipedia.org/wiki/Halo-halo)"
+        },
+        {
+            "key": "tg-036",
+            "topic": "food",
+            "body": "*Patis*, fish sauce, began in Malabon in the 1900s, when Rufina Salao saw a clear liquid pooling over her bagoong.",
+            "source": "TouristGuide.ph, Filipino food trivia (https://touristguide.ph/philippines-trivia/filipino-food-trivia); Michelin Guide, The Philippine Condiment Table: Lessons on Sauce Culture (https://guide.michelin.com/ph/en/article/features/the-philippine-condiment-table-lessons-on-sauce-culture)"
+        },
+        {
+            "key": "tg-037",
+            "topic": "food",
+            "body": "What did *pancit*, the Filipino word for noodles, first mean in Hokkien Chinese?",
+            "answer": "Ready-made food, from pien sit",
+            "source": "TouristGuide.ph, Filipino food trivia (https://touristguide.ph/philippines-trivia/filipino-food-trivia); Claude Tayag, The Philippine Star, Long live the pancit (https://philstar.com/lifestyle/food-and-leisure/2012/05/10/805030/long-live-pancit)"
+        },
+        {
+            "key": "tg-038",
+            "topic": "food",
+            "body": "*April* is Filipino Food Month in the Philippines, by a proclamation of 2018.",
+            "source": "TouristGuide.ph, Filipino food trivia (https://touristguide.ph/philippines-trivia/filipino-food-trivia); Lawphil, Proclamation No. 469, s. 2018 (https://lawphil.net/executive/proc/proc2018/proc_469_2018.html)"
+        },
+        {
+            "key": "tg-039",
+            "topic": "food",
+            "body": "*Kapeng barako* is Liberica coffee from Batangas and Cavite. Barako means stud, from the Spanish verraco, wild boar.",
+            "source": "TouristGuide.ph, Kapeng barako (https://touristguide.ph/philippine-souvenirs-pasalubong-what-to-buy/kapeng-barako); Wikipedia, Barako coffee (https://en.wikipedia.org/wiki/Barako_coffee)"
+        },
+        {
+            "key": "tg-040",
+            "topic": "food",
+            "body": "What makes *puto bumbong* purple?",
+            "answer": "Pirurutong, an heirloom purple rice, not ube",
+            "source": "TouristGuide.ph, Puto bumbong (https://touristguide.ph/filipino-food-dishes-what-to-eat/puto-bumbong); Wikipedia, Puto bumbong (https://en.wikipedia.org/wiki/Puto_bumbong)"
+        },
+        {
+            "key": "tg-041",
+            "topic": "languages",
+            "body": "*Boondocks* comes from the Tagalog bundok, mountain. American troops in the Philippines brought it into English.",
+            "source": "TouristGuide.ph, Filipino words and languages (https://touristguide.ph/philippines-trivia/filipino-words-and-languages); Merriam-Webster, Boondocks (https://www.merriam-webster.com/dictionary/boondocks)"
+        },
+        {
+            "key": "tg-042",
+            "topic": "languages",
+            "body": "Which toy takes its name from a Philippine language?",
+            "answer": "The *yo-yo*, made famous in the US by Filipino immigrant Pedro Flores",
+            "source": "TouristGuide.ph, Filipino words and languages (https://touristguide.ph/philippines-trivia/filipino-words-and-languages); Dictionary.com, English Words That Came From The Philippines (https://www.dictionary.com/articles/words-in-english-from-philippines)"
+        },
+        {
+            "key": "tg-043",
+            "topic": "languages",
+            "body": "*Kilig* is in the Oxford English Dictionary: the thrill of an exciting or romantic moment.",
+            "source": "TouristGuide.ph, Filipino words and languages (https://touristguide.ph/philippines-trivia/filipino-words-and-languages); The Philippine Star, 'Kilig' officially added to Oxford English Dictionary (https://www.philstar.com/news-commentary/2016/04/14/1572806/kilig-officially-added-oxford-english-dictionary)"
+        },
+        {
+            "key": "tg-044",
+            "topic": "languages",
+            "body": "*Gigil* joined the Oxford English Dictionary in 2025: the urge to squeeze something unbearably cute.",
+            "source": "TouristGuide.ph, Filipino words and languages (https://touristguide.ph/philippines-trivia/filipino-words-and-languages); The Philippine Star, Gigil, lumpia, kababayan, 8 more added to Oxford dictionary (https://www.philstar.com/headlines/2025/03/29/2431884/gigil-lumpia-kababayan-8-more-added-oxford-dictionary)"
+        },
+        {
+            "key": "tg-045",
+            "topic": "languages",
+            "body": "How many living indigenous languages does the Philippines have?",
+            "answer": "*175*, by Ethnologue's count",
+            "source": "TouristGuide.ph, Filipino words and languages (https://touristguide.ph/philippines-trivia/filipino-words-and-languages); Ethnologue, Philippines (https://www.ethnologue.com/country/PH/)"
+        },
+        {
+            "key": "tg-046",
+            "topic": "languages",
+            "body": "*Pasalubong* is the gift you bring home from a trip. It entered the Oxford English Dictionary in 2015.",
+            "source": "TouristGuide.ph, Filipino words and languages (https://touristguide.ph/philippines-trivia/filipino-words-and-languages); Asian Journal, 40 Filipino terms added to Oxford English Dictionary (https://asianjournal.com/?p=31005)"
+        },
+        {
+            "key": "tg-047",
+            "topic": "languages",
+            "body": "Who is your *suki*?",
+            "answer": "Your regular seller or customer, a word from Hokkien Chinese",
+            "source": "TouristGuide.ph, Filipino words and languages (https://touristguide.ph/philippines-trivia/filipino-words-and-languages); GMA News, 18 Hokkien loanwords in Tagalog for the Chinese New Year (https://www.gmanetwork.com/news/lifestyle/content/346583/18-hokkien-loanwords-in-tagalog-for-the-chinese-new-year/story/)"
+        },
+        {
+            "key": "tg-048",
+            "topic": "languages",
+            "body": "*Ylang-ylang*, the perfume flower, is named from the Tagalog ilang-ilang. Ilang means wilderness.",
+            "source": "TouristGuide.ph, Filipino words and languages (https://touristguide.ph/philippines-trivia/filipino-words-and-languages); Dictionary.com, English Words That Came From The Philippines (https://www.dictionary.com/articles/words-in-english-from-philippines)"
+        },
+        {
+            "key": "tg-049",
+            "topic": "languages",
+            "body": "*Tsokolate*, Filipino hot chocolate, goes back by way of Spanish to the Nahuatl of Mexico.",
+            "source": "TouristGuide.ph, Filipino words and languages (https://touristguide.ph/philippines-trivia/filipino-words-and-languages); Wikipedia, Tsokolate (https://en.wikipedia.org/wiki/Tsokolate)"
+        },
+        {
+            "key": "tg-050",
+            "topic": "languages",
+            "body": "What is the national sign language of the Philippines?",
+            "answer": "*Filipino Sign Language*, by a law of 2018",
+            "source": "TouristGuide.ph, Filipino words and languages (https://touristguide.ph/philippines-trivia/filipino-words-and-languages); Lawphil, Republic Act No. 11106 (https://lawphil.net/statutes/repacts/ra2018/ra_11106_2018.html)"
+        },
+        {
+            "key": "tg-051",
+            "topic": "crafts",
+            "body": "T'boli weavers of Lake Sebu say the patterns of their *t'nalak* cloth come to them in dreams.",
+            "source": "TouristGuide.ph, T'nalak cloth (https://touristguide.ph/philippine-souvenirs-pasalubong-what-to-buy/tnalak-cloth); Wikipedia, Lang Dulay (https://en.wikipedia.org/wiki/Lang_Dulay)"
+        },
+        {
+            "key": "tg-052",
+            "topic": "crafts",
+            "body": "Aklan's *piña*, a sheer cloth woven from pineapple leaf fibre, has been on UNESCO's intangible heritage list since 2023.",
+            "source": "TouristGuide.ph, Piña cloth (https://touristguide.ph/philippine-souvenirs-pasalubong-what-to-buy/pina-cloth); Wikipedia, Piña (https://en.wikipedia.org/wiki/Pi%C3%B1a)"
+        },
+        {
+            "key": "tg-053",
+            "topic": "crafts",
+            "body": "The *Hudhud* chants of the Ifugao, the people of the rice terraces, are led mainly by elderly women.",
+            "source": "TouristGuide.ph, Wonders of the Philippines (https://touristguide.ph/philippines-trivia/wonders-of-the-philippines); UNESCO Intangible Cultural Heritage, Hudhud chants of the Ifugao (https://ich.unesco.org/en/RL/hudhud-chants-of-the-ifugao-00015)"
+        },
+        {
+            "key": "tg-054",
+            "topic": "crafts",
+            "body": "What is *asin tibuok*?",
+            "answer": "Bohol's whole or unbroken salt, made by filtering seawater through ashes",
+            "source": "TouristGuide.ph, Wonders of the Philippines (https://touristguide.ph/philippines-trivia/wonders-of-the-philippines); Wikipedia, Asin tibuok (https://en.wikipedia.org/wiki/Asin_tibuok)"
+        },
+        {
+            "key": "tg-055",
+            "topic": "crafts",
+            "body": "Where did the first jeepneys come from?",
+            "answer": "US military *jeeps* left behind after World War II",
+            "source": "TouristGuide.ph, Filipino inventions (https://touristguide.ph/philippines-trivia/filipino-inventions); Wikipedia, Jeepney (https://en.wikipedia.org/wiki/Jeepney)"
+        },
+        {
+            "key": "tg-056",
+            "topic": "crafts",
+            "body": "Filipino Roberto del Rosario patented a *karaoke* machine, his Sing-Along System. Japan's Daisuke Inoue never patented his.",
+            "source": "TouristGuide.ph, Filipino inventions (https://touristguide.ph/philippines-trivia/filipino-inventions); Wikipedia, Karaoke (https://en.wikipedia.org/wiki/Karaoke)"
+        },
+        {
+            "key": "tg-057",
+            "topic": "crafts",
+            "body": "The woodcarving town of *Paete*, Laguna, takes its name from paet, the Tagalog word for chisel.",
+            "source": "TouristGuide.ph, Paete woodcarvings (https://touristguide.ph/philippine-souvenirs-pasalubong-what-to-buy/paete-woodcarvings); Wikipedia, Paete (https://en.wikipedia.org/wiki/Paete)"
+        },
+        {
+            "key": "tg-058",
+            "topic": "crafts",
+            "body": "*Baguio* was the first Philippine city in UNESCO's Creative Cities Network, for crafts and folk art, in 2017.",
+            "source": "TouristGuide.ph, Wonders of the Philippines (https://touristguide.ph/philippines-trivia/wonders-of-the-philippines); Manila Bulletin, DOT: Dumaguete, Quezon City join global roster of UNESCO Creative Cities (https://mb.com.ph/2025/11/05/dot-dumaguete-quezon-city-join-global-roster-of-unesco-creative-cities)"
+        },
+        {
+            "key": "tg-059",
+            "topic": "crafts",
+            "body": "The *Darangen*, the epic of the Maranao people of Lake Lanao, runs to about 72,000 lines.",
+            "source": "TouristGuide.ph, Wonders of the Philippines (https://touristguide.ph/philippines-trivia/wonders-of-the-philippines); Wikipedia, Darangen (https://en.wikipedia.org/wiki/Darangen)"
+        },
+        {
+            "key": "tg-060",
+            "topic": "crafts",
+            "body": "Which building holds the Guinness record for the largest mixed-use indoor theatre?",
+            "answer": "The *Philippine Arena* in Bulacan, since 2014",
+            "source": "TouristGuide.ph, Guinness World Records in the Philippines (https://touristguide.ph/philippines-trivia/guinness-world-records-philippines); Wikipedia, Philippine Arena (https://en.wikipedia.org/wiki/Philippine_Arena)"
+        },
+        {
+            "key": "tg-061",
+            "topic": "wildlife",
+            "body": "The Philippine *tarsier* stands 85 to 160 mm tall, one of the smallest primates. Watch it quietly, with no flash.",
+            "source": "TouristGuide.ph, Philippine biodiversity (https://touristguide.ph/philippines-trivia/philippine-biodiversity); Wikipedia, Philippine tarsier (https://en.wikipedia.org/wiki/Philippine_tarsier)"
+        },
+        {
+            "key": "tg-062",
+            "topic": "wildlife",
+            "body": "What was the Philippine eagle called before 1978?",
+            "answer": "The *monkey-eating eagle*",
+            "source": "TouristGuide.ph, Guinness World Records in the Philippines (https://touristguide.ph/philippines-trivia/guinness-world-records-philippines); Wikipedia, Philippine eagle (https://en.wikipedia.org/wiki/Philippine_eagle)"
+        },
+        {
+            "key": "tg-063",
+            "topic": "wildlife",
+            "body": "The *tamaraw*, a small wild buffalo, lives only on Mindoro. The DENR counted 425 in Mounts Iglit-Baco in 2026.",
+            "source": "TouristGuide.ph, Philippine biodiversity (https://touristguide.ph/philippines-trivia/philippine-biodiversity); Province of Oriental Mindoro, 2026 Tamaraw population in Mounts Iglit-Baco Natural Park rises to 425 (https://ormindoro.gov.ph/2026/06/26/2026-tamaraw-population-in-mounts-iglit-baco-natural-park-rises-to-425/)"
+        },
+        {
+            "key": "tg-064",
+            "topic": "wildlife",
+            "body": "Which fish is in the Guinness records as the smallest food fish?",
+            "answer": "The *sinarapan* of Camarines Sur, about 2.5 cm long",
+            "source": "TouristGuide.ph, Philippines nature world records (https://touristguide.ph/philippines-trivia/philippines-nature-world-records); FishBase, Mistichthys luzonensis (https://www.fishbase.se/summary/Mistichthys-luzonensis.html)"
+        },
+        {
+            "key": "tg-065",
+            "topic": "wildlife",
+            "body": "The *tawilis* of Taal Lake is the only sardine known to live entirely in fresh water.",
+            "source": "TouristGuide.ph, Philippines nature world records (https://touristguide.ph/philippines-trivia/philippines-nature-world-records); Wikipedia, Sardinella tawilis (https://en.wikipedia.org/wiki/Sardinella_tawilis)"
+        },
+        {
+            "key": "tg-066",
+            "topic": "wildlife",
+            "body": "The *golden-crowned flying fox*, a fruit bat found only in the Philippines, has a wingspan of 1.5 to 1.7 m.",
+            "source": "TouristGuide.ph, Philippine biodiversity (https://touristguide.ph/philippines-trivia/philippine-biodiversity); Wikipedia, Golden-crowned flying fox (https://en.wikipedia.org/wiki/Golden-crowned_flying_fox)"
+        },
+        {
+            "key": "tg-067",
+            "topic": "wildlife",
+            "body": "Is the Philippine flying lemur a lemur?",
+            "answer": "No, and it cannot fly. The *colugo* glides 100 m or more",
+            "source": "TouristGuide.ph, Philippine biodiversity (https://touristguide.ph/philippines-trivia/philippine-biodiversity); Wikipedia, Philippine flying lemur (https://en.wikipedia.org/wiki/Philippine_flying_lemur)"
+        },
+        {
+            "key": "tg-068",
+            "topic": "wildlife",
+            "body": "*Rafflesia consueloae*, found in Nueva Ecija and described in 2016, is the smallest Rafflesia of all.",
+            "source": "TouristGuide.ph, Philippine biodiversity (https://touristguide.ph/philippines-trivia/philippine-biodiversity); Wikipedia, Rafflesia consueloae (https://en.wikipedia.org/wiki/Rafflesia_consueloae)"
+        },
+        {
+            "key": "tg-069",
+            "topic": "wildlife",
+            "body": "Palawan's *Attenborough's pitcher plant* grows pitchers that can hold more than 1.5 litres.",
+            "source": "TouristGuide.ph, Philippine biodiversity (https://touristguide.ph/philippines-trivia/philippine-biodiversity); Wikipedia, Nepenthes attenboroughii (https://en.wikipedia.org/wiki/Nepenthes_attenboroughii)"
+        },
+        {
+            "key": "tg-070",
+            "topic": "wildlife",
+            "body": "On Rasa Island, Palawan, *Philippine cockatoos* went from 23 to 25 birds in 1998 to close to 400 in 2019.",
+            "source": "TouristGuide.ph, Philippine biodiversity (https://touristguide.ph/philippines-trivia/philippine-biodiversity); Katala Foundation, Rasa Island (https://katalafoundation.org/pccp/rasa-island/)"
+        }
+    ]
+}

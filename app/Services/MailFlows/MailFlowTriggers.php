@@ -8,6 +8,7 @@ use App\Models\MailFlow;
 use App\Models\MailFlowContact;
 use App\Models\MailFlowEvent;
 use App\Models\MailFlowRun;
+use App\Modules\Crm\Services\CrmFlows;
 use App\Services\Sales\SalesFlows;
 use App\Support\RgDb;
 use Illuminate\Support\Carbon;
@@ -30,6 +31,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Sales & Orders' companies (sales_*): unfinished checkouts, receipts that wait, payments not
  * accepted and paid sales, from the sales ledger (App\Services\Sales\SalesFlows), every 5 minutes.
+ *
+ * The CRM's companies (crm_*): new contacts, a tag put on, a group (App\Modules\Crm\Services\CrmFlows);
+ * "People I put in from the CRM" takes nobody here.
  *
  * Players who opted out of marketing in the game, banned players and anyone without an
  * email are never picked.
@@ -58,7 +62,7 @@ class MailFlowTriggers
         if ($limit <= 0) {
             return 0;
         }
-        $found = SalesFlows::is($flow->audience) ? SalesFlows::find($flow, $d, $now, $limit) : match ($flow->audience . ':' . $trigger) {
+        $found = SalesFlows::is($flow->audience) ? SalesFlows::find($flow, $d, $now, $limit) : (CrmFlows::is($flow->audience) ? CrmFlows::find($flow, $d, $now, $limit) : match ($flow->audience . ':' . $trigger) {
             'salpakan:new_player' => self::newPlayers($flow, $d, $since, $now, $limit),
             'salpakan:inactive' => self::inactivePlayers($flow, $d, $now, $limit),
             'salpakan:purchase' => self::buyers($flow, $since, $limit),
@@ -66,7 +70,7 @@ class MailFlowTriggers
             'touristguide:newsletter' => self::siteGroup($flow, $d, $limit),
             'touristguide:inquiry', 'touristguide:traveler_signup', 'touristguide:business_signup', 'touristguide:business_published' => self::backfill($flow, $d, $trigger, $now, $limit),
             default => [],
-        };
+        });
         $n = 0;
         foreach ($found as [$contact, $cycle, $context]) {
             if ($contact && MailFlows::start($flow, $contact, $cycle, $context, $now)) {
@@ -84,6 +88,9 @@ class MailFlowTriggers
         $trigger = (string) ($d['trigger'] ?? '');
         if (SalesFlows::is($audience)) {
             return SalesFlows::preview($audience, $d, $since);
+        }
+        if (CrmFlows::is($audience)) {
+            return CrmFlows::preview($audience, $d, $since);
         }
         try {
             if ($audience === 'salpakan') {

@@ -6,9 +6,10 @@ use App\Modules\SeoManager\Models\SeoSite;
 
 /**
  * Where DS AXIS can really change a site's page: a "fixer" finds the row behind a public
- * address and reads / writes its SEO title or meta description. Only two sites keep their
+ * address and reads / writes its SEO title or meta description. Two sites keep their
  * pages in databases this app writes to: TouristGuide.ph (rg_* through RgDb) and anee.io
- * (as_site_pages, shared). Every other site's fixes are done by hand.
+ * (as_site_pages, shared); since 2027-01-02 a WordPress site with the DS AXIS SEO Connector
+ * plugin is changed through the plugin (WordPressFixer). Every other site's fixes are done by hand.
  *
  * A target is ['fixer', 'table', 'id', 'column', 'label', 'url'].
  */
@@ -22,7 +23,8 @@ abstract class Fixer
         return match ($site->businessKey) {
             'touristguideph' => new TouristGuideFixer(),
             'anee' => new AneeFixer(),
-            default => null,
+            // (2027-01-02) any other site that is a WordPress site with the DS AXIS SEO Connector
+            default => WordPressFixer::forSite($site),
         };
     }
 
@@ -34,6 +36,7 @@ abstract class Fixer
         return match ($site) {
             'touristguideph' => new TouristGuideFixer(),
             'anee' => new AneeFixer(),
+            'wordpress' => WordPressFixer::fromKey((string) $key),
             default => null,
         };
     }

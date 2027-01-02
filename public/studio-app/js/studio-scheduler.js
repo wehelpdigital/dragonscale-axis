@@ -94,7 +94,7 @@ $(function () {
     };
 
     /** 2026-12-26: an account the Sharer extension posts for (a TikTok account added through it; the profile and Reddit always). */
-    const isExt = (acc) => !!acc && (acc.via === 'extension' || ['fbprofile', 'reddit'].includes(acc.platform));
+    const isExt = (acc) => !!acc && (acc.via === 'extension' || ['fbprofile', 'reddit', 'fbgroup'].includes(acc.platform));
 
     /*
      * 2026-12-26 (the user: "if i upload 8 videos, it will auto append part 1 part 2 and so on on the titles
@@ -2064,6 +2064,8 @@ $(function () {
                 + '<div class="form-text">Posted by the DS AXIS Facebook Sharer extension, signed in to Reddit in your Chrome. Hashtags are left out; write it the way people talk in that subreddit.</div>';
         } else if (acc.platform === 'fbprofile') {
             h += '<div class="form-text">Posted on your own Facebook profile by the DS AXIS Facebook Sharer extension in your Chrome, at the time you pick.</div>';
+        } else if (acc.platform === 'fbgroup') {
+            h += '<div class="form-text">Posted in this Facebook group by the DS AXIS Facebook Sharer extension in your Chrome, at the time you pick, as the Facebook profile signed in there (it must be a member). A group that checks new posts shows it once its admins approve it.</div>';
         }
         return h;
     }

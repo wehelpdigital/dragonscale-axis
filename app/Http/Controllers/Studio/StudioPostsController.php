@@ -223,6 +223,7 @@ class StudioPostsController extends StudioBaseController
             $uses = $brand ? array_values(array_filter($brand->platformKeys(), fn ($pk) => StudioPostLibrary::fileFor($pk) === $fp)) : [$fp];
             $connect[$fp] = match ($uses[0] ?? $fp) {
                 'fbprofile' => 'My Facebook profile',
+                'fbgroup' => 'Add a Facebook group',
                 'facebook', 'instagram' => in_array('facebook', $uses, true) || ! $brand || $brand->usesPlatform('facebook') ? 'Facebook + Instagram' : 'Instagram',
                 'linkedin_page' => 'LinkedIn Page',
                 'linkedin' => 'LinkedIn profile',

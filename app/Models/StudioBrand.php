@@ -43,6 +43,11 @@ class StudioBrand extends BaseModel
      */
     public function scopeVisibleTo($query, ?int $userId)
     {
+        // (2027-01-02) a sub account with Studio only through Veterinary Dentistry's Group Poster sees that company alone
+        $only = \App\Support\ModuleAccess::studioBrandKeys($userId);
+        if ($only !== null) {
+            return $query->whereIn('brandKey', $only ?: ['-']);
+        }
         if (! self::hasOwners()) {
             return $query;
         }
@@ -52,6 +57,11 @@ class StudioBrand extends BaseModel
 
     public function visibleTo(?int $userId): bool
     {
+        $only = \App\Support\ModuleAccess::studioBrandKeys($userId);
+        if ($only !== null) {
+            return in_array((string) $this->brandKey, $only, true);
+        }
+
         return empty($this->ownerId) || (int) $this->ownerId === (int) $userId;
     }
 
@@ -79,7 +89,8 @@ class StudioBrand extends BaseModel
      */
     public static function personalFor(?int $userId, bool $create = false): ?self
     {
-        if (! $userId) {
+        // (2027-01-02) an account limited to some companies has no personal account in Studio
+        if (! $userId || \App\Support\ModuleAccess::studioBrandKeys($userId) !== null) {
             return null;
         }
         if (self::hasOwners()) {

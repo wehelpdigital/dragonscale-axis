@@ -137,10 +137,13 @@
             </div>
         @endif
 
-        {{-- Companies and their accounts --}}
+        {{-- Companies and their accounts (2027-01-02: a sub account changes only its own companies' accounts; the apps, the AI and new companies are the admins') --}}
+        @php $stLocked = \App\Support\ModuleAccess::sharedSettingsLocked(); @endphp
         <div class="st-bar">
             <h4 class="text-dark mb-0">Companies &amp; social accounts</h4>
-            <button type="button" class="btn btn-sm btn-primary push" data-brand-edit=""><i class="bx bx-plus me-1"></i>Add a company</button>
+            @unless ($stLocked)
+                <button type="button" class="btn btn-sm btn-primary push" data-brand-edit=""><i class="bx bx-plus me-1"></i>Add a company</button>
+            @endunless
         </div>
         <div class="row">
             @foreach ($brands as $b)
@@ -212,6 +215,9 @@
                                 @if (in_array('tiktok', $uses, true) && ! $b->accounts->contains(fn ($acc) => $acc->platform === 'tiktok' && \App\Services\Studio\Platforms\StudioPlatforms::viaExtensionAccount($acc)))
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="tiktok" data-brand="{{ $b->id }}" data-brand-name="{{ $b->name }}" title="TikTok videos go out through the DS AXIS Facebook Sharer extension, on tiktok.com signed in to your TikTok account in Chrome (no TikTok developer app needed)"><i class="bx bxl-tiktok"></i>My TikTok (through the extension)</button>
                                 @endif
+                                @if (in_array('fbgroup', $uses, true))
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="fbgroup" data-brand="{{ $b->id }}" data-brand-name="{{ $b->name }}" title="Posts go into this Facebook group through the DS AXIS Facebook Sharer extension, as the Facebook profile signed in to Chrome (a member of the group)"><i class="bx bx-group"></i>Add a Facebook group</button>
+                                @endif
                                 @if (in_array('reddit', $uses, true))
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="reddit" data-brand="{{ $b->id }}" data-brand-name="{{ $b->name }}" title="Reddit posts go out through the DS AXIS Facebook Sharer extension, signed in to Reddit in your Chrome"><i class="bx bxl-reddit"></i>Add a subreddit</button>
                                 @endif
@@ -222,7 +228,7 @@
                             @php
                                 // 2026-12-26: TikTok counts when its account was added through the extension
                                 $extHas = fn ($pk) => $b->accounts->contains(fn ($acc) => $acc->platform === $pk && \App\Services\Studio\Platforms\StudioPlatforms::viaExtensionAccount($acc));
-                                $extPlaces = array_values(array_filter(['fbprofile', 'reddit', 'tiktok'], fn ($pk) => in_array($pk, $uses, true) && ($pk !== 'tiktok' || $extHas('tiktok'))));
+                                $extPlaces = array_values(array_filter(['fbprofile', 'fbgroup', 'reddit', 'tiktok'], fn ($pk) => in_array($pk, $uses, true) && ($pk !== 'tiktok' || $extHas('tiktok'))));
                             @endphp
                             @if ($extPlaces)
                                 <small class="text-body-secondary d-block mt-1">{{ implode(' and ', array_map(fn ($pk) => $platforms[$pk]['label'], $extPlaces)) }} posts go out through the <a href="#share">DS AXIS Facebook Sharer</a> extension in your Chrome (no app needed).</small>
@@ -238,6 +244,7 @@
             @endforeach
         </div>
 
+        @unless ($stLocked)
         <div class="row">
             {{-- Platform apps --}}
             <div class="col-xl-7" id="apps">
@@ -362,6 +369,10 @@
                 </div>
             </div>
         </div>
+
+        @else
+            <div class="alert alert-light border text-dark"><i class="bx bx-info-circle me-1 text-primary" aria-hidden="true"></i>The platform apps and the AI keys are set by an admin.</div>
+        @endunless
 
         {{-- Share to my Facebook profile (the "DS AXIS Facebook Sharer" Chrome extension) --}}
         <div class="card" id="share">
@@ -622,6 +633,36 @@
         </div>
     </div>
 
+    {{-- A Facebook group (2027-01-02): posts go into it through the Sharer extension, as the signed-in profile --}}
+    <div class="modal fade st-modal" id="stGroupModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="stGroupForm">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bx bx-group me-2" style="color:#4267b2"></i>Add a Facebook group for <span id="stGroupBrand"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="brand">
+                    <p class="text-dark small mb-2">The DS AXIS Facebook Sharer extension writes each scheduled post in the group's own "Write something..." box in your Chrome, as the Facebook profile signed in there. That profile must be a member of the group, and the group must let members post.</p>
+                    <div class="mb-2">
+                        <label class="form-label text-dark">Group address <span class="text-danger">*</span></label>
+                        <input type="url" class="form-control" name="groupUrl" maxlength="300" placeholder="https://www.facebook.com/groups/yourgroup/" required>
+                        <div class="form-text text-body-secondary">Open the group in Facebook and copy its address from the address bar.</div>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label text-dark">Its name <span class="text-secondary">(optional)</span></label>
+                        <input type="text" class="form-control" name="groupName" maxlength="120" placeholder="as you call it, e.g. Veterinary Dentistry Study Group">
+                        <div class="form-text text-body-secondary">Shown in the Scheduler. Version 1.22.0 of the extension or newer.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="bx bx-plus me-1"></i>Add</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     {{-- Theme --}}
     <div class="modal fade st-modal" id="stThemeModal" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-xl">
@@ -769,6 +810,14 @@ $(function () {
             $('#stRedditModal').modal('show');
             return;
         }
+        if (platform === 'fbgroup') {
+            const f = document.getElementById('stGroupForm');
+            f.reset();
+            f.elements.brand.value = $(this).data('brand');
+            $('#stGroupBrand').text($(this).data('brand-name'));
+            $('#stGroupModal').modal('show');
+            return;
+        }
         if (platform === 'tiktok') {
             const f = document.getElementById('stTiktokForm');
             f.reset();
@@ -786,6 +835,10 @@ $(function () {
     $('#stTiktokForm').on('submit', async function (e) {
         e.preventDefault();
         try { await send(C.routes.account, $(this).serialize() + '&action=add&platform=tiktok', $(this).find('[type=submit]')); location.reload(); } catch (x) { /* shown */ }
+    });
+    $('#stGroupForm').on('submit', async function (e) {
+        e.preventDefault();
+        try { await send(C.routes.account, $(this).serialize() + '&action=add&platform=fbgroup', $(this).find('[type=submit]')); location.reload(); } catch (x) { /* shown */ }
     });
 
     $('[data-disconnect]').on('click', async function () {

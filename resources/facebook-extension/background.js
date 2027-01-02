@@ -129,6 +129,10 @@
  *     Messenger, and a chat opened from its row must be the one asked for (else nothing is read or sent:
  *     wrong_chat); the Comments manager reads a comment's id the same however Facebook writes it, so a
  *     comment is never taken twice (see marketplace.js and comments.js)
+ *   (1.22.0, 2027-01-02) group_post: a scheduled Studio post written in a Facebook group's own "Write
+ *     something..." box (Veterinary Dentistry's Group Poster), like profile_post: words, photos, a video
+ *     or a link; the profile signed in must be a member; a group that holds new posts for its admins
+ *     says so (posted, pending). A lost try is never looked for in the group: you look, then Retry
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -160,6 +164,8 @@ const TIMEOUTS = {
   // the file is downloaded first, and Facebook may take a while with a video (its reel editor: 1.5.0)
   // (1.9.1: and it goes on uploading after Post; DS AXIS waits 20 minutes for the report)
   profile_post: 18 * MINUTE,
+  // (1.22.0) the same post box, in a group
+  group_post: 18 * MINUTE,
   // a gallery uploads several pictures first (1.6.0)
   reddit_post: 8 * MINUTE,
   // (1.18.0) a video of up to 200 MB downloaded, then uploaded to TikTok, which checks it before Post turns on
@@ -204,7 +210,7 @@ const MARKET_STEPS = ['mp_inbox', 'mp_thread', 'mp_send', 'mp_list', 'mp_mine', 
 /** The Comments manager's and Invite people's steps (1.19.0): comments.js, and never a tab left open. */
 const COMMENT_STEPS = ['fc_list', 'fc_thread', 'fc_reply', 'fi_invite'];
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
-const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'tiktok_post', 'friend_add', 'friend_cancel', 'mp_send', 'mp_list', 'mp_card', 'fc_reply', 'fi_invite'];
+const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'group_post', 'reddit_post', 'tiktok_post', 'friend_add', 'friend_cancel', 'mp_send', 'mp_list', 'mp_card', 'fc_reply', 'fi_invite'];
 const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request', mp_send: 'Send', mp_list: 'Publish', mp_card: 'A button on Your listings',
   fc_reply: 'Send (the reply)', fi_invite: 'Invite' };
 const LOG_SIZE = 40;
@@ -241,6 +247,7 @@ const WHAT = {
   group_search: 'Searching Facebook for groups',
   group_join: 'Joining a group',
   profile_post: 'Posting on your Facebook profile',
+  group_post: 'Posting in a Facebook group',
   reddit_post: 'Posting to Reddit',
   tiktok_post: 'Posting a video on TikTok',
   friend_scan: 'Looking for active people in a group',
@@ -641,6 +648,13 @@ function badTask(task) {
     if (task.textOnly) return String(task.caption || '').trim() || task.link ? null : { code: 'bad_task', message: 'The post has no words and no photo.' };
     return linksOk() ? null : { code: 'bad_task', message: 'The post has no photo or video to download.' };
   }
+  // (1.22.0) a post in a group: the same, on the group's own page
+  if (type === 'group_post') {
+    if (!GROUP_URL.test(url)) return { code: 'bad_task', message: 'The group address is not a Facebook group one.' };
+    if (task.link && !/^https?:\/\//i.test(String(task.link))) return { code: 'bad_task', message: 'The post’s link is not a web address.' };
+    if (task.textOnly) return String(task.caption || '').trim() || task.link ? null : { code: 'bad_task', message: 'The post has no words and no photo.' };
+    return linksOk() ? null : { code: 'bad_task', message: 'The post has no photo or video to download.' };
+  }
   if (type === 'reddit_post') {
     if (!REDDIT.test(url)) return { code: 'bad_task', message: 'The submit address is not a Reddit one.' };
     if (!String(task.title || '').trim() || !String(task.username || '').trim()) return { code: 'bad_task', message: 'The Reddit post needs a title and the Reddit account to post as.' };
@@ -671,7 +685,7 @@ function badTask(task) {
 
 /** The file of the post running now, by task id; the tab asks for it in pieces (cmd "file"). */
 const files = {};
-const POSTS = ['profile_post', 'reddit_post', 'tiktok_post'];
+const POSTS = ['profile_post', 'group_post', 'reddit_post', 'tiktok_post'];
 const mb = (n) => (Number(n) / 1048576).toFixed(Number(n) < 10485760 ? 1 : 0) + ' MB';
 
 /** The post's files, in order: task.media (1.6.0), else the one file at the top of the task. */
@@ -744,7 +758,8 @@ async function recoverPostTask() {
   const reddit = postTask.type === 'reddit_post';
   const tiktok = postTask.type === 'tiktok_post';
   const error = postTask.pressed
-    ? { code: 'unsure', message: 'Post was pressed, then Chrome or the extension stopped. Look at ' + (reddit ? 'the subreddit on Reddit.' : tiktok ? 'your TikTok profile.' : 'your Facebook profile.') }
+    ? { code: 'unsure', message: 'Post was pressed, then Chrome or the extension stopped. Look at ' + (reddit ? 'the subreddit on Reddit.' : tiktok ? 'your TikTok profile.'
+      : postTask.type === 'group_post' ? 'the Facebook group (and its posts waiting for the admins).' : 'your Facebook profile.') }
     : { code: 'no_tab', message: 'Chrome or the extension stopped before anything was posted.' };
   const { outbox } = await getState();
   await chrome.storage.local.set({ outbox: outbox.concat([{ taskId: postTask.taskId, ok: false, result: {}, error }]) });
@@ -1163,7 +1178,7 @@ async function runTask(task) {
       if (bad) return { ok: false, error: bad };
       if (POSTS.includes(type)) {
         await chrome.storage.local.set({ postTask: { taskId: id, type, pressed: false, at: Date.now() } });
-        if (type === 'profile_post' ? !task.textOnly : !['text', 'link'].includes(task.kind)) await download(task);
+        if (type === 'profile_post' || type === 'group_post' ? !task.textOnly : !['text', 'link'].includes(task.kind)) await download(task);
       }
       // a Marketplace listing's photos (1.12.0); DS AXIS itself knows a listing that was left half-way
       if (type === 'mp_list') await download(task);
@@ -1195,7 +1210,7 @@ async function runTask(task) {
   const timedOut = !outcome;
   if (!outcome) {
     if (pressed[id]) {
-      const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', reddit_post: 'the subreddit on Reddit.', tiktok_post: 'your TikTok profile.', friend_add: 'their Facebook profile.', friend_cancel: 'their Facebook profile.',
+      const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', group_post: 'the Facebook group (and its posts waiting for the admins).', reddit_post: 'the subreddit on Reddit.', tiktok_post: 'your TikTok profile.', friend_add: 'their Facebook profile.', friend_cancel: 'their Facebook profile.',
         mp_send: 'the chat on Facebook (DS AXIS reads it again).', mp_list: 'your Marketplace listings.', mp_card: 'Your listings on Marketplace.',
         fc_reply: 'the comment on Facebook.', fi_invite: 'your Invite people page.' }[type] || 'the Facebook group.';
       outcome = { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step ran out of time. Look at ' + lookAt } };
@@ -1217,7 +1232,7 @@ async function runTask(task) {
   if (MARKET_STEPS.includes(type)) {
     keepOpen = type === 'mp_list' && ((outcome.ok && outcome.result && outcome.result.state === 'review') || code === 'needs_you' || (code === 'unsure' && !timedOut));
   }
-  const where = type === 'group_share' ? 'group' : 'profile';
+  const where = type === 'group_share' || type === 'group_post' ? 'group' : 'profile';
   if (keepOpen && tabId) {
     await letSleep(tabId);
     if (task.dryRun) {
@@ -1236,6 +1251,8 @@ async function runTask(task) {
       await notify(tabId, code === 'unsure' ? 'Check your TikTok profile' : 'TikTok post needs you', (outcome.error && outcome.error.message) || 'Finish it in the TikTok tab.');
     } else if (type === 'profile_post') {
       await notify(tabId, code === 'unsure' ? 'Check your Facebook profile' : 'Facebook post needs you', (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
+    } else if (type === 'group_post') {
+      await notify(tabId, code === 'unsure' ? 'Check the Facebook group' : 'Facebook group post needs you', (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
     } else {
       await notify(tabId, code === 'unsure' ? (where === 'group' ? 'Check the Facebook group' : 'Check your Facebook profile') : (where === 'group' ? 'Facebook group post needs you' : 'Facebook share needs you'),
         (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
@@ -1271,6 +1288,8 @@ function doneText(task, outcome, label) {
       return label + ' — ' + ((r.groups || []).length) + ' group(s) in the results';
     case 'profile_post':
       return label + ' — ' + (r.already ? 'it was already there from an earlier try' : 'posted') + (task.textOnly ? ' (words only)' : mediaList(task).length > 1 ? ' (' + mediaList(task).length + ' photos)' : '');
+    case 'group_post':
+      return label + ' — posted' + (r.pending ? '; it waits for the group’s admins' : '') + (task.textOnly ? ' (words only)' : mediaList(task).length > 1 ? ' (' + mediaList(task).length + ' photos)' : '');
     case 'reddit_post':
       return label + ' — ' + (r.already ? 'it was already there from an earlier try' : 'posted') + (r.commentError ? ' (its words could not be added as a comment)' : '');
     case 'tiktok_post':

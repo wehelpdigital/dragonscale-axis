@@ -13,6 +13,7 @@ use App\Services\MailFlows\MailFlowGraph;
 use App\Services\MailFlows\MailFlows;
 use App\Services\MailFlows\MailFlowSender;
 use App\Services\MailFlows\MailFlowTriggers;
+use App\Modules\Crm\Services\CrmFlows;
 use App\Services\Sales\SalesFlows;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -75,7 +76,7 @@ class MailFlowsController extends Controller
         $s = MailFlows::settings($audience);
 
         return view('mailflows.index', [
-            'companies' => SalesFlows::is($audience) ? $this->salesCompanies() : [],
+            'companies' => SalesFlows::is($audience) ? $this->salesCompanies() : (CrmFlows::is($audience) ? CrmFlows::nav() : []),
             'a' => MailFlows::audience($audience),
             'urls' => $this->urls($audience),
             'templates' => collect(MailFlows::templates($audience))->map(fn ($t, $k) => ['key' => $k, 'name' => $t['name'], 'about' => $t['about']])->values(),
@@ -371,6 +372,7 @@ class MailFlowsController extends Controller
             'sale' => 'Buyer',
             'rg_inquiry' => 'Business inquiry',
             'rg_account' => 'Account on the site',
+            CrmFlows::SOURCE_TYPE => 'CRM contact',
             'game_player' => 'Player',
             default => '',
         };
@@ -567,6 +569,11 @@ class MailFlowsController extends Controller
             // Sales & Orders: the Start step's sales fields
             'sales' => ! empty($a['sales']),
             'itemTypes' => ! empty($a['sales']) ? array_merge([['value' => '', 'label' => 'Every item']], $opts($a['itemTypes'])) : [],
+            // CRM: the Start step's tag and where new contacts come from
+            'crm' => ! empty($a['crm']),
+            'tags' => ! empty($a['crm']) ? CrmFlows::tagOptions() : [],
+            'sources' => ! empty($a['crm']) ? $opts(CrmFlows::SOURCES) : [],
+            'crmUrl' => ! empty($a['crm']) ? route('crm.contacts') : null,
         ];
     }
 

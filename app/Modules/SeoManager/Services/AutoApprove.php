@@ -53,7 +53,8 @@ final class AutoApprove
         }
         $n = 0;
         foreach (SeoSetting::active()->where('autoApprove', true)->get() as $s) {
-            $sites = SeoSite::active()->forUser($s->usersId)->get()->filter(fn (SeoSite $site) => Fixer::for($site) !== null)->keyBy('id');
+            // (2027-01-02) a WordPress site's changes wait for a person's Approve (the owner: "fix it upon approval of the user")
+            $sites = SeoSite::active()->forUser($s->usersId)->get()->filter(fn (SeoSite $site) => ($f = Fixer::for($site)) !== null && !$f instanceof \App\Modules\SeoManager\Services\Fixers\WordPressFixer)->keyBy('id');
             if ($sites->isEmpty()) {
                 continue;
             }

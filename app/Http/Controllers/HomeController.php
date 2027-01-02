@@ -54,6 +54,10 @@ class HomeController extends Controller
 
     public function updateProfile(Request $request, $id)
     {
+        // 2027-01-02: only your own account (Admin Users changes the others)
+        if ((int) $id !== (int) Auth::id()) {
+            return response()->json(['isSuccess' => false, 'Message' => 'You can only change your own account here.'], 403);
+        }
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email'],
@@ -92,6 +96,9 @@ class HomeController extends Controller
 
     public function updatePassword(Request $request, $id)
     {
+        if ((int) $id !== (int) Auth::id()) {
+            return response()->json(['isSuccess' => false, 'Message' => 'You can only change your own password here.'], 403);
+        }
         $request->validate([
             'current_password' => ['required', 'string'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],

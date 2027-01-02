@@ -4,6 +4,7 @@ namespace App\Services\Studio;
 
 use App\Models\StudioAccount;
 use App\Models\StudioBrand;
+use App\Models\StudioFbGroup;
 use App\Models\StudioMedia;
 use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
@@ -78,13 +79,24 @@ use RuntimeException;
  * caption, who can watch it, comments / Duet / Stitch and the AI-made label. It cannot look for an earlier try's
  * video, so a Retry after "unsure" asks the admin to look first.
  *
+ * Since 2027-01-02 FACEBOOK GROUPS too (Veterinary Dentistry's Group Poster, the owner: "using extension, have
+ * an option to auto post or schedule a post to an FB group that is selected"): a company's destination "Facebook
+ * group" (platform fbgroup, one account per group, its address in profileUrl) is posted in the group's own
+ * "Write something..." box like a profile post (group_post, gp-<targetId>; GROUP_POST_AGENT, 1.22.0): words,
+ * photos, a video or a link. The profile signed in to Facebook in Chrome must be a member; a group that holds
+ * posts for its admins says so (result.pending: published, with a note). A lost try is never looked for in the
+ * group (a post waiting for the admins does not show there), so the admin looks before Retry.
+ *
  * State lives in studio_post_targets.processing (json), studio_accounts.meta and
  * the cache (the last step's time): no tables of its own.
  */
 class StudioExtensionPosts
 {
     /** The platforms it posts: every fbprofile and reddit account, and TikTok accounts added through it (2026-12-26; posts()). */
-    public const PLATFORMS = ['fbprofile', 'reddit', 'tiktok'];
+    public const PLATFORMS = ['fbprofile', 'reddit', 'tiktok', 'fbgroup'];
+
+    /** The Facebook platforms (the same post box: the profile's "What's on your mind?", a group's "Write something..."). */
+    public const FACEBOOK = ['fbprofile', 'fbgroup'];
 
     /**
      * The extension version that knows profile_post and reddit_post; 1.4.1
@@ -137,11 +149,14 @@ class StudioExtensionPosts
      */
     public const TIKTOK_AGENT = '1.18.0';
 
+    /** 2027-01-02: the version that posts in a Facebook group (group_post). Every group post waits for it. */
+    public const GROUP_POST_AGENT = '1.22.0';
+
     /** TikTok's "who can watch" (the option privacy, the API's names) → the extension's words. */
     public const TIKTOK_WHO = ['PUBLIC_TO_EVERYONE' => 'everyone', 'MUTUAL_FOLLOW_FRIENDS' => 'friends', 'FOLLOWER_OF_CREATOR' => 'friends', 'SELF_ONLY' => 'self'];
 
     /** Most pictures the extension posts in one post (Facebook's post box, a Reddit gallery). */
-    public const MAX_PHOTOS = ['fbprofile' => 10, 'reddit' => 20];
+    public const MAX_PHOTOS = ['fbprofile' => 10, 'reddit' => 20, 'fbgroup' => 10];
 
     /** A gallery that failed with one of these (nothing was pressed) goes as one picture next time. */
     public const GALLERY_FALLBACK = ['no_form', 'no_file_input', 'upload_not_shown', 'gallery_off'];
@@ -256,8 +271,10 @@ class StudioExtensionPosts
     /** Enough words for the extension to find the post by (facebook.js matchKeyOf: 8 letters in a row of words, links aside). */
     private static function canLook(StudioPostTarget $t): bool
     {
-        if ($t->platform === 'tiktok') {
-            return false; // 2026-12-26: the extension cannot find an earlier try's TikTok video: the admin looks
+        if ($t->platform === 'tiktok' || $t->platform === 'fbgroup') {
+            // 2026-12-26: the extension cannot find an earlier try's TikTok video; 2027-01-02: nor a group post
+            // that waits for the group's admins (it is not in the group yet): the admin looks
+            return false;
         }
         if ($t->platform !== 'fbprofile') {
             return true; // Reddit: looked for by its title in the account's own list
@@ -310,7 +327,7 @@ class StudioExtensionPosts
             return self::unsureReason($t, 'The extension started posting this but never said how it went.');
         }
         $a = $t->account;
-        $fb = $t->platform === 'fbprofile';
+        $fb = self::isFacebook($t);
         $tt = $t->platform === 'tiktok';
         $note = self::note($t);
         $signedIn = $fb ? 'Facebook' : ($tt ? 'TikTok' . ($a && self::username($a) !== '' ? ' as @' . self::username($a) : '')
@@ -351,6 +368,9 @@ class StudioExtensionPosts
 
             return;
         }
+        if ($t->platform === 'fbgroup' && ! StudioFbGroup::cleanUrl((string) $a->profileUrl)) {
+            throw new RuntimeException('The group "' . $a->name . '" has no Facebook group address. Add it again in Studio > Settings with its address (facebook.com/groups/...), then press Retry.');
+        }
         if (count($files) > 1) {
             $max = self::MAX_PHOTOS[$t->platform] ?? 1;
             $video = false;
@@ -358,7 +378,7 @@ class StudioExtensionPosts
                 if ($f->kind !== 'image') {
                     $video = true;
                     // 2026-12-24: photos and videos together on the profile (Facebook's post box takes both); a Reddit gallery takes pictures only
-                    if ($t->platform !== 'fbprofile') {
+                    if (! self::isFacebook($t)) {
                         throw new RuntimeException('A post with several files can only have photos on Reddit: a video goes out on its own. Edit the post and pick its photos for Reddit in step 4 (Finish for each).');
                     }
                 }
@@ -367,15 +387,15 @@ class StudioExtensionPosts
                 throw new RuntimeException('The Chrome extension posts at most ' . $max . ($video ? ' photos and videos' : ' photos') . ' in one post; this one has ' . count($files) . '. Take some off and press Retry.');
             }
         }
-        if ($t->platform === 'fbprofile') {
+        if (self::isFacebook($t)) {
             if ($files === [] && trim($t->captionText()) === '' && ! $t->linkData()) {
                 throw new RuntimeException('This post has no photo, no video and no words. Write the words (or add a photo) and press Retry.');
             }
             foreach ($files as $f) {
                 if (! in_array($f->kind, ['image', 'video'], true)) {
-                    throw new RuntimeException('Only photos or a video can be posted on your Facebook profile.');
+                    throw new RuntimeException('Only photos or a video can be posted ' . self::onWhere($t) . '.');
                 }
-                self::checkSize($f, $f->kind === 'video' ? self::$maxVideoBytes : self::MAX_IMAGE_BYTES, 'on your Facebook profile');
+                self::checkSize($f, $f->kind === 'video' ? self::$maxVideoBytes : self::MAX_IMAGE_BYTES, self::onWhere($t));
             }
 
             return;
@@ -416,7 +436,7 @@ class StudioExtensionPosts
         if ($n === 0 && $t->linkData()) {
             return 'link';
         }
-        if ($t->platform === 'fbprofile') {
+        if (self::isFacebook($t)) {
             if ($n > 1) {
                 return StudioMedia::query()->whereIn('id', $ids)->where('kind', 'video')->exists() ? 'mixed' : 'photos';
             }
@@ -442,6 +462,9 @@ class StudioExtensionPosts
     {
         if ($t->platform === 'tiktok') {
             return self::TIKTOK_AGENT;
+        }
+        if ($t->platform === 'fbgroup') {
+            return self::GROUP_POST_AGENT; // 2027-01-02: newer than every other kind's version
         }
         $shape = self::shape($t);
         // 2026-12-18: a link post, on the profile or on Reddit
@@ -476,6 +499,9 @@ class StudioExtensionPosts
     {
         if ($t->platform === 'tiktok') {
             return 'to post videos ' . self::onWhere($t);
+        }
+        if ($t->platform === 'fbgroup') {
+            return 'to post in Facebook groups';
         }
         if ($t->platform === 'reddit' && self::shape($t) !== 'link') {
             return 'to post ' . self::onWhere($t) . ' (Reddit closed old.reddit.com, where older versions posted)';
@@ -843,8 +869,12 @@ class StudioExtensionPosts
         $media = array_map(fn (StudioMedia $m) => self::fileOf($m), $files);
         // a link post (2026-12-18): the real address, which Facebook / Reddit draw the card from
         $link = $files === [] ? StudioLinks::linkFor($t) : null;
-        if ($t->platform === 'fbprofile') {
-            $task = ['id' => 'pp-' . $t->id, 'type' => 'profile_post', 'url' => 'https://www.facebook.com/me', 'caption' => $t->captionText(), 'again' => false, 'media' => $media];
+        if (self::isFacebook($t)) {
+            $task = $t->platform === 'fbgroup'
+                // 2027-01-02: the group's own "Write something..." box (group_post, extension 1.22.0)
+                ? ['id' => 'gp-' . $t->id, 'type' => 'group_post', 'url' => (string) StudioFbGroup::cleanUrl((string) $a->profileUrl), 'groupName' => (string) $a->name,
+                    'caption' => $t->captionText(), 'again' => false, 'media' => $media]
+                : ['id' => 'pp-' . $t->id, 'type' => 'profile_post', 'url' => 'https://www.facebook.com/me', 'caption' => $t->captionText(), 'again' => false, 'media' => $media];
             if ($files === []) {
                 return $task + ['textOnly' => true] + ($link ? ['link' => $link] : []);
             }
@@ -919,7 +949,7 @@ class StudioExtensionPosts
     /** Task ids this class answers for. */
     public static function ownsTaskId(string $id): bool
     {
-        return (bool) preg_match('/^(pp|rp|tp)-\d{1,18}$/', $id);
+        return (bool) preg_match('/^(pp|rp|tp|gp)-\d{1,18}$/', $id);
     }
 
     /**
@@ -929,11 +959,11 @@ class StudioExtensionPosts
      */
     public static function report(StudioShareSetting $s, string $id, bool $ok, array $error, array $result): ?string
     {
-        if (! preg_match('/^(pp|rp|tp)-(\d+)$/', $id, $m)) {
+        if (! preg_match('/^(pp|rp|tp|gp)-(\d+)$/', $id, $m)) {
             return null;
         }
         $t = StudioPostTarget::active()->forUser($s->usersId)->whereIn('platform', self::PLATFORMS)->find((int) $m[2]);
-        if (! $t || $t->platform !== ['pp' => 'fbprofile', 'rp' => 'reddit', 'tp' => 'tiktok'][$m[1]]) {
+        if (! $t || $t->platform !== ['pp' => 'fbprofile', 'rp' => 'reddit', 'tp' => 'tiktok', 'gp' => 'fbgroup'][$m[1]]) {
             return null;
         }
         if ($t->status === 'published') {
@@ -945,7 +975,7 @@ class StudioExtensionPosts
         $code = mb_substr((string) ($error['code'] ?? ''), 0, 40);
         $said = trim(mb_substr((string) ($error['message'] ?? ''), 0, 400));
         // only Facebook steps say how Facebook is (Reddit's signed-out is not Facebook's)
-        if ($t->platform === 'fbprofile') {
+        if (self::isFacebook($t)) {
             if (in_array($code, ['logged_out', 'challenge'], true)) {
                 $s->forceFill(['agentState' => $code, 'agentMessage' => mb_substr($said, 0, 255)])->save();
             } elseif ($ok) {
@@ -959,7 +989,8 @@ class StudioExtensionPosts
     private static function reportOk(StudioPostTarget $t, array $result): string
     {
         $now = self::now();
-        $fb = $t->platform === 'fbprofile';
+        $fb = self::isFacebook($t);
+        $group = $t->platform === 'fbgroup';
         $tt = $t->platform === 'tiktok';
         $a = $t->account;
         $url = $fb ? StudioGroupShares::permalink($result['permalink'] ?? null)
@@ -968,11 +999,18 @@ class StudioExtensionPosts
         if (! empty($result['already'])) {
             $notes[] = 'It was already there from an earlier try, so it was not posted again.';
         }
+        $pending = $group && ! empty($result['pending']);
+        if ($pending) {
+            $notes[] = 'The group holds new posts for its admins: it shows there once they approve it.';
+        }
         if (! $url) {
-            $url = $fb ? 'https://www.facebook.com/me' : ($tt ? ($a ? self::tiktokProfile($a) : null) : ($a ? (string) ($a->profileUrl ?: 'https://www.reddit.com/r/' . $a->externalId . '/') : null));
-            $notes[] = $tt
-                ? 'TikTok is still processing the video, so its own link was not there yet: it links to your TikTok profile.'
-                : 'The extension could not read the post\'s own link, so it links to ' . ($fb ? 'your profile' : ($a ? self::where($a) : 'Reddit')) . '.';
+            $url = $group ? ($a ? StudioFbGroup::cleanUrl((string) $a->profileUrl) : null)
+                : ($fb ? 'https://www.facebook.com/me' : ($tt ? ($a ? self::tiktokProfile($a) : null) : ($a ? (string) ($a->profileUrl ?: 'https://www.reddit.com/r/' . $a->externalId . '/') : null)));
+            if (! $pending) {
+                $notes[] = $tt
+                    ? 'TikTok is still processing the video, so its own link was not there yet: it links to your TikTok profile.'
+                    : 'The extension could not read the post\'s own link, so it links to ' . ($group ? 'the group' : ($fb ? 'your profile' : ($a ? self::where($a) : 'Reddit'))) . '.';
+            }
         }
         if (! empty($result['commentError'])) {
             $notes[] = 'The words could not be added as its first comment: ' . mb_substr((string) $result['commentError'], 0, 160);
@@ -993,7 +1031,8 @@ class StudioExtensionPosts
             optional(StudioPost::find($t->postId))->refreshStatus();
         }
 
-        return ($fb ? 'Posted on your Facebook profile.' : ($tt ? 'Posted ' . self::onWhere($t) . '.' : 'Posted to ' . ($a ? self::where($a) : 'Reddit') . '.')) . ($notes ? ' ' . implode(' ', $notes) : '');
+        return ($group ? 'Posted ' . self::onWhere($t) . '.' : ($fb ? 'Posted on your Facebook profile.' : ($tt ? 'Posted ' . self::onWhere($t) . '.' : 'Posted to ' . ($a ? self::where($a) : 'Reddit') . '.')))
+            . ($notes ? ' ' . implode(' ', $notes) : '');
     }
 
     private static function reportFail(StudioPostTarget $t, string $code, string $said, array $result): string
@@ -1056,7 +1095,7 @@ class StudioExtensionPosts
     {
         $a = $t->account;
         $where = $t->platform === 'fbprofile' ? 'your Facebook profile'
-            : ($t->platform === 'tiktok' ? 'your TikTok profile' . ($a && self::username($a) !== '' ? ' (@' . self::username($a) . ')' : '') : ($a ? self::where($a) : 'Reddit'));
+            : ($t->platform === 'fbgroup' ? 'the Facebook group' . ($a ? ' "' . $a->name . '"' : '') : ($t->platform === 'tiktok' ? 'your TikTok profile' . ($a && self::username($a) !== '' ? ' (@' . self::username($a) . ')' : '') : ($a ? self::where($a) : 'Reddit')));
 
         $why = rtrim($why, '. ') . '. ';
 
@@ -1116,7 +1155,7 @@ class StudioExtensionPosts
         if (preg_match('#/comments/([a-z0-9]+)#i', $url, $m)) {
             return 't3_' . strtolower($m[1]);
         }
-        if (preg_match('#(pfbid0?[0-9A-Za-z]{12,})#', $url, $m) || preg_match('#(?:/posts/|/videos/|/reel/|story_fbid=|[?&]fbid=|[?&]v=)(\d{6,})#', $url, $m)) {
+        if (preg_match('#(pfbid0?[0-9A-Za-z]{12,})#', $url, $m) || preg_match('#(?:/posts/|/permalink/|/videos/|/reel/|story_fbid=|[?&]fbid=|[?&]v=|multi_permalinks=)(\d{6,})#', $url, $m)) {
             return $m[1];
         }
 
@@ -1139,6 +1178,21 @@ class StudioExtensionPosts
      */
     public static function addAccount(StudioBrand $b, string $platform, array $input, int $userId): StudioAccount
     {
+        if ($platform === 'fbgroup') {
+            // 2027-01-02: a Facebook group the company posts in (its address; its name as you call it)
+            $url = StudioFbGroup::cleanUrl((string) ($input['groupUrl'] ?? ''));
+            if (! $url) {
+                throw new InvalidArgumentException('Paste the group\'s address, like https://www.facebook.com/groups/yourgroup/ (open the group in Facebook and copy it from the address bar).');
+            }
+            $id = (string) StudioFbGroup::idFromUrl($url);
+            $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($input['groupName'] ?? '')));
+            if (mb_strlen($name) > 120) {
+                throw new InvalidArgumentException('Keep the group\'s name under 120 characters.');
+            }
+
+            return StudioPlatforms::saveAccount($b, ['platform' => 'fbgroup', 'externalId' => 'g_' . mb_strtolower($id), 'name' => $name !== '' ? $name : 'Facebook group ' . $id,
+                'profileUrl' => $url, 'meta' => ['via' => 'extension', 'groupId' => $id]], $userId);
+        }
         if ($platform === 'fbprofile') {
             return StudioPlatforms::saveAccount($b, ['platform' => 'fbprofile', 'externalId' => 'me', 'name' => 'My Facebook profile',
                 'profileUrl' => 'https://www.facebook.com/me', 'meta' => ['via' => 'extension']], $userId);
@@ -1158,7 +1212,7 @@ class StudioExtensionPosts
                 'meta' => ['via' => 'extension', 'app' => 'extension', 'username' => $user]], $userId);
         }
         if ($platform !== 'reddit') {
-            throw new InvalidArgumentException('Only "My Facebook profile", Reddit and TikTok are added here; the other platforms connect with their own sign-in.');
+            throw new InvalidArgumentException('Only "My Facebook profile", Facebook groups, Reddit and TikTok are added here; the other platforms connect with their own sign-in.');
         }
         $user = self::cleanUsername((string) ($input['username'] ?? ''));
         if ($user === '') {
@@ -1228,7 +1282,7 @@ class StudioExtensionPosts
         if (! in_array($platform, self::PLATFORMS, true) || ($t && ! self::posts($t))) {
             return null;
         }
-        $what = ['fbprofile' => 'your Facebook profile', 'tiktok' => 'TikTok'][$platform] ?? 'Reddit';
+        $what = ['fbprofile' => 'your Facebook profile', 'tiktok' => 'TikTok', 'fbgroup' => 'Facebook groups'][$platform] ?? 'Reddit';
         $s = StudioShareSetting::active()->forUser($userId)->first();
         if (! $s || ! $s->paired()) {
             return 'Posts to ' . $what . ' go out through the DS AXIS Facebook Sharer extension in your Chrome. Set it up first: Studio > Settings > '
@@ -1251,6 +1305,11 @@ class StudioExtensionPosts
             return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::TIKTOK_AGENT . ' is needed to post on TikTok'
                 . ' (yours is ' . $s->agentVersion . ').';
         }
+        // 2027-01-02: Facebook groups need GROUP_POST_AGENT
+        if ($platform === 'fbgroup' && ! $t && version_compare((string) $s->agentVersion, self::GROUP_POST_AGENT, '<')) {
+            return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::GROUP_POST_AGENT . ' is needed to post in Facebook groups'
+                . ' (yours is ' . $s->agentVersion . ').';
+        }
         // 2026-12-14: $t (optional): a post with words only / several photos needs NEW_KINDS_AGENT (a Reddit post REDDIT_AGENT)
         if ($t && version_compare((string) $s->agentVersion, self::agentFor($t), '<')) {
             return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::agentFor($t) . ' is needed '
@@ -1258,7 +1317,7 @@ class StudioExtensionPosts
         }
         if (! $s->agentSeenAt || $s->agentSeenAt->lt(self::now()->subHour())) {
             return 'The extension has not checked in since ' . ($s->agentSeenAt ? $s->agentSeenAt->format('M j, g:i A') : 'it was set up')
-                . ': keep Chrome open around the post\'s time, signed in to ' . (['fbprofile' => 'Facebook', 'tiktok' => 'TikTok'][$platform] ?? 'Reddit')
+                . ': keep Chrome open around the post\'s time, signed in to ' . (['fbprofile' => 'Facebook', 'fbgroup' => 'Facebook', 'tiktok' => 'TikTok'][$platform] ?? 'Reddit')
                 . '. A post waits up to ' . self::WAIT_HOURS . ' hours for it, then fails.';
         }
 
@@ -1290,12 +1349,12 @@ class StudioExtensionPosts
     public static function markPosted(StudioPostTarget $t, ?string $url = null): string
     {
         if (! self::posts($t) || ! in_array($t->status, ['processing', 'failed'], true)) {
-            throw new RuntimeException('Only a Facebook profile, Reddit or TikTok (through the extension) post that is waiting or failed can be marked as posted.');
+            throw new RuntimeException('Only a Facebook profile, Facebook group, Reddit or TikTok (through the extension) post that is waiting or failed can be marked as posted.');
         }
         if ($t->status === 'processing' && (((array) $t->processing)['step'] ?? '') === 'leased') {
             throw new RuntimeException('The extension is posting it right now. Wait a minute.');
         }
-        $fb = $t->platform === 'fbprofile';
+        $fb = self::isFacebook($t);
         $tt = $t->platform === 'tiktok';
         $link = $url !== null && trim($url) !== '' ? ($fb ? StudioGroupShares::permalink($url) : ($tt ? self::tiktokPermalink($url) : self::redditPermalink($url))) : null;
         if ($url !== null && trim($url) !== '' && ! $link) {
@@ -1303,7 +1362,8 @@ class StudioExtensionPosts
                 : ($tt ? 'That is not a TikTok video address (tiktok.com/@name/video/...).' : 'That is not a Reddit post address (it has /comments/ in it).'));
         }
         $a = $t->account;
-        $link = $link ?: ($fb ? 'https://www.facebook.com/me' : ($a ? ($tt ? self::tiktokProfile($a) : (string) $a->profileUrl) : null));
+        $link = $link ?: ($t->platform === 'fbgroup' ? ($a ? StudioFbGroup::cleanUrl((string) $a->profileUrl) : null)
+            : ($fb ? 'https://www.facebook.com/me' : ($a ? ($tt ? self::tiktokProfile($a) : (string) $a->profileUrl) : null)));
         $t->forceFill(['status' => 'published', 'externalId' => mb_substr(self::externalIdOf((string) $link, $t), 0, 190), 'externalUrl' => $link,
             'publishedAt' => self::now(), 'processing' => null, 'nextCheckAt' => null, 'lastError' => null])->save();
         optional(StudioPost::find($t->postId))->refreshStatus();
@@ -1558,6 +1618,9 @@ class StudioExtensionPosts
         if ($t->platform === 'fbprofile') {
             return 'on your Facebook profile';
         }
+        if ($t->platform === 'fbgroup') {
+            return 'in the Facebook group' . ($t->account ? ' "' . $t->account->name . '"' : '');
+        }
         if ($t->platform === 'tiktok') {
             return 'on TikTok' . ($t->account && self::username($t->account) !== '' ? ' (@' . self::username($t->account) . ')' : '');
         }
@@ -1577,8 +1640,17 @@ class StudioExtensionPosts
         if (in_array('tiktok', $platforms, true)) {
             $words[] = 'TikTok';
         }
+        if (in_array('fbgroup', $platforms, true)) {
+            $words[] = 'Facebook groups';
+        }
 
         return implode(' and ', $words) ?: 'your Facebook profile';
+    }
+
+    /** A Facebook profile or Facebook group target (the same post box, 2027-01-02). */
+    public static function isFacebook(StudioPostTarget $t): bool
+    {
+        return in_array((string) $t->platform, self::FACEBOOK, true);
     }
 
     private static function time($value): ?Carbon

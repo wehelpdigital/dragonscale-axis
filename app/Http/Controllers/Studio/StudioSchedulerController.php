@@ -75,6 +75,7 @@ class StudioSchedulerController extends StudioBaseController
         'x' => [],
         // 2026-12-09
         'fbprofile' => [],
+        'fbgroup' => [], // 2027-01-02
         'linkedin_page' => ['title' => null],
         'pinterest' => ['title' => null, 'link' => null, 'alt' => null],
         'reddit' => ['title' => null],
@@ -88,6 +89,7 @@ class StudioSchedulerController extends StudioBaseController
     public const SHAPES = [
         'facebook' => ['ig_portrait', 'ig_square', 'link', 'story'],
         'fbprofile' => ['ig_portrait', 'ig_square', 'link'],
+        'fbgroup' => ['ig_portrait', 'ig_square', 'link'],
         'instagram' => ['ig_portrait', 'ig_square', 'link'],
         'linkedin' => ['li_square', 'ig_portrait', 'link'],
         'linkedin_page' => ['li_square', 'ig_portrait', 'link'],
@@ -221,7 +223,7 @@ class StudioSchedulerController extends StudioBaseController
             ->mapWithKeys(fn ($p) => [$p => StudioExtensionPosts::extensionNote($uid, $p)])->filter();
         $setup = $notes->filter(fn ($n) => str_starts_with($n, 'Posts to '));
         if ($setup->count() > 1) {
-            $names = $setup->keys()->map(fn ($p) => ['fbprofile' => 'your Facebook profile', 'tiktok' => 'TikTok'][$p] ?? 'Reddit')->implode(' and ');
+            $names = $setup->keys()->map(fn ($p) => ['fbprofile' => 'your Facebook profile', 'tiktok' => 'TikTok', 'fbgroup' => 'Facebook groups'][$p] ?? 'Reddit')->implode(' and ');
             $one = preg_replace('/^Posts to .+? go out /', 'Posts to ' . $names . ' go out ', (string) $setup->first());
             $notes = $notes->reject(fn ($n) => str_starts_with($n, 'Posts to '))->prepend($one, 'setup');
         }
@@ -484,7 +486,7 @@ class StudioSchedulerController extends StudioBaseController
     public static function videoLimit(string $platform): ?int
     {
         return match ($platform) {
-            'fbprofile' => StudioExtensionPosts::$maxVideoBytes,
+            'fbprofile', 'fbgroup' => StudioExtensionPosts::$maxVideoBytes,
             'instagram' => self::INSTAGRAM_MAX_VIDEO_BYTES,
             default => null,
         };

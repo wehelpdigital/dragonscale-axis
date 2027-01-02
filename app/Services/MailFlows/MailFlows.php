@@ -7,6 +7,7 @@ use App\Models\MailFlowContact;
 use App\Models\MailFlowEvent;
 use App\Models\MailFlowRun;
 use App\Models\MailFlowSetting;
+use App\Modules\Crm\Services\CrmFlows;
 use App\Services\Sales\SalesFlows;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -25,6 +26,10 @@ use Illuminate\Support\Facades\Schema;
  * Sales & Orders' companies (2026-12-29) are audiences too, sales_* (App\Services\Sales\SalesFlows):
  * their people are the buyers in the sales ledger, their triggers an unfinished checkout, a
  * receipt that waits, a payment not accepted and a paid sale.
+ *
+ * The CRM's companies (2027-01-02) are audiences too, crm_{businessKey} (App\Modules\Crm\Services\CrmFlows):
+ * their people are the CRM's contacts of that company, put in by hand or by a new contact, a tag
+ * or a group (a newsletter or an offer).
  */
 class MailFlows
 {
@@ -42,9 +47,15 @@ class MailFlows
         }
     }
 
+    /** Every audience: the fixed ones and one per CRM company. */
+    public static function all(): array
+    {
+        return array_merge(self::AUDIENCES, CrmFlows::audiences());
+    }
+
     public static function valid(string $audience): bool
     {
-        return in_array($audience, self::AUDIENCES, true);
+        return in_array($audience, self::AUDIENCES, true) || CrmFlows::is($audience);
     }
 
     /** What an audience is: its name, its business (config/outreach.php), its triggers, conditions and words. */
@@ -52,6 +63,9 @@ class MailFlows
     {
         if (SalesFlows::is($audience)) {
             return SalesFlows::audience($audience);
+        }
+        if (CrmFlows::is($audience)) {
+            return CrmFlows::audience($audience);
         }
         $common = [
             'conditions' => [
@@ -159,6 +173,9 @@ class MailFlows
         if (SalesFlows::is($audience)) {
             return SalesFlows::links($audience);
         }
+        if (CrmFlows::is($audience)) {
+            return CrmFlows::links($audience);
+        }
         $a = self::audience($audience);
         $site = $a['site'];
         if ($audience === 'touristguide') {
@@ -198,7 +215,12 @@ class MailFlows
     public static function settings(string $audience): array
     {
         $row = self::installed() ? MailFlowSetting::where('audience', $audience)->first() : null;
-        $v = array_merge(self::DEFAULTS, (array) ($row->values ?? []));
+        $defaults = self::DEFAULTS;
+        if (CrmFlows::is($audience)) {
+            // the CRM's emails go from the same mailboxes as the cold emails: a lower limit to start with
+            $defaults['dailyCap'] = CrmFlows::DAILY_CAP;
+        }
+        $v = array_merge($defaults, (array) ($row->values ?? []));
         $v['sendFrom'] = max(0, min(23, (int) $v['sendFrom']));
         $v['sendUntil'] = max($v['sendFrom'] + 1, min(24, (int) $v['sendUntil']));
         $v['dailyCap'] = max(1, min(5000, (int) $v['dailyCap']));

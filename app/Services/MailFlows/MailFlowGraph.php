@@ -83,6 +83,10 @@ class MailFlowGraph extends FlowTree
                     'alsoCancelled' => self::flag($data, 'alsoCancelled'),
                     // Sales & Orders, unpaid checkouts: the reminders go on after they pay (off: they stop)
                     'keepGoingWhenPaid' => self::flag($data, 'keepGoingWhenPaid'),
+                    // CRM: the tag of "Someone gets a tag" and of a newsletter to everyone with a tag
+                    'tagId' => self::num($data, 'tagId', 0, PHP_INT_MAX, 0),
+                    // CRM, new contacts: only those from Lead Finder / added by hand / a CSV ('' = any)
+                    'source' => self::str($data, 'source', 20),
                 ];
             case 'email':
                 return [
@@ -119,6 +123,8 @@ class MailFlowGraph extends FlowTree
                     $this->error($id, 'Pick who goes in (the trigger).');
                 } elseif ($d['trigger'] === 'newsletter' && ! isset($a['segments'][$d['segment']])) {
                     $this->error($id, 'Pick the group the newsletter goes to.');
+                } elseif (! empty($a['crm']) && ($d['trigger'] === 'tagged' || ($d['trigger'] === 'newsletter' && $d['segment'] === 'tag')) && (int) $d['tagId'] <= 0) {
+                    $this->error($id, 'Pick the tag.');
                 } elseif (! empty($a['sales']) && $d['itemType'] !== '' && ! isset($a['itemTypes'][$d['itemType']])) {
                     $this->warn($id, 'No sale of ' . $a['name'] . ' is of the kind picked in "Only for" yet, so nobody goes in until there is one.');
                 }

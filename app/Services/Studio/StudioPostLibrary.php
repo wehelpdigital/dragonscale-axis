@@ -49,6 +49,7 @@ class StudioPostLibrary
     public const PILLAR_CODES = [
         'edu' => 'educational', 'opi' => 'critical_opinion', 'wow' => 'amazing_share', 'quo' => 'quotes',
         'tip' => 'tips', 'sto' => 'stories', 'ask' => 'questions', 'myt' => 'myth_fact', 'cel' => 'ph_celebrations',
+        'tri' => 'trivia', // 2027-01-02
     ];
 
     /** The error code of a photo that will never copy (moved, gone, not allowed): not tried again. */

@@ -7,11 +7,15 @@
         <div id="sidebar-menu">
             <!-- Left Menu Start -->
             <ul class="metismenu list-unstyled" id="side-menu">
+                @php $ma = \App\Support\ModuleAccess::class; /* 2027-01-02: a sub account sees only its modules (config/modules.php) */ @endphp
                 {{-- Sections (2026-12-17): Businesses, Marketing, Sales, Tools. Each module shows its own logo (public/images/ventures). --}}
+                @if ($ma::canAny(['anisenso', 'touristguide', 'games', 'meetly', 'vetdentistry']))
                 <li class="menu-title sb-section">Businesses</li>
+                @endif
 
                 {{-- Crypto Checker removed 2026-12-15: its tables are kept, nothing reads them. --}}
 
+                @if ($ma::can('anisenso'))
                 <!-- anee.io Navigation (the app was called Ani-Senso: its URLs and route names keep that name) -->
                 <li class="{{ request()->is('anisenso*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('anisenso*') ? 'mm-active' : '' }}">
@@ -189,7 +193,9 @@
                         </li>
                     </ul>
                 </li>
+                @endif
 
+                @if ($ma::can('touristguide'))
                 <!-- TouristGuidePh (Resort Guru) Navigation -->
                 <li class="{{ request()->is('resort-guru*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('resort-guru*') ? 'mm-active' : '' }}">
@@ -325,7 +331,9 @@
                         </li>
                     </ul>
                 </li>
+                @endif
 
+                @if ($ma::can('games'))
                 <!-- Games Navigation: one sub-menu per game (Salpakan Generals first; it was Salpakan Tactics! until 2026-12-23), then Tupad Run -->
                 @php
                     // A player's own page belongs under Players.
@@ -451,7 +459,9 @@
                         </li>
                     </ul>
                 </li>
+                @endif
 
+                @if ($ma::can('meetly'))
                 <!-- Meetly Navigation: the video-meeting SaaS (dashboard, clients, payments, support, settings). URLs start /saas-meetly (never /meetly: Meet's entry matches meet*) -->
                 @php
                     $meetlyBadges = \App\Services\Meetly\MeetlyBadges::counts();
@@ -509,9 +519,19 @@
                         </li>
                     </ul>
                 </li>
+                @endif
 
+                <!-- Veterinary Dentistry (2027-01-02, app/Modules/VetDentistry): its own sub-modules (Group Poster, SEO Manager, Email support,
+                     AI Event Creator, ClassMarker) and its WordPress sites. URLs start /vd-. -->
+                @if ($ma::can('vetdentistry') && view()->exists('vd::partials.sidebar'))
+                    @include('vd::partials.sidebar')
+                @endif
+
+                @if ($ma::canAny(['studio', 'facebook', 'swipes', 'linkedin', 'outreach', 'crm', 'seo']))
                 <li class="menu-title sb-section">Marketing</li>
+                @endif
 
+                @if ($ma::can('studio'))
                 <!-- Studio Navigation: record / upload / AI, the video editor, and the multi-platform scheduler for every company -->
                 @php
                     $studioBadges = \App\Services\Studio\StudioBadges::counts();
@@ -650,7 +670,9 @@
                         </li>
                     </ul>
                 </li>
+                @endif
 
+                @if ($ma::can('swipes'))
                 <!-- Swipe file (its own module since 2026-12-17): posts saved from social sites with the "DS AXIS Swipe File" extension -->
                 @if (Route::has('studio-swipes.index'))
                 <li class="{{ request()->is('studio-swipes*') ? 'mm-active' : '' }}">
@@ -660,7 +682,9 @@
                     </a>
                 </li>
                 @endif
+                @endif
 
+                @if ($ma::can('facebook'))
                 <!-- Facebook (2026-12-17): the signed-in admin's own Facebook growth (each admin their own, 2026-12-31), apart from Studio but run through it (the Sharer extension,
                      the Studio's companies and groups). 2026-12-23: in three parts: Group manager (the groups he is in, the group
                      campaign), Friend finder, and Marketplace manager (his Marketplace listings and its inbox, answered by flows).
@@ -841,7 +865,9 @@
                         @endif
                     </ul>
                 </li>
+                @endif
 
+                @if ($ma::can('linkedin'))
                 <!-- LinkedIn Navigation: the admin's own LinkedIn marketing (outreach, posts, comment replies, reports) -->
                 @php
                     $linkedinBadges = \App\Services\Linkedin\LinkedinBadges::counts();
@@ -893,7 +919,9 @@
                         </li>
                     </ul>
                 </li>
+                @endif
 
+                @if ($ma::can('outreach'))
                 <!-- Lead Finder Navigation (its Inbox and mailboxes are the Mailbox entry, in Sales, since 2026-12-23) -->
                 <li class="{{ request()->is('outreach*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('outreach*') ? 'mm-active' : '' }}">
@@ -945,7 +973,46 @@
                         </li>
                     </ul>
                 </li>
+                @endif
 
+                @if ($ma::can('crm') && Route::has('crm.contacts'))
+                <!-- CRM (2027-01-02): the people we can email again, by company; Lead Finder's live emails come in by themselves -->
+                @php $crmOpen = request()->is('crm', 'crm-*'); @endphp
+                <li class="{{ $crmOpen ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ $crmOpen ? 'mm-active' : '' }}">
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/crm.svg') }}" alt=""></i>
+                        <span key="t-crm">CRM</span>
+                    </a>
+                    <ul class="sub-menu {{ $crmOpen ? 'mm-show' : '' }}" aria-expanded="{{ $crmOpen ? 'true' : 'false' }}">
+                        <li class="{{ request()->is('crm-contact*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('crm.contacts') }}" class="waves-effect {{ request()->is('crm-contact*') ? 'active' : '' }}">
+                                <i class="bx bx-group"></i>
+                                <span key="t-crm-contacts">Contacts</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('crm-email-*', 'crm-flows') ? 'mm-active' : '' }}">
+                            <a href="{{ route('crm.flows') }}" class="waves-effect {{ request()->is('crm-email-*', 'crm-flows') ? 'active' : '' }}">
+                                <i class="bx bx-envelope"></i>
+                                <span key="t-crm-flows">Email flows</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('crm-field*', 'crm-tag*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('crm.fields') }}" class="waves-effect {{ request()->is('crm-field*', 'crm-tag*') ? 'active' : '' }}">
+                                <i class="bx bx-purchase-tag-alt"></i>
+                                <span key="t-crm-fields">Fields &amp; tags</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('crm-settings') ? 'mm-active' : '' }}">
+                            <a href="{{ route('crm.settings') }}" class="waves-effect {{ request()->is('crm-settings') ? 'active' : '' }}">
+                                <i class="bx bx-cog"></i>
+                                <span key="t-crm-settings">Settings</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
+
+                @if ($ma::can('seo'))
                 <!-- SEO Manager (2026-12-17): each company's websites with Search Console, GA4, tracked keywords and Ubersuggest
                      (its official connection), AI analysis, and an action plan per company: everything to do in batches (what
                      the checks find goes in by itself), with Approve to fix, each thing marked done looked at again on the website -->
@@ -1029,9 +1096,13 @@
                     </ul>
                 </li>
                 @endif
+                @endif
 
+                @if ($ma::canAny(['sales', 'mailbox', 'ecommerce']))
                 <li class="menu-title sb-section">Sales</li>
+                @endif
 
+                @if ($ma::can('sales'))
                 <!-- Sales & Orders (2026-12-29): every business's sales in one list (SalesLedger), its report with charts,
                      exports, and approve / reject for the GCash and bank receipts a person checks. URLs start /sales-. -->
                 @if (\Illuminate\Support\Facades\Route::has('sales-orders.index'))
@@ -1084,7 +1155,9 @@
                     </ul>
                 </li>
                 @endif
+                @endif
 
+                @if ($ma::can('mailbox'))
                 <!-- Mailbox (2026-12-23, out of Lead Finder): the one Inbox every module hands its conversations to
                      (Services/Inbox/MailboxInbox; Lead Finder's flows today), and its Settings: the main mailbox, the
                      company mailboxes, DNS & DMARC, the webhook. URLs start /mailbox. -->
@@ -1117,7 +1190,9 @@
                     </ul>
                 </li>
                 @endif
+                @endif
 
+                @if ($ma::can('ecommerce'))
                 <!-- E-commerce Navigation -->
                 <li class="{{ request()->is('ecom-*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('ecom-*') ? 'mm-active' : '' }}">
@@ -1218,9 +1293,13 @@
                         </li>
                     </ul>
                 </li>
+                @endif
 
+                @if (! $ma::isSub() || $ma::canAny(['rss', 'settings']))
                 <li class="menu-title sb-section">Tools</li>
+                @endif
 
+                @if ($ma::can('rss'))
                 <!-- RSS Feeds Navigation -->
                 @php
                     // A source's preview belongs under Sources; everything else on these pages under Feeds.
@@ -1247,7 +1326,9 @@
                         </li>
                     </ul>
                 </li>
+                @endif
 
+                @if ($ma::can('settings'))
                 <!-- Settings (2026-12-29): what every business shares. Payments: the GCash and bank accounts, the AI receipt
                      check and PayPal for every web sale (out of LemonJuice > Settings). URLs start /settings-. -->
                 @if (\Illuminate\Support\Facades\Route::has('settings-payments.index'))
@@ -1266,7 +1347,9 @@
                     </ul>
                 </li>
                 @endif
+                @endif
 
+                @if (! $ma::isSub())
                 <!-- Admin Users Navigation -->
                 <li class="{{ request()->is('users*') ? 'mm-active' : '' }}">
                     <a href="{{ route('users.index') }}" class="waves-effect {{ request()->is('users*') ? 'active' : '' }}">
@@ -1274,6 +1357,7 @@
                         <span key="t-users">Admin Users</span>
                     </a>
                 </li>
+                @endif
 
             </ul>
         </div>

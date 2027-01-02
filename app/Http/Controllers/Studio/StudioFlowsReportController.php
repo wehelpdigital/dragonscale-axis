@@ -41,7 +41,7 @@ class StudioFlowsReportController extends StudioBaseController
      * (AxisCharts.colorsFor): the first eight keep a colour slot on every
      * chart and filter, the rest fold into "Other" on the charts.
      */
-    public const PLACES = ['facebook', 'group', 'profile', 'instagram', 'youtube', 'tiktok', 'linkedin', 'fbprofile', 'pinterest', 'reddit', 'linkedin_page', 'x'];
+    public const PLACES = ['facebook', 'group', 'profile', 'instagram', 'youtube', 'tiktok', 'linkedin', 'fbprofile', 'pinterest', 'reddit', 'linkedin_page', 'x', 'fbgroup'];
 
     /** The places that are not platforms: shares from a Facebook Page post. */
     private const SHARE_PLACES = ['group' => ['Facebook groups', 'bx-group'], 'profile' => ['Shared to my profile', 'bx-user-circle']];

@@ -55,11 +55,15 @@ Route::get('/dashboard-reports-data', [App\Http\Controllers\DashboardController:
 // welcome route
 Route::get('/welcome', [App\Http\Controllers\WelcomeController::class, 'index'])->name('welcome')->middleware('auth');
 
-// test routes (temporary for debugging)
-Route::get('/test/users', [App\Http\Controllers\TestController::class, 'testUsers']);
-Route::get('/test/password/{email}', [App\Http\Controllers\TestController::class, 'testPassword']);
-Route::get('/test/auth/{email}/{password}', [App\Http\Controllers\TestController::class, 'testAuth']);
-Route::post('/test/login-process', [App\Http\Controllers\TestController::class, 'testLoginProcess']);
+// A sub account with no module ticked (2027-01-02, config/modules.php, App\Http\Middleware\ModuleGate)
+Route::get('/no-access', [App\Http\Controllers\ModuleAccessController::class, 'noAccess'])->name('no-access')->middleware('auth');
+
+// test routes (temporary for debugging). 2027-01-02: signed-in admins only (they listed every account and
+// checked any password for anyone on the internet); sub accounts never (ModuleGate: no module has them).
+Route::get('/test/users', [App\Http\Controllers\TestController::class, 'testUsers'])->middleware('auth');
+Route::get('/test/password/{email}', [App\Http\Controllers\TestController::class, 'testPassword'])->middleware('auth');
+Route::get('/test/auth/{email}/{password}', [App\Http\Controllers\TestController::class, 'testAuth'])->middleware('auth');
+Route::post('/test/login-process', [App\Http\Controllers\TestController::class, 'testLoginProcess'])->middleware('auth');
 
 // customers route
 Route::get('/customers', [App\Http\Controllers\CustomerController::class, 'index'])->name('customers.list');
@@ -74,9 +78,9 @@ Route::post('/users', [App\Http\Controllers\UsersController::class, 'store'])->n
 Route::post('/users/{id}', [App\Http\Controllers\UsersController::class, 'update'])->name('users.update')->middleware('auth');
 Route::delete('/users/{id}', [App\Http\Controllers\UsersController::class, 'destroy'])->name('users.destroy')->middleware('auth');
 
-//Update User Details
-Route::post('/update-profile/{id}', [App\Http\Controllers\HomeController::class, 'updateProfile'])->name('updateProfile');
-Route::post('/update-password/{id}', [App\Http\Controllers\HomeController::class, 'updatePassword'])->name('updatePassword');
+//Update User Details (2027-01-02: signed in, and only your own account: before, anyone could change any account's name and email)
+Route::post('/update-profile/{id}', [App\Http\Controllers\HomeController::class, 'updateProfile'])->name('updateProfile')->middleware('auth');
+Route::post('/update-password/{id}', [App\Http\Controllers\HomeController::class, 'updatePassword'])->name('updatePassword')->middleware('auth');
 
 // Crypto Checker removed on 2026-12-15 (DS AXIS no longer does crypto): its
 // pages (Set, Notification History, Coin Price History, Ladder History,

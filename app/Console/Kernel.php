@@ -104,6 +104,11 @@ class Kernel extends ConsoleKernel
         $schedule->command('fb:marketplace')->everyMinute()->withoutOverlapping(10)->runInBackground();
         // 2026-12-29: Facebook > Comments manager: the AI writes the replies to approve, reads the page's words, plans the day's pace
         $schedule->command('fb:comments')->everyMinute()->withoutOverlapping(10)->runInBackground();
+        // Veterinary Dentistry: the support mailbox read, tickets, the AI's drafts (App\Modules\VetDentistry\Services\VdWork)
+        $schedule->command('vd:run')->everyMinute()->withoutOverlapping(10)->runInBackground();
+        // CRM (2027-01-02): Lead Finder's live emails (replied, opened, not bounced) come into the CRM,
+        // tagged by company and as a Lead (App\Modules\Crm\Services\CrmCollector)
+        $schedule->command('crm:collect')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
         // Email flows (TouristGuide.ph, Salpakan Generals): new people go into the switched-on flows
         // and the emails that are due go out (App\Services\MailFlows\MailFlowEngine).
         $schedule->command('mailflows:run')->everyMinute()->withoutOverlapping(10)->runInBackground();

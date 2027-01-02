@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Veterinary Dentistry">
+  <!-- Veterinary Dentistry: a white tooth with a small paw print on a teal tile. -->
+  <defs>
+    <linearGradient id="vd" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2DD4BF"/>
+      <stop offset=".55" stop-color="#0D9488"/>
+      <stop offset="1" stop-color="#0F766E"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#vd)"/>
+  <path d="M20.5 12.5c-5.6 0-9.5 4.6-9.5 10.6 0 4.4 1.7 7.6 3.2 11.4 1.6 4 2.2 8.3 3.1 12.6.8 3.6 2 5.9 4.2 5.9 2.6 0 3.3-3.3 4-6.9.8-4.2 1.9-8.1 6.5-8.1s5.7 3.9 6.5 8.1c.7 3.6 1.4 6.9 4 6.9 2.2 0 3.4-2.3 4.2-5.9.9-4.3 1.5-8.6 3.1-12.6 1.5-3.8 3.2-7 3.2-11.4 0-6-3.9-10.6-9.5-10.6-4.6 0-6.9 2.6-11.5 2.6s-6.9-2.6-11.5-2.6z" fill="#fff"/>
+  <g fill="#0F766E">
+    <ellipse cx="32" cy="27.6" rx="4.1" ry="3.4"/>
+    <circle cx="26.4" cy="22.4" r="1.9"/>
+    <circle cx="30" cy="19.6" r="1.9"/>
+    <circle cx="34" cy="19.6" r="1.9"/>
+    <circle cx="37.6" cy="22.4" r="1.9"/>
+  </g>
+</svg>

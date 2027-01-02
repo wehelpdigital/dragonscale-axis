@@ -53,12 +53,14 @@ class MailboxInbox
     const MODULE_LEAD_FINDER = 'lead_finder';
     const MODULE_MAILBOX = 'mailbox';
     const MODULE_TOURISTGUIDE = 'touristguide';
+    const MODULE_CRM = 'crm';
 
     /** The name the Inbox shows for each module's conversations. A module not listed shows its key in words. */
     const MODULES = [
         self::MODULE_LEAD_FINDER => 'Lead Finder',
         self::MODULE_MAILBOX => 'Mailbox',
         self::MODULE_TOURISTGUIDE => 'TouristGuide.ph',
+        self::MODULE_CRM => 'CRM',
     ];
 
     /** What a module may say happened. */

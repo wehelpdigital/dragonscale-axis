@@ -28,6 +28,9 @@ class User extends Authenticatable
         'last_login_at',
         'last_login_ip',
         'allow_multiple_logins',
+        // 2027-01-02: "admin" (every part, manages the accounts) or "sub" (only the modules ticked, config/modules.php)
+        'accountType',
+        'modules',
     ];
 
     /**
@@ -53,6 +56,7 @@ class User extends Authenticatable
         'updated_at' => 'datetime:Y-m-d H:i:s',
         'last_login_at' => 'datetime:Y-m-d H:i:s',
         'allow_multiple_logins' => 'boolean',
+        'modules' => 'array',
     ];
 
     /**

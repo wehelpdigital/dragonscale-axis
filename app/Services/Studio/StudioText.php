@@ -104,6 +104,7 @@ class StudioText
     public const LENGTHS = [
         'facebook' => [180, 350],
         'fbprofile' => [180, 350],
+        'fbgroup' => [150, 300], // 2027-01-02: a post written for a Facebook group
         'linkedin' => [150, 300],
         'linkedin_page' => [150, 300],
         'instagram' => [120, 220],

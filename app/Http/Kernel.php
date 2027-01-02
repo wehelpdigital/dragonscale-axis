@@ -41,6 +41,8 @@ class Kernel extends HttpKernel
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\Localization::class,
             \App\Http\Middleware\SingleSession::class, // Single session per user enforcement
+            // Sub accounts open only the modules ticked for them (2027-01-02, config/modules.php)
+            \App\Http\Middleware\ModuleGate::class,
             \App\Http\Middleware\TouchScheduleSync::class, // Schedule Manager live-sync version bump
             // Admin URLs carry their ids after the question mark; this puts
             // them where controller arguments are resolved from.

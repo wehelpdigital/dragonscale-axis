@@ -22,6 +22,7 @@
                 <!-- Edit User Form -->
                 <form id="editUserForm" method="POST" action="{{ route('users.update', $user->id) }}" novalidate>
                     @csrf
+                    <div class="alert alert-danger d-none" id="formError" role="alert"></div>
 
                     <div class="mb-3">
                         <label for="name" class="form-label">Name <span class="text-danger">*</span></label>
@@ -104,6 +105,8 @@
                         </small>
                     </div>
 
+                    @include('users._access', ['type' => old('accountType', $user->accountType ?: 'admin'), 'ticked' => (array) old('modules', \App\Support\ModuleAccess::clean($user->modules)), 'self' => $user->id === Auth::id()])
+
                     <!-- Form Buttons -->
                     <div class="d-flex justify-content-between">
                         <a href="{{ route('users.index') }}" class="btn btn-secondary">
@@ -124,6 +127,12 @@
 @section('script')
 
 <script>
+function formError(m) {
+    var b = document.getElementById('formError');
+    b.textContent = m;
+    b.classList.remove('d-none');
+    b.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
 $(document).ready(function() {
     // Setup CSRF token for all AJAX requests
     $.ajaxSetup({
@@ -379,7 +388,7 @@ $(document).ready(function() {
         if (!allValid) {
             const invalidFields = Object.keys(formIsValid).filter(key => !formIsValid[key]);
 
-            alert('Please fix the errors in the form before submitting.');
+            formError('Please fix the errors in the form before submitting.');
 
             // Focus on first invalid field
             if (invalidFields.length > 0) {
@@ -408,7 +417,7 @@ $(document).ready(function() {
                     sessionStorage.setItem('userUpdateSuccess', 'User updated successfully!');
                     window.location.href = '{{ route('users.index') }}';
                 } else {
-                    alert('Error: ' + response.message);
+                    formError(response.message);
                 }
             },
             error: function(xhr) {
@@ -434,7 +443,7 @@ $(document).ready(function() {
                     }
                 }
 
-                alert('Error: ' + errorMessage);
+                formError(errorMessage);
             },
             complete: function() {
                 // Restore button state

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CRM">
+  <!-- CRM: two people on a contact card, with a tag (contacts by company, emailed again). -->
+  <defs>
+    <linearGradient id="crm" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399"/>
+      <stop offset=".55" stop-color="#0EA5A4"/>
+      <stop offset="1" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#crm)"/>
+  <circle cx="25" cy="25" r="8" fill="#fff"/>
+  <path d="M11 47c0-8.3 6.3-13.5 14-13.5S39 38.7 39 47" fill="#fff"/>
+  <circle cx="41" cy="27" r="6" fill="#fff" fill-opacity=".72"/>
+  <path d="M35.5 36.2c1.7-.8 3.6-1.2 5.5-1.2 6.1 0 11 4.2 11 11H41.5" fill="#fff" fill-opacity=".72"/>
+  <path d="M44 8.5h9.5a2 2 0 0 1 2 2V20l-8.2 8.2a2 2 0 0 1-2.8 0L37 20.7a2 2 0 0 1 0-2.8Z" fill="#FFD166"/>
+  <circle cx="50" cy="14" r="2.2" fill="#1E3A8A"/>
+</svg>

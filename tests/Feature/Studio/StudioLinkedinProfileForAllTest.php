@@ -81,6 +81,7 @@ class StudioLinkedinProfileForAllTest extends StudioTestCase
             'aneeio' => [['other-member', 'other-token']],
             'johntugare' => [['abc123', 'li-token']],
             'fridaytechtambayan' => [['abc123', 'li-token']],
+            'touristguideph' => [['abc123', 'li-token']], // (2027-01-02) TouristGuide.ph posts to LinkedIn; Veterinary Dentistry does not
         ], $this->profiles(), 'a company with its own LinkedIn account keeps it; one not on LinkedIn gets none');
         $ftt = StudioAccount::active()->where('brandId', $this->brand('fridaytechtambayan')->id)->where('platform', 'linkedin')->firstOrFail();
         $this->assertSame(['John Tugare', 'connected', 60], [$ftt->name, $ftt->status, (int) round(now('Asia/Manila')->diffInDays($ftt->tokenExpiresAt))]);
@@ -98,7 +99,7 @@ class StudioLinkedinProfileForAllTest extends StudioTestCase
         $this->as()->postJson(route('studio-settings.brand'), ['id' => $dsg->id, 'name' => $dsg->name, 'platformsField' => 1, 'platforms' => ['facebook', 'linkedin']])->assertOk();
         $this->assertSame([['abc123', 'li-token-2']], $this->profiles()['dragonscalegames']);
         StudioPlatforms::shareTo($dsg->fresh());
-        $this->assertSame(3, StudioAccount::active()->where('externalId', 'abc123')->count(), 'shared once');
+        $this->assertSame(4, StudioAccount::active()->where('externalId', 'abc123')->count(), 'shared once'); // John Tugare, Friday Tech Tambayan, TouristGuide.ph, Dragon Scale Games
 
         // disconnecting it on one company takes it off all of them
         $this->as()->postJson(route('studio-settings.account'), ['id' => $ftt->id, 'action' => 'disconnect'])->assertOk()
@@ -148,6 +149,7 @@ class StudioLinkedinProfileForAllTest extends StudioTestCase
             'aneeio' => [['abc123', 'li-token']],
             'dragonscalegames' => [['abc123', 'li-token']],
             'fridaytechtambayan' => [['abc123', 'li-token']],
+            'touristguideph' => [['abc123', 'li-token']],
         ], $this->profiles(), 'every company gets the profile once, its token still readable');
     }
 }

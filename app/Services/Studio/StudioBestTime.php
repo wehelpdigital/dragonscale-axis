@@ -95,6 +95,7 @@ class StudioBestTime
     protected const START_HOURS = [
         'facebook' => [12, 19, 20],
         'fbprofile' => [12, 19, 20],
+        'fbgroup' => [12, 19, 20],
         'instagram' => [11, 19, 21],
         'tiktok' => [12, 19, 21],
         'youtube' => [17, 19, 20],
